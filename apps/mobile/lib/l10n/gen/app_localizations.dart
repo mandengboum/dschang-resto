@@ -245,12 +245,6 @@ abstract class AppLocalizations {
   /// **'Code incorrect ou expiré.'**
   String get erreurCodeInvalide;
 
-  /// No description provided for @erreurCompteExistant.
-  ///
-  /// In fr, this message translates to:
-  /// **'Un compte existe déjà avec cet e-mail.'**
-  String get erreurCompteExistant;
-
   /// No description provided for @erreurTransitionInterdite.
   ///
   /// In fr, this message translates to:
@@ -1066,6 +1060,42 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'{restaurant} confirme votre table pour le {jour} à {heure} ({personnes, plural, =1{1 personne} other{{personnes} personnes}}).'**
   String reservationEnvoyeeAide(String restaurant, String jour, String heure, int personnes);
+
+  /// No description provided for @erreurNomRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez votre nom pour créer le compte.'**
+  String get erreurNomRequis;
+
+  /// No description provided for @erreurEmailDejaUtilise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un compte existe déjà avec cet e-mail.'**
+  String get erreurEmailDejaUtilise;
+
+  /// No description provided for @erreurTelephoneDejaUtilise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un compte existe déjà avec ce numéro.'**
+  String get erreurTelephoneDejaUtilise;
+
+  /// No description provided for @erreurPaiementDejaReussi.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette commande est déjà payée.'**
+  String get erreurPaiementDejaReussi;
+
+  /// No description provided for @erreurCommandeNonPayable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette commande ne peut pas être payée par Mobile Money.'**
+  String get erreurCommandeNonPayable;
+
+  /// No description provided for @erreurIdempotenceConflit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette demande a déjà été envoyée avec d\'autres informations. Réessayez.'**
+  String get erreurIdempotenceConflit;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

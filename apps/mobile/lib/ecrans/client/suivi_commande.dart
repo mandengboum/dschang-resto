@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
+import '../../etat/donnees_client.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
@@ -49,18 +50,25 @@ int indexEtape(Commande c) {
   return i < 0 ? 0 : i;
 }
 
-/// Minutes restantes estimées (le contrat ne donne pas encore de délai : estimation fixe par étape).
-int? minutesRestantes(Commande c) {
+/// Trajet moyen d'un livreur dans Dschang (estimation, en attendant la position réelle au sprint 2).
+const minutesTrajet = 15;
+
+/// Minutes restantes estimées à partir du délai de préparation du restaurant
+/// (`Services.delaiPreparationMinutes`) et d'un trajet moyen en livraison.
+int? minutesRestantes(Commande c, int delaiPreparation) {
   if (c.statut.estFinal) return null;
-  const parStatut = {
-    StatutCommande.recue: 40,
-    StatutCommande.acceptee: 35,
-    StatutCommande.enPreparation: 25,
-    StatutCommande.prete: 15,
-    StatutCommande.enRoute: 10,
+  final preparation = switch (c.statut) {
+    StatutCommande.recue || StatutCommande.acceptee => delaiPreparation,
+    StatutCommande.enPreparation => (delaiPreparation / 2).ceil(),
+    _ => 0,
   };
-  final m = parStatut[c.statut] ?? 0;
-  return c.mode == ModeCommande.livraison ? m : (m - 10).clamp(0, 60);
+  final trajet = c.mode != ModeCommande.livraison
+      ? 0
+      : c.statut == StatutCommande.enRoute
+      ? (minutesTrajet / 2).ceil()
+      : minutesTrajet;
+  final m = preparation + trajet;
+  return m == 0 ? null : m;
 }
 
 /// 05 · Suivi de commande.
@@ -111,7 +119,7 @@ class EcranSuiviCommande extends ConsumerWidget {
   }
 }
 
-class _Feuille extends StatelessWidget {
+class _Feuille extends ConsumerWidget {
   const _Feuille({required this.commande});
   final Commande commande;
 
@@ -138,13 +146,14 @@ class _Feuille extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final c = commande;
+    final delai = ref.watch(restaurantProvider(c.restaurantId)).value?.services.delaiPreparationMinutes ?? 20;
     final echec = c.statut == StatutCommande.refusee || c.statut == StatutCommande.annulee;
     final etapes = etapesSuivi(c.mode);
     final actuelle = indexEtape(c);
-    final minutes = minutesRestantes(c);
+    final minutes = minutesRestantes(c, delai);
     final depuis = c.historique.isEmpty ? c.creeLe : c.historique.last.le;
     final arrivee = minutes == null ? null : depuis.toLocal().add(Duration(minutes: minutes));
     final motif = c.historique.isEmpty ? null : c.historique.last.motif;

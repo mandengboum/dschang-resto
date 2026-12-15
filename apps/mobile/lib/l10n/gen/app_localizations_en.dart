@@ -92,9 +92,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get erreurCodeInvalide => 'Wrong or expired code.';
 
   @override
-  String get erreurCompteExistant => 'An account already exists with this email.';
-
-  @override
   String get erreurTransitionInterdite => 'This order can no longer change status this way.';
 
   @override
@@ -553,4 +550,22 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(personnes, locale: localeName, other: '$personnes guests', one: '1 guest');
     return '$restaurant will confirm your table for $jour at $heure ($_temp0).';
   }
+
+  @override
+  String get erreurNomRequis => 'Enter your name to create the account.';
+
+  @override
+  String get erreurEmailDejaUtilise => 'An account already exists with this email.';
+
+  @override
+  String get erreurTelephoneDejaUtilise => 'An account already exists with this number.';
+
+  @override
+  String get erreurPaiementDejaReussi => 'This order is already paid.';
+
+  @override
+  String get erreurCommandeNonPayable => 'This order can\'t be paid by Mobile Money.';
+
+  @override
+  String get erreurIdempotenceConflit => 'This request was already sent with different details. Try again.';
 }

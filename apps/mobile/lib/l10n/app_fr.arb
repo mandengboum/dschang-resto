@@ -40,7 +40,6 @@
   "erreurIntrouvable": "Élément introuvable.",
   "erreurTropDeTentatives": "Trop de tentatives. Patientez quelques minutes.",
   "erreurCodeInvalide": "Code incorrect ou expiré.",
-  "erreurCompteExistant": "Un compte existe déjà avec cet e-mail.",
   "erreurTransitionInterdite": "Cette commande ne peut plus changer de statut ainsi.",
   "erreurPlatIndisponible": "Un plat de votre panier n'est plus disponible.",
   "erreurRestaurantFerme": "Ce restaurant est fermé pour le moment.",
@@ -320,5 +319,11 @@
         "type": "int"
       }
     }
-  }
+  },
+  "erreurNomRequis": "Indiquez votre nom pour créer le compte.",
+  "erreurEmailDejaUtilise": "Un compte existe déjà avec cet e-mail.",
+  "erreurTelephoneDejaUtilise": "Un compte existe déjà avec ce numéro.",
+  "erreurPaiementDejaReussi": "Cette commande est déjà payée.",
+  "erreurCommandeNonPayable": "Cette commande ne peut pas être payée par Mobile Money.",
+  "erreurIdempotenceConflit": "Cette demande a déjà été envoyée avec d'autres informations. Réessayez."
 }

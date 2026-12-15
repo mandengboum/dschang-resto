@@ -92,9 +92,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get erreurCodeInvalide => 'Code incorrect ou expiré.';
 
   @override
-  String get erreurCompteExistant => 'Un compte existe déjà avec cet e-mail.';
-
-  @override
   String get erreurTransitionInterdite => 'Cette commande ne peut plus changer de statut ainsi.';
 
   @override
@@ -558,4 +555,22 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$restaurant confirme votre table pour le $jour à $heure ($_temp0).';
   }
+
+  @override
+  String get erreurNomRequis => 'Indiquez votre nom pour créer le compte.';
+
+  @override
+  String get erreurEmailDejaUtilise => 'Un compte existe déjà avec cet e-mail.';
+
+  @override
+  String get erreurTelephoneDejaUtilise => 'Un compte existe déjà avec ce numéro.';
+
+  @override
+  String get erreurPaiementDejaReussi => 'Cette commande est déjà payée.';
+
+  @override
+  String get erreurCommandeNonPayable => 'Cette commande ne peut pas être payée par Mobile Money.';
+
+  @override
+  String get erreurIdempotenceConflit => 'Cette demande a déjà été envoyée avec d\'autres informations. Réessayez.';
 }

@@ -26,7 +26,6 @@
   "erreurIntrouvable": "Not found.",
   "erreurTropDeTentatives": "Too many attempts. Wait a few minutes.",
   "erreurCodeInvalide": "Wrong or expired code.",
-  "erreurCompteExistant": "An account already exists with this email.",
   "erreurTransitionInterdite": "This order can no longer change status this way.",
   "erreurPlatIndisponible": "A dish in your basket is no longer available.",
   "erreurRestaurantFerme": "This restaurant is closed right now.",
@@ -162,5 +161,11 @@
   "reservationChoisirHeure": "Pick a time",
   "reservationGratuit": "Free · the restaurant confirms your table",
   "reservationEnvoyee": "Request sent",
-  "reservationEnvoyeeAide": "{restaurant} will confirm your table for {jour} at {heure} ({personnes, plural, =1{1 guest} other{{personnes} guests}})."
+  "reservationEnvoyeeAide": "{restaurant} will confirm your table for {jour} at {heure} ({personnes, plural, =1{1 guest} other{{personnes} guests}}).",
+  "erreurNomRequis": "Enter your name to create the account.",
+  "erreurEmailDejaUtilise": "An account already exists with this email.",
+  "erreurTelephoneDejaUtilise": "An account already exists with this number.",
+  "erreurPaiementDejaReussi": "This order is already paid.",
+  "erreurCommandeNonPayable": "This order can't be paid by Mobile Money.",
+  "erreurIdempotenceConflit": "This request was already sent with different details. Try again."
 }

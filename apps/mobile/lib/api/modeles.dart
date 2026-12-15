@@ -165,6 +165,7 @@ class Services {
     this.zoneLivraison = const [],
     this.placesParCreneau,
     this.dureeCreneauMinutes,
+    this.delaiPreparationMinutes = 20,
   });
 
   final bool livraison;
@@ -174,6 +175,9 @@ class Services {
   final List<String> zoneLivraison;
   final int? placesParCreneau;
   final int? dureeCreneauMinutes;
+
+  /// Délai de préparation annoncé par le restaurant (20 min par défaut).
+  final int delaiPreparationMinutes;
 
   factory Services.fromJson(Json? j) {
     j ??= const {};
@@ -185,6 +189,7 @@ class Services {
       zoneLivraison: _chaines(j['zoneLivraison']),
       placesParCreneau: j['placesParCreneau'] as int?,
       dureeCreneauMinutes: j['dureeCreneauMinutes'] as int?,
+      delaiPreparationMinutes: j['delaiPreparationMinutes'] as int? ?? 20,
     );
   }
 }

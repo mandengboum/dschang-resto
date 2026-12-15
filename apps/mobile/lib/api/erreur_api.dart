@@ -26,26 +26,35 @@ String messageErreur(AppLocalizations l, Object erreur) {
   final code = erreur is ErreurApi ? erreur.code : ErreurApi.inconnue;
   return switch (code) {
     ErreurApi.reseau => l.erreurReseau,
-    'NON_AUTHENTIFIE' || 'JETON_INVALIDE' => l.erreurSessionExpiree,
+    'NON_AUTHENTIFIE' || 'JETON_INVALIDE' || 'SIGNATURE_INVALIDE' => l.erreurSessionExpiree,
     'IDENTIFIANTS_INVALIDES' => l.erreurIdentifiants,
-    'CODE_INVALIDE' => l.erreurCodeInvalide,
-    'COMPTE_EXISTANT' => l.erreurCompteExistant,
+    'CODE_INVALIDE' || 'CODE_EXPIRE' => l.erreurCodeInvalide,
+    'NOM_REQUIS' => l.erreurNomRequis,
+    'EMAIL_DEJA_UTILISE' => l.erreurEmailDejaUtilise,
+    'TELEPHONE_DEJA_UTILISE' => l.erreurTelephoneDejaUtilise,
     'ROLE_REQUIS' || 'NON_PROPRIETAIRE' => l.erreurAccesRefuse,
-    'RESTAURANT_INTROUVABLE' || 'COMMANDE_INTROUVABLE' || 'RESERVATION_INTROUVABLE' => l.erreurIntrouvable,
-    'TROP_DE_DEMANDES' => l.erreurTropDeTentatives,
+    'RESTAURANT_INTROUVABLE' ||
+    'PLAT_INTROUVABLE' ||
+    'COMMANDE_INTROUVABLE' ||
+    'RESERVATION_INTROUVABLE' ||
+    'PAIEMENT_INTROUVABLE' => l.erreurIntrouvable,
+    'TROP_DE_DEMANDES' || 'TROP_D_ESSAIS' => l.erreurTropDeTentatives,
     'TRANSITION_INTERDITE' => l.erreurTransitionInterdite,
     'PLAT_INDISPONIBLE' => l.erreurPlatIndisponible,
     'RESTAURANT_FERME' => l.erreurRestaurantFerme,
-    'HORS_ZONE' => l.erreurHorsZone,
+    'HORS_ZONE_LIVRAISON' => l.erreurHorsZone,
     'MODE_NON_PROPOSE' => l.erreurModeNonPropose,
-    'PAIEMENT_EN_ATTENTE' => l.erreurPaiementEnAttente,
+    'PAIEMENT_EN_ATTENTE' || 'PAIEMENT_EN_COURS' => l.erreurPaiementEnAttente,
+    'PAIEMENT_DEJA_REUSSI' => l.erreurPaiementDejaReussi,
+    'MODE_PAIEMENT_ESPECES' || 'COMMANDE_NON_PAYABLE' => l.erreurCommandeNonPayable,
     'PAIEMENT_ECHOUE' => l.erreurPaiementEchoue,
     'CRENEAU_COMPLET' => l.erreurCreneauComplet,
     'RESERVATIONS_FERMEES' => l.erreurReservationsFermees,
     'DATE_PASSEE' => l.erreurDatePassee,
     'CRENEAU_INVALIDE' => l.erreurCreneauInvalide,
     'MOTIF_REQUIS' => l.erreurMotifRequis,
-    'VALIDATION' => l.erreurDonneesInvalides,
+    'VALIDATION' || 'IDEMPOTENCY_KEY_REQUISE' => l.erreurDonneesInvalides,
+    'IDEMPOTENCE_CONFLIT' => l.erreurIdempotenceConflit,
     'SERVICE_INDISPONIBLE' => l.erreurServiceIndisponible,
     _ => switch (erreur is ErreurApi ? erreur.statutHttp : null) {
       401 => l.erreurSessionExpiree,

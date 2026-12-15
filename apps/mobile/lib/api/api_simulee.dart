@@ -80,6 +80,7 @@ class ApiSimulee implements ApiDschang {
           reservation: false,
           fraisLivraison: 500,
           zoneLivraison: ['foreke', 'centre', 'universite'],
+          delaiPreparationMinutes: 25,
         ),
         ouvertMaintenant: true,
         prixMoyen: 2500,
@@ -487,7 +488,7 @@ class ApiSimulee implements ApiDschang {
   Future<Commande> passerCommande(CommandeSaisie saisie, {required String cleIdempotence}) => _attendre(() {
     return _idem(cleIdempotence, () {
       final r = _resto(saisie.restaurantId);
-      if (!r.ouvertMaintenant) throw const ErreurApi('RESTAURANT_FERME', statutHttp: 409);
+      if (!r.ouvertMaintenant) throw const ErreurApi('RESTAURANT_FERME', statutHttp: 422);
       final proposes = {
         ModeCommande.livraison: r.services.livraison,
         ModeCommande.emporter: r.services.emporter,
