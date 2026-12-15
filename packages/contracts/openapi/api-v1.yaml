@@ -55,6 +55,11 @@ paths:
                 telephone: { $ref: '#/components/schemas/Telephone' }
                 code: { type: string, pattern: '^[0-9]{6}$' }
                 nom: { type: string, description: Requis à la création du compte }
+                role:
+                  type: string
+                  enum: [client, restaurateur]
+                  default: client
+                  description: Pris en compte seulement à la création du compte
       responses:
         '200': { $ref: '#/components/responses/Session' }
         '401': { $ref: '#/components/responses/Erreur' }
@@ -120,6 +125,23 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Session' }
         '401': { $ref: '#/components/responses/Erreur' }
+  /auth/deconnexion:
+    post:
+      tags: [comptes]
+      operationId: deconnecter
+      summary: Révoque le jeton de rafraîchissement
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jetonRafraichissement]
+              properties:
+                jetonRafraichissement: { type: string }
+      responses:
+        '204': { description: Session fermée }
   /moi:
     get:
       operationId: lireProfil
@@ -854,7 +876,10 @@ components:
         clientId: { type: string, format: uuid }
         mode: { $ref: '#/components/schemas/ModeCommande' }
         modePaiement: { $ref: '#/components/schemas/ModePaiement' }
-        statutPaiement: { type: string, enum: [en_attente, reussi, echoue, rembourse, a_encaisser] }
+        statutPaiement:
+          type: string
+          enum: [en_attente, reussi, echoue, rembourse, a_encaisser]
+          description: a_encaisser = espèces. Une commande mobile_money ne peut être acceptée qu'une fois reussi.
         statut: { $ref: '#/components/schemas/StatutCommande' }
         lignes:
           type: array
@@ -906,3 +931,6 @@ components:
         operateur: { type: string, enum: [mtn, orange] }
         statut: { type: string, enum: [en_attente, reussi, echoue, rembourse] }
         raison: { type: string }
+        telephoneMasque: { type: string, examples: ['6****0123'] }
+        referenceAgregateur: { type: string }
+        creeLe: { type: string, format: date-time }

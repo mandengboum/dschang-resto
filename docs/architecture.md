@@ -60,3 +60,51 @@ Sprints suivants : `livraisons`, `notifications` (FCM + SMS), `avis-rapports` (a
 ## Pile par service
 
 NestJS 12, TypeScript strict, accès base avec migrations versionnées, tests `node:test` (unitaires sur les règles métier, intégration sur PostgreSQL de Docker Compose). Chaque service a son `Dockerfile` et une entrée dans `infra/docker-compose.yml`.
+
+## Décisions de contrat (15 décembre)
+
+Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la proposition du fil.
+
+### Commun
+
+- Codes d'erreur génériques : `CODES_ERREUR_COMMUNS` dans `src/common.ts`. Toute erreur de saisie, y compris un motif manquant, renvoie 400 (`VALIDATION`, `MOTIF_REQUIS`). Une règle métier non respectée renvoie 409 ou 422, avec un code propre au service. Un délai NATS dépassé renvoie 503 `SERVICE_INDISPONIBLE`.
+- Droits : la passerelle authentifie (jeton valide) ; les services contrôlent le rôle (`X-Roles`, 403 `ROLE_REQUIS`) et la propriété (403 `NON_PROPRIETAIRE`). L'admin passe tous les contrôles de propriété.
+- Sur une route publique, si un jeton valide est fourni, la passerelle pose quand même `X-Utilisateur-Id` et `X-Roles`. Un propriétaire voit donc son restaurant non validé.
+- Flux JetStream : chaque service crée au démarrage le flux qu'il publie, s'il n'existe pas ; les consommateurs créent leurs consommateurs durables.
+- `Idempotency-Key` absente : 400 `IDEMPOTENCY_KEY_REQUISE`. Même clé avec un corps différent : 409 `IDEMPOTENCE_CONFLIT`.
+
+### Comptes
+
+- JWT signé EdDSA (Ed25519). Comptes détient `JWT_CLE_PRIVEE`, la passerelle seulement `JWT_CLE_PUBLIQUE`.
+- `POST /auth/deconnexion` ajouté. Si un jeton de rafraîchissement déjà consommé est réutilisé, toute sa famille est révoquée (401 `JETON_INVALIDE`).
+- `role` (client | restaurateur) est facultatif sur `/auth/otp/verification` et n'est pris en compte qu'à la création du compte.
+- La limite d'envoi des codes se compte par numéro de téléphone.
+
+### Restaurants
+
+- Champs requis à l'inscription : nom, adresse, quartier, téléphone, au moins une cuisine.
+- Un PATCH sur un restaurant `refuse` le repasse `en_attente` et republie `soumis`. Réactiver `suspendu` → `valide` republie `valide`.
+- `prixMoyen` : moyenne, arrondie à l'inférieur, des plats disponibles de catégorie `plat`. `noteMoyenne` est omis au sprint 1.
+- Les horaires peuvent avoir plusieurs plages par jour et franchir minuit. `categorie` : entree | plat | boisson | dessert. La suppression d'un plat est logique : `carte.verifier` le renvoie avec `disponible=false`.
+- `restaurants.carte.verifier` renvoie `nom` ; `restaurants.reservation.config` renvoie `nom`, `statut` et `horaires`.
+
+### Commandes
+
+- La commission porte sur le sous-total, hors frais de livraison.
+- Statut de paiement d'une commande (`StatutPaiementCommande`) : `a_encaisser` pour les espèces, `en_attente` pour Mobile Money au départ.
+- Une commande Mobile Money non payée reste `recue` et le restaurateur la voit. Il ne peut l'accepter qu'une fois le paiement `reussi`, sinon 409 `PAIEMENT_EN_ATTENTE`.
+- Le restaurateur peut annuler une commande `acceptee`, avec un motif. Le client ne peut annuler qu'une commande `recue`.
+- Flux SSE : la passerelle relit la commande complète par la requête `commandes.commande.lire` à chaque événement. Les événements restent légers.
+- Le filtre `date` s'applique en heure locale (Africa/Douala).
+
+### Réservations
+
+- `clientNom` reste absent au sprint 1 ; `restaurantNom` vient de `reservation.config`.
+- Les créneaux commencent à l'ouverture, puis tous les `dureeCreneauMinutes`, le dernier au plus tard à fermeture − durée. Un créneau commencé n'est plus proposé. « Passé » s'apprécie en heure de Dschang.
+- Codes : 422 `DATE_PASSEE`, 422 `CRENEAU_INVALIDE`, 409 `RESERVATIONS_FERMEES`, 409 `CRENEAU_COMPLET`, 404 `RESERVATION_INTROUVABLE`.
+
+### Paiements
+
+- Les espèces sont gérées entièrement par Commandes : `POST /paiements` sur une commande en espèces renvoie 409 `MODE_PAIEMENT_ESPECES`.
+- `Paiement` gagne `telephoneMasque`, `referenceAgregateur` et `creeLe` (facultatifs). Il n'est lisible que par le client propriétaire et l'admin, 404 sinon.
+- Notification du simulateur : en-tête `X-Signature: sha256=<hex>` (HMAC-SHA256 du corps brut, secret `PAIEMENTS_SIMULATEUR_SECRET`). La passerelle relaie cette route sans jeton et sans altérer le corps brut.

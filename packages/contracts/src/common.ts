@@ -58,3 +58,22 @@ export function calculerCommission(montant: MontantXaf, taux = TAUX_COMMISSION_M
   }
   return Math.floor(montant * taux);
 }
+
+/**
+ * Codes d'erreur communs. Chaque service peut ajouter ses codes métier (liste dans docs/architecture.md),
+ * mais réutilise ceux-ci pour les cas génériques.
+ */
+export const CODES_ERREUR_COMMUNS = {
+  VALIDATION: 400,
+  IDEMPOTENCY_KEY_REQUISE: 400,
+  MOTIF_REQUIS: 400,
+  NON_AUTHENTIFIE: 401,
+  JETON_INVALIDE: 401,
+  ROLE_REQUIS: 403,
+  NON_PROPRIETAIRE: 403,
+  TRANSITION_INTERDITE: 409,
+  IDEMPOTENCE_CONFLIT: 409,
+  TROP_DE_DEMANDES: 429,
+  SERVICE_INDISPONIBLE: 503,
+} as const;
+export type CodeErreurCommun = keyof typeof CODES_ERREUR_COMMUNS;

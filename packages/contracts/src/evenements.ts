@@ -174,7 +174,15 @@ export interface RequetesInternes {
   /** Réservations → Restaurants : configuration des créneaux. */
   'restaurants.reservation.config': {
     requete: { restaurantId: Uuid };
-    reponse: { actif: boolean; dureeCreneauMinutes: number; placesParCreneau: number };
+    reponse: {
+      nom: string;
+      statut: 'valide' | 'autre';
+      actif: boolean;
+      dureeCreneauMinutes: number;
+      placesParCreneau: number;
+      /** Plusieurs plages par jour possibles ; fermeture < ouverture = la plage finit le lendemain. */
+      horaires: { jour: number; ouverture: HeureLocale; fermeture: HeureLocale }[];
+    };
   };
   /** Paiements → Commandes : montant à encaisser. */
   'commandes.commande.montant': {
