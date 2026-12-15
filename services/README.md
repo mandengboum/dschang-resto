@@ -20,4 +20,5 @@ Les services se parlent par événements NATS (JetStream) et n'accèdent jamais 
 - Les URL internes se règlent par `COMPTES_URL`, `RESTAURANTS_URL`… (par défaut `http://localhost:3001` à `3005`).
 - La passerelle retire toujours `X-Utilisateur-Id` et `X-Roles` envoyés par le client et les repose après vérification du jeton.
 - Vérification JWT : implémenter `VerificateurJeton` (`gateway/src/auth/verificateur-jeton.ts`) et le brancher dans `gateway/src/auth/auth.module.ts`. Tant que ce n'est pas fait, toute route protégée répond 401.
-- Les flux SSE (`/commandes/{id}/flux`, `/restaurants/{id}/commandes/flux`) seront servis par la passerelle depuis NATS.
+- Les flux SSE (`/commandes/{id}/flux`, `/restaurants/{id}/commandes/flux`) sont servis par la passerelle depuis le flux JetStream `COMMANDES` : à chaque événement, la commande est relue par `commandes.commande.lire`. L'`id` SSE est la séquence JetStream (reprise par `Last-Event-ID`).
+- Attention : un flux JetStream doit lister les sujets d'événements exacts (`SUJETS` des contrats), jamais `commandes.>`, sinon il capture aussi les requêtes `commandes.commande.lire` et y répond à la place du service.

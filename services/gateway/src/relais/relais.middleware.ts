@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { identifier } from '../auth/identifier.js';
 import { VERIFICATEUR_JETON, type VerificateurJeton } from '../auth/verificateur-jeton.js';
 import { estPublique, FLUX_SSE, trouverService, urlService } from './routes.js';
 
@@ -49,17 +50,14 @@ export class RelaisMiddleware implements NestMiddleware {
     }
     enTetes.set('x-request-id', requestId);
 
-    const jeton = req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
-    if (jeton) {
-      const identite = await this.verificateur.verifier(jeton);
-      if (identite) {
-        enTetes.set('x-utilisateur-id', identite.utilisateurId);
-        enTetes.set('x-roles', identite.roles.join(','));
-      } else if (!estPublique(req.method, chemin)) {
-        return erreur(res, 401, 'JETON_INVALIDE', 'Jeton invalide ou expiré.');
-      }
+    const identite = await identifier(req, this.verificateur);
+    if (identite) {
+      enTetes.set('x-utilisateur-id', identite.utilisateurId);
+      enTetes.set('x-roles', identite.roles.join(','));
     } else if (!estPublique(req.method, chemin)) {
-      return erreur(res, 401, 'AUTHENTIFICATION_REQUISE', 'Authentification requise.');
+      return identite === null
+        ? erreur(res, 401, 'JETON_INVALIDE', 'Jeton invalide ou expiré.')
+        : erreur(res, 401, 'AUTHENTIFICATION_REQUISE', 'Authentification requise.');
     }
 
     const cible = urlService(service) + chemin + url.search;
