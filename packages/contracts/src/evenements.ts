@@ -158,6 +158,7 @@ export interface RequetesInternes {
   'restaurants.carte.verifier': {
     requete: { restaurantId: Uuid; platIds: Uuid[] };
     reponse: {
+      nom: string;
       restaurantOuvert: boolean;
       statut: 'valide' | 'autre';
       services: { livraison: boolean; emporter: boolean; reservation: boolean };
@@ -179,6 +180,12 @@ export interface RequetesInternes {
   'commandes.commande.montant': {
     requete: { commandeId: Uuid; clientId: Uuid };
     reponse: { total: MontantXaf; modePaiement: ModePaiement; statut: StatutCommande };
+  };
+  /** Passerelle → Commandes : commande complète, pour alimenter les flux SSE à chaque événement. */
+  'commandes.commande.lire': {
+    requete: { commandeId: Uuid };
+    /** Objet `Commande` de l'OpenAPI. */
+    reponse: Record<string, unknown>;
   };
 }
 

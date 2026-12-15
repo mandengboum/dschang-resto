@@ -60,4 +60,12 @@ export const TRANSITIONS_RESERVATION: Readonly<
   absent: [],
 };
 
+/** Statut d'un paiement, dans le service Paiements. */
 export type StatutPaiement = 'en_attente' | 'reussi' | 'echoue' | 'rembourse';
+
+/**
+ * Statut de paiement vu depuis une commande.
+ * `a_encaisser` : commande en espèces, réglée à la remise. Une commande `mobile_money`
+ * ne peut passer à `acceptee` que si son paiement est `reussi` (sinon 409 PAIEMENT_EN_ATTENTE).
+ */
+export type StatutPaiementCommande = StatutPaiement | 'a_encaisser';
