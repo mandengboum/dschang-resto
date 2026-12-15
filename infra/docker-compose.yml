@@ -1,0 +1,53 @@
+name: dschang-resto
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-resto}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resto_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-resto}
+    ports: ['${POSTGRES_PORT:-5432}:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER}']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ['${REDIS_PORT:-6379}:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  nats:
+    image: nats:2-alpine
+    command: ['-js', '-m', '8222']
+    ports:
+      - '${NATS_PORT:-4222}:4222'
+      - '${NATS_MONITOR_PORT:-8222}:8222'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:8222/healthz']
+      interval: 5s
+      retries: 10
+
+  gateway:
+    image: dschang-resto-gateway
+    build:
+      context: ..
+      dockerfile: services/gateway/Dockerfile
+    environment:
+      PORT: 3000
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+    ports: ['${GATEWAY_PORT:-3000}:3000']
+    depends_on:
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
