@@ -69,6 +69,10 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 
 ### Commun
 
+- Catalogue complet des codes d'erreur : `CODES_ERREUR_COMMUNS` et `CODES_ERREUR_METIER` (`src/common.ts`).
+- Le service sur place est toujours proposé. `Services.delaiPreparationMinutes` (20 par défaut) sert à l'estimation affichée au client.
+- Les flux SSE n'envoient pas l'état courant à la connexion : le client lit la commande, puis s'abonne.
+
 - Codes d'erreur génériques : `CODES_ERREUR_COMMUNS` dans `src/common.ts`. Toute erreur de saisie, y compris un motif manquant, renvoie 400 (`VALIDATION`, `MOTIF_REQUIS`). Une règle métier non respectée renvoie 409 ou 422, avec un code propre au service. Un délai NATS dépassé renvoie 503 `SERVICE_INDISPONIBLE`.
 - Droits : la passerelle authentifie (jeton valide) ; les services contrôlent le rôle (`X-Roles`, 403 `ROLE_REQUIS`) et la propriété (403 `NON_PROPRIETAIRE`). L'admin passe tous les contrôles de propriété.
 - Sur une route publique, si un jeton valide est fourni, la passerelle pose quand même `X-Utilisateur-Id` et `X-Roles`. Un propriétaire voit donc son restaurant non validé.
