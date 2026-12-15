@@ -29,7 +29,10 @@ export const REGLES: readonly Regle[] = [
 
 // Routes sans jeton (`security: []` dans le contrat OpenAPI).
 const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
-  ['POST', /^\/auth\/(otp\/demande|otp\/verification|inscription|connexion|rafraichir)$/],
+  [
+    'POST',
+    /^\/auth\/(otp\/demande|otp\/verification|inscription|connexion|rafraichir|deconnexion)$/,
+  ],
   ['GET', /^\/categories$/],
   ['GET', /^\/restaurants$/],
   ['GET', new RegExp(`^/restaurants/(?!mes-restaurants$)${SEG}$`)],

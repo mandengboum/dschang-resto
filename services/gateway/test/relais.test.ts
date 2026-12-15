@@ -89,10 +89,45 @@ test('route inconnue : 404', async () => {
 });
 
 test('service injoignable : 502', async () => {
+  const avant = process.env.PAIEMENTS_URL;
   process.env.PAIEMENTS_URL = 'http://127.0.0.1:1';
   const res = await request(app.getHttpServer())
     .get('/api/v1/paiements/p1')
     .set('Authorization', 'Bearer bon');
   assert.equal(res.status, 502);
   assert.equal(res.body.code, 'SERVICE_INDISPONIBLE');
+  process.env.PAIEMENTS_URL = avant;
+});
+
+test('route publique avec jeton valide : identité transmise', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/restaurants/r1')
+    .set('Authorization', 'Bearer bon');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.enTetes['x-utilisateur-id'], 'u1');
+});
+
+test('route publique avec jeton invalide : reste publique, sans identité', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/restaurants/r1')
+    .set('Authorization', 'Bearer faux');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.enTetes['x-utilisateur-id'], undefined);
+});
+
+test('notification d’agrégateur : sans jeton, corps brut relayé à l’octet près', async () => {
+  const brut = '{"montant": 1500,\n  "ref":"A1" }';
+  const res = await request(app.getHttpServer())
+    .post('/api/v1/paiements/notifications/agg')
+    .set('Content-Type', 'application/json')
+    .set('X-Signature', 'abc')
+    .send(brut);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.corps, brut);
+  assert.equal(res.body.enTetes['x-signature'], 'abc');
+});
+
+test('déconnexion publique', async () => {
+  const res = await request(app.getHttpServer()).post('/api/v1/auth/deconnexion').send({});
+  assert.equal(res.status, 200);
 });
