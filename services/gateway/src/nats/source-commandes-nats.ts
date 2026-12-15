@@ -3,15 +3,17 @@ import { connect, type NatsConnection } from '@nats-io/transport-node';
 import { DeliverPolicy, jetstream } from '@nats-io/jetstream';
 import {
   DELAI_REQUETE_MS,
+  estErreurInterne,
   FLUX,
-  SUJETS,
+  sujetsDuFlux,
   type Evenement,
+  type ReponseInterne,
   type RequetesInternes,
+  type SujetRequete,
 } from '@resto/contracts';
 
-// Sujets d'événements exacts : `commandes.commande.>` attraperait aussi les requêtes
-// `commandes.commande.lire` et `commandes.commande.montant`.
-const SUJETS_COMMANDES = SUJETS.filter((s) => s.startsWith('commandes.commande.'));
+// Sujets d'événements exacts (règle 10 : pas de joker, qui capterait les requêtes internes).
+const SUJETS_COMMANDES = sujetsDuFlux(FLUX.COMMANDES);
 import type { SourceCommandes } from '../flux/source-commandes.js';
 
 @Injectable()
@@ -31,18 +33,20 @@ export class SourceCommandesNats implements SourceCommandes, OnModuleDestroy {
     return this.connexion;
   }
 
-  private async requete<S extends keyof RequetesInternes>(
+  private async requete<S extends SujetRequete>(
     sujet: S,
     donnees: RequetesInternes[S]['requete'],
-  ): Promise<RequetesInternes[S]['reponse']> {
+  ): Promise<ReponseInterne<S>> {
     const nc = await this.nc();
     const msg = await nc.request(sujet, JSON.stringify(donnees), { timeout: DELAI_REQUETE_MS });
     return msg.json();
   }
 
   async lire(commandeId: string) {
-    const commande = await this.requete('commandes.commande.lire', { commandeId });
-    return commande && 'id' in commande ? commande : null;
+    const r = await this.requete('commandes.commande.lire', { commandeId });
+    if (!estErreurInterne(r)) return r;
+    if (r.erreur.code === 'COMMANDE_INTROUVABLE') return null;
+    throw new Error(`commandes.commande.lire : ${r.erreur.code}`);
   }
 
   async estProprietaire(restaurantId: string, utilisateurId: string) {
@@ -50,6 +54,10 @@ export class SourceCommandesNats implements SourceCommandes, OnModuleDestroy {
       restaurantId,
       utilisateurId,
     });
+    if (estErreurInterne(r)) {
+      if (r.erreur.code === 'RESTAURANT_INTROUVABLE') return false;
+      throw new Error(`restaurants.restaurant.proprietaire : ${r.erreur.code}`);
+    }
     return r.proprietaire;
   }
 
