@@ -1,0 +1,702 @@
+// Modèles de l'API v1 (packages/contracts/openapi/api-v1.yaml).
+// Montants en XAF entiers, dates ISO 8601 UTC, téléphones E.164.
+
+typedef Json = Map<String, dynamic>;
+
+T? _opt<T>(Object? v, T Function(Object) f) => v == null ? null : f(v);
+List<T> _liste<T>(Object? v, T Function(Json) f) => (v as List? ?? const []).map((e) => f(e as Json)).toList();
+List<String> _chaines(Object? v) => (v as List? ?? const []).cast<String>();
+Json _sansNuls(Json m) => m..removeWhere((_, v) => v == null);
+
+/// Enum dont la valeur transmise diffère du nom Dart.
+mixin ValeurApi on Enum {
+  String get valeur;
+}
+
+E _enum<E extends ValeurApi>(List<E> valeurs, Object? v) =>
+    valeurs.firstWhere((e) => e.valeur == v, orElse: () => throw FormatException('Valeur inconnue : $v'));
+
+enum Role with ValeurApi {
+  client,
+  restaurateur,
+  livreur,
+  admin;
+
+  @override
+  String get valeur => name;
+  static Role depuis(Object? v) => _enum(values, v);
+}
+
+enum Langue with ValeurApi {
+  fr,
+  en;
+
+  @override
+  String get valeur => name;
+  static Langue depuis(Object? v) => _enum(values, v);
+}
+
+class Utilisateur {
+  const Utilisateur({
+    required this.id,
+    required this.nom,
+    required this.roles,
+    required this.langue,
+    this.telephone,
+    this.email,
+  });
+
+  final String id;
+  final String nom;
+  final List<Role> roles;
+  final Langue langue;
+  final String? telephone;
+  final String? email;
+
+  factory Utilisateur.fromJson(Json j) => Utilisateur(
+    id: j['id'] as String,
+    nom: j['nom'] as String,
+    roles: (j['roles'] as List).map(Role.depuis).toList(),
+    langue: Langue.depuis(j['langue']),
+    telephone: j['telephone'] as String?,
+    email: j['email'] as String?,
+  );
+
+  Json toJson() => _sansNuls({
+    'id': id,
+    'nom': nom,
+    'roles': roles.map((r) => r.valeur).toList(),
+    'langue': langue.valeur,
+    'telephone': telephone,
+    'email': email,
+  });
+
+  /// Rôle qui détermine l'espace ouvert à la connexion (admin > restaurateur > livreur > client).
+  Role get rolePrincipal {
+    for (final r in const [Role.admin, Role.restaurateur, Role.livreur]) {
+      if (roles.contains(r)) return r;
+    }
+    return Role.client;
+  }
+}
+
+class Session {
+  const Session({
+    required this.jetonAcces,
+    required this.jetonRafraichissement,
+    required this.expireDans,
+    required this.utilisateur,
+  });
+
+  final String jetonAcces;
+  final String jetonRafraichissement;
+  final int expireDans;
+  final Utilisateur utilisateur;
+
+  factory Session.fromJson(Json j) => Session(
+    jetonAcces: j['jetonAcces'] as String,
+    jetonRafraichissement: j['jetonRafraichissement'] as String,
+    expireDans: j['expireDans'] as int,
+    utilisateur: Utilisateur.fromJson(j['utilisateur'] as Json),
+  );
+
+  Json toJson() => {
+    'jetonAcces': jetonAcces,
+    'jetonRafraichissement': jetonRafraichissement,
+    'expireDans': expireDans,
+    'utilisateur': utilisateur.toJson(),
+  };
+}
+
+class PageResultat<T> {
+  const PageResultat({required this.elements, required this.page, required this.taillePage, required this.total});
+
+  final List<T> elements;
+  final int page;
+  final int taillePage;
+  final int total;
+
+  bool get aSuite => page * taillePage < total;
+
+  factory PageResultat.fromJson(Json j, T Function(Json) f) => PageResultat(
+    elements: _liste(j['elements'], f),
+    page: j['page'] as int,
+    taillePage: j['taillePage'] as int,
+    total: j['total'] as int,
+  );
+}
+
+class Categorie {
+  const Categorie({required this.code, required this.libelleFr, required this.libelleEn});
+
+  final String code;
+  final String libelleFr;
+  final String libelleEn;
+
+  String libelle(String langue) => langue == 'en' ? libelleEn : libelleFr;
+
+  factory Categorie.fromJson(Json j) {
+    final l = j['libelle'] as Json? ?? const {};
+    return Categorie(
+      code: j['code'] as String,
+      libelleFr: l['fr'] as String? ?? j['code'] as String,
+      libelleEn: l['en'] as String? ?? l['fr'] as String? ?? j['code'] as String,
+    );
+  }
+}
+
+class Categories {
+  const Categories({required this.quartiers, required this.cuisines});
+  final List<Categorie> quartiers;
+  final List<Categorie> cuisines;
+
+  factory Categories.fromJson(Json j) => Categories(
+    quartiers: _liste(j['quartiers'], Categorie.fromJson),
+    cuisines: _liste(j['cuisines'], Categorie.fromJson),
+  );
+}
+
+class Services {
+  const Services({
+    this.livraison = false,
+    this.emporter = false,
+    this.reservation = false,
+    this.fraisLivraison = 0,
+    this.zoneLivraison = const [],
+    this.placesParCreneau,
+    this.dureeCreneauMinutes,
+  });
+
+  final bool livraison;
+  final bool emporter;
+  final bool reservation;
+  final int fraisLivraison;
+  final List<String> zoneLivraison;
+  final int? placesParCreneau;
+  final int? dureeCreneauMinutes;
+
+  factory Services.fromJson(Json? j) {
+    j ??= const {};
+    return Services(
+      livraison: j['livraison'] as bool? ?? false,
+      emporter: j['emporter'] as bool? ?? false,
+      reservation: j['reservation'] as bool? ?? false,
+      fraisLivraison: j['fraisLivraison'] as int? ?? 0,
+      zoneLivraison: _chaines(j['zoneLivraison']),
+      placesParCreneau: j['placesParCreneau'] as int?,
+      dureeCreneauMinutes: j['dureeCreneauMinutes'] as int?,
+    );
+  }
+}
+
+class Horaire {
+  const Horaire({required this.jour, required this.ouverture, required this.fermeture});
+  final int jour; // 1 = lundi
+  final String ouverture;
+  final String fermeture;
+
+  factory Horaire.fromJson(Json j) =>
+      Horaire(jour: j['jour'] as int, ouverture: j['ouverture'] as String, fermeture: j['fermeture'] as String);
+}
+
+enum StatutRestaurant with ValeurApi {
+  enAttente('en_attente'),
+  valide('valide'),
+  suspendu('suspendu'),
+  refuse('refuse');
+
+  const StatutRestaurant(this.valeur);
+  @override
+  final String valeur;
+  static StatutRestaurant depuis(Object? v) => _enum(values, v);
+}
+
+class RestaurantResume {
+  const RestaurantResume({
+    required this.id,
+    required this.nom,
+    required this.quartier,
+    required this.cuisines,
+    required this.services,
+    required this.ouvertMaintenant,
+    this.photoUrl,
+    this.prixMoyen,
+    this.noteMoyenne,
+  });
+
+  final String id;
+  final String nom;
+  final String quartier;
+  final List<String> cuisines;
+  final Services services;
+  final bool ouvertMaintenant;
+  final String? photoUrl;
+  final int? prixMoyen;
+  final double? noteMoyenne;
+
+  factory RestaurantResume.fromJson(Json j) => RestaurantResume(
+    id: j['id'] as String,
+    nom: j['nom'] as String,
+    quartier: j['quartier'] as String,
+    cuisines: _chaines(j['cuisines']),
+    services: Services.fromJson(j['services'] as Json?),
+    ouvertMaintenant: j['ouvertMaintenant'] as bool,
+    photoUrl: j['photoUrl'] as String?,
+    prixMoyen: j['prixMoyen'] as int?,
+    noteMoyenne: _opt(j['noteMoyenne'], (v) => (v as num).toDouble()),
+  );
+}
+
+/// Fiche complète ; [carte] est rempli par `lireRestaurant`.
+class Restaurant extends RestaurantResume {
+  const Restaurant({
+    required super.id,
+    required super.nom,
+    required super.quartier,
+    required super.cuisines,
+    required super.services,
+    required super.ouvertMaintenant,
+    super.photoUrl,
+    super.prixMoyen,
+    super.noteMoyenne,
+    this.description,
+    this.adresse,
+    this.telephone,
+    this.photos = const [],
+    this.horaires = const [],
+    this.statut,
+    this.proprietaireId,
+    this.carte = const [],
+  });
+
+  final String? description;
+  final String? adresse;
+  final String? telephone;
+  final List<String> photos;
+  final List<Horaire> horaires;
+  final StatutRestaurant? statut;
+  final String? proprietaireId;
+  final List<Plat> carte;
+
+  factory Restaurant.fromJson(Json j) {
+    final r = RestaurantResume.fromJson(j);
+    return Restaurant(
+      id: r.id,
+      nom: r.nom,
+      quartier: r.quartier,
+      cuisines: r.cuisines,
+      services: r.services,
+      ouvertMaintenant: r.ouvertMaintenant,
+      photoUrl: r.photoUrl,
+      prixMoyen: r.prixMoyen,
+      noteMoyenne: r.noteMoyenne,
+      description: j['description'] as String?,
+      adresse: j['adresse'] as String?,
+      telephone: j['telephone'] as String?,
+      photos: _chaines(j['photos']),
+      horaires: _liste(j['horaires'], Horaire.fromJson),
+      statut: _opt(j['statut'], StatutRestaurant.depuis),
+      proprietaireId: j['proprietaireId'] as String?,
+      carte: _liste(j['carte'], Plat.fromJson),
+    );
+  }
+}
+
+class Plat {
+  const Plat({
+    required this.id,
+    required this.restaurantId,
+    required this.nom,
+    required this.prix,
+    required this.disponible,
+    this.description,
+    this.categorie,
+    this.photoUrl,
+  });
+
+  final String id;
+  final String restaurantId;
+  final String nom;
+  final int prix;
+  final bool disponible;
+  final String? description;
+  final String? categorie; // entree | plat | boisson | dessert
+  final String? photoUrl;
+
+  factory Plat.fromJson(Json j) => Plat(
+    id: j['id'] as String,
+    restaurantId: j['restaurantId'] as String,
+    nom: j['nom'] as String,
+    prix: j['prix'] as int,
+    disponible: j['disponible'] as bool? ?? true,
+    description: j['description'] as String?,
+    categorie: j['categorie'] as String?,
+    photoUrl: j['photoUrl'] as String?,
+  );
+}
+
+class ResultatPlat {
+  const ResultatPlat({required this.plat, required this.restaurant});
+  final Plat plat;
+  final RestaurantResume restaurant;
+
+  factory ResultatPlat.fromJson(Json j) => ResultatPlat(
+    plat: Plat.fromJson(j['plat'] as Json),
+    restaurant: RestaurantResume.fromJson(j['restaurant'] as Json),
+  );
+}
+
+enum ModeCommande with ValeurApi {
+  surPlace('sur_place'),
+  emporter('emporter'),
+  livraison('livraison');
+
+  const ModeCommande(this.valeur);
+  @override
+  final String valeur;
+  static ModeCommande depuis(Object? v) => _enum(values, v);
+}
+
+enum ModePaiement with ValeurApi {
+  especes('especes'),
+  mobileMoney('mobile_money');
+
+  const ModePaiement(this.valeur);
+  @override
+  final String valeur;
+  static ModePaiement depuis(Object? v) => _enum(values, v);
+}
+
+enum StatutCommande with ValeurApi {
+  recue('recue'),
+  acceptee('acceptee'),
+  refusee('refusee'),
+  enPreparation('en_preparation'),
+  prete('prete'),
+  enRoute('en_route'),
+  livree('livree'),
+  servie('servie'),
+  annulee('annulee');
+
+  const StatutCommande(this.valeur);
+  @override
+  final String valeur;
+  static StatutCommande depuis(Object? v) => _enum(values, v);
+
+  bool get estFinal => const {refusee, livree, servie, annulee}.contains(this);
+}
+
+enum StatutPaiementCommande with ValeurApi {
+  enAttente('en_attente'),
+  reussi('reussi'),
+  echoue('echoue'),
+  rembourse('rembourse'),
+  aEncaisser('a_encaisser');
+
+  const StatutPaiementCommande(this.valeur);
+  @override
+  final String valeur;
+  static StatutPaiementCommande depuis(Object? v) => _enum(values, v);
+}
+
+class Position {
+  const Position(this.lat, this.lng);
+  final double lat;
+  final double lng;
+  factory Position.fromJson(Json j) => Position((j['lat'] as num).toDouble(), (j['lng'] as num).toDouble());
+  Json toJson() => {'lat': lat, 'lng': lng};
+}
+
+class AdresseLivraison {
+  const AdresseLivraison({
+    required this.quartier,
+    required this.adresse,
+    required this.telephone,
+    this.indications,
+    this.position,
+  });
+  final String quartier;
+  final String adresse;
+  final String telephone;
+  final String? indications;
+  final Position? position;
+
+  factory AdresseLivraison.fromJson(Json j) => AdresseLivraison(
+    quartier: j['quartier'] as String,
+    adresse: j['adresse'] as String,
+    telephone: j['telephone'] as String,
+    indications: j['indications'] as String?,
+    position: _opt(j['position'], (v) => Position.fromJson(v as Json)),
+  );
+
+  Json toJson() => _sansNuls({
+    'quartier': quartier,
+    'adresse': adresse,
+    'telephone': telephone,
+    'indications': indications,
+    'position': position?.toJson(),
+  });
+}
+
+class LigneSaisie {
+  const LigneSaisie({required this.platId, required this.quantite, this.note});
+  final String platId;
+  final int quantite;
+  final String? note;
+  Json toJson() => _sansNuls({'platId': platId, 'quantite': quantite, 'note': note});
+}
+
+class CommandeSaisie {
+  const CommandeSaisie({
+    required this.restaurantId,
+    required this.mode,
+    required this.modePaiement,
+    required this.lignes,
+    this.livraison,
+    this.table,
+  });
+
+  final String restaurantId;
+  final ModeCommande mode;
+  final ModePaiement modePaiement;
+  final List<LigneSaisie> lignes;
+  final AdresseLivraison? livraison;
+  final String? table;
+
+  Json toJson() => _sansNuls({
+    'restaurantId': restaurantId,
+    'mode': mode.valeur,
+    'modePaiement': modePaiement.valeur,
+    'lignes': lignes.map((l) => l.toJson()).toList(),
+    'livraison': livraison?.toJson(),
+    'table': table,
+  });
+}
+
+class LigneCommande {
+  const LigneCommande({
+    required this.platId,
+    required this.nom,
+    required this.prixUnitaire,
+    required this.quantite,
+    this.note,
+  });
+  final String platId;
+  final String nom;
+  final int prixUnitaire;
+  final int quantite;
+  final String? note;
+
+  int get total => prixUnitaire * quantite;
+
+  factory LigneCommande.fromJson(Json j) => LigneCommande(
+    platId: j['platId'] as String,
+    nom: j['nom'] as String? ?? '',
+    prixUnitaire: j['prixUnitaire'] as int? ?? 0,
+    quantite: j['quantite'] as int? ?? 1,
+    note: j['note'] as String?,
+  );
+}
+
+class EtapeCommande {
+  const EtapeCommande({required this.statut, required this.le, this.motif});
+  final StatutCommande statut;
+  final DateTime le;
+  final String? motif;
+
+  factory EtapeCommande.fromJson(Json j) => EtapeCommande(
+    statut: StatutCommande.depuis(j['statut']),
+    le: DateTime.parse(j['le'] as String),
+    motif: j['motif'] as String?,
+  );
+}
+
+class Commande {
+  const Commande({
+    required this.id,
+    required this.numero,
+    required this.restaurantId,
+    required this.clientId,
+    required this.mode,
+    required this.modePaiement,
+    required this.statut,
+    required this.lignes,
+    required this.sousTotal,
+    required this.fraisLivraison,
+    required this.total,
+    required this.creeLe,
+    this.restaurantNom,
+    this.statutPaiement,
+    this.livraison,
+    this.historique = const [],
+  });
+
+  final String id;
+  final String numero;
+  final String restaurantId;
+  final String clientId;
+  final ModeCommande mode;
+  final ModePaiement modePaiement;
+  final StatutCommande statut;
+  final List<LigneCommande> lignes;
+  final int sousTotal;
+  final int fraisLivraison;
+  final int total;
+  final DateTime creeLe;
+  final String? restaurantNom;
+  final StatutPaiementCommande? statutPaiement;
+  final AdresseLivraison? livraison;
+  final List<EtapeCommande> historique;
+
+  factory Commande.fromJson(Json j) => Commande(
+    id: j['id'] as String,
+    numero: j['numero'] as String,
+    restaurantId: j['restaurantId'] as String,
+    clientId: j['clientId'] as String,
+    mode: ModeCommande.depuis(j['mode']),
+    modePaiement: ModePaiement.depuis(j['modePaiement']),
+    statut: StatutCommande.depuis(j['statut']),
+    lignes: _liste(j['lignes'], LigneCommande.fromJson),
+    sousTotal: j['sousTotal'] as int,
+    fraisLivraison: j['fraisLivraison'] as int,
+    total: j['total'] as int,
+    creeLe: DateTime.parse(j['creeLe'] as String),
+    restaurantNom: j['restaurantNom'] as String?,
+    statutPaiement: _opt(j['statutPaiement'], StatutPaiementCommande.depuis),
+    livraison: _opt(j['livraison'], (v) => AdresseLivraison.fromJson(v as Json)),
+    historique: _liste(j['historique'], EtapeCommande.fromJson),
+  );
+}
+
+class Creneau {
+  const Creneau({required this.heure, required this.placesRestantes});
+  final String heure; // HH:mm
+  final int placesRestantes;
+  factory Creneau.fromJson(Json j) =>
+      Creneau(heure: j['heure'] as String, placesRestantes: j['placesRestantes'] as int);
+}
+
+enum StatutReservation with ValeurApi {
+  demandee('demandee'),
+  confirmee('confirmee'),
+  refusee('refusee'),
+  annulee('annulee'),
+  honoree('honoree'),
+  absent('absent');
+
+  const StatutReservation(this.valeur);
+  @override
+  final String valeur;
+  static StatutReservation depuis(Object? v) => _enum(values, v);
+}
+
+class ReservationSaisie {
+  const ReservationSaisie({
+    required this.restaurantId,
+    required this.date,
+    required this.heure,
+    required this.personnes,
+    this.note,
+  });
+  final String restaurantId;
+  final String date; // AAAA-MM-JJ
+  final String heure; // HH:mm
+  final int personnes;
+  final String? note;
+
+  Json toJson() =>
+      _sansNuls({'restaurantId': restaurantId, 'date': date, 'heure': heure, 'personnes': personnes, 'note': note});
+}
+
+class Reservation {
+  const Reservation({
+    required this.id,
+    required this.restaurantId,
+    required this.clientId,
+    required this.date,
+    required this.heure,
+    required this.personnes,
+    required this.statut,
+    this.restaurantNom,
+    this.clientNom,
+    this.note,
+    this.creeLe,
+  });
+
+  final String id;
+  final String restaurantId;
+  final String clientId;
+  final String date;
+  final String heure;
+  final int personnes;
+  final StatutReservation statut;
+  final String? restaurantNom;
+  final String? clientNom;
+  final String? note;
+  final DateTime? creeLe;
+
+  factory Reservation.fromJson(Json j) => Reservation(
+    id: j['id'] as String,
+    restaurantId: j['restaurantId'] as String,
+    clientId: j['clientId'] as String,
+    date: j['date'] as String,
+    heure: j['heure'] as String,
+    personnes: j['personnes'] as int,
+    statut: StatutReservation.depuis(j['statut']),
+    restaurantNom: j['restaurantNom'] as String?,
+    clientNom: j['clientNom'] as String?,
+    note: j['note'] as String?,
+    creeLe: _opt(j['creeLe'], (v) => DateTime.parse(v as String)),
+  );
+}
+
+enum Operateur with ValeurApi {
+  mtn,
+  orange;
+
+  @override
+  String get valeur => name;
+  static Operateur depuis(Object? v) => _enum(values, v);
+}
+
+enum StatutPaiement with ValeurApi {
+  enAttente('en_attente'),
+  reussi('reussi'),
+  echoue('echoue'),
+  rembourse('rembourse');
+
+  const StatutPaiement(this.valeur);
+  @override
+  final String valeur;
+  static StatutPaiement depuis(Object? v) => _enum(values, v);
+}
+
+class Paiement {
+  const Paiement({
+    required this.id,
+    required this.commandeId,
+    required this.montant,
+    required this.operateur,
+    required this.statut,
+    this.raison,
+    this.telephoneMasque,
+  });
+
+  final String id;
+  final String commandeId;
+  final int montant;
+  final Operateur operateur;
+  final StatutPaiement statut;
+  final String? raison;
+  final String? telephoneMasque;
+
+  factory Paiement.fromJson(Json j) => Paiement(
+    id: j['id'] as String,
+    commandeId: j['commandeId'] as String,
+    montant: j['montant'] as int,
+    operateur: Operateur.depuis(j['operateur']),
+    statut: StatutPaiement.depuis(j['statut']),
+    raison: j['raison'] as String?,
+    telephoneMasque: j['telephoneMasque'] as String?,
+  );
+}

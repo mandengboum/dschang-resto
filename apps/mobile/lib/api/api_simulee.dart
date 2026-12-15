@@ -1,0 +1,757 @@
+import 'dart:async';
+
+import 'package:uuid/uuid.dart';
+
+import 'api_dschang.dart';
+import 'erreur_api.dart';
+import 'modeles.dart';
+
+const _uuid = Uuid();
+
+/// Données de démonstration, utilisées tant que les services ne sont pas en ligne
+/// (lancement sans `--dart-define=API_URL=...`). Même contrat que [ApiHttp].
+class ApiSimulee implements ApiDschang {
+  ApiSimulee({this.latence = const Duration(milliseconds: 350), this.pasSuivi = const Duration(seconds: 6)}) {
+    _amorcer();
+  }
+
+  final Duration latence;
+
+  /// Intervalle entre deux changements de statut simulés dans le suivi de commande.
+  final Duration pasSuivi;
+
+  Utilisateur? _utilisateur;
+  final _restaurants = <String, Restaurant>{};
+  final _commandes = <String, Commande>{};
+  final _reservations = <String, Reservation>{};
+  final _paiements = <String, Paiement>{};
+  final _idempotence = <String, Object>{};
+  final _fluxCommandes = StreamController<Commande>.broadcast();
+
+  Future<T> _attendre<T>(T Function() f) async {
+    await Future<void>.delayed(latence);
+    return f();
+  }
+
+  // ------------------------------------------------------------ données
+
+  static const quartiers = [
+    Categorie(code: 'foreke', libelleFr: 'Foréké', libelleEn: 'Foréké'),
+    Categorie(code: 'centre', libelleFr: 'Centre', libelleEn: 'Town centre'),
+    Categorie(code: 'ngui', libelleFr: 'Ngui', libelleEn: 'Ngui'),
+    Categorie(code: 'paid-ground', libelleFr: 'Paid Ground', libelleEn: 'Paid Ground'),
+    Categorie(code: 'tsinkop', libelleFr: 'Tsinkop', libelleEn: 'Tsinkop'),
+    Categorie(code: 'universite', libelleFr: 'Université', libelleEn: 'University'),
+  ];
+
+  static const cuisines = [
+    Categorie(code: 'local', libelleFr: 'Local', libelleEn: 'Local'),
+    Categorie(code: 'grillades', libelleFr: 'Grillades', libelleEn: 'Grills'),
+    Categorie(code: 'poisson', libelleFr: 'Poisson', libelleEn: 'Fish'),
+    Categorie(code: 'poulet', libelleFr: 'Poulet', libelleEn: 'Chicken'),
+    Categorie(code: 'sauces', libelleFr: 'Sauces', libelleEn: 'Stews'),
+  ];
+
+  void _amorcer() {
+    Plat p(String rid, String id, String nom, int prix, String cat, String desc, {bool dispo = true}) =>
+        Plat(id: id, restaurantId: rid, nom: nom, prix: prix, disponible: dispo, categorie: cat, description: desc);
+
+    const h = [
+      Horaire(jour: 1, ouverture: '10:00', fermeture: '22:30'),
+      Horaire(jour: 2, ouverture: '10:00', fermeture: '22:30'),
+      Horaire(jour: 3, ouverture: '10:00', fermeture: '22:30'),
+      Horaire(jour: 4, ouverture: '10:00', fermeture: '22:30'),
+      Horaire(jour: 5, ouverture: '10:00', fermeture: '23:30'),
+      Horaire(jour: 6, ouverture: '11:00', fermeture: '23:30'),
+    ];
+
+    void ajouter(Restaurant r) => _restaurants[r.id] = r;
+
+    const mama = 'a1b2c3d4-0000-4000-8000-000000000001';
+    ajouter(
+      Restaurant(
+        id: mama,
+        nom: 'Chez Mama Ngo',
+        quartier: 'foreke',
+        cuisines: const ['local', 'sauces'],
+        services: const Services(
+          livraison: true,
+          emporter: true,
+          reservation: false,
+          fraisLivraison: 500,
+          zoneLivraison: ['foreke', 'centre', 'universite'],
+        ),
+        ouvertMaintenant: true,
+        prixMoyen: 2500,
+        noteMoyenne: 4.7,
+        description: 'Cuisine de l\'Ouest faite maison.',
+        adresse: 'Foréké, près de la pharmacie',
+        telephone: '+237677000001',
+        horaires: h,
+        statut: StatutRestaurant.valide,
+        carte: [
+          p(
+            mama,
+            'b0000000-0000-4000-8000-000000000101',
+            'Ndolé crevettes',
+            2500,
+            'plat',
+            'Ndolé, crevettes, plantain mûr',
+          ),
+          p(
+            mama,
+            'b0000000-0000-4000-8000-000000000102',
+            'Achu sauce jaune',
+            2000,
+            'plat',
+            'Taro pilé, sauce jaune, peau de bœuf',
+          ),
+          p(
+            mama,
+            'b0000000-0000-4000-8000-000000000103',
+            'Eru et water fufu',
+            2200,
+            'plat',
+            'Eru, waterleaf, viande fumée',
+          ),
+          p(
+            mama,
+            'b0000000-0000-4000-8000-000000000104',
+            'Koki maïs',
+            1000,
+            'entree',
+            'Koki de niébé, feuille de bananier',
+            dispo: false,
+          ),
+          p(mama, 'b0000000-0000-4000-8000-000000000105', 'Jus de foléré', 500, 'boisson', 'Bissap maison, bien frais'),
+          p(mama, 'b0000000-0000-4000-8000-000000000106', 'Top Pamplemousse', 600, 'boisson', '65 cl'),
+        ],
+      ),
+    );
+
+    const menoua = 'a1b2c3d4-0000-4000-8000-000000000002';
+    ajouter(
+      Restaurant(
+        id: menoua,
+        nom: 'Le Menoua Grill',
+        quartier: 'centre',
+        cuisines: const ['grillades', 'poisson'],
+        services: const Services(
+          livraison: true,
+          emporter: true,
+          reservation: true,
+          fraisLivraison: 700,
+          zoneLivraison: ['centre', 'foreke', 'ngui'],
+          placesParCreneau: 24,
+          dureeCreneauMinutes: 60,
+        ),
+        ouvertMaintenant: true,
+        prixMoyen: 4000,
+        noteMoyenne: 4.5,
+        description: 'Grillades au feu de bois et poisson braisé.',
+        adresse: 'Centre-ville, face au marché A',
+        telephone: '+237677000002',
+        horaires: h,
+        statut: StatutRestaurant.valide,
+        carte: [
+          p(
+            menoua,
+            'b0000000-0000-4000-8000-000000000201',
+            'Poisson braisé',
+            4500,
+            'grillades',
+            'Bar braisé, bâton de manioc',
+          ),
+          p(
+            menoua,
+            'b0000000-0000-4000-8000-000000000202',
+            'Soya de bœuf',
+            1500,
+            'grillades',
+            'Brochettes épicées, oignons',
+          ),
+          p(
+            menoua,
+            'b0000000-0000-4000-8000-000000000203',
+            'Poulet DG',
+            5000,
+            'plat',
+            'Poulet, plantain, légumes sautés',
+          ),
+          p(menoua, 'b0000000-0000-4000-8000-000000000204', 'Ndolé viande', 3000, 'plat', 'Ndolé, bœuf, miondo'),
+          p(menoua, 'b0000000-0000-4000-8000-000000000205', 'Eau minérale', 400, 'boisson', '1,5 L'),
+        ],
+      ),
+    );
+
+    const saveurs = 'a1b2c3d4-0000-4000-8000-000000000003';
+    ajouter(
+      Restaurant(
+        id: saveurs,
+        nom: 'Saveurs de la Menoua',
+        quartier: 'universite',
+        cuisines: const ['local', 'poulet'],
+        services: const Services(
+          livraison: true,
+          emporter: true,
+          fraisLivraison: 300,
+          zoneLivraison: ['universite', 'ngui'],
+        ),
+        ouvertMaintenant: true,
+        prixMoyen: 1500,
+        noteMoyenne: 4.2,
+        description: 'Plats copieux à petits prix, près du campus.',
+        adresse: 'Université, entrée principale',
+        telephone: '+237677000003',
+        horaires: h,
+        statut: StatutRestaurant.valide,
+        carte: [
+          p(saveurs, 'b0000000-0000-4000-8000-000000000301', 'Ndolé simple', 1500, 'plat', 'Ndolé, plantain ou riz'),
+          p(
+            saveurs,
+            'b0000000-0000-4000-8000-000000000302',
+            'Poulet pané',
+            2000,
+            'plat',
+            'Poulet croustillant, frites de plantain',
+          ),
+          p(
+            saveurs,
+            'b0000000-0000-4000-8000-000000000303',
+            'Omelette spaghetti',
+            800,
+            'plat',
+            'Le classique du campus',
+          ),
+        ],
+      ),
+    );
+
+    const grill = 'a1b2c3d4-0000-4000-8000-000000000004';
+    ajouter(
+      Restaurant(
+        id: grill,
+        nom: 'Tsinkop Braise',
+        quartier: 'tsinkop',
+        cuisines: const ['grillades', 'poulet'],
+        services: const Services(emporter: true, reservation: true, placesParCreneau: 12, dureeCreneauMinutes: 90),
+        ouvertMaintenant: false,
+        prixMoyen: 3000,
+        noteMoyenne: 4.0,
+        adresse: 'Carrefour Tsinkop',
+        horaires: h,
+        statut: StatutRestaurant.valide,
+        carte: [
+          p(grill, 'b0000000-0000-4000-8000-000000000401', 'Poulet braisé', 3500, 'grillades', 'Demi-poulet, miondo'),
+          p(
+            grill,
+            'b0000000-0000-4000-8000-000000000402',
+            'Ndolé du dimanche',
+            2500,
+            'plat',
+            'Ndolé, viande, crevettes',
+          ),
+        ],
+      ),
+    );
+
+    ajouter(
+      const Restaurant(
+        id: 'a1b2c3d4-0000-4000-8000-000000000005',
+        nom: 'Le Bon Coin de Ngui',
+        quartier: 'ngui',
+        cuisines: ['local'],
+        services: Services(livraison: true, fraisLivraison: 500, zoneLivraison: ['ngui']),
+        ouvertMaintenant: true,
+        statut: StatutRestaurant.enAttente,
+        adresse: 'Ngui, derrière l\'église',
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ comptes
+
+  Session _ouvrir(Utilisateur u) {
+    _utilisateur = u;
+    return Session(
+      jetonAcces: 'demo-${u.rolePrincipal.valeur}',
+      jetonRafraichissement: 'demo-r',
+      expireDans: 900,
+      utilisateur: u,
+    );
+  }
+
+  /// Ouvre directement une session de démonstration pour [role].
+  Session sessionDemo(Role role) {
+    final noms = {
+      Role.client: 'Ange',
+      Role.restaurateur: 'Mama Ngo',
+      Role.livreur: 'Paul T.',
+      Role.admin: 'Admin Dschang',
+    };
+    return _ouvrir(
+      Utilisateur(
+        id: 'c0000000-0000-4000-8000-00000000000${role.index + 1}',
+        nom: noms[role]!,
+        roles: [role],
+        langue: Langue.fr,
+        telephone: '+237690123441',
+        email: '${role.valeur}@demo.cm',
+      ),
+    );
+  }
+
+  Role _roleDepuisEmail(String email) {
+    final debut = email.split('@').first.toLowerCase();
+    return Role.values.firstWhere((r) => r.valeur == debut, orElse: () => Role.client);
+  }
+
+  @override
+  Future<void> demanderCodeSms(String telephone) => _attendre(() {});
+
+  @override
+  Future<Session> verifierCodeSms(String telephone, String code, {String? nom, Role? role}) => _attendre(() {
+    if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
+    final s = sessionDemo(role ?? Role.client);
+    return s;
+  });
+
+  @override
+  Future<Session> inscrire({
+    required String email,
+    required String motDePasse,
+    required String nom,
+    String? telephone,
+    Role? role,
+  }) => _attendre(
+    () => _ouvrir(Utilisateur(id: _uuid.v4(), nom: nom, roles: [role ?? Role.client], langue: Langue.fr, email: email)),
+  );
+
+  @override
+  Future<Session> connecter(String email, String motDePasse) => _attendre(() {
+    if (motDePasse.length < 4) throw const ErreurApi('IDENTIFIANTS_INVALIDES', statutHttp: 401);
+    return sessionDemo(_roleDepuisEmail(email));
+  });
+
+  @override
+  Future<Session> rafraichirSession(String jetonRafraichissement) => _attendre(() {
+    final u = _utilisateur;
+    if (u == null) throw const ErreurApi('JETON_INVALIDE', statutHttp: 401);
+    return _ouvrir(u);
+  });
+
+  @override
+  Future<void> deconnecter(String jetonRafraichissement) => _attendre(() => _utilisateur = null);
+
+  Utilisateur get _moi => _utilisateur ?? (throw const ErreurApi('NON_AUTHENTIFIE', statutHttp: 401));
+
+  @override
+  Future<Utilisateur> lireProfil() => _attendre(() => _moi);
+
+  @override
+  Future<Utilisateur> modifierProfil({String? nom, Langue? langue}) => _attendre(() {
+    final u = _moi;
+    return _utilisateur = Utilisateur(
+      id: u.id,
+      nom: nom ?? u.nom,
+      roles: u.roles,
+      langue: langue ?? u.langue,
+      telephone: u.telephone,
+      email: u.email,
+    );
+  });
+
+  // -------------------------------------------------------- restaurants
+
+  Iterable<Restaurant> get _valides => _restaurants.values.where((r) => r.statut == StatutRestaurant.valide);
+
+  Restaurant _resto(String id) =>
+      _restaurants[id] ?? (throw const ErreurApi('RESTAURANT_INTROUVABLE', statutHttp: 404));
+
+  PageResultat<T> _paginer<T>(List<T> tout, int page, int taillePage) => PageResultat(
+    elements: tout.skip((page - 1) * taillePage).take(taillePage).toList(),
+    page: page,
+    taillePage: taillePage,
+    total: tout.length,
+  );
+
+  @override
+  Future<Categories> listerCategories() => _attendre(() => const Categories(quartiers: quartiers, cuisines: cuisines));
+
+  @override
+  Future<PageResultat<RestaurantResume>> listerRestaurants({
+    String? quartier,
+    String? cuisine,
+    int? prixMax,
+    bool? livraison,
+    bool? ouvertMaintenant,
+    int page = 1,
+    int taillePage = 20,
+  }) => _attendre(() {
+    final l = _valides.where((r) {
+      if (quartier != null && r.quartier != quartier) return false;
+      if (cuisine != null && !r.cuisines.contains(cuisine)) return false;
+      if (prixMax != null && (r.prixMoyen ?? 0) > prixMax) return false;
+      if (livraison == true && !r.services.livraison) return false;
+      if (ouvertMaintenant == true && !r.ouvertMaintenant) return false;
+      return true;
+    }).toList()..sort((a, b) => (b.noteMoyenne ?? 0).compareTo(a.noteMoyenne ?? 0));
+    return _paginer<RestaurantResume>(l, page, taillePage);
+  });
+
+  @override
+  Future<Restaurant> inscrireRestaurant(Json saisie) => throw UnimplementedError('Hors périmètre de la démo');
+
+  @override
+  Future<List<Restaurant>> listerMesRestaurants() =>
+      _attendre(() => [_restaurants['a1b2c3d4-0000-4000-8000-000000000001']!]);
+
+  @override
+  Future<Restaurant> lireRestaurant(String restaurantId) => _attendre(() => _resto(restaurantId));
+
+  @override
+  Future<Restaurant> modifierRestaurant(String restaurantId, Json saisie) =>
+      throw UnimplementedError('Hors périmètre de la démo');
+
+  @override
+  Future<Plat> creerPlat(String restaurantId, Json saisie) => throw UnimplementedError('Hors périmètre de la démo');
+
+  @override
+  Future<Plat> modifierPlat(String restaurantId, String platId, Json saisie) =>
+      throw UnimplementedError('Hors périmètre de la démo');
+
+  @override
+  Future<void> supprimerPlat(String restaurantId, String platId) =>
+      throw UnimplementedError('Hors périmètre de la démo');
+
+  /// Comparaison insensible aux accents et à la casse, comme le service Restaurants.
+  static String normaliser(String s) {
+    const accents = {
+      'à': 'a',
+      'â': 'a',
+      'ä': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ê': 'e',
+      'ë': 'e',
+      'î': 'i',
+      'ï': 'i',
+      'ô': 'o',
+      'ö': 'o',
+      'ù': 'u',
+      'û': 'u',
+      'ü': 'u',
+      'ç': 'c',
+    };
+    return s.toLowerCase().split('').map((c) => accents[c] ?? c).join();
+  }
+
+  @override
+  Future<PageResultat<ResultatPlat>> rechercherPlats(
+    String q, {
+    String? quartier,
+    bool? livraison,
+    int? prixMax,
+    int page = 1,
+    int taillePage = 20,
+  }) => _attendre(() {
+    if (q.trim().length < 2) throw const ErreurApi('VALIDATION', statutHttp: 400);
+    final n = normaliser(q.trim());
+    final res = <ResultatPlat>[];
+    for (final r in _valides) {
+      if (quartier != null && r.quartier != quartier) continue;
+      if (livraison == true && !r.services.livraison) continue;
+      for (final p in r.carte) {
+        if (!normaliser(p.nom).contains(n)) continue;
+        if (prixMax != null && p.prix > prixMax) continue;
+        res.add(ResultatPlat(plat: p, restaurant: r));
+      }
+    }
+    res.sort((a, b) => a.plat.prix.compareTo(b.plat.prix));
+    return _paginer(res, page, taillePage);
+  });
+
+  // ---------------------------------------------------------- commandes
+
+  T _idem<T>(String cle, T Function() creer) {
+    final deja = _idempotence[cle];
+    if (deja != null) return deja as T;
+    final v = creer();
+    _idempotence[cle] = v as Object;
+    return v;
+  }
+
+  int _numero = 41;
+
+  @override
+  Future<Commande> passerCommande(CommandeSaisie saisie, {required String cleIdempotence}) => _attendre(() {
+    return _idem(cleIdempotence, () {
+      final r = _resto(saisie.restaurantId);
+      if (!r.ouvertMaintenant) throw const ErreurApi('RESTAURANT_FERME', statutHttp: 409);
+      final proposes = {
+        ModeCommande.livraison: r.services.livraison,
+        ModeCommande.emporter: r.services.emporter,
+        ModeCommande.surPlace: true,
+      };
+      if (proposes[saisie.mode] != true) throw const ErreurApi('MODE_NON_PROPOSE', statutHttp: 422);
+      final lignes = saisie.lignes.map((l) {
+        final p = r.carte.firstWhere(
+          (p) => p.id == l.platId,
+          orElse: () => throw const ErreurApi('PLAT_INDISPONIBLE', statutHttp: 422),
+        );
+        if (!p.disponible) throw const ErreurApi('PLAT_INDISPONIBLE', statutHttp: 422);
+        return LigneCommande(platId: p.id, nom: p.nom, prixUnitaire: p.prix, quantite: l.quantite, note: l.note);
+      }).toList();
+      final sousTotal = lignes.fold(0, (s, l) => s + l.total);
+      final frais = saisie.mode == ModeCommande.livraison ? r.services.fraisLivraison : 0;
+      final c = Commande(
+        id: _uuid.v4(),
+        numero: 'DR-${(++_numero).toString().padLeft(4, '0')}',
+        restaurantId: r.id,
+        restaurantNom: r.nom,
+        clientId: _moi.id,
+        mode: saisie.mode,
+        modePaiement: saisie.modePaiement,
+        statutPaiement: saisie.modePaiement == ModePaiement.especes
+            ? StatutPaiementCommande.aEncaisser
+            : StatutPaiementCommande.enAttente,
+        statut: StatutCommande.recue,
+        lignes: lignes,
+        sousTotal: sousTotal,
+        fraisLivraison: frais,
+        total: sousTotal + frais,
+        livraison: saisie.livraison,
+        creeLe: DateTime.now().toUtc(),
+        historique: [EtapeCommande(statut: StatutCommande.recue, le: DateTime.now().toUtc())],
+      );
+      _commandes[c.id] = c;
+      _fluxCommandes.add(c);
+      return c;
+    });
+  });
+
+  Commande _commande(String id) => _commandes[id] ?? (throw const ErreurApi('COMMANDE_INTROUVABLE', statutHttp: 404));
+
+  Commande _avecStatut(Commande c, StatutCommande s, {StatutPaiementCommande? paiement, String? motif}) {
+    final n = Commande(
+      id: c.id,
+      numero: c.numero,
+      restaurantId: c.restaurantId,
+      restaurantNom: c.restaurantNom,
+      clientId: c.clientId,
+      mode: c.mode,
+      modePaiement: c.modePaiement,
+      statutPaiement: paiement ?? c.statutPaiement,
+      statut: s,
+      lignes: c.lignes,
+      sousTotal: c.sousTotal,
+      fraisLivraison: c.fraisLivraison,
+      total: c.total,
+      livraison: c.livraison,
+      creeLe: c.creeLe,
+      historique: s == c.statut
+          ? c.historique
+          : [...c.historique, EtapeCommande(statut: s, le: DateTime.now().toUtc(), motif: motif)],
+    );
+    _commandes[n.id] = n;
+    _fluxCommandes.add(n);
+    return n;
+  }
+
+  @override
+  Future<PageResultat<Commande>> listerMesCommandes({int page = 1, int taillePage = 20}) => _attendre(() {
+    final l = _commandes.values.where((c) => c.clientId == _moi.id).toList()
+      ..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+    return _paginer(l, page, taillePage);
+  });
+
+  @override
+  Future<Commande> lireCommande(String commandeId) => _attendre(() => _commande(commandeId));
+
+  @override
+  Future<Commande> changerStatutCommande(String commandeId, StatutCommande statut, {String? motif}) => _attendre(() {
+    final c = _commande(commandeId);
+    if (c.statut.estFinal) throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    return _avecStatut(c, statut, motif: motif);
+  });
+
+  @override
+  Future<List<Commande>> listerCommandesRestaurant(
+    String restaurantId, {
+    List<StatutCommande>? statuts,
+    String? date,
+  }) => _attendre(
+    () => _commandes.values
+        .where((c) => c.restaurantId == restaurantId && (statuts == null || statuts.contains(c.statut)))
+        .toList(),
+  );
+
+  @override
+  Stream<Commande> suivreCommandesRestaurant(String restaurantId) =>
+      _fluxCommandes.stream.where((c) => c.restaurantId == restaurantId);
+
+  /// Fait avancer la commande d'un statut toutes les [pasSuivi], comme le ferait le restaurant.
+  @override
+  Stream<Commande> suivreCommande(String commandeId) {
+    Timer? minuteur;
+    late StreamController<Commande> sortie;
+    StreamSubscription<Commande>? abonnement;
+
+    List<StatutCommande> parcours(Commande c) => c.mode == ModeCommande.livraison
+        ? const [
+            StatutCommande.acceptee,
+            StatutCommande.enPreparation,
+            StatutCommande.prete,
+            StatutCommande.enRoute,
+            StatutCommande.livree,
+          ]
+        : c.mode == ModeCommande.emporter
+        ? const [StatutCommande.acceptee, StatutCommande.enPreparation, StatutCommande.prete, StatutCommande.livree]
+        : const [StatutCommande.acceptee, StatutCommande.enPreparation, StatutCommande.prete, StatutCommande.servie];
+
+    sortie = StreamController<Commande>(
+      onListen: () {
+        abonnement = _fluxCommandes.stream.where((c) => c.id == commandeId).listen(sortie.add);
+        final c = _commandes[commandeId];
+        if (c == null) {
+          sortie.addError(const ErreurApi('COMMANDE_INTROUVABLE', statutHttp: 404));
+          return;
+        }
+        sortie.add(c);
+        minuteur = Timer.periodic(pasSuivi, (_) {
+          final actuelle = _commandes[commandeId]!;
+          if (actuelle.statut.estFinal) {
+            minuteur?.cancel();
+            return;
+          }
+          // Mobile Money : le restaurant n'accepte qu'une fois le paiement réussi.
+          if (actuelle.statutPaiement == StatutPaiementCommande.enAttente) return;
+          final etapes = parcours(actuelle);
+          final i = etapes.indexOf(actuelle.statut);
+          _avecStatut(actuelle, etapes[i + 1]);
+        });
+      },
+      onCancel: () {
+        minuteur?.cancel();
+        abonnement?.cancel();
+      },
+    );
+    return sortie.stream;
+  }
+
+  // ------------------------------------------------------- réservations
+
+  @override
+  Future<List<Creneau>> listerCreneaux(String restaurantId, {required String date, int personnes = 2}) => _attendre(() {
+    final r = _resto(restaurantId);
+    if (!r.services.reservation) throw const ErreurApi('RESERVATIONS_FERMEES', statutHttp: 409);
+    final places = r.services.placesParCreneau ?? 0;
+    // Un créneau complet (19:00) pour montrer l'état grisé de la maquette.
+    return [
+      Creneau(heure: '12:00', placesRestantes: places),
+      Creneau(heure: '13:00', placesRestantes: places ~/ 2),
+      const Creneau(heure: '19:00', placesRestantes: 0),
+      const Creneau(heure: '20:00', placesRestantes: 6),
+      Creneau(heure: '21:00', placesRestantes: places),
+    ];
+  });
+
+  @override
+  Future<Reservation> reserver(ReservationSaisie saisie, {required String cleIdempotence}) => _attendre(() {
+    return _idem(cleIdempotence, () {
+      final r = _resto(saisie.restaurantId);
+      if (!r.services.reservation) throw const ErreurApi('RESERVATIONS_FERMEES', statutHttp: 409);
+      if (saisie.heure == '19:00') throw const ErreurApi('CRENEAU_COMPLET', statutHttp: 409);
+      final res = Reservation(
+        id: _uuid.v4(),
+        restaurantId: r.id,
+        restaurantNom: r.nom,
+        clientId: _moi.id,
+        date: saisie.date,
+        heure: saisie.heure,
+        personnes: saisie.personnes,
+        note: saisie.note,
+        statut: StatutReservation.demandee,
+        creeLe: DateTime.now().toUtc(),
+      );
+      _reservations[res.id] = res;
+      return res;
+    });
+  });
+
+  @override
+  Future<List<Reservation>> listerMesReservations() =>
+      _attendre(() => _reservations.values.where((r) => r.clientId == _moi.id).toList());
+
+  @override
+  Future<Reservation> changerStatutReservation(String reservationId, StatutReservation statut) => _attendre(() {
+    final r = _reservations[reservationId] ?? (throw const ErreurApi('RESERVATION_INTROUVABLE', statutHttp: 404));
+    return _reservations[r.id] = Reservation(
+      id: r.id,
+      restaurantId: r.restaurantId,
+      restaurantNom: r.restaurantNom,
+      clientId: r.clientId,
+      date: r.date,
+      heure: r.heure,
+      personnes: r.personnes,
+      note: r.note,
+      statut: statut,
+      creeLe: r.creeLe,
+    );
+  });
+
+  @override
+  Future<List<Reservation>> listerReservationsRestaurant(String restaurantId, {String? date}) =>
+      _attendre(() => _reservations.values.where((r) => r.restaurantId == restaurantId).toList());
+
+  // ---------------------------------------------------------- paiements
+
+  @override
+  Future<Paiement> initierPaiement({
+    required String commandeId,
+    required Operateur operateur,
+    required String telephone,
+    required String cleIdempotence,
+  }) => _attendre(() {
+    return _idem(cleIdempotence, () {
+      final c = _commande(commandeId);
+      final p = Paiement(
+        id: _uuid.v4(),
+        commandeId: c.id,
+        montant: c.total,
+        operateur: operateur,
+        statut: StatutPaiement.enAttente,
+        telephoneMasque: '${telephone.substring(4, 5)}****${telephone.substring(telephone.length - 4)}',
+      );
+      _paiements[p.id] = p;
+      // Le client « valide sur son téléphone » au bout de 3 s.
+      Timer(const Duration(seconds: 3), () {
+        _paiements[p.id] = Paiement(
+          id: p.id,
+          commandeId: p.commandeId,
+          montant: p.montant,
+          operateur: p.operateur,
+          statut: StatutPaiement.reussi,
+          telephoneMasque: p.telephoneMasque,
+        );
+        final actuelle = _commandes[c.id];
+        if (actuelle != null) _avecStatut(actuelle, actuelle.statut, paiement: StatutPaiementCommande.reussi);
+      });
+      return p;
+    });
+  });
+
+  @override
+  Future<Paiement> lirePaiement(String paiementId) =>
+      _attendre(() => _paiements[paiementId] ?? (throw const ErreurApi('INTROUVABLE', statutHttp: 404)));
+
+  // -------------------------------------------------------------- admin
+
+  @override
+  Future<List<Restaurant>> listerRestaurantsAdmin({StatutRestaurant? statut}) =>
+      _attendre(() => _restaurants.values.where((r) => statut == null || r.statut == statut).toList());
+
+  @override
+  Future<Restaurant> deciderRestaurant(String restaurantId, StatutRestaurant decision, {String? motif}) =>
+      throw UnimplementedError('Écrans admin pas encore validés');
+}

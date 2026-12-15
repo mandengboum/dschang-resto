@@ -1,0 +1,26 @@
+{
+  "nom": "Dschang Saveurs – charte v0.2 (en attente de validation MB)",
+  "figma": "https://www.figma.com/design/DKfR3bQQObCm2phGVzv13C",
+  "couleurs": {
+    "indigo": "#22307A", "indigoNuit": "#161F55", "indigoClair": "#E9ECFA",
+    "safran": "#FFB627", "safranClair": "#FFF4DC",
+    "piment": "#E4572E", "pimentClair": "#FDECE6", "pimentTexte": "#A3300F",
+    "feuille": "#1F9D5C", "feuilleClair": "#E3F5EC", "feuilleTexte": "#156B3F",
+    "encre": "#14162B", "gris": "#5B5F77", "ligne": "#E6E8F0", "brume": "#F4F5F9", "blanc": "#FFFFFF",
+    "mtn": "#FFCC00", "orange": "#FF7900"
+  },
+  "roles": {
+    "actionPrincipale": "safran (texte encre)", "actionSecondaire": "indigo (texte blanc)",
+    "enTete": "indigo ou indigoNuit + motif ndop blanc 8-16 % d'opacité",
+    "statuts": {"recue": "pimentClair/pimentTexte", "preparation": "safranClair/#7A5200", "enRoute": "indigoClair/indigo", "livree": "feuilleClair/feuilleTexte"}
+  },
+  "typo": {
+    "titres": {"famille": "Outfit", "graisses": [600, 700, 800]},
+    "texte": {"famille": "DM Sans", "graisses": [400, 500, 600, 700]},
+    "echelle": {"display": 28, "titreEcran": 24, "section": 18, "sousTitre": 16, "corps": 15, "secondaire": 13, "legende": 12, "onglet": 11}
+  },
+  "espacements": [4, 8, 12, 14, 16, 20, 24, 32],
+  "rayons": {"badge": 8, "champ": 14, "bouton": 16, "carte": 18, "feuille": 28, "ecran": 32, "pilule": 999},
+  "tailles": {"zoneTactileMin": 44, "bouton": 52, "boutonPrincipal": 56, "barreOnglets": 76, "ecranRef": "390x844"},
+  "ombres": {"carteFlottante": "0 6 16 rgba(20,22,43,0.18)", "barrePanier": "0 8 20 rgba(20,22,43,0.25)"}
+}

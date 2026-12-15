@@ -1,0 +1,90 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/gen/app_localizations.dart';
+import '../../theme/tokens.g.dart';
+import '../../ui/composants.dart';
+
+/// Coquille des onglets client : Accueil, Recherche, Commandes, Réservations, Profil.
+class CoquilleClient extends StatelessWidget {
+  const CoquilleClient({super.key, required this.coquille});
+  final StatefulNavigationShell coquille;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Couleurs.blanc,
+    body: coquille,
+    bottomNavigationBar: BarreOngletsClient(
+      actif: coquille.currentIndex,
+      onChoisir: (i) => coquille.goBranch(i, initialLocation: i == coquille.currentIndex),
+    ),
+  );
+}
+
+class BarreOngletsClient extends StatelessWidget {
+  const BarreOngletsClient({super.key, required this.actif, required this.onChoisir});
+  final int actif;
+  final ValueChanged<int> onChoisir;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final onglets = [
+      (Icons.home_outlined, l.ongletAccueil),
+      (Icons.search_rounded, l.ongletRecherche),
+      (Icons.shopping_bag_outlined, l.ongletCommandes),
+      (Icons.calendar_today_outlined, l.ongletReservations),
+      (Icons.person_outline_rounded, l.ongletProfil),
+    ];
+    return Container(
+      decoration: const BoxDecoration(
+        color: Couleurs.blanc,
+        border: Border(top: BorderSide(color: Couleurs.ligne)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: Tailles.barreOnglets - 14,
+          child: Row(
+            children: [
+              for (var i = 0; i < onglets.length; i++)
+                Expanded(
+                  child: Semantics(
+                    selected: i == actif,
+                    button: true,
+                    child: InkWell(
+                      onTap: () => onChoisir(i),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+                            decoration: BoxDecoration(
+                              color: i == actif ? Couleurs.indigoClair : null,
+                              borderRadius: BorderRadius.circular(Rayons.pilule),
+                            ),
+                            child: Icon(onglets[i].$1, size: 22, color: i == actif ? Couleurs.indigo : Couleurs.gris),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            onglets[i].$2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: texte(
+                              Typo.onglet,
+                              graisse: i == actif ? 700 : 500,
+                              couleur: i == actif ? Couleurs.indigo : Couleurs.gris,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

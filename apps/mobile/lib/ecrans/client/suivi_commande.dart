@@ -1,0 +1,367 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../api/erreur_api.dart';
+import '../../api/modeles.dart';
+import '../../etat/fournisseurs.dart';
+import '../../l10n/gen/app_localizations.dart';
+import '../../theme/tokens.g.dart';
+import '../../ui/composants.dart';
+
+/// Commande suivie en temps réel : état initial lu par `lireCommande`, puis chaque
+/// mise à jour du flux SSE `/commandes/{id}/flux` (la reconnexion est gérée par l'API).
+final suiviCommandeProvider = StreamProvider.autoDispose.family<Commande, String>((ref, id) async* {
+  final api = ref.watch(apiProvider);
+  yield await api.lireCommande(id);
+  yield* api.suivreCommande(id);
+});
+
+/// Étapes affichées selon le mode de commande.
+List<StatutCommande> etapesSuivi(ModeCommande m) => switch (m) {
+  ModeCommande.livraison => const [
+    StatutCommande.recue,
+    StatutCommande.enPreparation,
+    StatutCommande.prete,
+    StatutCommande.enRoute,
+    StatutCommande.livree,
+  ],
+  ModeCommande.emporter => const [
+    StatutCommande.recue,
+    StatutCommande.enPreparation,
+    StatutCommande.prete,
+    StatutCommande.livree,
+  ],
+  ModeCommande.surPlace => const [
+    StatutCommande.recue,
+    StatutCommande.enPreparation,
+    StatutCommande.prete,
+    StatutCommande.servie,
+  ],
+};
+
+/// Index de l'étape atteinte (`acceptee` reste sur la première étape).
+int indexEtape(Commande c) {
+  final e = etapesSuivi(c.mode);
+  final s = c.statut == StatutCommande.acceptee ? StatutCommande.recue : c.statut;
+  final i = e.indexOf(s);
+  return i < 0 ? 0 : i;
+}
+
+/// Minutes restantes estimées (le contrat ne donne pas encore de délai : estimation fixe par étape).
+int? minutesRestantes(Commande c) {
+  if (c.statut.estFinal) return null;
+  const parStatut = {
+    StatutCommande.recue: 40,
+    StatutCommande.acceptee: 35,
+    StatutCommande.enPreparation: 25,
+    StatutCommande.prete: 15,
+    StatutCommande.enRoute: 10,
+  };
+  final m = parStatut[c.statut] ?? 0;
+  return c.mode == ModeCommande.livraison ? m : (m - 10).clamp(0, 60);
+}
+
+/// 05 · Suivi de commande.
+class EcranSuiviCommande extends ConsumerWidget {
+  const EcranSuiviCommande({super.key, required this.commandeId});
+  final String commandeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final suivi = ref.watch(suiviCommandeProvider(commandeId));
+    final haut = MediaQuery.paddingOf(context).top;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFEEF0F5),
+      body: Stack(
+        children: [
+          const Positioned(left: 0, right: 0, top: 0, height: 460, child: _Carte()),
+          Positioned(
+            left: Espace.e16,
+            top: haut + Espace.e8,
+            child: BoutonIcone(
+              icone: Icons.arrow_back_ios_new_rounded,
+              libelle: l.actionRetour,
+              onPressed: () => context.canPop() ? context.pop() : context.go('/client/accueil'),
+            ),
+          ),
+          Positioned.fill(
+            top: 404,
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Couleurs.blanc,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(Rayons.feuille)),
+              ),
+              child: switch (suivi) {
+                AsyncData(:final value) => _Feuille(commande: value),
+                AsyncError(:final error) => BlocErreur(
+                  message: messageErreur(l, error),
+                  onReessayer: () => ref.invalidate(suiviCommandeProvider(commandeId)),
+                ),
+                _ => const Center(child: CircularProgressIndicator()),
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Feuille extends StatelessWidget {
+  const _Feuille({required this.commande});
+  final Commande commande;
+
+  String _titre(AppLocalizations l, Commande c) => switch (c.statut) {
+    StatutCommande.recue => l.suiviRecue,
+    StatutCommande.acceptee => l.suiviAcceptee,
+    StatutCommande.enPreparation => l.suiviEnPreparation,
+    StatutCommande.prete => c.mode == ModeCommande.livraison ? l.suiviPreteLivraison : l.suiviPreteRetrait,
+    StatutCommande.enRoute => l.suiviEnRoute,
+    StatutCommande.livree => c.mode == ModeCommande.livraison ? l.suiviLivree : l.suiviRecuperee,
+    StatutCommande.servie => l.suiviServie,
+    StatutCommande.refusee => l.suiviRefusee,
+    StatutCommande.annulee => l.suiviAnnulee,
+  };
+
+  String _etiquette(AppLocalizations l, StatutCommande s, ModeCommande m) => switch (s) {
+    StatutCommande.recue => l.etapeRecue,
+    StatutCommande.enPreparation => l.etapePreparee,
+    StatutCommande.prete => l.etapePrete,
+    StatutCommande.enRoute => l.etapeEnRoute,
+    StatutCommande.livree => m == ModeCommande.livraison ? l.etapeLivree : l.etapeRecuperee,
+    StatutCommande.servie => l.etapeServie,
+    _ => '',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = commande;
+    final echec = c.statut == StatutCommande.refusee || c.statut == StatutCommande.annulee;
+    final etapes = etapesSuivi(c.mode);
+    final actuelle = indexEtape(c);
+    final minutes = minutesRestantes(c);
+    final depuis = c.historique.isEmpty ? c.creeLe : c.historique.last.le;
+    final arrivee = minutes == null ? null : depuis.toLocal().add(Duration(minutes: minutes));
+    final motif = c.historique.isEmpty ? null : c.historique.last.motif;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        Espace.e16,
+        Espace.e12,
+        Espace.e16,
+        Espace.e24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        Center(
+          child: Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(color: const Color(0xFFD3D6E0), borderRadius: BorderRadius.circular(2)),
+          ),
+        ),
+        const SizedBox(height: Espace.e16),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    arrivee != null
+                        ? (c.mode == ModeCommande.livraison ? l.suiviArriveeVers : l.suiviPreteVers)(
+                            DateFormat.Hm(l.localeName).format(arrivee),
+                          )
+                        : l.suiviNumero(c.numero),
+                    style: texte(13, graisse: 600, couleur: Couleurs.gris),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(_titre(l, c), style: titre(Typo.titreEcran, espacement: -0.5)),
+                ],
+              ),
+            ),
+            if (minutes != null)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: Espace.e8, horizontal: Espace.e12),
+                decoration: BoxDecoration(color: Couleurs.indigo, borderRadius: BorderRadius.circular(Rayons.champ)),
+                child: Column(
+                  children: [
+                    Text('$minutes', style: titre(22, couleur: Couleurs.blanc)),
+                    Text(l.suiviMin, style: texte(11, graisse: 500, couleur: texteSurIndigo)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: Espace.e16),
+        if (echec)
+          Container(
+            padding: const EdgeInsets.all(Espace.e14),
+            decoration: BoxDecoration(color: Couleurs.pimentClair, borderRadius: BorderRadius.circular(Rayons.bouton)),
+            child: Text(
+              motif == null ? l.suiviEchecAide : l.suiviMotif(motif),
+              style: texte(14, graisse: 500, couleur: Couleurs.pimentTexte),
+            ),
+          )
+        else ...[
+          Row(
+            children: [
+              for (var i = 0; i < etapes.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i <= actuelle ? Couleurs.indigo : Couleurs.ligne,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: Espace.e8),
+          Row(
+            children: [
+              for (var i = 0; i < etapes.length; i++)
+                Expanded(
+                  child: Text(
+                    _etiquette(l, etapes[i], c.mode),
+                    textAlign: TextAlign.center,
+                    style: texte(
+                      11,
+                      graisse: i == actuelle ? 700 : 500,
+                      couleur: i == actuelle ? Couleurs.indigo : Couleurs.gris,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: Espace.e16),
+        _EncartPaiement(commande: c),
+        const SizedBox(height: Espace.e16),
+        Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: Couleurs.indigoClair, shape: BoxShape.circle),
+              child: const Icon(Icons.storefront_outlined, color: Couleurs.indigo),
+            ),
+            const SizedBox(width: Espace.e12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.restaurantNom ?? '', style: texte(16, graisse: 700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${l.suiviNumero(c.numero)} · ${l.suiviArticles(c.lignes.fold(0, (s, li) => s + li.quantite))} · ${formaterXaf(context, c.total)}',
+                    style: texte(13, couleur: Couleurs.gris),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _EncartPaiement extends StatelessWidget {
+  const _EncartPaiement({required this.commande});
+  final Commande commande;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final (texteEncart, fond, couleur) = switch (commande.statutPaiement) {
+      StatutPaiementCommande.reussi => (l.suiviPaiementReussi, Couleurs.feuilleClair, Couleurs.feuilleTexte),
+      StatutPaiementCommande.enAttente => (l.suiviPaiementEnAttente, Couleurs.safranClair, const Color(0xFF6B4E00)),
+      StatutPaiementCommande.echoue => (l.erreurPaiementEchoue, Couleurs.pimentClair, Couleurs.pimentTexte),
+      StatutPaiementCommande.rembourse => (l.suiviPaiementRembourse, Couleurs.brume, Couleurs.gris),
+      _ => (
+        l.suiviPaiementEspeces(formaterXaf(context, commande.total)),
+        Couleurs.safranClair,
+        const Color(0xFF6B4E00),
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: Espace.e14, horizontal: Espace.e16),
+      decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(Rayons.bouton)),
+      child: Text(texteEncart, style: texte(13, graisse: 600, couleur: couleur)),
+    );
+  }
+}
+
+/// Plan stylisé du trajet (la position réelle du livreur arrive avec l'espace livreur, sprint 2).
+class _Carte extends StatelessWidget {
+  const _Carte();
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _PeintreCarte());
+}
+
+class _PeintreCarte extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 390, sy = size.height / 460;
+    canvas.scale(sx, sy);
+    canvas.drawRect(const Rect.fromLTWH(0, 0, 390, 460), Paint()..color = const Color(0xFFE9EDE6));
+    final route = Paint()
+      ..color = Couleurs.blanc
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(
+      Path()
+        ..moveTo(-10, 120)
+        ..cubicTo(80, 100, 160, 160, 240, 130)
+        ..cubicTo(320, 100, 360, 90, 400, 110),
+      route..strokeWidth = 18,
+    );
+    canvas.drawLine(const Offset(60, -10), const Offset(90, 470), route..strokeWidth = 14);
+    canvas.drawPath(
+      Path()
+        ..moveTo(300, -10)
+        ..cubicTo(280, 140, 320, 260, 290, 470),
+      route..strokeWidth = 14,
+    );
+    canvas.drawLine(const Offset(-10, 330), const Offset(400, 300), route..strokeWidth = 16);
+    final parc = Paint()..color = const Color(0xFFD7E4D0);
+    canvas.drawRRect(RRect.fromLTRBR(120, 170, 240, 260, const Radius.circular(10)), parc);
+    canvas.drawRRect(RRect.fromLTRBR(320, 150, 400, 270, const Radius.circular(10)), parc);
+    canvas.drawRRect(
+      RRect.fromLTRBR(0, 360, 70, 440, const Radius.circular(10)),
+      Paint()..color = const Color(0xFFDCE1EA),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(84, 380)
+        ..lineTo(80, 320)
+        ..cubicTo(150, 312, 220, 306, 296, 300)
+        ..lineTo(300, 230)
+        ..cubicTo(305, 180, 290, 150, 296, 118),
+      Paint()
+        ..color = Couleurs.indigo
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round,
+    );
+    void point(Offset o, Color c) {
+      canvas.drawCircle(o, 13, Paint()..color = Couleurs.blanc);
+      canvas.drawCircle(o, 9, Paint()..color = c);
+    }
+
+    point(const Offset(84, 380), Couleurs.piment);
+    point(const Offset(296, 118), Couleurs.indigo);
+  }
+
+  @override
+  bool shouldRepaint(_PeintreCarte old) => false;
+}
