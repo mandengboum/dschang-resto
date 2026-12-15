@@ -7,6 +7,7 @@ import '../etat/fournisseurs.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import '../ui/composants.dart';
+import '../ui/logo.dart';
 
 /// Connexion provisoire (e-mail et mot de passe, plus le mode démo).
 /// L'écran définitif suivra sa maquette quand elle sera validée.
@@ -74,8 +75,8 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
                       children: [
                         Align(alignment: Alignment.centerRight, child: BasculeLangue()),
                         const Spacer(),
-                        Text(l.nomApp, style: titre(Typo.display, couleur: Couleurs.blanc, espacement: -1)),
-                        const SizedBox(height: Espace.e8),
+                        const LogoComplet(surIndigo: true, tailleIcone: 56),
+                        const SizedBox(height: Espace.e12),
                         Text(l.connexionSousTitre, style: texte(15, couleur: texteSurIndigo)),
                       ],
                     ),

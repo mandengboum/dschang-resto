@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:dschang_saveurs/api/api_simulee.dart';
 import 'package:dschang_saveurs/app.dart';
+import 'package:dschang_saveurs/ecrans/chargement.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
 import 'package:dschang_saveurs/ui/composants.dart';
@@ -125,6 +126,20 @@ void main() {
     await t.pumpAndSettle();
     await capturer(t, '06-reservation');
 
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('capture démarrage', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: _cle,
+        child: const MaterialApp(debugShowCheckedModeBanner: false, home: EcranChargement()),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 300));
+    await capturer(t, '00-demarrage');
     await t.pumpWidget(const SizedBox());
   });
 }

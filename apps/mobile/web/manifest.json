@@ -1,11 +1,11 @@
 {
-    "name": "dschang_saveurs",
-    "short_name": "dschang_saveurs",
+    "name": "Dschang Saveurs",
+    "short_name": "Dschang Saveurs",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#22307A",
+    "theme_color": "#22307A",
+    "description": "Commander, réserver et gérer les restaurants de Dschang.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
