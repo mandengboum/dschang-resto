@@ -145,6 +145,14 @@ export const SUJETS: readonly SujetEvenement[] = [
 
 export const FORMAT_SUJET = /^[a-z]+\.[a-z_]+\.[a-z_]+$/;
 
+/**
+ * Sujets exacts d'un flux JetStream. Ne jamais déclarer un flux avec un joker (`commandes.>`) :
+ * il capturerait aussi les requêtes request/reply (`commandes.commande.lire`) et y répondrait à la place du service.
+ */
+export function sujetsDuFlux(flux: (typeof FLUX)[keyof typeof FLUX]): SujetEvenement[] {
+  return SUJETS.filter((s) => fluxDuSujet(s) === flux);
+}
+
 export function fluxDuSujet(sujet: SujetEvenement): (typeof FLUX)[keyof typeof FLUX] {
   return sujet.split('.')[0]!.toUpperCase() as (typeof FLUX)[keyof typeof FLUX];
 }
@@ -198,4 +206,17 @@ export interface RequetesInternes {
 }
 
 export type SujetRequete = keyof RequetesInternes;
+
+/**
+ * Réponse d'erreur d'une requête interne, à la place de la réponse normale.
+ * Ex. commande inconnue : `{ erreur: { code: 'COMMANDE_INTROUVABLE' } }`.
+ */
+export interface ErreurInterne {
+  erreur: { code: string; message?: string };
+}
+export type ReponseInterne<S extends SujetRequete> = RequetesInternes[S]['reponse'] | ErreurInterne;
+
+export function estErreurInterne(r: unknown): r is ErreurInterne {
+  return typeof r === 'object' && r !== null && 'erreur' in r;
+}
 export const DELAI_REQUETE_MS = 2000;

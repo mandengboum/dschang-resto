@@ -44,7 +44,9 @@ Sprints suivants : `livraisons`, `notifications` (FCM + SMS), `avis-rapports` (a
 7. **Temps réel.** La passerelle relaie `commandes.commande.*` en Server-Sent Events (`/restaurants/{id}/commandes/flux`, `/commandes/{id}/flux`). Objectif : moins de 5 s.
 8. **Statuts.** Les transitions autorisées sont dans `TRANSITIONS_COMMANDE` et `TRANSITIONS_RESERVATION` ; toute autre transition renvoie 409 `TRANSITION_INTERDITE`.
 9. **Erreurs.** Corps `{ code, message, details? }` ; `code` est stable, `message` suit `Accept-Language` (fr par défaut).
-10. **Paiements.** Sprint 1 : espèces + agrégateur en mode test derrière une interface `FournisseurPaiement`, pour changer d'agrégateur sans toucher au reste.
+10. **Flux JetStream sans joker.** Un flux déclare ses sujets exacts avec `sujetsDuFlux(FLUX.X)`, jamais `x.>` : sinon JetStream capture les requêtes request/reply du même préfixe et y répond à la place du service.
+11. **Erreurs des requêtes internes.** Un service répond `{ erreur: { code, message? } }` (type `ErreurInterne`, test `estErreurInterne`), par exemple `COMMANDE_INTROUVABLE` pour une commande inconnue.
+12. **Paiements.** Sprint 1 : espèces + agrégateur en mode test derrière une interface `FournisseurPaiement`, pour changer d'agrégateur sans toucher au reste.
 
 ## Ports en local
 

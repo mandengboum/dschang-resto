@@ -7,6 +7,8 @@ import {
   TRANSITIONS_COMMANDE,
   calculerCommission,
   fluxDuSujet,
+  sujetsDuFlux,
+  estErreurInterne,
   transitionCommandePermise,
 } from '../src/index.js';
 
@@ -41,4 +43,16 @@ test('commande : les statuts finaux n’ont aucune sortie', () => {
   for (const fin of ['refusee', 'livree', 'servie', 'annulee'] as const) {
     assert.deepEqual(TRANSITIONS_COMMANDE[fin], []);
   }
+});
+
+test('chaque flux liste ses sujets exacts, sans joker', () => {
+  const tous = Object.values(FLUX).flatMap((f) => sujetsDuFlux(f));
+  assert.deepEqual([...tous].sort(), [...SUJETS].sort());
+  for (const s of tous) assert.ok(!s.includes('>') && !s.includes('*'));
+  assert.ok(!sujetsDuFlux('COMMANDES').includes('commandes.commande.lire' as never));
+});
+
+test('réponse interne : erreur reconnue', () => {
+  assert.ok(estErreurInterne({ erreur: { code: 'COMMANDE_INTROUVABLE' } }));
+  assert.ok(!estErreurInterne({ id: 'x' }));
 });
