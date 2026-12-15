@@ -1,0 +1,908 @@
+openapi: 3.1.0
+info:
+  title: API Dschang Resto (passerelle)
+  version: 1.0.0-sprint1
+  description: |
+    Contrat entre l'application Flutter et la passerelle API, périmètre du sprint 1.
+    La passerelle vérifie le jeton, applique les droits par rôle, puis relaie vers le service propriétaire
+    (indiqué par le tag de chaque route). Montants en XAF entiers, dates ISO 8601 UTC,
+    téléphones en E.164. Les textes d'erreur suivent `Accept-Language` (fr par défaut, en).
+servers:
+  - url: /api/v1
+security:
+  - jeton: []
+tags:
+  - name: comptes
+  - name: restaurants
+  - name: commandes
+  - name: reservations
+  - name: paiements
+  - name: admin
+
+paths:
+  /auth/otp/demande:
+    post:
+      operationId: demanderCodeSms
+      tags: [comptes]
+      summary: Envoie un code SMS à 6 chiffres (valable 5 min, 3 envois max par 15 min)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telephone]
+              properties:
+                telephone: { $ref: '#/components/schemas/Telephone' }
+      responses:
+        '204': { description: Code envoyé }
+        '429': { $ref: '#/components/responses/Erreur' }
+  /auth/otp/verification:
+    post:
+      operationId: verifierCodeSms
+      tags: [comptes]
+      summary: Vérifie le code SMS ; crée le compte client au premier passage
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telephone, code]
+              properties:
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                nom: { type: string, description: Requis à la création du compte }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Erreur' }
+  /auth/inscription:
+    post:
+      operationId: inscrire
+      tags: [comptes]
+      summary: Inscription par e-mail et mot de passe
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, motDePasse, nom]
+              properties:
+                email: { type: string, format: email }
+                motDePasse: { type: string, minLength: 8 }
+                nom: { type: string }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                role:
+                  type: string
+                  enum: [client, restaurateur]
+                  default: client
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /auth/connexion:
+    post:
+      operationId: connecter
+      summary: Connexion par e-mail et mot de passe
+      tags: [comptes]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, motDePasse]
+              properties:
+                email: { type: string, format: email }
+                motDePasse: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Erreur' }
+  /auth/rafraichir:
+    post:
+      operationId: rafraichirSession
+      tags: [comptes]
+      summary: Échange un jeton de rafraîchissement (30 jours, à usage unique) contre une nouvelle session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jetonRafraichissement]
+              properties:
+                jetonRafraichissement: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Erreur' }
+  /moi:
+    get:
+      operationId: lireProfil
+      summary: Profil de l’utilisateur connecté
+      tags: [comptes]
+      responses:
+        '200':
+          description: Utilisateur connecté
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Utilisateur' }
+    patch:
+      operationId: modifierProfil
+      summary: Modifier son nom ou sa langue
+      tags: [comptes]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom: { type: string }
+                langue: { $ref: '#/components/schemas/Langue' }
+      responses:
+        '200':
+          description: Utilisateur mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Utilisateur' }
+
+  /categories:
+    get:
+      operationId: listerCategories
+      tags: [restaurants]
+      summary: Quartiers de Dschang et types de cuisine, pour les filtres
+      security: []
+      responses:
+        '200':
+          description: Catégories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quartiers: { type: array, items: { $ref: '#/components/schemas/Categorie' } }
+                  cuisines: { type: array, items: { $ref: '#/components/schemas/Categorie' } }
+  /restaurants:
+    get:
+      operationId: listerRestaurants
+      tags: [restaurants]
+      summary: Restaurants validés, filtrables
+      security: []
+      parameters:
+        - { name: quartier, in: query, schema: { type: string } }
+        - { name: cuisine, in: query, schema: { type: string } }
+        - {
+            name: prixMax,
+            in: query,
+            schema: { type: integer },
+            description: "Prix moyen d'un plat en XAF",
+          }
+        - { name: livraison, in: query, schema: { type: boolean } }
+        - { name: ouvertMaintenant, in: query, schema: { type: boolean } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Page de restaurants
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements:
+                        { type: array, items: { $ref: '#/components/schemas/RestaurantResume' } }
+    post:
+      operationId: inscrireRestaurant
+      tags: [restaurants]
+      summary: Inscription d'un restaurant (rôle restaurateur), statut en_attente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestaurantSaisie' }
+      responses:
+        '201':
+          description: Restaurant soumis à validation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restaurant' }
+  /restaurants/mes-restaurants:
+    get:
+      operationId: listerMesRestaurants
+      tags: [restaurants]
+      summary: Restaurants du restaurateur connecté, quel que soit leur statut
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Restaurant' } }
+  /restaurants/{restaurantId}:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      operationId: lireRestaurant
+      summary: Fiche d’un restaurant avec sa carte
+      tags: [restaurants]
+      security: []
+      responses:
+        '200':
+          description: Fiche complète avec la carte
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Restaurant'
+                  - properties:
+                      carte: { type: array, items: { $ref: '#/components/schemas/Plat' } }
+        '404': { $ref: '#/components/responses/Erreur' }
+    patch:
+      operationId: modifierRestaurant
+      tags: [restaurants]
+      summary: Modifier la fiche, les horaires et les services (propriétaire)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestaurantSaisie' }
+      responses:
+        '200':
+          description: Fiche mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restaurant' }
+        '403': { $ref: '#/components/responses/Erreur' }
+  /restaurants/{restaurantId}/plats:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    post:
+      operationId: creerPlat
+      summary: Ajouter un plat à la carte (propriétaire)
+      tags: [restaurants]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatSaisie' }
+      responses:
+        '201':
+          description: Plat créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plat' }
+  /restaurants/{restaurantId}/plats/{platId}:
+    parameters:
+      - $ref: '#/components/parameters/RestaurantId'
+      - { name: platId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: modifierPlat
+      tags: [restaurants]
+      summary: Modifier un plat, dont `disponible` pour le marquer indisponible
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatSaisie' }
+      responses:
+        '200':
+          description: Plat mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plat' }
+    delete:
+      operationId: supprimerPlat
+      summary: Retirer un plat (propriétaire)
+      tags: [restaurants]
+      responses:
+        '204': { description: Plat retiré de la carte }
+  /recherche/plats:
+    get:
+      operationId: rechercherPlats
+      tags: [restaurants]
+      summary: Recherche par nom de plat (insensible aux accents et à la casse, ex. « ndole »)
+      security: []
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+        - { name: quartier, in: query, schema: { type: string } }
+        - { name: livraison, in: query, schema: { type: boolean } }
+        - { name: prixMax, in: query, schema: { type: integer } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Plats trouvés, chacun avec son restaurant
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            plat: { $ref: '#/components/schemas/Plat' }
+                            restaurant: { $ref: '#/components/schemas/RestaurantResume' }
+
+  /commandes:
+    post:
+      operationId: passerCommande
+      tags: [commandes]
+      summary: Passer une commande (client). Prix relus côté serveur, jamais pris du client.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: UUID généré par l'app ; un renvoi après coupure réseau renvoie la même commande
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommandeSaisie' }
+      responses:
+        '201':
+          description: Commande reçue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commande' }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+    get:
+      operationId: listerMesCommandes
+      tags: [commandes]
+      summary: Historique des commandes du client connecté, plus récentes d'abord
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Page de commandes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements: { type: array, items: { $ref: '#/components/schemas/Commande' } }
+  /commandes/{commandeId}:
+    parameters: [{ $ref: '#/components/parameters/CommandeId' }]
+    get:
+      operationId: lireCommande
+      tags: [commandes]
+      summary: Détail et suivi (client propriétaire ou restaurateur du restaurant)
+      responses:
+        '200':
+          description: Commande
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commande' }
+  /commandes/{commandeId}/statut:
+    parameters: [{ $ref: '#/components/parameters/CommandeId' }]
+    post:
+      operationId: changerStatutCommande
+      tags: [commandes]
+      summary: Changer le statut (restaurateur ; le client peut seulement annuler une commande `recue`)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { $ref: '#/components/schemas/StatutCommande' }
+                motif: { type: string, description: Requis pour refusee et annulee }
+      responses:
+        '200':
+          description: Commande mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commande' }
+        '409':
+          description: Transition interdite (code TRANSITION_INTERDITE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erreur' }
+  /restaurants/{restaurantId}/commandes:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      operationId: listerCommandesRestaurant
+      tags: [commandes]
+      summary: Commandes du restaurant (propriétaire)
+      parameters:
+        - name: statut
+          in: query
+          schema: { type: array, items: { $ref: '#/components/schemas/StatutCommande' } }
+          style: form
+          explode: false
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Commande' } }
+  /restaurants/{restaurantId}/commandes/flux:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      operationId: suivreCommandesRestaurant
+      tags: [commandes]
+      summary: Flux temps réel (Server-Sent Events) des commandes du restaurant
+      description: |
+        Événements `commande` dont `data` est une `Commande` complète, émis à la création et à chaque
+        changement de statut. Battement `: ping` toutes les 20 s. Reconnexion avec `Last-Event-ID`.
+        Objectif du cahier des charges : moins de 5 s entre la commande et son affichage.
+      responses:
+        '200':
+          description: Flux SSE
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /commandes/{commandeId}/flux:
+    parameters: [{ $ref: '#/components/parameters/CommandeId' }]
+    get:
+      operationId: suivreCommande
+      tags: [commandes]
+      summary: Flux SSE du suivi d'une commande, côté client
+      responses:
+        '200':
+          description: Flux SSE
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+  /restaurants/{restaurantId}/creneaux:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      operationId: listerCreneaux
+      summary: Créneaux de réservation disponibles
+      tags: [reservations]
+      security: []
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: personnes, in: query, schema: { type: integer, minimum: 1, default: 2 } }
+      responses:
+        '200':
+          description: Créneaux du jour avec places restantes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    heure: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+                    placesRestantes: { type: integer }
+  /reservations:
+    post:
+      operationId: reserver
+      summary: Réserver une table (client)
+      tags: [reservations]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [restaurantId, date, heure, personnes]
+              properties:
+                restaurantId: { type: string, format: uuid }
+                date: { type: string, format: date }
+                heure: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+                personnes: { type: integer, minimum: 1, maximum: 50 }
+                note: { type: string, maxLength: 300 }
+      responses:
+        '201':
+          description: Réservation demandée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '409':
+          description: Plus de place sur ce créneau (code CRENEAU_COMPLET)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erreur' }
+    get:
+      operationId: listerMesReservations
+      tags: [reservations]
+      summary: Réservations du client connecté
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Reservation' } }
+  /reservations/{reservationId}/statut:
+    parameters:
+      - { name: reservationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: changerStatutReservation
+      tags: [reservations]
+      summary: Confirmer, refuser, marquer honorée/absent (restaurateur) ; annuler (client ou restaurateur)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { $ref: '#/components/schemas/StatutReservation' }
+      responses:
+        '200':
+          description: Réservation mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+  /restaurants/{restaurantId}/reservations:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      operationId: listerReservationsRestaurant
+      summary: Réservations du restaurant (propriétaire)
+      tags: [reservations]
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Réservations du restaurant
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Reservation' } }
+
+  /paiements:
+    post:
+      operationId: initierPaiement
+      tags: [paiements]
+      summary: Lancer un paiement Mobile Money pour une commande (mode test au sprint 1)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commandeId, operateur, telephone]
+              properties:
+                commandeId: { type: string, format: uuid }
+                operateur: { type: string, enum: [mtn, orange] }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+      responses:
+        '202':
+          description: Demande envoyée ; le client valide sur son téléphone
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Paiement' }
+  /paiements/{paiementId}:
+    get:
+      operationId: lirePaiement
+      summary: État d’un paiement
+      tags: [paiements]
+      parameters:
+        - { name: paiementId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: État du paiement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Paiement' }
+  /paiements/notifications/{agregateur}:
+    post:
+      operationId: recevoirNotificationAgregateur
+      tags: [paiements]
+      summary: Rappel de l'agrégateur ; signature vérifiée, traitement idempotent
+      security: []
+      parameters:
+        - { name: agregateur, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Pris en compte }
+        '401': { description: Signature invalide }
+
+  /admin/restaurants:
+    get:
+      operationId: listerRestaurantsAdmin
+      tags: [admin]
+      summary: Restaurants par statut (admin)
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutRestaurant' } }
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Restaurant' } }
+  /admin/restaurants/{restaurantId}/decision:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    post:
+      operationId: deciderRestaurant
+      tags: [admin]
+      summary: Valider, refuser ou suspendre un restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [valide, refuse, suspendu] }
+                motif: { type: string, description: Requis pour refuse et suspendu }
+      responses:
+        '200':
+          description: Restaurant mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restaurant' }
+
+components:
+  securitySchemes:
+    jeton:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton d'accès de 15 min ; contient `sub` (utilisateurId) et `roles`.
+  parameters:
+    RestaurantId:
+      { name: restaurantId, in: path, required: true, schema: { type: string, format: uuid } }
+    CommandeId:
+      { name: commandeId, in: path, required: true, schema: { type: string, format: uuid } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    TaillePage:
+      {
+        name: taillePage,
+        in: query,
+        schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+      }
+  responses:
+    Erreur:
+      description: Erreur
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    Session:
+      description: Session ouverte
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [jetonAcces, jetonRafraichissement, expireDans, utilisateur]
+            properties:
+              jetonAcces: { type: string }
+              jetonRafraichissement: { type: string }
+              expireDans: { type: integer, description: 'Secondes (900)' }
+              utilisateur: { $ref: '#/components/schemas/Utilisateur' }
+  schemas:
+    Erreur:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [TRANSITION_INTERDITE, CRENEAU_COMPLET, PLAT_INDISPONIBLE] }
+        message: { type: string }
+        details: { type: object }
+    Page:
+      type: object
+      required: [elements, page, taillePage, total]
+      properties:
+        elements: { type: array, items: {} }
+        page: { type: integer }
+        taillePage: { type: integer }
+        total: { type: integer }
+    Telephone: { type: string, pattern: '^\+237[0-9]{9}$' }
+    Langue: { type: string, enum: [fr, en] }
+    Montant: { type: integer, minimum: 0, description: Francs CFA (XAF) }
+    Role: { type: string, enum: [client, restaurateur, livreur, admin] }
+    Categorie:
+      type: object
+      properties:
+        code: { type: string }
+        libelle: { type: object, properties: { fr: { type: string }, en: { type: string } } }
+    Utilisateur:
+      type: object
+      required: [id, nom, roles, langue]
+      properties:
+        id: { type: string, format: uuid }
+        nom: { type: string }
+        telephone: { $ref: '#/components/schemas/Telephone' }
+        email: { type: string, format: email }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        langue: { $ref: '#/components/schemas/Langue' }
+    StatutRestaurant: { type: string, enum: [en_attente, valide, suspendu, refuse] }
+    Horaire:
+      type: object
+      required: [jour, ouverture, fermeture]
+      properties:
+        jour: { type: integer, minimum: 1, maximum: 7, description: 1 = lundi }
+        ouverture: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+        fermeture: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+    Services:
+      type: object
+      properties:
+        livraison: { type: boolean }
+        emporter: { type: boolean }
+        reservation: { type: boolean }
+        fraisLivraison: { $ref: '#/components/schemas/Montant' }
+        zoneLivraison:
+          { type: array, items: { type: string }, description: Codes de quartiers desservis }
+        placesParCreneau: { type: integer, minimum: 0 }
+        dureeCreneauMinutes: { type: integer, enum: [30, 60, 90, 120] }
+    RestaurantResume:
+      type: object
+      required: [id, nom, quartier, cuisines, services, ouvertMaintenant]
+      properties:
+        id: { type: string, format: uuid }
+        nom: { type: string }
+        quartier: { type: string }
+        cuisines: { type: array, items: { type: string } }
+        photoUrl: { type: string, format: uri }
+        prixMoyen: { $ref: '#/components/schemas/Montant' }
+        noteMoyenne: { type: number, minimum: 0, maximum: 5 }
+        ouvertMaintenant: { type: boolean }
+        services: { $ref: '#/components/schemas/Services' }
+    RestaurantSaisie:
+      type: object
+      properties:
+        nom: { type: string }
+        description: { type: string }
+        adresse: { type: string }
+        quartier: { type: string }
+        telephone: { $ref: '#/components/schemas/Telephone' }
+        cuisines: { type: array, items: { type: string } }
+        photos: { type: array, items: { type: string, format: uri } }
+        horaires: { type: array, items: { $ref: '#/components/schemas/Horaire' } }
+        services: { $ref: '#/components/schemas/Services' }
+        position:
+          type: object
+          properties: { lat: { type: number }, lng: { type: number } }
+    Restaurant:
+      allOf:
+        - $ref: '#/components/schemas/RestaurantResume'
+        - $ref: '#/components/schemas/RestaurantSaisie'
+        - type: object
+          properties:
+            statut: { $ref: '#/components/schemas/StatutRestaurant' }
+            proprietaireId: { type: string, format: uuid }
+    PlatSaisie:
+      type: object
+      properties:
+        nom: { type: string }
+        description: { type: string }
+        categorie: { type: string, description: 'entree | plat | boisson | dessert' }
+        prix: { $ref: '#/components/schemas/Montant' }
+        photoUrl: { type: string, format: uri }
+        disponible: { type: boolean, default: true }
+    Plat:
+      allOf:
+        - $ref: '#/components/schemas/PlatSaisie'
+        - type: object
+          required: [id, restaurantId, nom, prix, disponible]
+          properties:
+            id: { type: string, format: uuid }
+            restaurantId: { type: string, format: uuid }
+    ModeCommande: { type: string, enum: [sur_place, emporter, livraison] }
+    ModePaiement: { type: string, enum: [especes, mobile_money] }
+    StatutCommande:
+      type: string
+      enum: [recue, acceptee, refusee, en_preparation, prete, en_route, livree, servie, annulee]
+    CommandeSaisie:
+      type: object
+      required: [restaurantId, mode, modePaiement, lignes]
+      properties:
+        restaurantId: { type: string, format: uuid }
+        mode: { $ref: '#/components/schemas/ModeCommande' }
+        modePaiement: { $ref: '#/components/schemas/ModePaiement' }
+        lignes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [platId, quantite]
+            properties:
+              platId: { type: string, format: uuid }
+              quantite: { type: integer, minimum: 1, maximum: 50 }
+              note: { type: string, maxLength: 200 }
+        livraison:
+          type: object
+          description: Requis si mode = livraison
+          required: [quartier, adresse, telephone]
+          properties:
+            quartier: { type: string }
+            adresse: { type: string }
+            indications: { type: string }
+            telephone: { $ref: '#/components/schemas/Telephone' }
+            position:
+              type: object
+              properties: { lat: { type: number }, lng: { type: number } }
+        table: { type: string, description: 'Numéro de table (mode sur_place)' }
+    Commande:
+      type: object
+      required:
+        [
+          id,
+          numero,
+          restaurantId,
+          clientId,
+          mode,
+          modePaiement,
+          statut,
+          lignes,
+          sousTotal,
+          fraisLivraison,
+          total,
+          creeLe,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string, description: 'Court et lisible (ex. DR-0042)' }
+        restaurantId: { type: string, format: uuid }
+        restaurantNom: { type: string }
+        clientId: { type: string, format: uuid }
+        mode: { $ref: '#/components/schemas/ModeCommande' }
+        modePaiement: { $ref: '#/components/schemas/ModePaiement' }
+        statutPaiement: { type: string, enum: [en_attente, reussi, echoue, rembourse, a_encaisser] }
+        statut: { $ref: '#/components/schemas/StatutCommande' }
+        lignes:
+          type: array
+          items:
+            type: object
+            properties:
+              platId: { type: string, format: uuid }
+              nom: { type: string }
+              prixUnitaire: { $ref: '#/components/schemas/Montant' }
+              quantite: { type: integer }
+              note: { type: string }
+        sousTotal: { $ref: '#/components/schemas/Montant' }
+        fraisLivraison: { $ref: '#/components/schemas/Montant' }
+        total: { $ref: '#/components/schemas/Montant' }
+        livraison: { $ref: '#/components/schemas/CommandeSaisie/properties/livraison' }
+        historique:
+          type: array
+          items:
+            type: object
+            properties:
+              statut: { $ref: '#/components/schemas/StatutCommande' }
+              le: { type: string, format: date-time }
+              motif: { type: string }
+        creeLe: { type: string, format: date-time }
+    StatutReservation:
+      { type: string, enum: [demandee, confirmee, refusee, annulee, honoree, absent] }
+    Reservation:
+      type: object
+      required: [id, restaurantId, clientId, date, heure, personnes, statut]
+      properties:
+        id: { type: string, format: uuid }
+        restaurantId: { type: string, format: uuid }
+        restaurantNom: { type: string }
+        clientId: { type: string, format: uuid }
+        clientNom: { type: string }
+        date: { type: string, format: date }
+        heure: { type: string }
+        personnes: { type: integer }
+        note: { type: string }
+        statut: { $ref: '#/components/schemas/StatutReservation' }
+        creeLe: { type: string, format: date-time }
+    Paiement:
+      type: object
+      required: [id, commandeId, montant, operateur, statut]
+      properties:
+        id: { type: string, format: uuid }
+        commandeId: { type: string, format: uuid }
+        montant: { $ref: '#/components/schemas/Montant' }
+        operateur: { type: string, enum: [mtn, orange] }
+        statut: { type: string, enum: [en_attente, reussi, echoue, rembourse] }
+        raison: { type: string }
