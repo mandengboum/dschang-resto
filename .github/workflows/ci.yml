@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (format, build, types, tests)
+    name: Backend (format, types, tests, build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -22,9 +22,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
-      - run: pnpm build
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm build
 
   docker:
     name: Images Docker
