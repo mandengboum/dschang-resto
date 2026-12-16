@@ -18,6 +18,10 @@ tags:
   - name: reservations
   - name: paiements
   - name: admin
+  - name: livraisons
+  - name: notifications
+  - name: avis
+  - name: rapports
 
 paths:
   /auth/otp/demande:
@@ -672,6 +676,561 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Restaurant' }
 
+  # ---------------- Sprint 2 : livraisons ----------------
+  /livreurs:
+    post:
+      tags: [livraisons]
+      operationId: inscrireLivreur
+      summary: Devenir livreur indépendant (compte connecté) ; statut en_attente jusqu'à validation admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nom, telephone, pieceIdentiteUrl]
+              properties:
+                nom: { type: string }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                pieceIdentiteUrl: { type: string, format: uri }
+                moyen: { type: string, enum: [moto, velo, pied, voiture] }
+      responses:
+        '201':
+          description: Livreur inscrit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Livreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /livreurs/moi:
+    get:
+      tags: [livraisons]
+      operationId: lireMonProfilLivreur
+      summary: Profil livreur du compte connecté, avec ses restaurants
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Livreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+  /livreurs/moi/disponibilite:
+    put:
+      tags: [livraisons]
+      operationId: changerDisponibilite
+      summary: Se déclarer disponible ou indisponible
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disponible]
+              properties:
+                disponible: { type: boolean }
+      responses:
+        '200':
+          description: Profil mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Livreur' }
+  /livreurs/moi/collaborations:
+    get:
+      tags: [livraisons]
+      operationId: listerMesCollaborations
+      summary: Demandes et collaborations du livreur connecté
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Collaboration' } }
+    post:
+      tags: [livraisons]
+      operationId: demanderCollaboration
+      summary: Livreur indépendant validé - demander à livrer pour un restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [restaurantId]
+              properties:
+                restaurantId: { type: string, format: uuid }
+                message: { type: string, maxLength: 300 }
+      responses:
+        '201':
+          description: Demande envoyée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collaboration' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /livreurs/moi/courses:
+    get:
+      tags: [livraisons]
+      operationId: listerMesCourses
+      summary: Courses du livreur (en cours d'abord), filtrables par restaurant
+      parameters:
+        - { name: restaurantId, in: query, schema: { type: string, format: uuid } }
+        - { name: enCours, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Course' } }
+  /livreurs/moi/gains:
+    get:
+      tags: [livraisons]
+      operationId: lireMesGains
+      summary: Gains du livreur par restaurant sur une période (frais de livraison des courses livrées)
+      parameters:
+        - { name: du, in: query, required: true, schema: { type: string, format: date } }
+        - { name: au, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Gains
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { $ref: '#/components/schemas/Montant' }
+                  especesEncaissees: { $ref: '#/components/schemas/Montant' }
+                  parRestaurant:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        restaurantId: { type: string, format: uuid }
+                        restaurantNom: { type: string }
+                        courses: { type: integer }
+                        gains: { $ref: '#/components/schemas/Montant' }
+  /restaurants/{restaurantId}/livreurs:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [livraisons]
+      operationId: listerLivreursRestaurant
+      summary: Livreurs du restaurant (siens et indépendants acceptés), avec disponibilité
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Livreur' } }
+    post:
+      tags: [livraisons]
+      operationId: ajouterLivreurRestaurant
+      summary: Ajouter un livreur propre au restaurant (par son téléphone ; compte créé s'il n'existe pas)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nom, telephone]
+              properties:
+                nom: { type: string }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+      responses:
+        '201':
+          description: Livreur ajouté
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Livreur' }
+  /restaurants/{restaurantId}/collaborations:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [livraisons]
+      operationId: listerCollaborationsRestaurant
+      summary: Demandes et collaborations des livreurs indépendants
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutCollaboration' } }
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Collaboration' } }
+  /collaborations/{collaborationId}/statut:
+    parameters:
+      - { name: collaborationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [livraisons]
+      operationId: changerStatutCollaboration
+      summary: Accepter ou refuser une demande (restaurateur) ; mettre fin (restaurateur ou livreur)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { $ref: '#/components/schemas/StatutCollaboration' }
+                motif: { type: string }
+      responses:
+        '200':
+          description: Collaboration mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collaboration' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /commandes/{commandeId}/course:
+    parameters: [{ $ref: '#/components/parameters/CommandeId' }]
+    get:
+      tags: [livraisons]
+      operationId: lireCourseCommande
+      summary: Course d'une commande en livraison. Le client y lit son code de remise ; le livreur et le restaurateur ne le voient jamais.
+      responses:
+        '200':
+          description: Course
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Course' }
+        '404': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/attribution:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [livraisons]
+      operationId: attribuerCourse
+      summary: Proposer la course à un livreur du restaurant (restaurateur)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [livreurId]
+              properties:
+                livreurId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Course proposée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Course' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/statut:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [livraisons]
+      operationId: changerStatutCourse
+      summary: Livreur - accepter, refuser (a_attribuer), récupérer, livrer (avec le code de remise)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { $ref: '#/components/schemas/StatutCourse' }
+                codeRemise: { type: string, pattern: '^[0-9]{4}$', description: Requis pour livree }
+                especesEncaissees: { $ref: '#/components/schemas/Montant' }
+      responses:
+        '200':
+          description: Course mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Course' }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/flux:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get:
+      tags: [livraisons]
+      operationId: suivreCourse
+      summary: Flux SSE de la course (livreur, client, restaurateur), événements `course`
+      responses:
+        '200':
+          description: Flux SSE
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /admin/livreurs:
+    get:
+      tags: [admin]
+      operationId: listerLivreursAdmin
+      summary: Livreurs indépendants par statut (admin)
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutLivreur' } }
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Livreur' } }
+  /admin/livreurs/{livreurId}/decision:
+    parameters:
+      - { name: livreurId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [admin]
+      operationId: deciderLivreur
+      summary: Valider, refuser ou suspendre un livreur après contrôle de sa pièce d'identité
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [valide, refuse, suspendu] }
+                motif: { type: string }
+      responses:
+        '200':
+          description: Livreur mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Livreur' }
+
+  # ---------------- Sprint 2 : notifications ----------------
+  /appareils:
+    post:
+      tags: [notifications]
+      operationId: enregistrerAppareil
+      summary: Enregistrer le jeton Firebase Cloud Messaging de l'appareil (idempotent par jeton)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jetonFcm, plateforme]
+              properties:
+                jetonFcm: { type: string }
+                plateforme: { type: string, enum: [android, ios, web] }
+      responses:
+        '204': { description: Enregistré }
+  /appareils/{jetonFcm}:
+    delete:
+      tags: [notifications]
+      operationId: oublierAppareil
+      summary: Retirer un appareil (à la déconnexion)
+      parameters:
+        - { name: jetonFcm, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Retiré }
+  /notifications:
+    get:
+      tags: [notifications]
+      operationId: listerMesNotifications
+      summary: Boîte de notifications de l'utilisateur, plus récentes d'abord
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Page de notifications
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements:
+                        { type: array, items: { $ref: '#/components/schemas/Notification' } }
+                      nonLues: { type: integer }
+  /notifications/lues:
+    post:
+      tags: [notifications]
+      operationId: marquerNotificationsLues
+      summary: Marquer des notifications comme lues (toutes si ids est absent)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '204': { description: Marquées }
+  /admin/annonces:
+    post:
+      tags: [admin]
+      operationId: publierAnnonce
+      summary: Envoyer une annonce à tous les utilisateurs ou à un rôle (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cible, titre, texte]
+              properties:
+                cible: { type: string, enum: [tous, client, restaurateur, livreur] }
+                titre: { $ref: '#/components/schemas/TexteBilingue' }
+                texte: { $ref: '#/components/schemas/TexteBilingue' }
+      responses:
+        '202': { description: Annonce en cours d'envoi }
+
+  # ---------------- Sprint 2 : avis et rapports ----------------
+  /restaurants/{restaurantId}/avis:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [avis]
+      operationId: listerAvis
+      summary: Avis publiés d'un restaurant, plus récents d'abord
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Page d'avis
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements: { type: array, items: { $ref: '#/components/schemas/Avis' } }
+                      noteMoyenne: { type: number }
+                      repartition:
+                        { type: object, description: 'Nombre d avis par note, clés 1 à 5' }
+    post:
+      tags: [avis]
+      operationId: publierAvis
+      summary: Noter un restaurant (client ayant une commande livree ou servie chez lui) ; un avis par client et par restaurant, modifiable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: integer, minimum: 1, maximum: 5 }
+                commentaire: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Avis publié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Avis' }
+        '403': { $ref: '#/components/responses/Erreur' }
+  /avis/{avisId}/reponse:
+    parameters: [{ $ref: '#/components/parameters/AvisId' }]
+    put:
+      tags: [avis]
+      operationId: repondreAvis
+      summary: Répondre à un avis (restaurateur propriétaire), une réponse modifiable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texte]
+              properties:
+                texte: { type: string, maxLength: 1000 }
+      responses:
+        '200':
+          description: Avis avec sa réponse
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Avis' }
+  /admin/avis:
+    get:
+      tags: [admin]
+      operationId: listerAvisAdmin
+      summary: Avis à modérer (tous statuts), filtrables
+      parameters:
+        - { name: statut, in: query, schema: { type: string, enum: [publie, masque] } }
+        - { name: restaurantId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Avis' } }
+  /admin/avis/{avisId}/moderation:
+    parameters: [{ $ref: '#/components/parameters/AvisId' }]
+    post:
+      tags: [admin]
+      operationId: modererAvis
+      summary: Masquer ou republier un avis (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { type: string, enum: [publie, masque] }
+                motif: { type: string, description: Requis pour masque }
+      responses:
+        '200':
+          description: Avis mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Avis' }
+  /restaurants/{restaurantId}/statistiques:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [rapports]
+      operationId: lireStatistiquesRestaurant
+      summary: Ventes et statistiques du restaurant sur une période (propriétaire ou admin), heure de Dschang
+      parameters:
+        - { name: du, in: query, required: true, schema: { type: string, format: date } }
+        - { name: au, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Statistiques
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Statistiques' }
+  /restaurants/{restaurantId}/rapport.pdf:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [rapports]
+      operationId: telechargerRapportRestaurant
+      summary: Rapport PDF des activités sur une période (jour, semaine, mois, dates libres), langue d'Accept-Language
+      parameters:
+        - { name: du, in: query, required: true, schema: { type: string, format: date } }
+        - { name: au, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Rapport
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+  /admin/statistiques:
+    get:
+      tags: [admin]
+      operationId: lireStatistiquesGlobales
+      summary: Tableau de bord global (admin) - commandes, restaurants actifs, chiffre d'affaires, commissions
+      parameters:
+        - { name: du, in: query, required: true, schema: { type: string, format: date } }
+        - { name: au, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Statistiques globales
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Statistiques'
+                  - properties:
+                      restaurantsActifs: { type: integer }
+                      commissions: { $ref: '#/components/schemas/Montant' }
+  /admin/rapport.pdf:
+    get:
+      tags: [admin]
+      operationId: telechargerRapportGlobal
+      summary: Rapport PDF global (admin)
+      parameters:
+        - { name: du, in: query, required: true, schema: { type: string, format: date } }
+        - { name: au, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Rapport
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+
 components:
   securitySchemes:
     jeton:
@@ -680,6 +1239,16 @@ components:
       bearerFormat: JWT
       description: Jeton d'accès de 15 min ; contient `sub` (utilisateurId) et `roles`.
   parameters:
+    CourseId:
+      name: courseId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AvisId:
+      name: avisId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     RestaurantId:
       { name: restaurantId, in: path, required: true, schema: { type: string, format: uuid } }
     CommandeId:
@@ -940,3 +1509,135 @@ components:
         telephoneMasque: { type: string, examples: ['6****0123'] }
         referenceAgregateur: { type: string }
         creeLe: { type: string, format: date-time }
+
+    TexteBilingue:
+      type: object
+      required: [fr, en]
+      properties:
+        fr: { type: string }
+        en: { type: string }
+    StatutLivreur: { type: string, enum: [en_attente, valide, suspendu, refuse] }
+    StatutCollaboration: { type: string, enum: [demandee, acceptee, refusee, terminee] }
+    StatutCourse:
+      { type: string, enum: [a_attribuer, proposee, acceptee, recuperee, livree, annulee] }
+    Livreur:
+      type: object
+      required: [id, nom, type, statut, disponible]
+      properties:
+        id: { type: string, format: uuid, description: Identique à l'id du compte utilisateur }
+        nom: { type: string }
+        telephone: { $ref: '#/components/schemas/Telephone' }
+        type: { type: string, enum: [restaurant, independant] }
+        statut: { $ref: '#/components/schemas/StatutLivreur' }
+        disponible: { type: boolean }
+        moyen: { type: string }
+        restaurants:
+          type: array
+          items:
+            type: object
+            properties:
+              restaurantId: { type: string, format: uuid }
+              restaurantNom: { type: string }
+    Collaboration:
+      type: object
+      required: [id, livreurId, restaurantId, statut]
+      properties:
+        id: { type: string, format: uuid }
+        livreurId: { type: string, format: uuid }
+        livreurNom: { type: string }
+        restaurantId: { type: string, format: uuid }
+        restaurantNom: { type: string }
+        statut: { $ref: '#/components/schemas/StatutCollaboration' }
+        message: { type: string }
+        creeLe: { type: string, format: date-time }
+    Course:
+      type: object
+      required: [id, commandeId, restaurantId, statut]
+      properties:
+        id: { type: string, format: uuid }
+        commandeId: { type: string, format: uuid }
+        numeroCommande: { type: string }
+        restaurantId: { type: string, format: uuid }
+        restaurantNom: { type: string }
+        livreurId: { type: string, format: uuid }
+        livreurNom: { type: string }
+        livreurTelephone: { $ref: '#/components/schemas/Telephone' }
+        statut: { $ref: '#/components/schemas/StatutCourse' }
+        adresse: { type: string }
+        quartier: { type: string }
+        indications: { type: string }
+        telephoneClient: { $ref: '#/components/schemas/Telephone' }
+        position:
+          type: object
+          properties: { lat: { type: number }, lng: { type: number } }
+        aEncaisser: { $ref: '#/components/schemas/Montant' }
+        fraisLivraison: { $ref: '#/components/schemas/Montant' }
+        codeRemise: { type: string, description: Présent uniquement pour le client de la commande }
+        historique:
+          type: array
+          items:
+            type: object
+            properties:
+              statut: { $ref: '#/components/schemas/StatutCourse' }
+              le: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, type, titre, texte, lue, creeLe]
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          {
+            type: string,
+            examples: [commande_statut, reservation_rappel, course_proposee, annonce],
+          }
+        titre: { type: string, description: Dans la langue de l'utilisateur }
+        texte: { type: string }
+        lien: { type: string, description: 'Route de l app, ex. /commandes/{id}' }
+        lue: { type: boolean }
+        creeLe: { type: string, format: date-time }
+    Avis:
+      type: object
+      required: [id, restaurantId, clientId, note, statut, creeLe]
+      properties:
+        id: { type: string, format: uuid }
+        restaurantId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        clientNom: { type: string, description: Prénom et initiale seulement }
+        note: { type: integer, minimum: 1, maximum: 5 }
+        commentaire: { type: string }
+        statut: { type: string, enum: [publie, masque] }
+        reponse:
+          type: object
+          properties:
+            texte: { type: string }
+            le: { type: string, format: date-time }
+        creeLe: { type: string, format: date-time }
+    Statistiques:
+      type: object
+      properties:
+        du: { type: string, format: date }
+        au: { type: string, format: date }
+        commandes: { type: integer }
+        commandesParStatut: { type: object }
+        chiffreAffaires: { $ref: '#/components/schemas/Montant' }
+        panierMoyen: { $ref: '#/components/schemas/Montant' }
+        parMode: { type: object, description: 'sur_place, emporter, livraison : nombre et montant' }
+        parJour:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              commandes: { type: integer }
+              chiffreAffaires: { $ref: '#/components/schemas/Montant' }
+        platsLesPlusVendus:
+          type: array
+          items:
+            type: object
+            properties:
+              platId: { type: string, format: uuid }
+              nom: { type: string }
+              quantite: { type: integer }
+              chiffreAffaires: { $ref: '#/components/schemas/Montant' }
+        reservations: { type: integer }
+        noteMoyenne: { type: number }
