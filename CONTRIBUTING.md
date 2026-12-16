@@ -34,3 +34,10 @@ Exemple : `feat(restaurants): recherche par nom de plat`
 
 - Jamais de secret dans le dépôt. `.env` est ignoré ; `.env.example` liste les variables.
 - En CI et en production : secrets GitHub Actions et variables de l'hébergeur.
+
+## Tests d'intégration en CI
+
+Le job `backend` fournit PostgreSQL 16 (`localhost:5432`, utilisateur `resto`, une base par service),
+Redis (`REDIS_URL`) et NATS JetStream (`NATS_URL`), comme Docker Compose en local.
+Variables : `DATABASE_URL` (base `resto`) et `PGHOST`, `PGUSER`, `PGPASSWORD`. Un service remplace le nom de base par le sien (`comptes`, `restaurants`…), déjà créé par `infra/postgres/init`.
+Le job `docker` construit automatiquement l'image de chaque `services/*/Dockerfile` : rien à ajouter au workflow pour un nouveau service.
