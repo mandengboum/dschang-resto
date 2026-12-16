@@ -12,6 +12,7 @@ import type {
   ModePaiement,
   Operateur,
   StatutCommande,
+  StatutPaiementCommande,
   StatutReservation,
 } from './domaine.js';
 
@@ -77,6 +78,15 @@ export interface ChargesUtiles {
     motif?: string;
   };
 
+  /** Le statut de paiement d'une commande a changé (événement de Paiements appliqué). Relayé en SSE. */
+  'commandes.commande.paiement_change': {
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    ancien: StatutPaiementCommande;
+    nouveau: StatutPaiementCommande;
+  };
+
   'reservations.reservation.creee': {
     reservationId: Uuid;
     restaurantId: Uuid;
@@ -136,6 +146,7 @@ export const SUJETS: readonly SujetEvenement[] = [
   'restaurants.services.modifies',
   'commandes.commande.creee',
   'commandes.commande.statut_change',
+  'commandes.commande.paiement_change',
   'reservations.reservation.creee',
   'reservations.reservation.statut_change',
   'paiements.paiement.initie',
