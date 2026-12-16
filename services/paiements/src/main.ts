@@ -18,6 +18,8 @@ async function bootstrap() {
   const logger = new Logger('Paiements');
 
   const pool = new pg.Pool({ connectionString: config.databaseUrl });
+  // Une connexion inactive coupée par PostgreSQL ne doit pas arrêter le service.
+  pool.on('error', (e) => logger.warn(`PostgreSQL : ${e.message}`));
   const appliquees = await migrer(pool, join(__dirname, '..', 'migrations'));
   if (appliquees.length) logger.log(`Migrations appliquées : ${appliquees.join(', ')}`);
 

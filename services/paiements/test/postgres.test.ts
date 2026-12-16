@@ -26,6 +26,8 @@ describe('DepotPostgres', { skip: URL_ADMIN ? false : 'TEST_DATABASE_URL non dé
     const url = new URL(URL_ADMIN!);
     url.pathname = `/${base}`;
     pool = new pg.Pool({ connectionString: url.toString() });
+    // Le DROP DATABASE … WITH (FORCE) final coupe les connexions inactives : erreur attendue.
+    pool.on('error', () => {});
     const dossier = join(__dirname, '..', '..', 'migrations');
     assert.deepEqual(await migrer(pool, dossier), ['001_paiements.sql']);
     assert.deepEqual(await migrer(pool, dossier), [], 'migrations rejouables sans effet');
