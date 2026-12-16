@@ -11,10 +11,36 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (format, types, tests, build)
+    name: Backend (format, build, types, tests)
     runs-on: ubuntu-latest
+    # Mêmes services que infra/docker-compose.yml, pour les tests d'intégration.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: resto
+          POSTGRES_PASSWORD: resto_dev
+          POSTGRES_DB: resto
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U resto" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: resto
+      PGPASSWORD: resto_dev
+      REDIS_URL: redis://localhost:6379
+      NATS_URL: nats://localhost:4222
     steps:
       - uses: actions/checkout@v7
+      - name: NATS JetStream
+        run: docker run -d --name nats -p 4222:4222 nats:2-alpine -js
+      - name: Une base par service
+        run: psql -d resto -f infra/postgres/init/01-databases.sql
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -22,9 +48,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - run: pnpm build
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm build
 
   docker:
     name: Images Docker
@@ -32,7 +58,14 @@ jobs:
     needs: backend
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -f services/gateway/Dockerfile -t resto-gateway .
+      - name: Construire l'image de chaque service
+        run: |
+          for f in services/*/Dockerfile; do
+            s=$(basename "$(dirname "$f")")
+            echo "::group::$s"
+            docker build -f "$f" -t "resto-$s" .
+            echo "::endgroup::"
+          done
 
   mobile:
     name: Flutter (analyse, tests)
