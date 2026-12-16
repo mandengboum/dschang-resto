@@ -158,6 +158,32 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   });
 
   test(
+    'flux COMPTES créé au démarrage, sans attendre de publication',
+    { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
+    async () => {
+      const nc = await connect({ servers: process.env.NATS_URL });
+      const jsm = await jetstreamManager(nc);
+      await jsm.streams.delete(FLUX.COMPTES).catch(() => undefined);
+      const { rows } = await pool.query<{ id: string }>(
+        'UPDATE outbox SET publie_le = now() WHERE publie_le IS NULL RETURNING id',
+      );
+      const publieur = new PublieurOutboxNats(pool);
+      try {
+        await publieur.onApplicationBootstrap();
+        const info = await jsm.streams.info(FLUX.COMPTES);
+        assert.deepEqual(info.config.subjects, ['comptes.utilisateur.cree']);
+        assert.equal(info.state.messages, 0);
+      } finally {
+        await publieur.onModuleDestroy();
+        await pool.query('UPDATE outbox SET publie_le = NULL WHERE id = ANY($1)', [
+          rows.map((r) => r.id),
+        ]);
+        await nc.close();
+      }
+    },
+  );
+
+  test(
     'outbox : publie sur le flux COMPTES avec déduplication par id',
     { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
     async () => {

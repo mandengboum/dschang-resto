@@ -31,7 +31,19 @@ export class PublieurOutboxNats implements OnApplicationBootstrap, OnModuleDestr
 
   constructor(@Inject(POOL_PG) private readonly pool: pg.Pool) {}
 
-  onApplicationBootstrap() {
+  /**
+   * Crée le flux COMPTES dès le démarrage, même sans événement à publier, pour que les
+   * consommateurs puissent créer leurs consommateurs durables. NATS absent : le service démarre
+   * quand même et réessaie à chaque tour de publication.
+   */
+  async onApplicationBootstrap() {
+    try {
+      await this.connecter();
+    } catch (e) {
+      this.logger.warn(
+        `NATS injoignable au démarrage, flux créé plus tard : ${(e as Error).message}`,
+      );
+    }
     this.planifier(0);
   }
 
