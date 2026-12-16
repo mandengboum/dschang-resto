@@ -15,6 +15,10 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
   VALIDATION: { fr: 'Données invalides.', en: 'Invalid data.' },
   NON_AUTHENTIFIE: { fr: 'Authentification requise.', en: 'Authentication required.' },
   JETON_INVALIDE: { fr: 'Session invalide ou expirée.', en: 'Invalid or expired session.' },
+  SERVICE_INDISPONIBLE: {
+    fr: 'Service momentanément indisponible. Réessayez dans un instant.',
+    en: 'Service temporarily unavailable. Try again shortly.',
+  },
   TROP_DE_DEMANDES: {
     fr: 'Trop de codes demandés. Réessayez dans quelques minutes.',
     en: 'Too many codes requested. Try again in a few minutes.',

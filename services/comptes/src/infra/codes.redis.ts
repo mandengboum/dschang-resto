@@ -1,8 +1,40 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { Redis } from 'ioredis';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Redis } from 'ioredis';
+import { ErreurMetier } from '../commun/erreurs.js';
 import type { ResultatEssai, StockageCodes } from '../domaine/modele.js';
 
 export const CLIENT_REDIS = Symbol('CLIENT_REDIS');
+
+/** Délai max d'une commande Redis : au-delà, 503 SERVICE_INDISPONIBLE (réponse en moins de 2 s). */
+export const DELAI_REDIS_MS = 1500;
+
+/**
+ * Client Redis qui échoue vite : Redis arrêté (au plus une tentative de reconnexion par commande)
+ * ou bloqué (délai par commande). Jamais de requête HTTP en attente indéfinie.
+ */
+export function creerClientRedis(url = process.env.REDIS_URL ?? 'redis://localhost:6379'): Redis {
+  const client = new Redis(url, {
+    maxRetriesPerRequest: 1,
+    commandTimeout: DELAI_REDIS_MS,
+    connectTimeout: DELAI_REDIS_MS,
+  });
+  const logger = new Logger('Redis');
+  let dernier = 0;
+  client.on('error', (e) => {
+    // Un message toutes les 30 s au plus pendant une panne.
+    if (Date.now() - dernier > 30_000) logger.warn(`Redis indisponible : ${e.message}`);
+    dernier = Date.now();
+  });
+  return client;
+}
+
+async function indisponibleSiErreur<T>(operation: Promise<T>): Promise<T> {
+  try {
+    return await operation;
+  } catch {
+    throw new ErreurMetier('SERVICE_INDISPONIBLE');
+  }
+}
 
 // KEYS[1] = code en attente (hash : h, essais) ; ARGV[1] = hash proposé ; ARGV[2] = essais max.
 const ESSAYER = `
@@ -23,34 +55,39 @@ export class StockageCodesRedis implements StockageCodes {
   constructor(@Inject(CLIENT_REDIS) private readonly redis: Redis) {}
 
   async compterEnvoi(telephone: string, fenetreS: number) {
-    const [[, total]] = (await this.redis
-      .multi()
-      .incr(cleEnvois(telephone))
-      .expire(cleEnvois(telephone), fenetreS, 'NX')
-      .exec()) as [[null, number], [null, number]];
+    const r = await indisponibleSiErreur(
+      this.redis
+        .multi()
+        .incr(cleEnvois(telephone))
+        .expire(cleEnvois(telephone), fenetreS, 'NX')
+        .exec(),
+    );
+    const [erreur, total] = (r?.[0] ?? [new Error('transaction annulée')]) as [
+      Error | null,
+      number,
+    ];
+    if (erreur) throw new ErreurMetier('SERVICE_INDISPONIBLE');
     return total;
   }
 
   async enregistrer(telephone: string, hash: string, dureeS: number) {
-    await this.redis
-      .multi()
-      .del(cleCode(telephone))
-      .hset(cleCode(telephone), { h: hash, essais: 0 })
-      .expire(cleCode(telephone), dureeS)
-      .exec();
+    await indisponibleSiErreur(
+      this.redis
+        .multi()
+        .del(cleCode(telephone))
+        .hset(cleCode(telephone), { h: hash, essais: 0 })
+        .expire(cleCode(telephone), dureeS)
+        .exec(),
+    );
   }
 
   async essayer(telephone: string, hash: string, maxEssais: number) {
-    return (await this.redis.eval(
-      ESSAYER,
-      1,
-      cleCode(telephone),
-      hash,
-      maxEssais,
+    return (await indisponibleSiErreur(
+      this.redis.eval(ESSAYER, 1, cleCode(telephone), hash, maxEssais),
     )) as ResultatEssai;
   }
 
   async supprimer(telephone: string) {
-    await this.redis.del(cleCode(telephone));
+    await indisponibleSiErreur(this.redis.del(cleCode(telephone)));
   }
 }

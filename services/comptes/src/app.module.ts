@@ -1,6 +1,6 @@
 import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
 import type pg from 'pg';
 import { AuthController } from './auth/auth.controller.js';
 import { FiltreErreurs } from './commun/erreurs.js';
@@ -17,7 +17,7 @@ import {
   STOCKAGE_CODES,
 } from './domaine/modele.js';
 import { HealthController } from './health/health.controller.js';
-import { CLIENT_REDIS, StockageCodesRedis } from './infra/codes.redis.js';
+import { CLIENT_REDIS, creerClientRedis, StockageCodesRedis } from './infra/codes.redis.js';
 import { DepotJetonsPg } from './infra/depot-jetons.pg.js';
 import { DepotUtilisateursPg } from './infra/depot-utilisateurs.pg.js';
 import { PUBLIEUR_OUTBOX, PublieurOutboxNats } from './infra/outbox.nats.js';
@@ -44,11 +44,7 @@ function requis(nom: string): string {
         return pool;
       },
     },
-    {
-      provide: CLIENT_REDIS,
-      useFactory: () =>
-        new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: 2 }),
-    },
+    { provide: CLIENT_REDIS, useFactory: () => creerClientRedis() },
     {
       provide: CLE_PRIVEE_JWT,
       useFactory: () => clePrivee(pemDepuisEnv(requis('JWT_CLE_PRIVEE'))!),
