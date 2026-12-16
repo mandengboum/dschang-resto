@@ -171,6 +171,8 @@ export interface RequetesInternes {
       statut: 'valide' | 'autre';
       services: { livraison: boolean; emporter: boolean; reservation: boolean };
       fraisLivraison: MontantXaf;
+      /** Codes des quartiers desservis ; vide = toute la ville. */
+      zoneLivraison: string[];
       plats: { platId: Uuid; nom: string; prix: MontantXaf; disponible: boolean }[];
     };
   };
