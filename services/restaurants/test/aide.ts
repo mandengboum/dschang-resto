@@ -50,7 +50,7 @@ export interface Contexte {
   fermer(): Promise<void>;
 }
 
-export async function demarrer(): Promise<Contexte> {
+export async function demarrer(options: { natsUrl?: string } = {}): Promise<Contexte> {
   const nomBase = `restaurants_test_${randomBytes(4).toString('hex')}`;
   const admin = new pg.Client({ connectionString: URL_SERVEUR });
   await admin.connect();
@@ -71,7 +71,7 @@ export async function demarrer(): Promise<Contexte> {
     },
   };
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.avec({ base, horloge })],
+    imports: [AppModule.avec({ base, horloge, natsUrl: options.natsUrl })],
   }).compile();
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();

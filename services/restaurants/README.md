@@ -20,7 +20,7 @@ pnpm --filter @resto/restaurants dev       # migrations au démarrage
 
 ## Tests
 
-`pnpm --filter @resto/restaurants test`. Les tests d'intégration créent une base jetable sur le
+`pnpm --filter @resto/restaurants test` (PostgreSQL et NATS lancés, par exemple avec `pnpm infra:up`). Les tests d'intégration créent une base jetable sur le
 PostgreSQL de `TEST_DATABASE_URL`, sinon `DATABASE_URL` (fourni par la CI), sinon celui de Docker Compose, et la suppriment ensuite.
 
 ## Choix techniques
