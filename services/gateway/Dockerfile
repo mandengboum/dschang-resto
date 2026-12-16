@@ -4,9 +4,11 @@ RUN corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY services/gateway/package.json services/gateway/
+COPY packages/contracts/package.json packages/contracts/
 RUN pnpm install --frozen-lockfile --filter @resto/gateway...
+COPY packages/contracts packages/contracts
 COPY services/gateway services/gateway
-RUN pnpm --filter @resto/gateway build \
+RUN pnpm --filter @resto/gateway... build \
  && pnpm --filter @resto/gateway deploy --prod --legacy /out
 
 FROM node:22-alpine
