@@ -1,0 +1,256 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { signer } from '../src/domaine/signature.js';
+import { ErreurMetier } from '../src/erreurs.js';
+import type { FournisseurPaiement } from '../src/fournisseurs/fournisseur-paiement.js';
+import { Simulateur } from '../src/fournisseurs/simulateur.js';
+import { DELAI_EXPIRATION_MS, PaiementsService } from '../src/paiements.service.js';
+import { CommandesFaux, DepotMemoire } from './doubles.js';
+
+const SECRET = 'secret';
+const CLIENT = randomUUID();
+
+function monter(options: { fournisseur?: FournisseurPaiement } = {}) {
+  const depot = new DepotMemoire();
+  const commandes = new CommandesFaux();
+  const envois: { corps: string; enTetes: Record<string, string> }[] = [];
+  const simulateur = new Simulateur({
+    secret: SECRET,
+    urlNotification: 'http://x',
+    delaiMs: 60_000,
+    envoyer: async (_u, corps, enTetes) => (envois.push({ corps, enTetes }), 200),
+  });
+  const f = options.fournisseur ?? simulateur;
+  const service = new PaiementsService(depot, commandes, new Map([[f.nom, f]]), f.nom);
+  const commande = (
+    reponse: Partial<{
+      total: number;
+      modePaiement: 'especes' | 'mobile_money';
+      statut: string;
+    }> = {},
+  ) => {
+    const id = randomUUID();
+    commandes.commandes.set(id, {
+      clientId: CLIENT,
+      reponse: { total: 4200, modePaiement: 'mobile_money', statut: 'recue', ...reponse } as never,
+    });
+    return id;
+  };
+  return { depot, commandes, service, commande, simulateur, envois };
+}
+
+async function rejette(p: Promise<unknown>, code: string) {
+  await assert.rejects(p, (e) => e instanceof ErreurMetier && e.code === code);
+}
+
+const saisie = (commandeId: string, telephone = '+237690120123') => ({
+  commandeId,
+  operateur: 'mtn' as const,
+  telephone,
+});
+
+test('initier : montant lu chez Commandes, numéro masqué, événement initie', async (t) => {
+  const { service, commande, depot, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  const p = await service.initier(CLIENT, saisie(commande({ total: 7300 })), 'req-1');
+  assert.equal(p.statut, 'en_attente');
+  assert.equal(p.montant, 7300);
+  assert.equal(p.telephoneMasque, '6****0123');
+  assert.match(p.referenceAgregateur!, /^SIM-/);
+  assert.deepEqual(depot.sujets(), ['paiements.paiement.initie']);
+  assert.equal(depot.outbox[0]!.correlationId, 'req-1');
+  assert.ok(
+    !JSON.stringify([...depot.paiements.values()]).includes('690120123'),
+    'numéro complet jamais stocké',
+  );
+});
+
+test('initier : règles métier', async (t) => {
+  const { service, commande, commandes, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  await rejette(service.initier(CLIENT, saisie(randomUUID())), 'COMMANDE_INTROUVABLE');
+  await rejette(service.initier(randomUUID(), saisie(commande())), 'COMMANDE_INTROUVABLE');
+  await rejette(
+    service.initier(CLIENT, saisie(commande({ modePaiement: 'especes' }))),
+    'MODE_PAIEMENT_ESPECES',
+  );
+  await rejette(
+    service.initier(CLIENT, saisie(commande({ statut: 'annulee' }))),
+    'COMMANDE_NON_PAYABLE',
+  );
+  await rejette(
+    service.initier(CLIENT, saisie(commande({ statut: 'refusee' }))),
+    'COMMANDE_NON_PAYABLE',
+  );
+  commandes.indisponible = true;
+  await rejette(service.initier(CLIENT, saisie(commande())), 'SERVICE_INDISPONIBLE');
+});
+
+test('initier : paiement en cours puis déjà réussi ; un échec permet de réessayer', async (t) => {
+  const { service, commande, simulateur, depot } = monter();
+  t.after(() => simulateur.arreter());
+  const c = commande();
+  const p = await service.initier(CLIENT, saisie(c, '+237690120120'));
+  await rejette(service.initier(CLIENT, saisie(c)), 'PAIEMENT_EN_COURS');
+
+  await depot.finaliser(p.id, { statut: 'echoue', raison: 'X' }, () => ({}) as never);
+  const p2 = await service.initier(CLIENT, saisie(c));
+  await depot.finaliser(p2.id, { statut: 'reussi' }, () => ({}) as never);
+  await rejette(service.initier(CLIENT, saisie(c)), 'PAIEMENT_DEJA_REUSSI');
+});
+
+test('initier : agrégateur en panne → paiement échoué, événement echoue, 503', async () => {
+  const enPanne: FournisseurPaiement = {
+    nom: 'panne',
+    initier: async () => {
+      throw new Error('timeout');
+    },
+    verifierNotification: () => null,
+    lireStatut: async () => ({ statut: 'en_attente' }),
+  };
+  const { service, commande, depot } = monter({ fournisseur: enPanne });
+  await rejette(service.initier(CLIENT, saisie(commande())), 'SERVICE_INDISPONIBLE');
+  assert.deepEqual(depot.sujets(), ['paiements.paiement.initie', 'paiements.paiement.echoue']);
+});
+
+function notificationSignee(c: object) {
+  const corps = JSON.stringify(c);
+  return { brut: Buffer.from(corps), enTetes: { 'x-signature': signer(corps, SECRET) } };
+}
+
+test('notification : signature invalide ou agrégateur inconnu → SIGNATURE_INVALIDE', async (t) => {
+  const { service, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  const n = notificationSignee({
+    reference: 'SIM-1',
+    referenceMarchand: randomUUID(),
+    statut: 'reussi',
+  });
+  await rejette(
+    service.notifier('simulateur', n.brut, { 'x-signature': 'sha256=' + '0'.repeat(64) }),
+    'SIGNATURE_INVALIDE',
+  );
+  await rejette(service.notifier('campay', n.brut, n.enTetes), 'SIGNATURE_INVALIDE');
+});
+
+test('notification : idempotente, un seul événement reussi même si elle arrive trois fois', async (t) => {
+  const { service, commande, depot, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  const p = await service.initier(CLIENT, saisie(commande({ total: 5000 })));
+  const n = notificationSignee({
+    reference: p.referenceAgregateur,
+    referenceMarchand: p.id,
+    statut: 'reussi',
+    montant: 5000,
+  });
+  assert.equal(await service.notifier('simulateur', n.brut, n.enTetes), true);
+  assert.equal(await service.notifier('simulateur', n.brut, n.enTetes), false);
+  assert.equal(await service.notifier('simulateur', n.brut, n.enTetes), false);
+  assert.deepEqual(depot.sujets(), ['paiements.paiement.initie', 'paiements.paiement.reussi']);
+  const reussi = depot.outbox[1]!;
+  assert.deepEqual(reussi.donnees, {
+    paiementId: p.id,
+    commandeId: p.commandeId,
+    montant: 5000,
+    operateur: 'mtn',
+    referenceAgregateur: p.referenceAgregateur,
+  });
+  assert.equal((await depot.lire(p.id))!.statut, 'reussi');
+
+  // Un « echoue » tardif ne défait pas un paiement réussi.
+  const tardif = notificationSignee({
+    reference: p.referenceAgregateur,
+    referenceMarchand: p.id,
+    statut: 'echoue',
+  });
+  assert.equal(await service.notifier('simulateur', tardif.brut, tardif.enTetes), false);
+  assert.equal((await depot.lire(p.id))!.statut, 'reussi');
+});
+
+test('notification : échec avec raison → événement echoue', async (t) => {
+  const { service, commande, depot, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  const p = await service.initier(CLIENT, saisie(commande()));
+  const n = notificationSignee({
+    reference: p.referenceAgregateur,
+    referenceMarchand: p.id,
+    statut: 'echoue',
+    raison: 'REFUS_OPERATEUR',
+  });
+  await service.notifier('simulateur', n.brut, n.enTetes);
+  assert.deepEqual(depot.outbox[1]!.donnees, {
+    paiementId: p.id,
+    commandeId: p.commandeId,
+    operateur: 'mtn',
+    raison: 'REFUS_OPERATEUR',
+  });
+});
+
+test('notification : montant différent du montant attendu → échec MONTANT_INCOHERENT', async (t) => {
+  const { service, commande, depot, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  const p = await service.initier(CLIENT, saisie(commande({ total: 5000 })));
+  const n = notificationSignee({
+    reference: p.referenceAgregateur,
+    referenceMarchand: p.id,
+    statut: 'reussi',
+    montant: 50,
+  });
+  await service.notifier('simulateur', n.brut, n.enTetes);
+  const lu = await depot.lire(p.id);
+  assert.equal(lu!.statut, 'echoue');
+  assert.equal(lu!.raison, 'MONTANT_INCOHERENT');
+});
+
+test('notification pour un paiement inconnu : ignorée sans erreur', async (t) => {
+  const { service, depot, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  const n = notificationSignee({
+    reference: 'SIM-x',
+    referenceMarchand: randomUUID(),
+    statut: 'reussi',
+  });
+  assert.equal(await service.notifier('simulateur', n.brut, n.enTetes), false);
+  assert.equal(depot.outbox.length, 0);
+});
+
+test('lire : client propriétaire et admin seulement', async (t) => {
+  const { service, commande, simulateur } = monter();
+  t.after(() => simulateur.arreter());
+  const p = await service.initier(CLIENT, saisie(commande()));
+  assert.equal((await service.lire(p.id, CLIENT, ['client'])).id, p.id);
+  assert.equal((await service.lire(p.id, randomUUID(), ['admin'])).id, p.id);
+  await rejette(service.lire(p.id, randomUUID(), ['client']), 'PAIEMENT_INTROUVABLE');
+  await rejette(service.lire(randomUUID(), CLIENT, ['client']), 'PAIEMENT_INTROUVABLE');
+});
+
+test('rattrapage : relit le statut chez l’agrégateur, puis expire les paiements trop anciens', async () => {
+  let statut: 'en_attente' | 'reussi' = 'en_attente';
+  const lent: FournisseurPaiement = {
+    nom: 'lent',
+    initier: async (d) => ({ referenceAgregateur: `L-${d.paiementId}` }),
+    verifierNotification: () => null,
+    lireStatut: async () => ({ statut }),
+  };
+  const { service, commande, depot } = monter({ fournisseur: lent });
+  const a = await service.initier(CLIENT, saisie(commande()));
+  const b = await service.initier(CLIENT, saisie(commande()));
+  const plusTard = new Date(Date.now() + 2 * 60_000);
+
+  await service.rattraper(60_000, plusTard);
+  assert.equal(
+    (await depot.lire(a.id))!.statut,
+    'en_attente',
+    'toujours en attente chez l’agrégateur',
+  );
+
+  statut = 'reussi';
+  depot.paiements.get(b.id)!.referenceAgregateur = undefined; // aucune référence : seul le délai joue
+  await service.rattraper(60_000, plusTard);
+  assert.equal((await depot.lire(a.id))!.statut, 'reussi');
+  assert.equal((await depot.lire(b.id))!.statut, 'en_attente');
+
+  await service.rattraper(60_000, new Date(Date.now() + DELAI_EXPIRATION_MS + 1000));
+  assert.equal((await depot.lire(b.id))!.raison, 'DELAI_DEPASSE');
+});
