@@ -111,6 +111,8 @@ export class ComptesService {
   /** Crée un compte et publie `comptes.utilisateur.cree` (via l'outbox). */
   async creer(
     donnees: {
+      /** Imposé seulement par le seed de démo ; sinon UUID aléatoire. */
+      id?: string;
       nom: string;
       telephone?: string;
       email?: string;
@@ -120,7 +122,7 @@ export class ComptesService {
     ctx: Contexte,
   ): Promise<Utilisateur> {
     const utilisateur: Utilisateur = {
-      id: randomUUID(),
+      id: donnees.id ?? randomUUID(),
       nom: donnees.nom,
       roles: donnees.roles,
       langue: ctx.langue,
@@ -149,7 +151,11 @@ export class ComptesService {
   }
 }
 
-/** `client` par défaut, `restaurateur` si demandé à la création. `admin` : seed uniquement. */
+/**
+ * `client` par défaut. Un restaurateur est aussi client : Commandes, Réservations et Paiements
+ * exigent le rôle client, et il doit pouvoir commander ailleurs avec le même compte.
+ * `admin` : seed uniquement.
+ */
 function rolesInitiaux(role: 'client' | 'restaurateur'): Role[] {
-  return [role];
+  return role === 'restaurateur' ? ['client', 'restaurateur'] : ['client'];
 }

@@ -160,7 +160,7 @@ describe('codes SMS', () => {
 
   test('role restaurateur à la création par SMS', async () => {
     const s = await sessionParSms({ role: 'restaurateur' });
-    assert.deepEqual(s.utilisateur.roles, ['restaurateur']);
+    assert.deepEqual(s.utilisateur.roles, ['client', 'restaurateur']);
   });
 
   test('role admin refusé : 400 VALIDATION', async () => {
@@ -183,7 +183,7 @@ describe('inscription et connexion par e-mail', () => {
       .send({ ...inscription, role: 'restaurateur' });
     assert.equal(r.status, 201);
     assert.equal(r.body.utilisateur.email, 'chef@exemple.cm');
-    assert.deepEqual(r.body.utilisateur.roles, ['restaurateur']);
+    assert.deepEqual(r.body.utilisateur.roles, ['client', 'restaurateur']);
     assert.equal(r.body.utilisateur.langue, 'en');
     assert.equal(r.body.expireDans, 900);
     assert.equal(r.body.utilisateur.hashMotDePasse, undefined);
@@ -379,5 +379,39 @@ describe('profil /moi', () => {
       .set('X-Utilisateur-Id', s.utilisateur.id)
       .send({ roles: ['admin'] });
     assert.deepEqual(r.body.roles, ['client']);
+  });
+});
+
+describe('comptes de démo', () => {
+  test('ids fixes attendus par le service Restaurants, e-mails et téléphones valides', async () => {
+    const { COMPTES_DEMO } = await import('../src/outils/comptes-demo.js');
+    assert.deepEqual(
+      COMPTES_DEMO.map((c) => [c.id, c.roles]),
+      [
+        ['00000000-0000-4000-8000-000000000101', ['client', 'restaurateur']],
+        ['00000000-0000-4000-8000-000000000102', ['admin']],
+        ['00000000-0000-4000-8000-000000000103', ['client']],
+      ],
+    );
+    for (const c of COMPTES_DEMO) {
+      assert.match(c.telephone, /^\+237[0-9]{9}$/);
+      assert.ok(c.motDePasse.length >= 8);
+    }
+  });
+
+  test('un compte créé avec un id fixe se connecte par e-mail', async () => {
+    const { COMPTES_DEMO } = await import('../src/outils/comptes-demo.js');
+    const { ComptesService } = await import('../src/domaine/comptes.service.js');
+    const bcrypt = (await import('bcryptjs')).default;
+    const c = COMPTES_DEMO[0]!;
+    await m.app
+      .get(ComptesService)
+      .creer({ ...c, hashMotDePasse: await bcrypt.hash(c.motDePasse, 4) }, { langue: 'fr' });
+    const r = await http()
+      .post('/auth/connexion')
+      .send({ email: c.email, motDePasse: c.motDePasse });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.utilisateur.id, c.id);
+    assert.deepEqual(r.body.utilisateur.roles, ['client', 'restaurateur']);
   });
 });
