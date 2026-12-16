@@ -1,0 +1,133 @@
+import 'reflect-metadata';
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { VERIFICATEUR_JETON } from '../src/auth/verificateur-jeton.js';
+
+let amont: Server;
+let app: INestApplication;
+
+before(async () => {
+  // Faux service : renvoie ce qu'il a reçu.
+  amont = createServer((req, res) => {
+    let corps = '';
+    req.on('data', (c) => (corps += c));
+    req.on('end', () => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ methode: req.method, url: req.url, enTetes: req.headers, corps }));
+    });
+  });
+  await new Promise<void>((ok) => amont.listen(0, ok));
+  const base = `http://localhost:${(amont.address() as AddressInfo).port}`;
+  for (const s of ['COMPTES', 'RESTAURANTS', 'COMMANDES', 'RESERVATIONS', 'PAIEMENTS']) {
+    process.env[`${s}_URL`] = base;
+  }
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(VERIFICATEUR_JETON)
+    .useValue({
+      verifier: async (j: string) =>
+        j === 'bon' ? { utilisateurId: 'u1', roles: ['client'] } : null,
+    })
+    .compile();
+  app = moduleRef.createNestApplication({ bodyParser: false });
+  app.setGlobalPrefix('api/v1', { exclude: ['health'] });
+  await app.init();
+});
+
+after(async () => {
+  await app.close();
+  amont.close();
+});
+
+test('route publique relayée sans jeton, avec chemin et query', async () => {
+  const res = await request(app.getHttpServer()).get('/api/v1/recherche/plats?q=ndole');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.url, '/recherche/plats?q=ndole');
+  assert.ok(res.headers['x-request-id']);
+});
+
+test('route protégée sans jeton : 401', async () => {
+  const res = await request(app.getHttpServer()).post('/api/v1/commandes').send({});
+  assert.equal(res.status, 401);
+  assert.equal(res.body.code, 'AUTHENTIFICATION_REQUISE');
+});
+
+test('jeton invalide : 401', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/moi')
+    .set('Authorization', 'Bearer faux');
+  assert.equal(res.status, 401);
+  assert.equal(res.body.code, 'JETON_INVALIDE');
+});
+
+test('jeton valide : identité transmise, en-têtes du client écrasés, corps relayé', async () => {
+  const res = await request(app.getHttpServer())
+    .post('/api/v1/commandes')
+    .set('Authorization', 'Bearer bon')
+    .set('X-Utilisateur-Id', 'pirate')
+    .set('X-Roles', 'admin')
+    .send({ restaurantId: 'r1' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.enTetes['x-utilisateur-id'], 'u1');
+  assert.equal(res.body.enTetes['x-roles'], 'client');
+  assert.deepEqual(JSON.parse(res.body.corps), { restaurantId: 'r1' });
+});
+
+test('client qui forge X-Roles sur une route publique : en-tête retiré', async () => {
+  const res = await request(app.getHttpServer()).get('/api/v1/categories').set('X-Roles', 'admin');
+  assert.equal(res.body.enTetes['x-roles'], undefined);
+});
+
+test('route inconnue : 404', async () => {
+  const res = await request(app.getHttpServer()).get('/api/v1/nimporte');
+  assert.equal(res.status, 404);
+});
+
+test('service injoignable : 502', async () => {
+  const avant = process.env.PAIEMENTS_URL;
+  process.env.PAIEMENTS_URL = 'http://127.0.0.1:1';
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/paiements/p1')
+    .set('Authorization', 'Bearer bon');
+  assert.equal(res.status, 502);
+  assert.equal(res.body.code, 'SERVICE_INDISPONIBLE');
+  process.env.PAIEMENTS_URL = avant;
+});
+
+test('route publique avec jeton valide : identité transmise', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/restaurants/r1')
+    .set('Authorization', 'Bearer bon');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.enTetes['x-utilisateur-id'], 'u1');
+});
+
+test('route publique avec jeton invalide : reste publique, sans identité', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/restaurants/r1')
+    .set('Authorization', 'Bearer faux');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.enTetes['x-utilisateur-id'], undefined);
+});
+
+test('notification d’agrégateur : sans jeton, corps brut relayé à l’octet près', async () => {
+  const brut = '{"montant": 1500,\n  "ref":"A1" }';
+  const res = await request(app.getHttpServer())
+    .post('/api/v1/paiements/notifications/agg')
+    .set('Content-Type', 'application/json')
+    .set('X-Signature', 'abc')
+    .send(brut);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.corps, brut);
+  assert.equal(res.body.enTetes['x-signature'], 'abc');
+});
+
+test('déconnexion publique', async () => {
+  const res = await request(app.getHttpServer()).post('/api/v1/auth/deconnexion').send({});
+  assert.equal(res.status, 200);
+});
