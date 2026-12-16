@@ -54,6 +54,11 @@ test('services, horaires et photos', () => {
     false,
   );
   assert.equal(nuit.ok, true);
+  const h24 = validerRestaurant(
+    { horaires: [{ jour: 5, ouverture: '00:00', fermeture: '00:00' }] },
+    false,
+  );
+  assert.equal(h24.ok, true);
 });
 
 test('plat : nom et prix requis, catégorie fermée, prix entier', () => {

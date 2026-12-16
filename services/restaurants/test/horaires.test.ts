@@ -34,6 +34,17 @@ test('estOuvert : dimanche → lundi et fermeture à minuit', () => {
   assert.equal(estOuvert(h, new Date('2026-12-21T23:30:00Z')), false); // mardi 00:30
 });
 
+test('estOuvert : ouverture = fermeture vaut 24 h à partir de l’ouverture', () => {
+  const minuit = [{ jour: 3, ouverture: '00:00', fermeture: '00:00' }]; // tout le mercredi
+  assert.equal(estOuvert(minuit, new Date('2026-12-15T23:00:00Z')), true); // mer. 00:00
+  assert.equal(estOuvert(minuit, new Date('2026-12-16T22:59:00Z')), true); // mer. 23:59
+  assert.equal(estOuvert(minuit, new Date('2026-12-16T23:00:00Z')), false); // jeu. 00:00
+  const huit = [{ jour: 3, ouverture: '08:00', fermeture: '08:00' }]; // mer. 08:00 → jeu. 08:00
+  assert.equal(estOuvert(huit, new Date('2026-12-16T06:59:00Z')), false); // mer. 07:59
+  assert.equal(estOuvert(huit, new Date('2026-12-17T06:30:00Z')), true); // jeu. 07:30
+  assert.equal(estOuvert(huit, new Date('2026-12-17T07:00:00Z')), false); // jeu. 08:00
+});
+
 test('estOuvert : plusieurs plages le même jour', () => {
   const h = [
     { jour: 3, ouverture: '11:30', fermeture: '15:00' },

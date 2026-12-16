@@ -58,13 +58,13 @@ CREATE TABLE restaurant_cuisines (
 );
 CREATE INDEX restaurant_cuisines_cuisine_idx ON restaurant_cuisines (cuisine);
 
--- Jour ISO : 1 = lundi … 7 = dimanche. fermeture <= ouverture : la plage finit le lendemain.
+-- Jour ISO : 1 = lundi … 7 = dimanche. fermeture < ouverture : la plage finit le lendemain ;
+-- fermeture = ouverture : 24 h à partir de l'ouverture.
 CREATE TABLE horaires (
   restaurant_id  uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
   jour           smallint NOT NULL CHECK (jour BETWEEN 1 AND 7),
   ouverture      time NOT NULL,
-  fermeture      time NOT NULL,
-  CHECK (ouverture <> fermeture)
+  fermeture      time NOT NULL
 );
 CREATE INDEX horaires_restaurant_idx ON horaires (restaurant_id);
 

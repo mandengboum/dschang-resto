@@ -175,8 +175,7 @@ function validerHoraires(v: Verificateur, valeur: unknown): Plage[] | undefined 
       typeof h.ouverture !== 'string' ||
       typeof h.fermeture !== 'string' ||
       !HEURE.test(h.ouverture) ||
-      !HEURE.test(h.fermeture) ||
-      h.ouverture === h.fermeture
+      !HEURE.test(h.fermeture)
     )
       return v.ko(`horaires[${i}]`, 'HORAIRE_INVALIDE');
     plages.push({ jour: h.jour as number, ouverture: h.ouverture, fermeture: h.fermeture });

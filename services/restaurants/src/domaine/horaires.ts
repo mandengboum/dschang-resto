@@ -3,7 +3,7 @@ import { FUSEAU_HORAIRE } from '@resto/contracts';
 export interface Plage {
   jour: number; // 1 = lundi … 7 = dimanche
   ouverture: string; // HH:MM
-  fermeture: string; // HH:MM ; <= ouverture : la plage finit le lendemain
+  fermeture: string; // HH:MM ; < ouverture : finit le lendemain ; = ouverture : 24 h
 }
 
 export interface MomentLocal {
@@ -40,7 +40,8 @@ export function plageCouvre(p: Plage, t: MomentLocal): boolean {
   const o = enMinutes(p.ouverture);
   const f = enMinutes(p.fermeture);
   if (o < f) return p.jour === t.jour && t.minutes >= o && t.minutes < f;
-  // Plage de nuit : de l'ouverture à minuit le jour J, puis de minuit à la fermeture le lendemain.
+  // Plage de nuit (ou de 24 h si o = f) : de l'ouverture à minuit le jour J, puis de minuit
+  // à la fermeture le lendemain. Même règle que le filtre SQL de RestaurantsService.lister.
   return (
     (p.jour === t.jour && t.minutes >= o) || (p.jour === jourPrecedent(t.jour) && t.minutes < f)
   );

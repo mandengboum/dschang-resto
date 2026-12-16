@@ -235,7 +235,7 @@ export class RestaurantsService {
       const ouvert = `EXISTS (SELECT 1 FROM horaires h WHERE h.restaurant_id = x.id AND (
         (${min('ouverture')} < ${min('fermeture')} AND h.jour = ${j}
           AND ${m} >= ${min('ouverture')} AND ${m} < ${min('fermeture')})
-        OR (${min('ouverture')} > ${min('fermeture')} AND (
+        OR (${min('ouverture')} >= ${min('fermeture')} AND (
           (h.jour = ${j} AND ${m} >= ${min('ouverture')})
           OR (h.jour = ${jp} AND ${m} < ${min('fermeture')})))))`;
       conditions.push(f.ouvertMaintenant ? ouvert : `NOT ${ouvert}`);

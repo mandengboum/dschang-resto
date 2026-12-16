@@ -154,6 +154,26 @@ describe('droits du propriétaire', () => {
     assert.equal((await evenements(ctx.base, 'restaurants.services.modifies')).length, 1);
   });
 
+  test('plage de 24 h : le filtre SQL et la fiche sont d’accord', async () => {
+    // Boulangerie ouverte 24 h le mercredi (00:00–00:00) ; on regarde mercredi 03:00 à Dschang.
+    const p = await http()
+      .patch(`/restaurants/${DEMO.boulangerie}`)
+      .set(PROPRIO_DEMO)
+      .send({ horaires: [{ jour: 3, ouverture: '00:00', fermeture: '00:00' }] });
+    assert.equal(p.status, 200);
+    ctx.horloge.date = new Date('2026-12-16T02:00:00Z');
+    try {
+      const ouverts = await http().get('/restaurants?ouvertMaintenant=true');
+      assert.ok(ouverts.body.elements.some((e: { id: string }) => e.id === DEMO.boulangerie));
+      const fiche = await http().get(`/restaurants/${DEMO.boulangerie}`);
+      assert.equal(fiche.body.ouvertMaintenant, true);
+      const fermes = await http().get('/restaurants?ouvertMaintenant=false');
+      assert.ok(!fermes.body.elements.some((e: { id: string }) => e.id === DEMO.boulangerie));
+    } finally {
+      ctx.horloge.date = new Date('2026-12-16T11:00:00Z');
+    }
+  });
+
   test('l’admin passe le contrôle de propriété', async () => {
     const r = await http()
       .patch(`/restaurants/${DEMO.boulangerie}`)
