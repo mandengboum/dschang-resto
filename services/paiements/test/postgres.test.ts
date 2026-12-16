@@ -1,5 +1,5 @@
 // Intégration PostgreSQL : migrations, contrainte « un seul paiement actif », finalisation idempotente, outbox.
-// Lancé quand TEST_DATABASE_URL est défini (CI et Docker Compose local), par ex. postgres://resto:resto_dev@localhost:5432/resto
+// Lancé quand TEST_DATABASE_URL ou DATABASE_URL est défini (CI et Docker Compose local), par ex. postgres://resto:resto_dev@localhost:5432/resto
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -12,9 +12,9 @@ import { DepotPostgres } from '../src/infra/depot-postgres.js';
 import { migrer } from '../src/infra/migrations.js';
 import { ConflitPaiementActif } from '../src/ports.js';
 
-const URL_ADMIN = process.env.TEST_DATABASE_URL;
+const URL_ADMIN = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
-describe('DepotPostgres', { skip: URL_ADMIN ? false : 'TEST_DATABASE_URL non défini' }, () => {
+describe('DepotPostgres', { skip: URL_ADMIN ? false : 'ni TEST_DATABASE_URL ni DATABASE_URL' }, () => {
   const base = `paiements_test_${randomUUID().slice(0, 8)}`;
   let admin: pg.Pool;
   let pool: pg.Pool;

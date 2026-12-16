@@ -42,4 +42,4 @@ Implémenter `FournisseurPaiement` (`src/fournisseurs/fournisseur-paiement.ts`) 
 
 ## Tests
 
-`pnpm --filter @resto/paiements test`. Les tests PostgreSQL tournent quand `TEST_DATABASE_URL` est défini (CI, ou `pnpm infra:up` en local) ; ils créent puis suppriment une base temporaire.
+`pnpm --filter @resto/paiements test`. Les tests PostgreSQL tournent quand `TEST_DATABASE_URL` (ou `DATABASE_URL`, comme en CI) est défini (CI, ou `pnpm infra:up` en local) ; ils créent puis suppriment une base temporaire.
