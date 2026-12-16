@@ -1,0 +1,55 @@
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { createClient, type RedisClientType } from 'redis';
+import {
+  DUREE_EN_COURS_S,
+  DUREE_IDEMPOTENCE_S,
+  type MagasinIdempotence,
+  type EtatCle,
+  type ReponseConservee,
+} from './magasin.js';
+
+@Injectable()
+export class MagasinIdempotenceRedis implements MagasinIdempotence, OnModuleDestroy {
+  private client?: Promise<RedisClientType>;
+
+  private redis(): Promise<RedisClientType> {
+    this.client ??= (
+      createClient({ url: process.env.REDIS_URL ?? 'redis://localhost:6379' })
+        .on('error', () => undefined)
+        .connect() as Promise<RedisClientType>
+    ).catch((e: Error) => {
+      this.client = undefined;
+      throw e;
+    });
+    return this.client;
+  }
+
+  async prendre(cle: string, empreinte: string): Promise<EtatCle> {
+    const r = await this.redis();
+    const pris = await r.set(cle, JSON.stringify({ etat: 'en_cours', empreinte }), {
+      condition: 'NX',
+      expiration: { type: 'EX', value: DUREE_EN_COURS_S },
+    });
+    if (pris === 'OK') return { etat: 'reserve' };
+    const valeur = await r.get(cle);
+    // Expirée entre les deux appels : on retente une fois.
+    if (valeur === null) return this.prendre(cle, empreinte);
+    return JSON.parse(valeur) as EtatCle;
+  }
+
+  async conserver(cle: string, reponse: ReponseConservee) {
+    const r = await this.redis();
+    await r.set(cle, JSON.stringify({ etat: 'termine', ...reponse }), {
+      expiration: { type: 'EX', value: DUREE_IDEMPOTENCE_S },
+    });
+  }
+
+  async liberer(cle: string) {
+    await (await this.redis()).del(cle);
+  }
+
+  async onModuleDestroy() {
+    if (this.client)
+      await (await this.client.catch(() => undefined))?.quit().catch(() => undefined);
+  }
+}
