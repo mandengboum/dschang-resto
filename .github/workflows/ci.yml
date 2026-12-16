@@ -71,16 +71,16 @@ jobs:
   mobile:
     name: Flutter (analyse, tests)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('apps/mobile/pubspec.yaml') != '' }}
-    defaults:
-      run:
-        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      # hashFiles n'est pas utilisable dans le `if` d'un job : on teste dans une étape.
+      - id: app
+        run: echo "presente=$([ -f apps/mobile/pubspec.yaml ] && echo oui || echo non)" >> "$GITHUB_OUTPUT"
+      - if: steps.app.outputs.presente == 'oui'
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
+      - if: steps.app.outputs.presente == 'oui'
+        working-directory: apps/mobile
+        run: flutter pub get && flutter analyze && flutter test
