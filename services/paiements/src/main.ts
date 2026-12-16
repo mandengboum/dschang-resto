@@ -1,14 +1,13 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { Redis } from 'ioredis';
 import { join } from 'node:path';
 import pg from 'pg';
 import { AppModule } from './app.module.js';
 import { lireConfig } from './config.js';
 import { Simulateur } from './fournisseurs/simulateur.js';
 import { DepotPostgres } from './infra/depot-postgres.js';
-import { IdempotenceRedis } from './infra/idempotence-redis.js';
+import { creerClientRedis, IdempotenceRedis } from './infra/idempotence-redis.js';
 import { migrer } from './infra/migrations.js';
 import { connecterNats, declarerFlux, publieur, SourceCommandesNats } from './infra/nats.js';
 import { PaiementsService } from './paiements.service.js';
@@ -52,7 +51,7 @@ async function bootstrap() {
     new Map([[simulateur.nom, simulateur]]),
     config.fournisseur,
   );
-  const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 2 });
+  const redis = creerClientRedis(config.redisUrl);
 
   const app = await NestFactory.create(
     AppModule.avec({ service, idempotence: new IdempotenceRedis(redis) }),

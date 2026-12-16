@@ -1,16 +1,18 @@
-import { Controller, Get, HttpCode, Inject, Param, Post, Req, Res } from '@nestjs/common';
+import { Controller, Logger, Get, HttpCode, Inject, Param, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import { versApi } from '../domaine/modele.js';
 import { ErreurMetier, FiltreErreurs } from '../erreurs.js';
 import type { PaiementsService } from '../paiements.service.js';
-import type { MagasinIdempotence } from '../ports.js';
+import { IdempotenceIndisponible, type MagasinIdempotence } from '../ports.js';
 import { identite } from './identite.js';
 import { MAGASIN_IDEMPOTENCE, SERVICE_PAIEMENTS } from './jetons.js';
 import { FORMAT_UUID, lireSaisie } from './validation.js';
 
 @Controller('paiements')
 export class PaiementsController {
+  private readonly logger = new Logger('Paiements');
+
   constructor(
     @Inject(SERVICE_PAIEMENTS) private readonly service: PaiementsService,
     @Inject(MAGASIN_IDEMPOTENCE) private readonly idempotence: MagasinIdempotence,
@@ -31,28 +33,43 @@ export class PaiementsController {
 
     const cle = `paiements:${utilisateurId}:${cleBrute.toLowerCase()}`;
     const empreinte = createHash('sha256').update(JSON.stringify(saisie)).digest('hex');
-    const reservation = await this.idempotence.reserver(cle, empreinte);
+    let reservation;
+    try {
+      reservation = await this.idempotence.reserver(cle, empreinte);
+    } catch (e) {
+      if (e instanceof IdempotenceIndisponible) {
+        this.logger.warn(`Idempotence indisponible : ${e.message}`);
+        throw new ErreurMetier('SERVICE_INDISPONIBLE');
+      }
+      throw e;
+    }
     if (reservation.etat === 'conflit') throw new ErreurMetier('IDEMPOTENCE_CONFLIT');
     if (reservation.etat === 'rejeu') {
       res.status(reservation.reponse.statut).json(reservation.reponse.corps);
       return;
     }
 
+    let p;
     try {
-      const p = await this.service.initier(utilisateurId, saisie, requestId(req));
-      const corps = versApi(p);
-      await this.idempotence.enregistrer(cle, empreinte, { statut: 202, corps });
-      res.status(202).json(corps);
+      p = await this.service.initier(utilisateurId, saisie, requestId(req));
     } catch (e) {
       // Une erreur métier (4xx) est définitive et rejouée ; une panne (5xx) libère la clé pour réessayer.
-      if (e instanceof ErreurMetier && e.statut < 500) {
-        const corps = corpsErreur(e, req);
-        await this.idempotence.enregistrer(cle, empreinte, { statut: e.statut, corps });
-      } else {
-        await this.idempotence.liberer(cle);
-      }
+      await (
+        e instanceof ErreurMetier && e.statut < 500
+          ? this.idempotence.enregistrer(cle, empreinte, {
+              statut: e.statut,
+              corps: corpsErreur(e, req),
+            })
+          : this.idempotence.liberer(cle)
+      ).catch((err: Error) => this.logger.warn(`Idempotence : ${err.message}`));
       throw e;
     }
+    const corps = versApi(p);
+    // Le paiement est lancé : on répond 202 même si Redis vient de tomber (sinon le client relancerait).
+    await this.idempotence
+      .enregistrer(cle, empreinte, { statut: 202, corps })
+      .catch((err: Error) => this.logger.warn(`Idempotence : ${err.message}`));
+    res.status(202).json(corps);
   }
 
   @Get(':paiementId')

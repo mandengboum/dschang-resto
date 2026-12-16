@@ -57,4 +57,7 @@ export interface ReponseEnregistree {
 export type ResultatReservation =
   { etat: 'nouvelle' } | { etat: 'rejeu'; reponse: ReponseEnregistree } | { etat: 'conflit' };
 
+/** Le magasin d'idempotence ne répond pas (Redis absent) : 503. */
+export class IdempotenceIndisponible extends Error {}
+
 export const DUREE_IDEMPOTENCE_S = 24 * 60 * 60;
