@@ -18,20 +18,30 @@ export async function connecterNats(url: string): Promise<NatsConnection> {
   return connect({ servers: url, name: 'paiements', maxReconnectAttempts: -1 });
 }
 
-/** Crée le flux PAIEMENTS s'il n'existe pas, avec ses sujets exacts (jamais de joker). */
-export async function declarerFlux(nc: NatsConnection) {
+/**
+ * Crée le flux PAIEMENTS s'il n'existe pas, avec ses sujets exacts (jamais de joker).
+ * Appelé au démarrage, avant d'accepter des requêtes : Commandes s'y abonne dès son propre démarrage.
+ */
+export async function declarerFlux(
+  nc: NatsConnection,
+  nom: string = FLUX.PAIEMENTS,
+  sujets: string[] = sujetsDuFlux(FLUX.PAIEMENTS),
+): Promise<'cree' | 'mis_a_jour' | 'inchange'> {
   const jsm = await jetstreamManager(nc);
-  const sujets = sujetsDuFlux(FLUX.PAIEMENTS);
+  let config;
   try {
-    const info = await jsm.streams.info(FLUX.PAIEMENTS);
-    const manquants = sujets.filter((s) => !info.config.subjects?.includes(s));
-    if (manquants.length) {
-      await jsm.streams.update(FLUX.PAIEMENTS, { ...info.config, subjects: sujets });
-    }
+    config = (await jsm.streams.info(nom)).config;
   } catch {
-    await jsm.streams.add({ name: FLUX.PAIEMENTS, subjects: sujets });
-    logger.log(`Flux ${FLUX.PAIEMENTS} créé (${sujets.join(', ')})`);
+    await jsm.streams.add({ name: nom, subjects: sujets });
+    logger.log(`Flux ${nom} créé (${sujets.join(', ')})`);
+    return 'cree';
   }
+  const actuels = config.subjects ?? [];
+  if (actuels.length === sujets.length && sujets.every((s) => actuels.includes(s)))
+    return 'inchange';
+  await jsm.streams.update(nom, { ...config, subjects: sujets });
+  logger.log(`Flux ${nom} mis à jour (${sujets.join(', ')})`);
+  return 'mis_a_jour';
 }
 
 /** Publication JetStream ; l'`id` de l'enveloppe sert de `Nats-Msg-Id`. */
