@@ -39,5 +39,5 @@ Exemple : `feat(restaurants): recherche par nom de plat`
 
 Le job `backend` fournit PostgreSQL 16 (`localhost:5432`, utilisateur `resto`, une base par service),
 Redis (`REDIS_URL`) et NATS JetStream (`NATS_URL`), comme Docker Compose en local.
-Un service lit `PGHOST`, `PGUSER`, `PGPASSWORD` et sa base (`comptes`, `restaurants`…).
+Variables : `DATABASE_URL` (base `resto`) et `PGHOST`, `PGUSER`, `PGPASSWORD`. Un service remplace le nom de base par le sien (`comptes`, `restaurants`…), déjà créé par `infra/postgres/init`.
 Le job `docker` construit automatiquement l'image de chaque `services/*/Dockerfile` : rien à ajouter au workflow pour un nouveau service.
