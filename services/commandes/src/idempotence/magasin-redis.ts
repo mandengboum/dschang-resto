@@ -10,17 +10,25 @@ import {
 
 @Injectable()
 export class MagasinIdempotenceRedis implements MagasinIdempotence, OnModuleDestroy {
+  private brut?: RedisClientType;
   private client?: Promise<RedisClientType>;
 
   private redis(): Promise<RedisClientType> {
-    this.client ??= (
-      createClient({ url: process.env.REDIS_URL ?? 'redis://localhost:6379' })
-        .on('error', () => undefined)
-        .connect() as Promise<RedisClientType>
-    ).catch((e: Error) => {
-      this.client = undefined;
-      throw e;
-    });
+    if (!this.client) {
+      this.brut = createClient({
+        url: process.env.REDIS_URL ?? 'redis://localhost:6379',
+        // Hors connexion, les commandes échouent tout de suite au lieu d'attendre en file.
+        disableOfflineQueue: true,
+        socket: {
+          connectTimeout: 2000,
+          reconnectStrategy: (essais) => Math.min(essais * 200, 2000),
+        },
+      }).on('error', () => undefined) as RedisClientType;
+      this.client = this.brut.connect().catch((e: Error) => {
+        this.client = undefined;
+        throw e;
+      }) as Promise<RedisClientType>;
+    }
     return this.client;
   }
 
@@ -48,8 +56,13 @@ export class MagasinIdempotenceRedis implements MagasinIdempotence, OnModuleDest
     await (await this.redis()).del(cle);
   }
 
+  /** Ferme la connexion ; si Redis n'a jamais répondu, coupe les tentatives de reconnexion. */
   async onModuleDestroy() {
-    if (this.client)
-      await (await this.client.catch(() => undefined))?.quit().catch(() => undefined);
+    const brut = this.brut;
+    this.brut = undefined;
+    this.client = undefined;
+    if (!brut) return;
+    if (brut.isReady) await brut.close().catch(() => brut.destroy());
+    else if (brut.isOpen) brut.destroy();
   }
 }

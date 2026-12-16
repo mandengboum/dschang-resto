@@ -1,8 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { ErreurMetier, statutDe } from '../http/erreurs.js';
 import { estUuid } from '../http/validation.js';
 import { MAGASIN_IDEMPOTENCE, type MagasinIdempotence } from './magasin.js';
+
+/** Redis qui ne répond pas ne doit pas bloquer la demande : 503 après ce délai (marge sous les 2 s exigées). */
+const DELAI_MAGASIN_MS = Number(process.env.IDEMPOTENCE_DELAI_MS ?? 1500);
+
+function avecDelai<T>(promesse: Promise<T>): Promise<T> {
+  let minuterie: NodeJS.Timeout | undefined;
+  const delai = new Promise<never>((_, rejeter) => {
+    minuterie = setTimeout(() => rejeter(new Error('délai Redis dépassé')), DELAI_MAGASIN_MS);
+  });
+  return Promise.race([promesse, delai]).finally(() => clearTimeout(minuterie));
+}
 
 /** JSON aux clés triées : deux corps équivalents ont la même empreinte. */
 function jsonStable(v: unknown): string {
@@ -28,6 +39,7 @@ export interface ReponseHttp {
  */
 @Injectable()
 export class Idempotence {
+  private readonly logger = new Logger('Idempotence');
   constructor(@Inject(MAGASIN_IDEMPOTENCE) private readonly magasin: MagasinIdempotence) {}
 
   async executer(
@@ -62,17 +74,27 @@ export class Idempotence {
           corps: { erreur: e.code, details: e.details },
         });
       } else {
-        await this.magasin.liberer(id).catch(() => undefined);
+        await avecDelai(this.magasin.liberer(id)).catch(() => undefined);
       }
       throw e;
     }
-    await this.magasin.conserver(id, { empreinte, ...reponse });
+    await this.conserver(id, { empreinte, ...reponse });
     return reponse;
+  }
+
+  /**
+   * La commande est déjà enregistrée : si Redis ne peut pas conserver la réponse, on la renvoie quand même.
+   * La clé « en cours » expire seule ; un rejeu ultérieur obtiendrait 409 puis pourrait réessayer.
+   */
+  private async conserver(id: string, reponse: Parameters<MagasinIdempotence['conserver']>[1]) {
+    await avecDelai(this.magasin.conserver(id, reponse)).catch((e: Error) =>
+      this.logger.warn(`Réponse non conservée (${id}) : ${e.message}`),
+    );
   }
 
   private async prendre(id: string, empreinte: string) {
     try {
-      return await this.magasin.prendre(id, empreinte);
+      return await avecDelai(this.magasin.prendre(id, empreinte));
     } catch {
       throw new ErreurMetier('SERVICE_INDISPONIBLE', { dependance: 'redis' });
     }
