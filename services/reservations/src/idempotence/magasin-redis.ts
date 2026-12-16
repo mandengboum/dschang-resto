@@ -10,11 +10,13 @@ import {
 
 @Injectable()
 export class MagasinIdempotenceRedis implements MagasinIdempotence, OnModuleDestroy {
-  private client?: Promise<RedisClientType>;
+  /** Client gardé à part de sa connexion, pour pouvoir le couper même s'il ne s'est jamais connecté. */
+  private instance?: RedisClientType;
+  private connexion?: Promise<RedisClientType>;
 
   private redis(): Promise<RedisClientType> {
-    this.client ??= (
-      createClient({
+    if (!this.connexion) {
+      const client = createClient({
         url: process.env.REDIS_URL ?? 'redis://localhost:6379',
         // Hors connexion, les commandes échouent tout de suite au lieu d'attendre en file.
         disableOfflineQueue: true,
@@ -22,14 +24,14 @@ export class MagasinIdempotenceRedis implements MagasinIdempotence, OnModuleDest
           connectTimeout: 2000,
           reconnectStrategy: (essais) => Math.min(essais * 200, 2000),
         },
-      })
-        .on('error', () => undefined)
-        .connect() as Promise<RedisClientType>
-    ).catch((e: Error) => {
-      this.client = undefined;
-      throw e;
-    });
-    return this.client;
+      }).on('error', () => undefined) as RedisClientType;
+      this.instance = client;
+      this.connexion = client.connect().catch((e: Error) => {
+        this.connexion = undefined;
+        throw e;
+      }) as Promise<RedisClientType>;
+    }
+    return this.connexion;
   }
 
   async prendre(cle: string, empreinte: string): Promise<EtatCle> {
@@ -56,8 +58,11 @@ export class MagasinIdempotenceRedis implements MagasinIdempotence, OnModuleDest
     await (await this.redis()).del(cle);
   }
 
+  /** Coupe sans attendre la connexion : un client qui se reconnecte sans fin ne bloque pas l'arrêt. */
   async onModuleDestroy() {
-    if (this.client)
-      await (await this.client.catch(() => undefined))?.quit().catch(() => undefined);
+    const client = this.instance;
+    this.instance = undefined;
+    this.connexion = undefined;
+    if (client?.isOpen) await client.disconnect().catch(() => undefined);
   }
 }

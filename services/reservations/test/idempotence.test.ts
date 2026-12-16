@@ -8,7 +8,8 @@ import { MagasinIdempotenceMemoire, type MagasinIdempotence } from '../src/idemp
 process.env.IDEMPOTENCE_DELAI_MS = '50';
 const jamais = () => new Promise<never>(() => undefined);
 
-test('Redis muet : 503 SERVICE_INDISPONIBLE sans exécuter la création', async () => {
+test('Redis muet : 503 SERVICE_INDISPONIBLE dans le délai, sans exécuter la création', async () => {
+  const debut = Date.now();
   const muet: MagasinIdempotence = { prendre: jamais, conserver: jamais, liberer: jamais };
   let execute = false;
   await assert.rejects(
@@ -19,6 +20,7 @@ test('Redis muet : 503 SERVICE_INDISPONIBLE sans exécuter la création', async 
     (e) => e instanceof ErreurMetier && e.code === 'SERVICE_INDISPONIBLE',
   );
   assert.equal(execute, false);
+  assert.ok(Date.now() - debut < 1000, 'le délai de 50 ms des tests est bien appliqué');
 });
 
 test('Redis tombe après la création : la réponse est quand même renvoyée', async () => {

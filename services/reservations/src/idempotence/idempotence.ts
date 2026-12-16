@@ -4,13 +4,13 @@ import { ErreurMetier, statutDe } from '../http/erreurs.js';
 import { estUuid } from '../http/validation.js';
 import { MAGASIN_IDEMPOTENCE, type MagasinIdempotence } from './magasin.js';
 
-/** Redis qui ne répond pas ne doit pas bloquer la demande : 503 après ce délai. */
-const DELAI_MAGASIN_MS = Number(process.env.IDEMPOTENCE_DELAI_MS ?? 2000);
+/** Redis qui ne répond pas ne doit pas bloquer la demande : 503 après ce délai (lu à chaque appel). */
+const delaiMagasinMs = () => Number(process.env.IDEMPOTENCE_DELAI_MS ?? 1500);
 
 function avecDelai<T>(promesse: Promise<T>): Promise<T> {
   let minuterie: NodeJS.Timeout | undefined;
   const delai = new Promise<never>((_, rejeter) => {
-    minuterie = setTimeout(() => rejeter(new Error('délai Redis dépassé')), DELAI_MAGASIN_MS);
+    minuterie = setTimeout(() => rejeter(new Error('délai Redis dépassé')), delaiMagasinMs());
   });
   return Promise.race([promesse, delai]).finally(() => clearTimeout(minuterie));
 }
