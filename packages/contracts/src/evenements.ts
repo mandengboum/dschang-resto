@@ -8,6 +8,9 @@
  */
 import type { IsoDate, IsoDateTime, HeureLocale, MontantXaf, Role, Uuid } from './common.js';
 import type {
+  StatutCourse,
+  StatutLivreur,
+  TypeLivreur,
   ModeCommande,
   ModePaiement,
   Operateur,
@@ -23,6 +26,9 @@ export const FLUX = {
   COMMANDES: 'COMMANDES',
   RESERVATIONS: 'RESERVATIONS',
   PAIEMENTS: 'PAIEMENTS',
+  LIVRAISONS: 'LIVRAISONS',
+  AVIS: 'AVIS',
+  NOTIFICATIONS: 'NOTIFICATIONS',
 } as const;
 
 export interface ChargesUtiles {
@@ -85,6 +91,72 @@ export interface ChargesUtiles {
     clientId: Uuid;
     ancien: StatutPaiementCommande;
     nouveau: StatutPaiementCommande;
+  };
+
+  // ---- Sprint 2 ----
+
+  'livraisons.livreur.inscrit': { livreurId: Uuid; type: TypeLivreur; restaurantId?: Uuid };
+  'livraisons.livreur.statut_change': {
+    livreurId: Uuid;
+    ancien: StatutLivreur;
+    nouveau: StatutLivreur;
+    parUtilisateurId: Uuid;
+  };
+  'livraisons.collaboration.demandee': {
+    collaborationId: Uuid;
+    livreurId: Uuid;
+    restaurantId: Uuid;
+  };
+  'livraisons.collaboration.acceptee': {
+    collaborationId: Uuid;
+    livreurId: Uuid;
+    restaurantId: Uuid;
+  };
+  'livraisons.collaboration.refusee': {
+    collaborationId: Uuid;
+    livreurId: Uuid;
+    restaurantId: Uuid;
+  };
+  'livraisons.collaboration.terminee': {
+    collaborationId: Uuid;
+    livreurId: Uuid;
+    restaurantId: Uuid;
+    parUtilisateurId: Uuid;
+  };
+  'livraisons.course.statut_change': {
+    courseId: Uuid;
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    livreurId?: Uuid;
+    ancien: StatutCourse | null;
+    nouveau: StatutCourse;
+  };
+
+  'avis.avis.publie': {
+    avisId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    note: number;
+    /** Moyenne et nombre d'avis publiés du restaurant après cet avis. */
+    noteMoyenne: number;
+    nombreAvis: number;
+  };
+  'avis.avis.masque': {
+    avisId: Uuid;
+    restaurantId: Uuid;
+    adminId: Uuid;
+    motif: string;
+    noteMoyenne: number;
+    nombreAvis: number;
+  };
+  'avis.reponse.publiee': { avisId: Uuid; restaurantId: Uuid; clientId: Uuid };
+
+  'notifications.annonce.publiee': {
+    annonceId: Uuid;
+    adminId: Uuid;
+    cible: 'tous' | 'client' | 'restaurateur' | 'livreur';
+    titre: { fr: string; en: string };
   };
 
   'reservations.reservation.creee': {
@@ -152,6 +224,17 @@ export const SUJETS: readonly SujetEvenement[] = [
   'paiements.paiement.initie',
   'paiements.paiement.reussi',
   'paiements.paiement.echoue',
+  'livraisons.livreur.inscrit',
+  'livraisons.livreur.statut_change',
+  'livraisons.collaboration.demandee',
+  'livraisons.collaboration.acceptee',
+  'livraisons.collaboration.refusee',
+  'livraisons.collaboration.terminee',
+  'livraisons.course.statut_change',
+  'avis.avis.publie',
+  'avis.avis.masque',
+  'avis.reponse.publiee',
+  'notifications.annonce.publiee',
 ];
 
 export const FORMAT_SUJET = /^[a-z]+\.[a-z_]+\.[a-z_]+$/;
@@ -172,7 +255,7 @@ export function fluxDuSujet(sujet: SujetEvenement): (typeof FLUX)[keyof typeof F
  * Requêtes synchrones NATS (request/reply) entre services, pour les lectures qui ne peuvent pas attendre un événement.
  * Délai maximal : 2 s ; au-delà, l'appelant répond 503 au client.
  */
-export interface RequetesInternes {
+export interface RequetesInternes extends RequetesInternesSprint2 {
   /** Commandes → Restaurants : prix et disponibilité des plats au moment de la commande. */
   'restaurants.carte.verifier': {
     requete: { restaurantId: Uuid; platIds: Uuid[] };
@@ -219,6 +302,50 @@ export interface RequetesInternes {
 }
 
 export type SujetRequete = keyof RequetesInternes;
+
+/** Requêtes internes ajoutées au sprint 2 (incluses dans `RequetesInternes`). */
+export interface RequetesInternesSprint2 {
+  /** Avis → Commandes : le client a-t-il une commande terminée (livree ou servie) dans ce restaurant ? */
+  'commandes.client.a_commande': {
+    requete: { clientId: Uuid; restaurantId: Uuid };
+    reponse: { commandeTerminee: boolean; commandeId?: Uuid };
+  };
+  /** Livraisons → Commandes : informations de livraison d'une commande (adresse, téléphone, total à encaisser). */
+  'commandes.commande.livraison': {
+    requete: { commandeId: Uuid };
+    reponse: {
+      restaurantId: Uuid;
+      clientId: Uuid;
+      mode: ModeCommande;
+      statut: StatutCommande;
+      aEncaisser: MontantXaf;
+      livraison: {
+        quartier: string;
+        adresse: string;
+        indications?: string;
+        telephone: string;
+        position?: { lat: number; lng: number };
+      };
+    };
+  };
+  /** Commandes, Restaurants → Livraisons : livreurs actifs d'un restaurant. */
+  'livraisons.restaurant.livreurs': {
+    requete: { restaurantId: Uuid };
+    reponse: {
+      livreurs: { livreurId: Uuid; nom: string; type: TypeLivreur; disponible: boolean }[];
+    };
+  };
+  /** Notifications → Comptes : langue et téléphone d'un utilisateur, pour composer un message. */
+  'comptes.utilisateur.contact': {
+    requete: { utilisateurId: Uuid };
+    reponse: { langue: 'fr' | 'en'; telephone?: string; nom: string };
+  };
+  /** Rapports → Restaurants : nom et propriétaire, pour l'en-tête du PDF. */
+  'restaurants.restaurant.resume': {
+    requete: { restaurantId: Uuid };
+    reponse: { nom: string; quartier: string; proprietaireId: Uuid };
+  };
+}
 
 /**
  * Réponse d'erreur d'une requête interne, à la place de la réponse normale.
