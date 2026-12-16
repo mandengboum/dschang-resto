@@ -116,3 +116,33 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - Les espèces sont gérées entièrement par Commandes : `POST /paiements` sur une commande en espèces renvoie 409 `MODE_PAIEMENT_ESPECES`.
 - `Paiement` gagne `telephoneMasque`, `referenceAgregateur` et `creeLe` (facultatifs). Il n'est lisible que par le client propriétaire et l'admin, 404 sinon.
 - Notification du simulateur : en-tête `X-Signature: sha256=<hex>` (HMAC-SHA256 du corps brut, secret `PAIEMENTS_SIMULATEUR_SECRET`). La passerelle relaie cette route sans jeton et sans altérer le corps brut.
+
+## Sprint 2 : livraisons, notifications, avis et rapports
+
+Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dans l'OpenAPI ; événements et requêtes internes « Sprint 2 » dans `src/evenements.ts` ; machines à états `TRANSITIONS_COLLABORATION` et `TRANSITIONS_COURSE`.
+
+| Service       | Port | Base          | Possède                                                                     | Écoute                                                                                                                                                     |
+| ------------- | ---- | ------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| livraisons    | 3006 | livraisons    | livreurs, collaborations, courses, codes de remise                          | `commandes.commande.creee` (crée la course en `a_attribuer` si mode livraison), `commandes.commande.statut_change` (annule la course si la commande l'est) |
+| notifications | 3007 | notifications | appareils FCM, boîte de notifications, annonces, rappels programmés         | tous les flux ; compose les messages FR/EN                                                                                                                 |
+| avis-rapports | 3008 | avis_rapports | avis, réponses ; vue de lecture des ventes construite depuis les événements | `commandes.*`, `reservations.*`                                                                                                                            |
+
+### Règles du parcours de livraison
+
+1. La course naît à la création d'une commande en livraison. Le restaurateur la propose à un livreur disponible et rattaché (le sien, ou un indépendant à collaboration `acceptee`).
+2. Le livreur accepte ou refuse ; un refus ou un abandon avant récupération la remet `a_attribuer`.
+3. `recuperee` exige la commande `prete`. Livraisons appelle alors la transition `en_route` de Commandes par la route HTTP interne `POST /commandes/{id}/statut` avec l'identité du livreur (Commandes accepte `en_route`/`livree` d'un livreur rattaché à la course, vérifié par `livraisons.course.statut_change` déjà reçu).
+4. `livree` exige le code de remise à 4 chiffres, que seul le client voit (5 essais, puis 429). Livraisons publie la course `livree` ; Commandes passe la commande `livree` et, en espèces, `statutPaiement` → `reussi`.
+5. Le restaurateur garde les transitions manuelles `en_route`/`livree` pour une commande sans course attribuée (livreur hors application).
+
+### Notifications
+
+- Push FCM (gratuit) ; la boîte `/notifications` garde tout. SMS seulement pour les codes de connexion (Comptes) au sprint 2.
+- Rappel de réservation 2 h avant le créneau confirmé, programmé à partir de `reservations.reservation.statut_change`, annulé si la réservation l'est.
+- Un jeton FCM refusé par Firebase (`UNREGISTERED`) est supprimé.
+
+### Avis et rapports
+
+- Un avis par client et par restaurant, modifiable ; exige une commande `livree` ou `servie` (`commandes.client.a_commande`).
+- Restaurants écoute `avis.avis.publie` et `avis.avis.masque` pour tenir `noteMoyenne` et `nombreAvis`.
+- Statistiques et PDF sont calculés sur la vue de lecture du service (jamais en lisant la base Commandes). Période max : 366 jours. PDF généré côté serveur sans service payant (bibliothèque libre, ex. pdfkit).
