@@ -14,7 +14,15 @@ export class MagasinIdempotenceRedis implements MagasinIdempotence, OnModuleDest
 
   private redis(): Promise<RedisClientType> {
     this.client ??= (
-      createClient({ url: process.env.REDIS_URL ?? 'redis://localhost:6379' })
+      createClient({
+        url: process.env.REDIS_URL ?? 'redis://localhost:6379',
+        // Hors connexion, les commandes échouent tout de suite au lieu d'attendre en file.
+        disableOfflineQueue: true,
+        socket: {
+          connectTimeout: 2000,
+          reconnectStrategy: (essais) => Math.min(essais * 200, 2000),
+        },
+      })
         .on('error', () => undefined)
         .connect() as Promise<RedisClientType>
     ).catch((e: Error) => {

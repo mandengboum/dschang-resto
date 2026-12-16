@@ -58,6 +58,13 @@ export class FausseSourceRestaurants implements SourceRestaurants {
 
 export class FauxPublicateur implements Publicateur {
   publies: Evenement[] = [];
+  preparations = 0;
+  /** Nombre d'échecs à simuler avant que `preparer` réussisse (NATS pas encore joignable). */
+  echecsAvantPret = 0;
+  async preparer() {
+    this.preparations++;
+    if (this.preparations <= this.echecsAvantPret) throw new Error('NATS injoignable');
+  }
   async publier(e: Evenement) {
     this.publies.push(e);
   }

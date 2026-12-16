@@ -39,6 +39,10 @@ export class RelaisOutbox implements OnApplicationBootstrap, OnApplicationShutdo
   private readonly logger = new Logger('Outbox');
   private minuterie?: NodeJS.Timeout;
   private enCours = false;
+  private reessai?: NodeJS.Timeout;
+  private arrete = false;
+  /** Vrai une fois le flux créé ou vérifié. */
+  fluxPret = false;
 
   constructor(
     private readonly base: Base,
@@ -46,6 +50,9 @@ export class RelaisOutbox implements OnApplicationBootstrap, OnApplicationShutdo
   ) {}
 
   onApplicationBootstrap() {
+    // Le flux existe dès le démarrage, pour que les consommateurs puissent s'y abonner
+    // avant la première réservation. NATS absent : on réessaie sans bloquer le démarrage.
+    void this.preparerFlux();
     const intervalle = Number(process.env.OUTBOX_INTERVALLE_MS ?? 500);
     if (intervalle > 0) {
       this.minuterie = setInterval(() => void this.vider().catch(() => undefined), intervalle);
@@ -54,7 +61,23 @@ export class RelaisOutbox implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   onApplicationShutdown() {
+    this.arrete = true;
     clearInterval(this.minuterie);
+    clearTimeout(this.reessai);
+  }
+
+  /** Prépare le flux, en réessayant toutes les `delaiMs` tant que NATS ne répond pas. */
+  async preparerFlux(delaiMs = Number(process.env.FLUX_REESSAI_MS ?? 2000)): Promise<void> {
+    try {
+      await this.publicateur.preparer();
+      this.fluxPret = true;
+    } catch (e) {
+      this.logger.warn(`Flux pas encore prêt : ${(e as Error).message}`);
+      if (!this.arrete) {
+        this.reessai = setTimeout(() => void this.preparerFlux(delaiMs), delaiMs);
+        this.reessai.unref();
+      }
+    }
   }
 
   /** Publie les événements en attente ; renvoie le nombre publiés. S'arrête au premier échec. */
