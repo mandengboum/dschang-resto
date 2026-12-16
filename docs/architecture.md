@@ -76,7 +76,7 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - Codes d'erreur génériques : `CODES_ERREUR_COMMUNS` dans `src/common.ts`. Toute erreur de saisie, y compris un motif manquant, renvoie 400 (`VALIDATION`, `MOTIF_REQUIS`). Une règle métier non respectée renvoie 409 ou 422, avec un code propre au service. Un délai NATS dépassé renvoie 503 `SERVICE_INDISPONIBLE`.
 - Droits : la passerelle authentifie (jeton valide) ; les services contrôlent le rôle (`X-Roles`, 403 `ROLE_REQUIS`) et la propriété (403 `NON_PROPRIETAIRE`). L'admin passe tous les contrôles de propriété.
 - Sur une route publique, si un jeton valide est fourni, la passerelle pose quand même `X-Utilisateur-Id` et `X-Roles`. Un propriétaire voit donc son restaurant non validé.
-- Flux JetStream : chaque service crée au démarrage (pas à la première publication) le flux qu'il publie, s'il n'existe pas ; les consommateurs créent leurs consommateurs durables.
+- Flux JetStream : chaque service crée au démarrage (pas à la première publication) le flux qu'il publie, et met à jour ses sujets (`streams.update`) s'il existe déjà, pour que les sujets ajoutés aux contrats y entrent, s'il n'existe pas ; les consommateurs créent leurs consommateurs durables.
 - `Idempotency-Key` absente : 400 `IDEMPOTENCY_KEY_REQUISE`. Même clé avec un corps différent : 409 `IDEMPOTENCE_CONFLIT`.
 
 ### Comptes
