@@ -162,6 +162,13 @@ export class ReservationsService {
       if (!transitionAutorisee(r.statut, vers)) {
         throw new ErreurMetier('TRANSITION_INTERDITE', { de: r.statut, vers });
       }
+      // Honorée ou absent seulement une fois le créneau commencé (évite un « absent » saisi la veille).
+      if (
+        (vers === 'honoree' || vers === 'absent') &&
+        !estCommence(r.date, versMinutes(r.heure)!, this.horloge())
+      ) {
+        throw new ErreurMetier('CRENEAU_NON_COMMENCE');
+      }
       const maj = await this.depot.changerStatut(c, r.id, vers);
       if (occupe(r.statut) && !occupe(vers)) {
         await this.depot.rendrePlaces(c, r.restaurantId, r.date, r.heure, r.personnes);

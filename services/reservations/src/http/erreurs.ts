@@ -60,6 +60,10 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Plus assez de places sur ce créneau.',
     en: 'Not enough seats left in this time slot.',
   },
+  CRENEAU_NON_COMMENCE: {
+    fr: 'Le créneau n’a pas encore commencé.',
+    en: 'The time slot has not started yet.',
+  },
   ROUTE_INCONNUE: { fr: 'Route inconnue.', en: 'Unknown route.' },
   ERREUR_INTERNE: { fr: 'Erreur interne.', en: 'Internal error.' },
 };

@@ -21,6 +21,8 @@ export const URL_TEST =
 
 // Mercredi 16 décembre 2026, 10 h à Dschang (UTC+1).
 export const MAINTENANT = new Date('2026-12-16T09:00:00Z');
+/** Horloge des tests ; `horloge.maintenant` peut être avancée dans un test. */
+export const horloge = { maintenant: MAINTENANT };
 export const RESTAURANT = '11111111-1111-4111-8111-111111111111';
 export const AUTRE_RESTAURANT = '22222222-2222-4222-8222-222222222222';
 export const PROPRIETAIRE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -101,7 +103,7 @@ export async function demarrer(): Promise<Contexte> {
     .overrideProvider(MAGASIN_IDEMPOTENCE)
     .useValue(new MagasinIdempotenceMemoire())
     .overrideProvider(HORLOGE)
-    .useValue(() => MAINTENANT)
+    .useValue(() => horloge.maintenant)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();

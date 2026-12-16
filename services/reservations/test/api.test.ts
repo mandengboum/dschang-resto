@@ -10,6 +10,8 @@ import {
   CONFIG,
   demarrer,
   en,
+  horloge,
+  MAINTENANT,
   PROPRIETAIRE,
   RESTAURANT,
   type Contexte,
@@ -32,6 +34,7 @@ describe('API Réservations', () => {
       'TRUNCATE reservations, occupation_creneaux, historique_statuts, outbox RESTART IDENTITY CASCADE',
     );
     ctx.publicateur.publies = [];
+    horloge.maintenant = MAINTENANT;
     ctx.restaurants.configs.set(RESTAURANT, CONFIG);
   });
 
@@ -72,18 +75,16 @@ describe('API Réservations', () => {
       const c19 = res.body.find((c: { heure: string }) => c.heure === '19:00');
       assert.equal(c19.placesRestantes, 10 - 4 - 2, 'l’annulée ne compte plus');
 
-      // Une réservation honorée ou absente ne compte plus non plus.
+      // Une réservation honorée ou absente ne compte plus non plus (créneau commencé : 19 h 30 vendredi).
+      horloge.maintenant = new Date('2026-12-18T18:30:00Z');
       await http()
         .post(`/reservations/${a.body.id}/statut`)
         .set(en(PROPRIETAIRE, 'restaurateur'))
         .send({ statut: 'honoree' });
-      const apres = await http().get(
-        `/restaurants/${RESTAURANT}/creneaux?date=${VENDREDI}&personnes=1`,
+      const { rows } = await ctx.base.pool.query(
+        "SELECT places_prises FROM occupation_creneaux WHERE heure = '19:00'",
       );
-      assert.equal(
-        apres.body.find((c: { heure: string }) => c.heure === '19:00').placesRestantes,
-        8,
-      );
+      assert.equal(rows[0].places_prises, 2);
     });
 
     test('filtre les créneaux sans assez de places pour `personnes`', async () => {
@@ -247,6 +248,14 @@ describe('API Réservations', () => {
       const conf = await statut(r.id, 'confirmee', en(PROPRIETAIRE, 'restaurateur'));
       assert.equal(conf.status, 200);
       assert.equal(conf.body.statut, 'confirmee');
+
+      // Avant le début du créneau : ni honorée ni absent.
+      for (const s of ['honoree', 'absent']) {
+        const tot = await statut(r.id, s, en(PROPRIETAIRE, 'restaurateur'));
+        assert.equal(tot.status, 422);
+        assert.equal(tot.body.code, 'CRENEAU_NON_COMMENCE');
+      }
+      horloge.maintenant = new Date('2026-12-18T18:00:00Z'); // 19 h pile à Dschang
       assert.equal(
         (await statut(r.id, 'honoree', en(PROPRIETAIRE, 'restaurateur'))).body.statut,
         'honoree',
