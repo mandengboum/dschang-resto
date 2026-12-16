@@ -12,6 +12,15 @@ importers:
         specifier: ^3
         version: 3.10.3
 
+  packages/contracts:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   services/gateway:
     dependencies:
       '@nestjs/common':

@@ -1,0 +1,118 @@
+# Architecture technique (sprint 1)
+
+Référence fonctionnelle : [cahier des charges](https://claude.ai/artifact/AXNpBisCACbWuymEdJBDe8).
+Contrats : [`packages/contracts`](../packages/contracts) — API REST dans `openapi/api-v1.yaml`, événements et requêtes internes dans `src/evenements.ts`.
+
+## Vue d'ensemble
+
+```
+App Flutter (Android, iOS, web)
+        │ HTTPS  /api/v1  (+ SSE pour le temps réel)
+        ▼
+Passerelle API (NestJS) ── vérifie le JWT, droits par rôle, limite de débit, X-Request-Id
+        │ HTTP interne (relais)            ▲ abonnements NATS → flux SSE
+        ▼                                  │
+┌──────────┬─────────────┬───────────┬──────────────┬───────────┐
+│ comptes  │ restaurants │ commandes │ reservations │ paiements │   sprint 1
+└──────────┴─────────────┴───────────┴──────────────┴───────────┘
+     │ chacun sa base PostgreSQL          │ NATS JetStream (événements + request/reply)
+     ▼                                    ▼
+ PostgreSQL 16 · Redis 7 (codes SMS, idempotence, limite de débit) · NATS
+```
+
+Sprints suivants : `livraisons`, `notifications` (FCM + SMS), `avis-rapports` (avis, statistiques, PDF).
+
+## Responsabilités
+
+| Service      | Possède                                                       | Publie                                                         | Écoute                                                                                                             |
+| ------------ | ------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| comptes      | utilisateurs, rôles, codes SMS, jetons                        | `comptes.utilisateur.cree`                                     | —                                                                                                                  |
+| restaurants  | restaurants, horaires, services, carte, catégories, recherche | `restaurants.restaurant.*`, `restaurants.services.modifies`    | — ; répond à `restaurants.carte.verifier`, `restaurants.restaurant.proprietaire`, `restaurants.reservation.config` |
+| commandes    | commandes, lignes (prix figés), historique de statuts         | `commandes.commande.creee`, `commandes.commande.statut_change` | `paiements.paiement.reussi/echoue` (met à jour `statutPaiement`) ; répond à `commandes.commande.montant`           |
+| reservations | réservations, occupation par créneau                          | `reservations.reservation.*`                                   | —                                                                                                                  |
+| paiements    | paiements, échanges avec l'agrégateur                         | `paiements.paiement.*`                                         | —                                                                                                                  |
+| passerelle   | aucune donnée                                                 | —                                                              | `commandes.*`, `reservations.*` pour les flux SSE                                                                  |
+
+## Règles
+
+1. **Un service, une base.** Aucun service ne lit la base d'un autre ; il passe par une requête NATS (délai max 2 s) ou un événement.
+2. **Authentification à la passerelle.** Jeton d'accès JWT de 15 min (`sub`, `roles`), rafraîchissement de 30 jours à usage unique. La passerelle transmet `X-Utilisateur-Id` et `X-Roles` aux services, qui ne sont jamais exposés directement.
+3. **Contrôle de propriété dans le service** (un restaurateur ne touche qu'à ses restaurants), via `restaurants.restaurant.proprietaire`.
+4. **Prix côté serveur.** Commandes relit les prix par `restaurants.carte.verifier` et les fige dans la commande. La commission (5 %, entier XAF arrondi à l'inférieur) est calculée par `calculerCommission`.
+5. **Réseau instable.** Toute création (commande, réservation, paiement) exige un en-tête `Idempotency-Key` ; la réponse est conservée 24 h dans Redis.
+6. **Événements idempotents.** L'`id` de l'enveloppe sert de `Nats-Msg-Id` ; un consommateur ignore un `id` déjà traité. Pour publier après une écriture en base, utiliser une table `outbox` dans la même transaction.
+7. **Temps réel.** La passerelle relaie `commandes.commande.*` en Server-Sent Events (`/restaurants/{id}/commandes/flux`, `/commandes/{id}/flux`). Objectif : moins de 5 s.
+8. **Statuts.** Les transitions autorisées sont dans `TRANSITIONS_COMMANDE` et `TRANSITIONS_RESERVATION` ; toute autre transition renvoie 409 `TRANSITION_INTERDITE`.
+9. **Erreurs.** Corps `{ code, message, details? }` ; `code` est stable, `message` suit `Accept-Language` (fr par défaut).
+10. **Flux JetStream sans joker.** Un flux déclare ses sujets exacts avec `sujetsDuFlux(FLUX.X)`, jamais `x.>` : sinon JetStream capture les requêtes request/reply du même préfixe et y répond à la place du service.
+11. **Erreurs des requêtes internes.** Un service répond `{ erreur: { code, message? } }` (type `ErreurInterne`, test `estErreurInterne`), par exemple `COMMANDE_INTROUVABLE` pour une commande inconnue.
+12. **Paiements.** Sprint 1 : espèces + agrégateur en mode test derrière une interface `FournisseurPaiement`, pour changer d'agrégateur sans toucher au reste.
+
+## Ports en local
+
+| Service      | Port |
+| ------------ | ---- |
+| passerelle   | 3000 |
+| comptes      | 3001 |
+| restaurants  | 3002 |
+| commandes    | 3003 |
+| reservations | 3004 |
+| paiements    | 3005 |
+
+## Pile par service
+
+NestJS 12, TypeScript strict, accès base avec migrations versionnées, tests `node:test` (unitaires sur les règles métier, intégration sur PostgreSQL de Docker Compose). Chaque service a son `Dockerfile` et une entrée dans `infra/docker-compose.yml`.
+
+## Décisions de contrat (15 décembre)
+
+Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la proposition du fil.
+
+### Commun
+
+- Catalogue complet des codes d'erreur : `CODES_ERREUR_COMMUNS` et `CODES_ERREUR_METIER` (`src/common.ts`).
+- Le service sur place est toujours proposé. `Services.delaiPreparationMinutes` (20 par défaut) sert à l'estimation affichée au client.
+- Les flux SSE n'envoient pas l'état courant à la connexion : le client lit la commande, puis s'abonne.
+
+- Codes d'erreur génériques : `CODES_ERREUR_COMMUNS` dans `src/common.ts`. Toute erreur de saisie, y compris un motif manquant, renvoie 400 (`VALIDATION`, `MOTIF_REQUIS`). Une règle métier non respectée renvoie 409 ou 422, avec un code propre au service. Un délai NATS dépassé renvoie 503 `SERVICE_INDISPONIBLE`.
+- Droits : la passerelle authentifie (jeton valide) ; les services contrôlent le rôle (`X-Roles`, 403 `ROLE_REQUIS`) et la propriété (403 `NON_PROPRIETAIRE`). L'admin passe tous les contrôles de propriété.
+- Sur une route publique, si un jeton valide est fourni, la passerelle pose quand même `X-Utilisateur-Id` et `X-Roles`. Un propriétaire voit donc son restaurant non validé.
+- Flux JetStream : chaque service crée au démarrage (pas à la première publication) le flux qu'il publie, et met à jour ses sujets (`streams.update`) s'il existe déjà, pour que les sujets ajoutés aux contrats y entrent, s'il n'existe pas ; les consommateurs créent leurs consommateurs durables.
+- `Idempotency-Key` absente : 400 `IDEMPOTENCY_KEY_REQUISE`. Même clé avec un corps différent : 409 `IDEMPOTENCE_CONFLIT`.
+
+### Comptes
+
+- JWT signé EdDSA (Ed25519). Comptes détient `JWT_CLE_PRIVEE`, la passerelle seulement `JWT_CLE_PUBLIQUE`.
+- `POST /auth/deconnexion` ajouté. Si un jeton de rafraîchissement déjà consommé est réutilisé, toute sa famille est révoquée (401 `JETON_INVALIDE`).
+- `role` (client | restaurateur) est facultatif sur `/auth/otp/verification` et n'est pris en compte qu'à la création du compte.
+- La limite d'envoi des codes se compte par numéro de téléphone.
+
+### Restaurants
+
+- Champs requis à l'inscription : nom, adresse, quartier, téléphone, au moins une cuisine.
+- Un PATCH sur un restaurant `refuse` le repasse `en_attente` et republie `soumis`. Réactiver `suspendu` → `valide` republie `valide`.
+- `prixMoyen` : moyenne, arrondie à l'inférieur, des plats disponibles de catégorie `plat`. `noteMoyenne` est omis au sprint 1.
+- Les horaires peuvent avoir plusieurs plages par jour et franchir minuit. `categorie` : entree | plat | boisson | dessert. La suppression d'un plat est logique : `carte.verifier` le renvoie avec `disponible=false`.
+- `restaurants.carte.verifier` renvoie `nom` ; `restaurants.reservation.config` renvoie `nom`, `statut` et `horaires`.
+
+### Commandes
+
+- La commission porte sur le sous-total, hors frais de livraison.
+- Statut de paiement d'une commande (`StatutPaiementCommande`) : `a_encaisser` pour les espèces, `en_attente` pour Mobile Money au départ.
+- Une commande Mobile Money non payée reste `recue` et le restaurateur la voit. Il ne peut l'accepter qu'une fois le paiement `reussi`, sinon 409 `PAIEMENT_EN_ATTENTE`.
+- Le restaurateur peut annuler une commande `acceptee`, avec un motif. Le client ne peut annuler qu'une commande `recue`.
+- Quand un événement de Paiements change `statutPaiement`, Commandes publie `commandes.commande.paiement_change`, que la passerelle relaie en SSE comme les autres événements `commandes.*`.
+- Remboursements (commande Mobile Money payée puis annulée ou refusée) : sprint 3.
+- Flux SSE : la passerelle relit la commande complète par la requête `commandes.commande.lire` à chaque événement. Les événements restent légers.
+- Le filtre `date` s'applique en heure locale (Africa/Douala).
+
+### Réservations
+
+- `clientNom` reste absent au sprint 1 ; `restaurantNom` vient de `reservation.config`.
+- Les créneaux commencent à l'ouverture, puis tous les `dureeCreneauMinutes`, le dernier au plus tard à fermeture − durée. Un créneau commencé n'est plus proposé. « Passé » s'apprécie en heure de Dschang.
+- Codes : 422 `DATE_PASSEE`, 422 `CRENEAU_INVALIDE`, 409 `RESERVATIONS_FERMEES`, 409 `CRENEAU_COMPLET`, 404 `RESERVATION_INTROUVABLE`.
+
+### Paiements
+
+- Les espèces sont gérées entièrement par Commandes : `POST /paiements` sur une commande en espèces renvoie 409 `MODE_PAIEMENT_ESPECES`.
+- `Paiement` gagne `telephoneMasque`, `referenceAgregateur` et `creeLe` (facultatifs). Il n'est lisible que par le client propriétaire et l'admin, 404 sinon.
+- Notification du simulateur : en-tête `X-Signature: sha256=<hex>` (HMAC-SHA256 du corps brut, secret `PAIEMENTS_SIMULATEUR_SECRET`). La passerelle relaie cette route sans jeton et sans altérer le corps brut.
