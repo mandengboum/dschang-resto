@@ -29,7 +29,8 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
   Mobile Money ne passe à `acceptee` qu'avec un paiement `reussi` (409 `PAIEMENT_EN_ATTENTE`).
 - **Paiement** : `statutPaiement` vaut `a_encaisser` (espèces) ou `en_attente` (Mobile Money), puis suit
   `paiements.paiement.reussi/echoue` (consommateur durable `commandes-paiements` sur le flux `PAIEMENTS`). Un succès
-  n'est jamais écrasé par un échec ; un `id` déjà traité est ignoré (`evenements_traites`).
+  n'est jamais écrasé par un échec ; un `id` déjà traité est ignoré (`evenements_traites`). Chaque changement publie
+  `commandes.commande.paiement_change`, relayé par la passerelle dans les flux SSE.
 - **Événements** : `commandes.commande.creee` et `.statut_change`, écrits dans `outbox` dans la même transaction, puis
   publiés sur le flux `COMMANDES` créé avec `sujetsDuFlux` (jamais `commandes.>`, qui capterait les requêtes internes).
 - **Requêtes internes servies** : `commandes.commande.lire` (objet `Commande`) et `commandes.commande.montant`
@@ -37,6 +38,11 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
   `{ erreur: { code: 'COMMANDE_INTROUVABLE' } }`.
 - **Idempotence** : `Idempotency-Key` (UUID) obligatoire sur `POST /commandes`, par utilisateur, réponse conservée 24 h
   dans Redis. Clé absente : 400 `IDEMPOTENCY_KEY_REQUISE` ; même clé avec un autre corps : 409 `IDEMPOTENCE_CONFLIT`.
+
+## À faire (sprint 3)
+
+- Une commande Mobile Money payée (`statutPaiement` `reussi`) puis refusée ou annulée devra être remboursée
+  (demande au service Paiements, puis `statutPaiement` `rembourse`). Rien n'est fait au sprint 1.
 
 ## Variables
 

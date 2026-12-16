@@ -118,6 +118,45 @@ describe('requêtes internes et événements de paiement', () => {
     assert.equal(await paiements.traiter(e), 'doublon');
   });
 
+  test('chaque changement de statutPaiement publie commandes.commande.paiement_change', async () => {
+    const c = await commander();
+    await ctx.outbox.vider();
+    ctx.publicateur.publies = [];
+    const e = { ...evenement('paiements.paiement.echoue', c.id), correlationId: 'req-42' };
+    await paiements.traiter(e);
+    await paiements.traiter(e); // doublon : rien de plus
+    await paiements.traiter(evenement('paiements.paiement.reussi', c.id));
+    await paiements.traiter(evenement('paiements.paiement.echoue', c.id)); // ignoré : rien de plus
+    await ctx.outbox.vider();
+    assert.deepEqual(
+      ctx.publicateur.publies.map((p) => [p.sujet, p.donnees, p.correlationId]),
+      [
+        [
+          'commandes.commande.paiement_change',
+          {
+            commandeId: c.id,
+            restaurantId: RESTAURANT,
+            clientId: CLIENT,
+            ancien: 'en_attente',
+            nouveau: 'echoue',
+          },
+          'req-42',
+        ],
+        [
+          'commandes.commande.paiement_change',
+          {
+            commandeId: c.id,
+            restaurantId: RESTAURANT,
+            clientId: CLIENT,
+            ancien: 'echoue',
+            nouveau: 'reussi',
+          },
+          undefined,
+        ],
+      ],
+    );
+  });
+
   test('paiement échoué puis réussi ; un échec tardif n’écrase pas un succès', async () => {
     const c = await commander();
     assert.equal(await paiements.traiter(evenement('paiements.paiement.echoue', c.id)), 'applique');

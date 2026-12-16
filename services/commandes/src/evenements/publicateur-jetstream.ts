@@ -39,11 +39,18 @@ export class PublicateurJetStream
     this.fluxPret ??= (async () => {
       const jsm = await jetstreamManager(await this.nats.obtenir());
       const sujets = sujetsDuFlux(FLUX.COMMANDES);
+      let existants: string[] | undefined;
       try {
-        await jsm.streams.info(FLUX.COMMANDES);
+        existants = (await jsm.streams.info(FLUX.COMMANDES)).config.subjects ?? [];
       } catch {
         await jsm.streams.add({ name: FLUX.COMMANDES, subjects: [...sujets] });
         this.logger.log(`Flux ${FLUX.COMMANDES} créé (${sujets.join(', ')})`);
+        return;
+      }
+      // Un nouveau sujet ajouté aux contrats (ex. paiement_change) est ajouté au flux existant.
+      if (sujets.some((s) => !existants.includes(s))) {
+        await jsm.streams.update(FLUX.COMMANDES, { subjects: [...sujets] });
+        this.logger.log(`Flux ${FLUX.COMMANDES} mis à jour (${sujets.join(', ')})`);
       }
     })().catch((e) => {
       this.fluxPret = undefined;
