@@ -77,3 +77,45 @@ export const CODES_ERREUR_COMMUNS = {
   SERVICE_INDISPONIBLE: 503,
 } as const;
 export type CodeErreurCommun = keyof typeof CODES_ERREUR_COMMUNS;
+
+/** Codes d'erreur métier par service : l'app choisit son message à partir du code. */
+export const CODES_ERREUR_METIER = {
+  comptes: {
+    CODE_INVALIDE: 401,
+    CODE_EXPIRE: 401,
+    IDENTIFIANTS_INVALIDES: 401,
+    TROP_D_ESSAIS: 429,
+    NOM_REQUIS: 400,
+    EMAIL_DEJA_UTILISE: 409,
+    TELEPHONE_DEJA_UTILISE: 409,
+  },
+  restaurants: {
+    RESTAURANT_INTROUVABLE: 404,
+    PLAT_INTROUVABLE: 404,
+  },
+  commandes: {
+    COMMANDE_INTROUVABLE: 404,
+    PLAT_INDISPONIBLE: 422,
+    MODE_NON_PROPOSE: 422,
+    RESTAURANT_FERME: 422,
+    HORS_ZONE_LIVRAISON: 422,
+    PAIEMENT_EN_ATTENTE: 409,
+  },
+  reservations: {
+    RESERVATION_INTROUVABLE: 404,
+    DATE_PASSEE: 422,
+    CRENEAU_INVALIDE: 422,
+    RESERVATIONS_FERMEES: 409,
+    CRENEAU_COMPLET: 409,
+    CRENEAU_NON_COMMENCE: 422,
+  },
+  paiements: {
+    PAIEMENT_INTROUVABLE: 404,
+    COMMANDE_INTROUVABLE: 404,
+    MODE_PAIEMENT_ESPECES: 409,
+    PAIEMENT_DEJA_REUSSI: 409,
+    PAIEMENT_EN_COURS: 409,
+    COMMANDE_NON_PAYABLE: 409,
+    SIGNATURE_INVALIDE: 401,
+  },
+} as const;
