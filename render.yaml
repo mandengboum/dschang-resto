@@ -1,0 +1,29 @@
+# Blueprint Render (offre gratuite) : Render → New → Blueprint → ce dépôt.
+# Voir docs/deploiement.md. Les secrets (sync: false) se saisissent dans le tableau de bord, jamais ici.
+services:
+  - type: web
+    name: dschang-resto
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infra/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL_BASE
+        sync: false # URL Neon, ex. postgresql://user:motdepasse@hote.neon.tech/neondb?sslmode=require
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dschang-resto-cache
+          property: connectionString
+      - key: SEED_DEMO
+        value: 'true'
+
+  - type: keyvalue
+    name: dschang-resto-cache
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
