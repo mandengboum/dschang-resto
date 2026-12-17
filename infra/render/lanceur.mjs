@@ -71,12 +71,15 @@ const commun = {
     Object.entries(PORTS).map(([s, p]) => [`${variable(s)}_URL`, `http://127.0.0.1:${p}`]),
   ),
 };
-const services = Object.keys(PORTS).filter((s) =>
-  existsSync(resolve(RACINE, 'services', s, 'dist/main.js')),
-);
+// Point d'entrée compilé d'un service : dist/main.js ou dist/src/main.js selon son tsconfig.
+const entree = (service) =>
+  ['dist/main.js', 'dist/src/main.js']
+    .map((f) => resolve(RACINE, 'services', service, f))
+    .find((f) => existsSync(f));
+const services = Object.keys(PORTS).filter((s) => entree(s));
 
 function demarrer(service, port, env) {
-  const w = new Worker(resolve(RACINE, 'services', service, 'dist/main.js'), {
+  const w = new Worker(entree(service), {
     env: { ...process.env, ...commun, ...env, PORT: String(port) },
     resourceLimits: { maxOldGenerationSizeMb: Number(process.env.MEMOIRE_SERVICE_MO ?? 64) },
   });
