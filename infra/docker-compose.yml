@@ -49,6 +49,7 @@ services:
       COMMANDES_URL: http://commandes:3003
       RESERVATIONS_URL: http://reservations:3004
       PAIEMENTS_URL: http://paiements:3005
+      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:-}
     ports: ['${GATEWAY_PORT:-3000}:3000']
     depends_on:
       nats: { condition: service_healthy }
@@ -67,6 +68,25 @@ services:
     ports: ['${RESTAURANTS_PORT:-3002}:3002']
     depends_on:
       postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  comptes:
+    image: dschang-resto-comptes
+    build:
+      context: ..
+      dockerfile: services/comptes/Dockerfile
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/comptes
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      # Générées par `pnpm --filter @resto/comptes cles:jwt` (voir .env.example).
+      JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:-}
+      CODES_SMS_SECRET: ${CODES_SMS_SECRET:-dev-uniquement-a-changer}
+    ports: ['${COMPTES_PORT:-3001}:3001']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
       nats: { condition: service_healthy }
 
   commandes:
