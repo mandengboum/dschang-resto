@@ -82,9 +82,10 @@ pnpm --filter @resto/comptes seed:admin
 
 Render redémarre le service quand il s'endort, à chaque déploiement, ou quand il le décide.
 
-- **NATS JetStream** est stocké dans `/tmp` du conteneur : les événements **en transit** au moment du redémarrage sont
-  perdus. Les données métier restent dans PostgreSQL, et chaque service republie ses événements depuis sa table
-  `outbox`. C'est acceptable pour la démo ; un flux SSE interrompu repart sans reprise (`Last-Event-ID`).
+- **NATS JetStream** est stocké dans `/tmp` du conteneur : les événements déjà publiés mais pas encore traités par
+  leurs consommateurs sont perdus. Les données métier restent dans PostgreSQL, et ce qui n'était pas encore sorti de
+  la table `outbox` d'un service est publié au redémarrage. C'est acceptable pour la démo. Un flux SSE coupé repart
+  sans reprise `Last-Event-ID`.
 - **Redis** (Key Value gratuit) est vidé : codes SMS en cours, clés d'idempotence et compteurs de limite de débit.
 
 ## Pour la démo
