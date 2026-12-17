@@ -31,4 +31,37 @@ export class RepondeurRequetes {
     }
     return { total: commande.total, modePaiement: commande.modePaiement, statut: commande.statut };
   }
+
+  /** Avis → Commandes : le client a-t-il une commande `livree` ou `servie` dans ce restaurant ? */
+  async aCommande(
+    requete: Partial<RequetesInternes['commandes.client.a_commande']['requete']>,
+  ): Promise<ReponseInterne<'commandes.client.a_commande'>> {
+    if (!estUuid(requete?.clientId) || !estUuid(requete?.restaurantId)) return INVALIDE;
+    const commandeId = await this.depot.derniereCommandeTerminee(
+      requete.clientId,
+      requete.restaurantId,
+    );
+    return commandeId ? { commandeTerminee: true, commandeId } : { commandeTerminee: false };
+  }
+
+  /**
+   * Livraisons → Commandes : adresse, téléphone et somme à encaisser à la remise
+   * (total en espèces non encore réglé, sinon 0). Commande sans livraison : `MODE_NON_LIVRAISON`.
+   */
+  async livraison(
+    requete: Partial<RequetesInternes['commandes.commande.livraison']['requete']>,
+  ): Promise<ReponseInterne<'commandes.commande.livraison'>> {
+    if (!estUuid(requete?.commandeId)) return INVALIDE;
+    const c = await this.depot.lire(requete.commandeId);
+    if (!c) return INTROUVABLE;
+    if (c.mode !== 'livraison' || !c.livraison) return { erreur: { code: 'MODE_NON_LIVRAISON' } };
+    return {
+      restaurantId: c.restaurantId,
+      clientId: c.clientId,
+      mode: c.mode,
+      statut: c.statut,
+      aEncaisser: c.modePaiement === 'especes' && c.statutPaiement !== 'reussi' ? c.total : 0,
+      livraison: c.livraison,
+    };
+  }
 }

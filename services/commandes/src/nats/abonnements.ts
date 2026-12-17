@@ -9,6 +9,11 @@ import {
 import type { Subscription } from '@nats-io/nats-core';
 import { FLUX, type Evenement } from '@resto/contracts';
 import {
+  SUJETS_COURSE,
+  TraitementCourses,
+  type EvenementCourse,
+} from '../livraisons/traitement-courses.js';
+import {
   SUJETS_PAIEMENT,
   TraitementPaiements,
   type EvenementPaiement,
@@ -16,19 +21,19 @@ import {
 import { ConnexionNats } from './connexion.js';
 import { RepondeurRequetes } from './repondeur.js';
 
-const CONSOMMATEUR_PAIEMENTS = 'commandes-paiements';
 const REESSAI_MS = 5_000;
 
 /**
- * Branche Commandes sur NATS : répond aux requêtes internes (`commandes.commande.lire`, `.montant`)
- * et consomme `paiements.paiement.reussi/echoue` par un consommateur JetStream durable.
- * Tout est retenté en arrière-plan tant que NATS ou le flux PAIEMENTS n'existent pas.
+ * Branche Commandes sur NATS : répond aux requêtes internes (`commandes.commande.lire`, `.montant`,
+ * `commandes.client.a_commande`, `commandes.commande.livraison`) et consomme, par des consommateurs
+ * JetStream durables, `paiements.paiement.reussi/echoue` et `livraisons.course.statut_change`.
+ * Tout est retenté en arrière-plan tant que NATS ou les flux PAIEMENTS et LIVRAISONS n'existent pas.
  */
 @Injectable()
 export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger('Abonnements');
   private abonnements: Subscription[] = [];
-  private messages?: ConsumerMessages;
+  private messages: ConsumerMessages[] = [];
   private minuteries: NodeJS.Timeout[] = [];
   private arret = false;
 
@@ -36,18 +41,28 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     private readonly nats: ConnexionNats,
     private readonly repondeur: RepondeurRequetes,
     private readonly paiements: TraitementPaiements,
+    private readonly courses: TraitementCourses,
   ) {}
 
   onApplicationBootstrap() {
     void this.reessayer('requêtes internes', () => this.repondre());
-    void this.reessayer('consommateur des paiements', () => this.consommerPaiements());
+    void this.reessayer('consommateur des paiements', () =>
+      this.consommer(FLUX.PAIEMENTS, 'commandes-paiements', SUJETS_PAIEMENT, (e) =>
+        this.paiements.traiter(e as EvenementPaiement),
+      ),
+    );
+    void this.reessayer('consommateur des courses', () =>
+      this.consommer(FLUX.LIVRAISONS, 'commandes-courses', SUJETS_COURSE, (e) =>
+        this.courses.traiter(e as EvenementCourse),
+      ),
+    );
   }
 
   async onApplicationShutdown() {
     this.arret = true;
     this.minuteries.forEach(clearTimeout);
     this.abonnements.forEach((a) => a.unsubscribe());
-    await this.messages?.close().catch(() => undefined);
+    await Promise.all(this.messages.map((m) => m.close().catch(() => undefined)));
   }
 
   private async reessayer(nom: string, action: () => Promise<void>): Promise<void> {
@@ -89,28 +104,36 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     };
     servir('commandes.commande.lire', (d) => this.repondeur.lire(d));
     servir('commandes.commande.montant', (d) => this.repondeur.montant(d));
+    servir('commandes.client.a_commande', (d) => this.repondeur.aCommande(d));
+    servir('commandes.commande.livraison', (d) => this.repondeur.livraison(d));
     await nc.flush();
   }
 
-  private async consommerPaiements() {
+  /** Consommateur durable sur un flux publié par un autre service ; retenté tant que le flux manque. */
+  private async consommer(
+    flux: (typeof FLUX)[keyof typeof FLUX],
+    durable: string,
+    sujets: readonly string[],
+    traiter: (e: Evenement) => Promise<unknown>,
+  ) {
     const nc = await this.nats.obtenir();
     const jsm = await jetstreamManager(nc);
-    // Le flux PAIEMENTS est créé par le service Paiements ; tant qu'il manque, on retente.
-    await jsm.streams.info(FLUX.PAIEMENTS);
+    await jsm.streams.info(flux);
     try {
-      await jsm.consumers.info(FLUX.PAIEMENTS, CONSOMMATEUR_PAIEMENTS);
+      await jsm.consumers.info(flux, durable);
     } catch {
-      await jsm.consumers.add(FLUX.PAIEMENTS, {
-        durable_name: CONSOMMATEUR_PAIEMENTS,
+      await jsm.consumers.add(flux, {
+        durable_name: durable,
         ack_policy: AckPolicy.Explicit,
         deliver_policy: DeliverPolicy.All,
-        filter_subjects: [...SUJETS_PAIEMENT],
+        filter_subjects: [...sujets],
       });
     }
-    const consommateur = await jetstream(nc).consumers.get(FLUX.PAIEMENTS, CONSOMMATEUR_PAIEMENTS);
-    this.messages = await consommateur.consume();
+    const consommateur = await jetstream(nc).consumers.get(flux, durable);
+    const messages = await consommateur.consume();
+    this.messages.push(messages);
     void (async () => {
-      for await (const m of this.messages!) {
+      for await (const m of messages) {
         let e: Evenement;
         try {
           e = m.json<Evenement>();
@@ -120,7 +143,7 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
           continue;
         }
         try {
-          await this.paiements.traiter(e as EvenementPaiement);
+          await traiter(e);
           m.ack();
         } catch (err) {
           this.logger.warn(`${m.subject} : ${(err as Error).message} ; renvoi plus tard`);
