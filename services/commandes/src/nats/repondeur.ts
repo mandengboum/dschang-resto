@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { ErreurInterne, ReponseInterne, RequetesInternes } from '@resto/contracts';
+import {
+  CODES_ERREUR_METIER,
+  type ErreurInterne,
+  type ReponseInterne,
+  type RequetesInternes,
+} from '@resto/contracts';
 import { DepotCommandes, versApi } from '../commandes/depot.js';
 import { estUuid } from '../http/validation.js';
 
 const INTROUVABLE: ErreurInterne = { erreur: { code: 'COMMANDE_INTROUVABLE' } };
 const INVALIDE: ErreurInterne = { erreur: { code: 'VALIDATION' } };
+const CODE_NON_LIVRAISON: keyof typeof CODES_ERREUR_METIER.commandes = 'MODE_NON_LIVRAISON';
 
 /** Réponses aux requêtes internes servies par Commandes, indépendantes du transport NATS. */
 @Injectable()
@@ -54,7 +60,7 @@ export class RepondeurRequetes {
     if (!estUuid(requete?.commandeId)) return INVALIDE;
     const c = await this.depot.lire(requete.commandeId);
     if (!c) return INTROUVABLE;
-    if (c.mode !== 'livraison' || !c.livraison) return { erreur: { code: 'MODE_NON_LIVRAISON' } };
+    if (c.mode !== 'livraison' || !c.livraison) return { erreur: { code: CODE_NON_LIVRAISON } };
     return {
       restaurantId: c.restaurantId,
       clientId: c.clientId,

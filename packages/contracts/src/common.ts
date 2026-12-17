@@ -100,6 +100,8 @@ export const CODES_ERREUR_METIER = {
     RESTAURANT_FERME: 422,
     HORS_ZONE_LIVRAISON: 422,
     PAIEMENT_EN_ATTENTE: 409,
+    /** Requête `commandes.commande.livraison` sur une commande sur place ou à emporter. */
+    MODE_NON_LIVRAISON: 422,
   },
   reservations: {
     RESERVATION_INTROUVABLE: 404,
