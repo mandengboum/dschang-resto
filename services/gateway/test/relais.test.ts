@@ -19,7 +19,7 @@ before(async () => {
     if (req.url?.endsWith('/lent')) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write('event: course\ndata: 1\n\n');
-      setTimeout(() => res.end('event: course\ndata: 2\n\n'), 300);
+      setTimeout(() => res.end('event: course\ndata: 2\n\n'), 2500);
       return;
     }
     let corps = '';
@@ -31,7 +31,7 @@ before(async () => {
   });
   await new Promise<void>((ok) => amont.listen(0, ok));
   const base = `http://localhost:${(amont.address() as AddressInfo).port}`;
-  process.env.RELAIS_DELAI_MS = '100';
+  process.env.RELAIS_DELAI_MS = '1500';
   for (const s of [
     'COMPTES',
     'RESTAURANTS',
