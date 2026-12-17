@@ -1,0 +1,50 @@
+import { ErreurMetier } from './erreurs.js';
+import { estDateValide, versMinutes } from '../domaine/temps.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function estUuid(v: unknown): v is string {
+  return typeof v === 'string' && UUID.test(v);
+}
+
+/** Accumule les champs invalides puis lève une seule erreur 400 `VALIDATION`. */
+export class Verificateur {
+  private readonly champs: Record<string, string> = {};
+
+  uuid(nom: string, v: unknown): string {
+    if (!estUuid(v)) this.champs[nom] = 'uuid attendu';
+    return v as string;
+  }
+
+  date(nom: string, v: unknown): string {
+    if (typeof v !== 'string' || !estDateValide(v)) this.champs[nom] = 'date AAAA-MM-JJ attendue';
+    return v as string;
+  }
+
+  heure(nom: string, v: unknown): string {
+    if (typeof v !== 'string' || versMinutes(v) === undefined)
+      this.champs[nom] = 'heure HH:MM attendue';
+    return v as string;
+  }
+
+  entier(nom: string, v: unknown, min: number, max: number): number {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max) {
+      this.champs[nom] = `entier entre ${min} et ${max} attendu`;
+    }
+    return n as number;
+  }
+
+  texteOptionnel(nom: string, v: unknown, max: number): string | undefined {
+    if (v === undefined || v === null) return undefined;
+    if (typeof v !== 'string' || v.length > max)
+      this.champs[nom] = `texte de ${max} caractères au plus`;
+    return v as string;
+  }
+
+  verifier(): void {
+    if (Object.keys(this.champs).length > 0) {
+      throw new ErreurMetier('VALIDATION', { champs: this.champs });
+    }
+  }
+}
