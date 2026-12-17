@@ -1588,7 +1588,12 @@ components:
         fraisLivraison: { $ref: '#/components/schemas/Montant' }
         codeRemise: { type: string, description: Présent uniquement pour le client de la commande }
         essaisCodeRestants:
-          { type: integer, minimum: 0, maximum: 5, description: 'Essais du code de remise restants (0 : bloqué, 429)' }
+          {
+            type: integer,
+            minimum: 0,
+            maximum: 5,
+            description: 'Essais du code de remise restants (0 : bloqué, 429)',
+          }
         historique:
           type: array
           items:
