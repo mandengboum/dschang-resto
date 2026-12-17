@@ -101,5 +101,24 @@ services:
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  paiements:
+    image: dschang-resto-paiements
+    build:
+      context: ..
+      dockerfile: services/paiements/Dockerfile
+    environment:
+      PORT: 3005
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/paiements
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      PAIEMENTS_FOURNISSEUR: simulateur
+      PAIEMENTS_SIMULATEUR_SECRET: ${PAIEMENTS_SIMULATEUR_SECRET:-simulateur_dev}
+      PAIEMENTS_URL_PUBLIQUE: http://paiements:3005
+    ports: ['${PAIEMENTS_PORT:-3005}:3005']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
 volumes:
   pgdata:
