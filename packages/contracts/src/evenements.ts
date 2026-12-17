@@ -39,6 +39,8 @@ export interface ChargesUtiles {
     email?: string;
     langue: 'fr' | 'en';
   };
+  /** Sprint 2 : les rôles d'un utilisateur ont changé (ex. rôle `livreur` ajouté via `comptes.utilisateur.ajouter_role`). */
+  'comptes.utilisateur.roles_modifies': { utilisateurId: Uuid; roles: Role[] };
 
   'restaurants.restaurant.soumis': { restaurantId: Uuid; proprietaireId: Uuid; nom: string };
   'restaurants.restaurant.valide': { restaurantId: Uuid; proprietaireId: Uuid; adminId: Uuid };
@@ -211,6 +213,7 @@ export interface Evenement<S extends SujetEvenement = SujetEvenement> {
 
 export const SUJETS: readonly SujetEvenement[] = [
   'comptes.utilisateur.cree',
+  'comptes.utilisateur.roles_modifies',
   'restaurants.restaurant.soumis',
   'restaurants.restaurant.valide',
   'restaurants.restaurant.refuse',
@@ -334,6 +337,19 @@ export interface RequetesInternesSprint2 {
     reponse: {
       livreurs: { livreurId: Uuid; nom: string; type: TypeLivreur; disponible: boolean }[];
     };
+  };
+  /** Livraisons → Comptes : ajoute un rôle (`livreur`) à un compte, désigné par son id ou son téléphone.
+   * Par téléphone, le compte est créé s'il n'existe pas (livreur ajouté par un restaurant).
+   * Erreurs : `VALIDATION`, `UTILISATEUR_INTROUVABLE`. Comptes publie ensuite `comptes.utilisateur.roles_modifies`. */
+  'comptes.utilisateur.ajouter_role': {
+    requete: { role: 'livreur'; utilisateurId?: Uuid; telephone?: string; nom?: string };
+    reponse: { utilisateurId: Uuid; cree: boolean };
+  };
+  /** Passerelle → Livraisons : course complète (objet `Course` de l'OpenAPI, jamais `codeRemise`),
+   * pour alimenter le flux SSE `/courses/{id}/flux`. Erreur : `COURSE_INTROUVABLE`. */
+  'livraisons.course.lire': {
+    requete: { courseId: Uuid };
+    reponse: Record<string, unknown>;
   };
   /** Notifications → Comptes : langue et téléphone d'un utilisateur, pour composer un message. */
   'comptes.utilisateur.contact': {
