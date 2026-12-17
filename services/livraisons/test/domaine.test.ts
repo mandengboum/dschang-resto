@@ -8,7 +8,11 @@ import {
   dechiffrerCode,
   genererCode,
 } from '../src/domaine/code-remise.js';
-import { coursePermise, decisionLivreurPermise, statutsPermisPour } from '../src/domaine/statuts.js';
+import {
+  coursePermise,
+  decisionLivreurPermise,
+  statutsPermisPour,
+} from '../src/domaine/statuts.js';
 import { bornesPeriodeLocale, joursInclus } from '../src/domaine/temps.js';
 
 test('code de remise : 4 chiffres, chiffré, lié à sa course', () => {

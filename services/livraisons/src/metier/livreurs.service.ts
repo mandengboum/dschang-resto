@@ -76,7 +76,9 @@ export class LivreursService {
     await this.sources.ajouterRoleLivreur({ utilisateurId: identite.utilisateurId });
     const livreur = await this.depot.base.transaction(async (c) => {
       // Deux inscriptions simultanées : la seconde bute sur la clé primaire.
-      const deja = await c.query('SELECT 1 FROM livreurs WHERE id = $1 FOR UPDATE', [identite.utilisateurId]);
+      const deja = await c.query('SELECT 1 FROM livreurs WHERE id = $1 FOR UPDATE', [
+        identite.utilisateurId,
+      ]);
       if (deja.rowCount) throw new ErreurMetier('LIVREUR_DEJA_INSCRIT');
       const l = await this.depot.insererLivreur(c, {
         id: identite.utilisateurId,
@@ -87,7 +89,12 @@ export class LivreursService {
         pieceIdentiteUrl: d.pieceIdentiteUrl,
         ...(d.moyen ? { moyen: d.moyen } : {}),
       });
-      await ajouterEvenement(c, 'livraisons.livreur.inscrit', { livreurId: l.id, type: 'independant' }, correlationId);
+      await ajouterEvenement(
+        c,
+        'livraisons.livreur.inscrit',
+        { livreurId: l.id, type: 'independant' },
+        correlationId,
+      );
       return l;
     });
     return this.avecRestaurants(livreur);
@@ -101,7 +108,10 @@ export class LivreursService {
     correlationId?: string,
   ) {
     await this.droits.exigerGestionnaire(identite, restaurantId);
-    const { utilisateurId } = await this.sources.ajouterRoleLivreur({ telephone: d.telephone, nom: d.nom });
+    const { utilisateurId } = await this.sources.ajouterRoleLivreur({
+      telephone: d.telephone,
+      nom: d.nom,
+    });
     await this.connaitreRestaurant(restaurantId);
     const livreur = await this.depot.base.transaction(async (c) => {
       if (await this.depot.lireLivreur(utilisateurId, c, true)) {
@@ -174,7 +184,12 @@ export class LivreursService {
       await ajouterEvenement(
         c,
         'livraisons.livreur.statut_change',
-        { livreurId: l.id, ancien: l.statut, nouveau: decision, parUtilisateurId: identite.utilisateurId },
+        {
+          livreurId: l.id,
+          ancien: l.statut,
+          nouveau: decision,
+          parUtilisateurId: identite.utilisateurId,
+        },
         correlationId,
       );
       return (await this.depot.lireLivreur(l.id, c))!;
@@ -200,7 +215,8 @@ export class LivreursService {
     if (l.type !== 'independant' || l.statut !== 'valide') {
       throw new ErreurMetier('LIVREUR_NON_VALIDE', { statut: l.statut, type: l.type });
     }
-    if (!(await this.connaitreRestaurant(restaurantId))) throw new ErreurMetier('RESTAURANT_INTROUVABLE');
+    if (!(await this.connaitreRestaurant(restaurantId)))
+      throw new ErreurMetier('RESTAURANT_INTROUVABLE');
     const id = randomUUID();
     await this.depot.base.transaction(async (c) => {
       const inseree = await this.depot.insererCollaboration(c, {
@@ -220,7 +236,11 @@ export class LivreursService {
     return (await this.depot.lireCollaboration(id))!;
   }
 
-  async collaborationsDuRestaurant(identite: Identite, restaurantId: string, statut?: StatutCollaboration) {
+  async collaborationsDuRestaurant(
+    identite: Identite,
+    restaurantId: string,
+    statut?: StatutCollaboration,
+  ) {
     await this.droits.exigerGestionnaire(identite, restaurantId);
     return this.depot.collaborationsDuRestaurant(restaurantId, statut);
   }
@@ -256,7 +276,11 @@ export class LivreursService {
         throw new ErreurMetier('TRANSITION_INTERDITE', { de: col.statut, vers });
       }
       await this.depot.changerStatutCollaboration(c, col.id, vers, motif);
-      const base = { collaborationId: col.id, livreurId: col.livreurId, restaurantId: col.restaurantId };
+      const base = {
+        collaborationId: col.id,
+        livreurId: col.livreurId,
+        restaurantId: col.restaurantId,
+      };
       if (vers === 'acceptee') {
         await ajouterEvenement(c, 'livraisons.collaboration.acceptee', base, correlationId);
       } else if (vers === 'refusee') {
@@ -268,8 +292,19 @@ export class LivreursService {
           { ...base, parUtilisateurId: identite.utilisateurId },
           correlationId,
         );
-        for (const course of await this.depot.coursesProposees(c, col.livreurId, col.restaurantId)) {
-          await remettreAAttribuer(this.depot, c, course, identite.utilisateurId, 'collaboration terminée', correlationId);
+        for (const course of await this.depot.coursesProposees(
+          c,
+          col.livreurId,
+          col.restaurantId,
+        )) {
+          await remettreAAttribuer(
+            this.depot,
+            c,
+            course,
+            identite.utilisateurId,
+            'collaboration terminée',
+            correlationId,
+          );
         }
       }
     });

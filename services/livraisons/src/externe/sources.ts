@@ -3,7 +3,8 @@ import type { RequetesInternes } from '@resto/contracts';
 export type InfosLivraison = RequetesInternes['commandes.commande.livraison']['reponse'];
 
 /** Résultat d'une lecture facultative : la donnée, « inconnu », ou « indisponible » (délai ou service absent). */
-export type Lecture<T> = { ok: true; valeur: T } | { ok: false; raison: 'introuvable' | 'indisponible' };
+export type Lecture<T> =
+  { ok: true; valeur: T } | { ok: false; raison: 'introuvable' | 'indisponible' };
 
 /** Lectures et demandes auprès des autres services (requêtes NATS request/reply, 2 s au plus). */
 export interface Sources {

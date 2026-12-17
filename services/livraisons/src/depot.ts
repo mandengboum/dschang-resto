@@ -132,7 +132,11 @@ export class Depot {
 
   // ---- Livreurs ----
 
-  async lireLivreur(id: string, ex: Executeur = this.base.pool, verrou = false): Promise<Livreur | null> {
+  async lireLivreur(
+    id: string,
+    ex: Executeur = this.base.pool,
+    verrou = false,
+  ): Promise<Livreur | null> {
     const { rows } = await ex.query(
       `SELECT * FROM livreurs WHERE id = $1${verrou ? ' FOR UPDATE' : ''}`,
       [id],
@@ -188,7 +192,10 @@ export class Depot {
   }
 
   /** Livreurs rattachés au restaurant : les siens, et les indépendants à collaboration `acceptee`. */
-  async livreursDuRestaurant(restaurantId: string, ex: Executeur = this.base.pool): Promise<Livreur[]> {
+  async livreursDuRestaurant(
+    restaurantId: string,
+    ex: Executeur = this.base.pool,
+  ): Promise<Livreur[]> {
     const { rows } = await ex.query(
       `SELECT l.* FROM livreurs l WHERE l.restaurant_id = $1
        UNION
@@ -221,7 +228,10 @@ export class Depot {
        ORDER BY r.nom NULLS LAST, x.restaurant_id`,
       [livreur.id],
     );
-    return rows.map((r) => ({ restaurantId: r.restaurant_id, ...(r.nom ? { restaurantNom: r.nom } : {}) }));
+    return rows.map((r) => ({
+      restaurantId: r.restaurant_id,
+      ...(r.nom ? { restaurantNom: r.nom } : {}),
+    }));
   }
 
   async memoriserNomRestaurant(restaurantId: string, nom: string) {
@@ -295,7 +305,10 @@ export class Depot {
   // ---- Courses ----
 
   async lireCourse(id: string, ex: Executeur = this.base.pool, verrou = false) {
-    const { rows } = await ex.query(`${SELECT_COURSE} WHERE c.id = $1${verrou ? ' FOR UPDATE OF c' : ''}`, [id]);
+    const { rows } = await ex.query(
+      `${SELECT_COURSE} WHERE c.id = $1${verrou ? ' FOR UPDATE OF c' : ''}`,
+      [id],
+    );
     return rows[0] ? courseDepuis(rows[0]) : null;
   }
 
@@ -312,7 +325,14 @@ export class Depot {
     c: pg.PoolClient,
     d: Pick<
       Course,
-      'id' | 'commandeId' | 'restaurantId' | 'clientId' | 'modePaiement' | 'fraisLivraison' | 'aEncaisser' | 'codeChiffre'
+      | 'id'
+      | 'commandeId'
+      | 'restaurantId'
+      | 'clientId'
+      | 'modePaiement'
+      | 'fraisLivraison'
+      | 'aEncaisser'
+      | 'codeChiffre'
     > & { livraison?: AdresseLivraison },
   ): Promise<boolean> {
     const { rowCount } = await c.query(
@@ -347,7 +367,13 @@ export class Depot {
          livree_le = CASE WHEN $2 = 'livree' THEN now() ELSE livree_le END,
          modifie_le = now()
        WHERE id = $1`,
-      [id, statut, 'livreurId' in champs, champs.livreurId ?? null, champs.especesEncaissees ?? null],
+      [
+        id,
+        statut,
+        'livreurId' in champs,
+        champs.livreurId ?? null,
+        champs.especesEncaissees ?? null,
+      ],
     );
   }
 

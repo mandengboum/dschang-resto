@@ -20,10 +20,20 @@ export const STATUTS_COLLABORATION: readonly StatutCollaboration[] = [
   'refusee',
   'terminee',
 ];
-export const STATUTS_LIVREUR: readonly StatutLivreur[] = ['en_attente', 'valide', 'suspendu', 'refuse'];
+export const STATUTS_LIVREUR: readonly StatutLivreur[] = [
+  'en_attente',
+  'valide',
+  'suspendu',
+  'refuse',
+];
 
 /** Courses encore en cours (une course `annulee` ou `livree` est terminée). */
-export const COURSES_EN_COURS: readonly StatutCourse[] = ['a_attribuer', 'proposee', 'acceptee', 'recuperee'];
+export const COURSES_EN_COURS: readonly StatutCourse[] = [
+  'a_attribuer',
+  'proposee',
+  'acceptee',
+  'recuperee',
+];
 
 export const coursePermise = (de: StatutCourse, vers: StatutCourse) =>
   TRANSITIONS_COURSE[de].includes(vers);
@@ -37,7 +47,9 @@ export const coursePermise = (de: StatutCourse, vers: StatutCourse) =>
  */
 export type ActeurCourse = 'livreur' | 'gestionnaire';
 export function statutsPermisPour(acteur: ActeurCourse): readonly StatutCourse[] {
-  return acteur === 'livreur' ? ['acceptee', 'a_attribuer', 'recuperee', 'livree'] : ['a_attribuer'];
+  return acteur === 'livreur'
+    ? ['acceptee', 'a_attribuer', 'recuperee', 'livree']
+    : ['a_attribuer'];
 }
 
 export const collaborationPermise = (de: StatutCollaboration, vers: StatutCollaboration) =>

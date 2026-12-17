@@ -32,10 +32,15 @@ export class SourcesNats implements Sources {
   }
 
   async estProprietaire(restaurantId: string, utilisateurId: string): Promise<boolean> {
-    const r = await this.requete('restaurants.restaurant.proprietaire', { restaurantId, utilisateurId });
+    const r = await this.requete('restaurants.restaurant.proprietaire', {
+      restaurantId,
+      utilisateurId,
+    });
     if (r && !estErreurInterne(r)) return r.proprietaire;
     if (r && r.erreur.code === 'RESTAURANT_INTROUVABLE') return false;
-    throw new ErreurMetier('SERVICE_INDISPONIBLE', { requete: 'restaurants.restaurant.proprietaire' });
+    throw new ErreurMetier('SERVICE_INDISPONIBLE', {
+      requete: 'restaurants.restaurant.proprietaire',
+    });
   }
 
   async nomRestaurant(restaurantId: string): Promise<Lecture<string>> {
@@ -48,7 +53,10 @@ export class SourcesNats implements Sources {
   async ajouterRoleLivreur(
     demande: { utilisateurId: string } | { telephone: string; nom: string },
   ): Promise<{ utilisateurId: string; cree: boolean }> {
-    const r = await this.requete('comptes.utilisateur.ajouter_role', { role: 'livreur', ...demande });
+    const r = await this.requete('comptes.utilisateur.ajouter_role', {
+      role: 'livreur',
+      ...demande,
+    });
     if (r && !estErreurInterne(r)) return r;
     throw new ErreurMetier('SERVICE_INDISPONIBLE', {
       requete: 'comptes.utilisateur.ajouter_role',

@@ -1,4 +1,11 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'node:crypto';
 
 /** Nombre de codes faux acceptés avant 429 `TROP_D_ESSAIS_CODE`. */
 export const ESSAIS_CODE_MAX = 5;
@@ -9,7 +16,10 @@ const CLE_DEV = 'cle-de-developpement-livraisons-ne-pas-utiliser-en-production';
  * Clé AES-256 tirée de `LIVRAISONS_CLE_CODE` (n'importe quelle chaîne, hachée en 32 octets).
  * Sans variable, une clé de développement est utilisée et un avertissement est journalisé au démarrage.
  */
-export function cleDepuisEnv(valeur = process.env.LIVRAISONS_CLE_CODE): { cle: Buffer; dev: boolean } {
+export function cleDepuisEnv(valeur = process.env.LIVRAISONS_CLE_CODE): {
+  cle: Buffer;
+  dev: boolean;
+} {
   const source = valeur?.trim() || CLE_DEV;
   return { cle: createHash('sha256').update(source).digest(), dev: !valeur?.trim() };
 }

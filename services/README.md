@@ -11,6 +11,7 @@ Un dossier par service NestJS. `gateway/` sert de modèle : copier sa structure
 | Commandes      | `commandes/`    | `commandes`     |
 | Réservations   | `reservations/` | `reservations`  |
 | Paiements      | `paiements/`    | `paiements`     |
+| Livraisons     | `livraisons/`   | `livraisons`    |
 
 Les services se parlent par événements NATS (JetStream) et n'accèdent jamais à la base d'un autre service.
 

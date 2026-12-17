@@ -29,5 +29,7 @@ export function bornesPeriodeLocale(du: string, au: string): { debut: Date; fin:
 
 /** Nombre de jours de `du` à `au` inclus. */
 export function joursInclus(du: string, au: string): number {
-  return Math.round((Date.parse(`${au}T00:00:00Z`) - Date.parse(`${du}T00:00:00Z`)) / 86_400_000) + 1;
+  return (
+    Math.round((Date.parse(`${au}T00:00:00Z`) - Date.parse(`${du}T00:00:00Z`)) / 86_400_000) + 1
+  );
 }

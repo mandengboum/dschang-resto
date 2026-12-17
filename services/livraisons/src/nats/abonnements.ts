@@ -1,5 +1,11 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { AckPolicy, DeliverPolicy, jetstream, jetstreamManager, type ConsumerMessages } from '@nats-io/jetstream';
+import {
+  AckPolicy,
+  DeliverPolicy,
+  jetstream,
+  jetstreamManager,
+  type ConsumerMessages,
+} from '@nats-io/jetstream';
 import type { Subscription } from '@nats-io/nats-core';
 import { FLUX, type Evenement } from '@resto/contracts';
 import { CoursesService } from '../metier/courses.service.js';
@@ -7,11 +13,17 @@ import { ConnexionNats } from './connexion.js';
 import { RepondeurRequetes } from './repondeur.js';
 
 const CONSOMMATEUR_COMMANDES = 'livraisons-commandes';
-export const SUJETS_COMMANDES = ['commandes.commande.creee', 'commandes.commande.statut_change'] as const;
+export const SUJETS_COMMANDES = [
+  'commandes.commande.creee',
+  'commandes.commande.statut_change',
+] as const;
 const REESSAI_MS = 5_000;
 
 /** Aiguille un événement de Commandes vers la règle qui le traite. */
-export async function traiterEvenementCommande(courses: CoursesService, e: Evenement): Promise<string> {
+export async function traiterEvenementCommande(
+  courses: CoursesService,
+  e: Evenement,
+): Promise<string> {
   if (e.sujet === 'commandes.commande.creee') {
     return courses.surCommandeCreee(e as Evenement<'commandes.commande.creee'>);
   }
@@ -58,7 +70,9 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
       this.logger.log(`Prêt : ${nom}`);
     } catch (e) {
       if (this.arret) return;
-      this.logger.warn(`${nom} : ${(e as Error).message} ; nouvel essai dans ${REESSAI_MS / 1000} s`);
+      this.logger.warn(
+        `${nom} : ${(e as Error).message} ; nouvel essai dans ${REESSAI_MS / 1000} s`,
+      );
       const t = setTimeout(() => void this.reessayer(nom, action), REESSAI_MS);
       t.unref();
       this.minuteries.push(t);

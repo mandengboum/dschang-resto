@@ -83,7 +83,15 @@ export async function remettreAAttribuer(
   note: string | undefined,
   correlationId?: string,
 ) {
-  await enregistrerStatut(depot, c, course, 'a_attribuer', par, { livreurId: null, ...(note ? { note } : {}) }, correlationId);
+  await enregistrerStatut(
+    depot,
+    c,
+    course,
+    'a_attribuer',
+    par,
+    { livreurId: null, ...(note ? { note } : {}) },
+    correlationId,
+  );
 }
 
 @Injectable()
@@ -98,7 +106,9 @@ export class CoursesService {
   ) {
     const { cle, dev } = cleDepuisEnv();
     if (dev) {
-      this.logger.warn('LIVRAISONS_CLE_CODE absente : clé de développement utilisée pour les codes de remise');
+      this.logger.warn(
+        'LIVRAISONS_CLE_CODE absente : clé de développement utilisée pour les codes de remise',
+      );
     }
     this.cle = cle;
   }
@@ -180,7 +190,9 @@ export class CoursesService {
   // ---- Événements de Commandes ----
 
   /** `commandes.commande.creee` en mode livraison : la course naît `a_attribuer`, avec son code de remise. */
-  async surCommandeCreee(e: Evenement<'commandes.commande.creee'>): Promise<'creee' | 'doublon' | 'ignore'> {
+  async surCommandeCreee(
+    e: Evenement<'commandes.commande.creee'>,
+  ): Promise<'creee' | 'doublon' | 'ignore'> {
     const d = e.donnees;
     if (d.mode !== 'livraison') {
       await this.depot.base.transaction((c) => this.depot.marquerTraite(c, e.id, e.sujet));
@@ -275,7 +287,14 @@ export class CoursesService {
       let actuelle = cr;
       if (cr.statut === 'proposee') {
         if (cr.livreurId === l.id) return;
-        await remettreAAttribuer(this.depot, c, cr, identite.utilisateurId, 'nouvelle proposition', correlationId);
+        await remettreAAttribuer(
+          this.depot,
+          c,
+          cr,
+          identite.utilisateurId,
+          'nouvelle proposition',
+          correlationId,
+        );
         actuelle = { ...cr, statut: 'a_attribuer' };
         delete actuelle.livreurId;
       }
@@ -307,7 +326,10 @@ export class CoursesService {
     const role = await this.role(identite, course);
     if (!role || role === 'client') {
       if (role === 'client' || identite.roles.includes('restaurateur')) {
-        throw new ErreurMetier(role === 'client' ? 'ROLE_REQUIS' : 'NON_PROPRIETAIRE', role === 'client' ? { roles: ['livreur'] } : undefined);
+        throw new ErreurMetier(
+          role === 'client' ? 'ROLE_REQUIS' : 'NON_PROPRIETAIRE',
+          role === 'client' ? { roles: ['livreur'] } : undefined,
+        );
       }
       throw new ErreurMetier('COURSE_INTROUVABLE');
     }
@@ -326,11 +348,18 @@ export class CoursesService {
         throw new ErreurMetier('SERVICE_INDISPONIBLE', { requete: 'commandes.commande.livraison' });
       }
       if (infos.valeur.statut !== 'prete') {
-        throw new ErreurMetier('TRANSITION_INTERDITE', { de: course.statut, vers, commande: infos.valeur.statut });
+        throw new ErreurMetier('TRANSITION_INTERDITE', {
+          de: course.statut,
+          vers,
+          commande: infos.valeur.statut,
+        });
       }
       aEncaisser = infos.valeur.aEncaisser;
       if (!course.livraison) {
-        await this.depot.majInfosLivraison(course.id, { livraison: infos.valeur.livraison, aEncaisser });
+        await this.depot.majInfosLivraison(course.id, {
+          livraison: infos.valeur.livraison,
+          aEncaisser,
+        });
       }
     }
 
@@ -346,13 +375,19 @@ export class CoursesService {
       const par = identite.utilisateurId;
 
       if (vers === 'a_attribuer') {
-        const note = role === 'gestionnaire' ? 'retirée par le restaurant' : cr.statut === 'proposee' ? 'refusée' : 'abandonnée';
+        const note =
+          role === 'gestionnaire'
+            ? 'retirée par le restaurant'
+            : cr.statut === 'proposee'
+              ? 'refusée'
+              : 'abandonnée';
         await remettreAAttribuer(this.depot, c, cr, par, note, correlationId);
         return 'ok' as const;
       }
       if (vers === 'acceptee') {
         const l = await this.depot.lireLivreur(par, c);
-        if (!l || l.statut !== 'valide') throw new ErreurMetier('LIVREUR_NON_VALIDE', { statut: l?.statut });
+        if (!l || l.statut !== 'valide')
+          throw new ErreurMetier('LIVREUR_NON_VALIDE', { statut: l?.statut });
         await enregistrerStatut(this.depot, c, cr, 'acceptee', par, {}, correlationId);
         return 'ok' as const;
       }
@@ -371,8 +406,18 @@ export class CoursesService {
         return { faux: ESSAIS_CODE_MAX - cr.essaisCode - 1 };
       }
       const especes =
-        cr.modePaiement === 'especes' ? (saisie.especesEncaissees ?? cr.aEncaisser) : (saisie.especesEncaissees ?? 0);
-      await enregistrerStatut(this.depot, c, cr, 'livree', par, { especesEncaissees: especes }, correlationId);
+        cr.modePaiement === 'especes'
+          ? (saisie.especesEncaissees ?? cr.aEncaisser)
+          : (saisie.especesEncaissees ?? 0);
+      await enregistrerStatut(
+        this.depot,
+        c,
+        cr,
+        'livree',
+        par,
+        { especesEncaissees: especes },
+        correlationId,
+      );
       return 'ok' as const;
     });
 
@@ -387,7 +432,11 @@ export class CoursesService {
    * Restaurateur propriétaire ou admin : remet à zéro les essais du code de remise (le code ne change pas)
    * et publie un `statut_change` sans changement de statut, pour l'historique.
    */
-  async reinitialiserCode(identite: Identite, courseId: string, correlationId?: string): Promise<CourseApi> {
+  async reinitialiserCode(
+    identite: Identite,
+    courseId: string,
+    correlationId?: string,
+  ): Promise<CourseApi> {
     const course = await this.exigerCourse(courseId);
     await this.droits.exigerGestionnaire(identite, course.restaurantId);
     await this.depot.base.transaction(async (c) => {
@@ -396,7 +445,15 @@ export class CoursesService {
         throw new ErreurMetier('TRANSITION_INTERDITE', { de: cr.statut, vers: cr.statut });
       }
       await this.depot.reinitialiserEssais(c, cr.id);
-      await this.depot.historiser(c, cr.id, cr.statut, cr.statut, cr.livreurId, identite.utilisateurId, 'code réinitialisé');
+      await this.depot.historiser(
+        c,
+        cr.id,
+        cr.statut,
+        cr.statut,
+        cr.livreurId,
+        identite.utilisateurId,
+        'code réinitialisé',
+      );
       await ajouterEvenement(
         c,
         'livraisons.course.statut_change',

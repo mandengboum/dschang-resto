@@ -9,7 +9,12 @@ import { AppModule } from '../src/app.module.js';
 import { Base } from '../src/db/base.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
-import { SOURCES, type InfosLivraison, type Lecture, type Sources } from '../src/externe/sources.js';
+import {
+  SOURCES,
+  type InfosLivraison,
+  type Lecture,
+  type Sources,
+} from '../src/externe/sources.js';
 import { CoursesService } from '../src/metier/courses.service.js';
 import { AbonnementsNats } from '../src/nats/abonnements.js';
 
@@ -29,7 +34,11 @@ export const ADMIN = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 export const INDEPENDANT = 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1';
 export const AUTRE_INDEPENDANT = 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2';
 
-export const ADRESSE = { quartier: 'Foto', adresse: 'Derrière la pharmacie', telephone: '+237690000001' };
+export const ADRESSE = {
+  quartier: 'Foto',
+  adresse: 'Derrière la pharmacie',
+  telephone: '+237690000001',
+};
 
 export class FaussesSources implements Sources {
   proprietaires = new Map<string, string>([
@@ -215,14 +224,28 @@ export function evenementStatutCommande(
 }
 
 /** Livreur indépendant validé par l'admin, disponible, en collaboration acceptée avec RESTAURANT. */
-export async function independantRattache(ctx: Contexte, id = INDEPENDANT, telephone = '+237670000001') {
+export async function independantRattache(
+  ctx: Contexte,
+  id = INDEPENDANT,
+  telephone = '+237670000001',
+) {
   const http = ctx.http();
   await http
     .post('/livreurs')
     .set(en(id, 'client'))
-    .send({ nom: 'Paul Livreur', telephone, pieceIdentiteUrl: 'https://exemple.cm/cni.jpg', moyen: 'moto' })
+    .send({
+      nom: 'Paul Livreur',
+      telephone,
+      pieceIdentiteUrl: 'https://exemple.cm/cni.jpg',
+      moyen: 'moto',
+    })
     .expect(201);
-  await ctx.http().post(`/admin/livreurs/${id}/decision`).set(en(ADMIN, 'admin')).send({ decision: 'valide' }).expect(200);
+  await ctx
+    .http()
+    .post(`/admin/livreurs/${id}/decision`)
+    .set(en(ADMIN, 'admin'))
+    .send({ decision: 'valide' })
+    .expect(200);
   const col = await ctx
     .http()
     .post('/livreurs/moi/collaborations')
@@ -235,15 +258,27 @@ export async function independantRattache(ctx: Contexte, id = INDEPENDANT, telep
     .set(en(PROPRIETAIRE, 'restaurateur'))
     .send({ statut: 'acceptee' })
     .expect(200);
-  await ctx.http().put('/livreurs/moi/disponibilite').set(en(id, 'livreur')).send({ disponible: true }).expect(200);
+  await ctx
+    .http()
+    .put('/livreurs/moi/disponibilite')
+    .set(en(id, 'livreur'))
+    .send({ disponible: true })
+    .expect(200);
   return col.body.id as string;
 }
 
 /** Commande en livraison et sa course `a_attribuer` ; renvoie la course vue par le client (avec le code). */
-export async function nouvelleCourse(ctx: Contexte, autres: Parameters<typeof evenementCommandeCreee>[1] = {}) {
+export async function nouvelleCourse(
+  ctx: Contexte,
+  autres: Parameters<typeof evenementCommandeCreee>[1] = {},
+) {
   const commandeId = randomUUID();
   ctx.sources.commande(commandeId, 'recue', autres.modePaiement === 'mobile_money' ? 0 : 3000);
   await ctx.courses.surCommandeCreee(evenementCommandeCreee(commandeId, autres));
-  const res = await ctx.http().get(`/commandes/${commandeId}/course`).set(en(CLIENT, 'client')).expect(200);
+  const res = await ctx
+    .http()
+    .get(`/commandes/${commandeId}/course`)
+    .set(en(CLIENT, 'client'))
+    .expect(200);
   return res.body as { id: string; commandeId: string; codeRemise: string; statut: string };
 }

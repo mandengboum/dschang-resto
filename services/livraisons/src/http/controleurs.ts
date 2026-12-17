@@ -52,7 +52,12 @@ export class LivreursController {
     v.verifier();
     return this.livreurs.inscrire(
       identite,
-      { nom, telephone, pieceIdentiteUrl: corps!.pieceIdentiteUrl as string, ...(moyen ? { moyen } : {}) },
+      {
+        nom,
+        telephone,
+        pieceIdentiteUrl: corps!.pieceIdentiteUrl as string,
+        ...(moyen ? { moyen } : {}),
+      },
       correlation(req),
     );
   }
@@ -96,7 +101,9 @@ export class LivreursController {
     const jours = joursInclus(d, a);
     if (jours < 1) throw new ErreurMetier('VALIDATION', { champs: { au: 'doit suivre du' } });
     if (jours > PERIODE_MAX_JOURS) {
-      throw new ErreurMetier('VALIDATION', { champs: { au: `${PERIODE_MAX_JOURS} jours au plus` } });
+      throw new ErreurMetier('VALIDATION', {
+        champs: { au: `${PERIODE_MAX_JOURS} jours au plus` },
+      });
     }
     return this.livreurs.gains(identite, d, a);
   }
@@ -104,7 +111,10 @@ export class LivreursController {
   @Get('restaurants/:restaurantId/livreurs')
   duRestaurant(@Req() req: Request, @Param('restaurantId') restaurantId: string) {
     const identite = exigerIdentite(req);
-    return this.livreurs.livreursDuRestaurant(identite, idOuIntrouvable(restaurantId, 'RESTAURANT_INTROUVABLE'));
+    return this.livreurs.livreursDuRestaurant(
+      identite,
+      idOuIntrouvable(restaurantId, 'RESTAURANT_INTROUVABLE'),
+    );
   }
 
   @Post('restaurants/:restaurantId/livreurs')
@@ -115,7 +125,12 @@ export class LivreursController {
     const nom = v.texte('nom', corps?.nom, 100);
     const telephone = v.telephone('telephone', corps?.telephone);
     v.verifier();
-    return this.livreurs.ajouterAuRestaurant(identite, restaurantId, { nom, telephone }, correlation(req));
+    return this.livreurs.ajouterAuRestaurant(
+      identite,
+      restaurantId,
+      { nom, telephone },
+      correlation(req),
+    );
   }
 
   @Get('restaurants/:restaurantId/collaborations')
@@ -134,7 +149,11 @@ export class LivreursController {
 
   @Post('collaborations/:collaborationId/statut')
   @HttpCode(200)
-  changerCollaboration(@Req() req: Request, @Param('collaborationId') id: string, @Body() corps: Corps) {
+  changerCollaboration(
+    @Req() req: Request,
+    @Param('collaborationId') id: string,
+    @Body() corps: Corps,
+  ) {
     const identite = exigerIdentite(req);
     idOuIntrouvable(id, 'COLLABORATION_INTROUVABLE');
     const v = new Verificateur();
@@ -148,7 +167,8 @@ export class LivreursController {
   listerAdmin(@Req() req: Request, @Query('statut') statut: unknown) {
     const identite = exigerIdentite(req);
     const v = new Verificateur();
-    const s = statut === undefined ? undefined : v.parmi<StatutLivreur>('statut', statut, STATUTS_LIVREUR);
+    const s =
+      statut === undefined ? undefined : v.parmi<StatutLivreur>('statut', statut, STATUTS_LIVREUR);
     v.verifier();
     return this.livreurs.listerAdmin(identite, s);
   }
@@ -159,7 +179,11 @@ export class LivreursController {
     const identite = exigerIdentite(req);
     idOuIntrouvable(livreurId, 'LIVREUR_INTROUVABLE');
     const v = new Verificateur();
-    const decision = v.parmi<StatutLivreur>('decision', corps?.decision, ['valide', 'refuse', 'suspendu']);
+    const decision = v.parmi<StatutLivreur>('decision', corps?.decision, [
+      'valide',
+      'refuse',
+      'suspendu',
+    ]);
     const motif = v.texteOptionnel('motif', corps?.motif, 300);
     v.verifier();
     return this.livreurs.decider(identite, livreurId, decision, motif, correlation(req));
@@ -173,11 +197,18 @@ export class CoursesController {
   @Get('commandes/:commandeId/course')
   pourCommande(@Req() req: Request, @Param('commandeId') commandeId: string) {
     const identite = exigerIdentite(req);
-    return this.courses.lirePourCommande(identite, idOuIntrouvable(commandeId, 'COURSE_INTROUVABLE'));
+    return this.courses.lirePourCommande(
+      identite,
+      idOuIntrouvable(commandeId, 'COURSE_INTROUVABLE'),
+    );
   }
 
   @Get('livreurs/moi/courses')
-  mesCourses(@Req() req: Request, @Query('restaurantId') restaurantId: unknown, @Query('enCours') enCours: unknown) {
+  mesCourses(
+    @Req() req: Request,
+    @Query('restaurantId') restaurantId: unknown,
+    @Query('enCours') enCours: unknown,
+  ) {
     const identite = exigerIdentite(req);
     const v = new Verificateur();
     const r = restaurantId === undefined ? undefined : v.uuid('restaurantId', restaurantId);
@@ -222,7 +253,10 @@ export class CoursesController {
       identite,
       courseId,
       statut,
-      { ...(codeRemise ? { codeRemise } : {}), ...(especes !== undefined ? { especesEncaissees: especes } : {}) },
+      {
+        ...(codeRemise ? { codeRemise } : {}),
+        ...(especes !== undefined ? { especesEncaissees: especes } : {}),
+      },
       correlation(req),
     );
   }
@@ -231,6 +265,10 @@ export class CoursesController {
   @HttpCode(200)
   reinitialiser(@Req() req: Request, @Param('courseId') courseId: string) {
     const identite = exigerIdentite(req);
-    return this.courses.reinitialiserCode(identite, idOuIntrouvable(courseId, 'COURSE_INTROUVABLE'), correlation(req));
+    return this.courses.reinitialiserCode(
+      identite,
+      idOuIntrouvable(courseId, 'COURSE_INTROUVABLE'),
+      correlation(req),
+    );
   }
 }

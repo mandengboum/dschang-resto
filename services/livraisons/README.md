@@ -1,0 +1,67 @@
+# Service Livraisons
+
+Livreurs du restaurant et indépendants, collaborations, courses avec code de remise. Port 3006, base `livraisons`.
+
+## Routes (relayées par la passerelle sous `/api/v1`)
+
+| Méthode | Route                                        | Qui                                                                   |
+| ------- | -------------------------------------------- | --------------------------------------------------------------------- |
+| POST    | `/livreurs`                                  | compte connecté (devient indépendant `en_attente`)                    |
+| GET     | `/livreurs/moi`                              | livreur                                                               |
+| PUT     | `/livreurs/moi/disponibilite`                | livreur `valide`                                                      |
+| GET     | `/livreurs/moi/collaborations`               | livreur                                                               |
+| POST    | `/livreurs/moi/collaborations`               | indépendant `valide`                                                  |
+| GET     | `/livreurs/moi/courses?restaurantId&enCours` | livreur                                                               |
+| GET     | `/livreurs/moi/gains?du&au`                  | livreur (366 jours au plus)                                           |
+| GET     | `/restaurants/{id}/livreurs`                 | restaurateur propriétaire ou admin                                    |
+| POST    | `/restaurants/{id}/livreurs`                 | restaurateur propriétaire ou admin                                    |
+| GET     | `/restaurants/{id}/collaborations?statut`    | restaurateur propriétaire ou admin                                    |
+| POST    | `/collaborations/{id}/statut`                | restaurateur (accepter, refuser, terminer) ; livreur (terminer)       |
+| GET     | `/commandes/{id}/course`                     | client (avec `codeRemise`), livreur de la course, restaurateur, admin |
+| POST    | `/courses/{id}/attribution`                  | restaurateur propriétaire ou admin                                    |
+| POST    | `/courses/{id}/statut`                       | livreur de la course ; restaurateur (`a_attribuer` : retirer)         |
+| POST    | `/courses/{id}/code/reinitialisation`        | restaurateur propriétaire ou admin                                    |
+| GET     | `/admin/livreurs?statut`                     | admin                                                                 |
+| POST    | `/admin/livreurs/{id}/decision`              | admin                                                                 |
+
+Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIVRAISONS`, avec `livraisons.course.lire`.
+
+## Règles
+
+- **Livreur = compte utilisateur** (même id). Le rôle `livreur` est ajouté par `comptes.utilisateur.ajouter_role` :
+  par `utilisateurId` pour un indépendant, par téléphone pour un livreur ajouté par un restaurant (compte créé au
+  besoin). Le jeton n'a le rôle qu'au rafraîchissement suivant : les routes du livreur s'appuient sur le profil livreur.
+- **Statut du livreur** : indépendant `en_attente` jusqu'à la décision de l'admin (`valide`/`refuse`, puis
+  `suspendu`/réactivation ; motif requis pour refuser ou suspendre). Livreur du restaurant `valide` d'office, rattaché
+  à ce seul restaurant. Seul un livreur `valide` se déclare disponible ; une suspension le rend indisponible.
+- **Collaborations** : `TRANSITIONS_COLLABORATION`, une seule demande ou collaboration active par couple
+  livreur-restaurant (index unique partiel, 409 `COLLABORATION_EXISTANTE`). Seul un indépendant `valide` demande
+  (409 `LIVREUR_NON_VALIDE`). Une collaboration terminée remet `a_attribuer` les courses seulement proposées.
+- **Courses** (`TRANSITIONS_COURSE`) : créée `a_attribuer` sur `commandes.commande.creee` en mode livraison, adresse lue
+  par `commandes.commande.livraison` (complétée plus tard si Commandes ne répond pas). Proposée par le restaurateur à
+  un livreur validé, rattaché et disponible (404 `LIVREUR_INTROUVABLE`, 409 `LIVREUR_NON_VALIDE`, `LIVREUR_NON_RATTACHE`,
+  `LIVREUR_INDISPONIBLE`) ; une proposition sans réponse peut être redirigée. Le livreur accepte, refuse ou abandonne
+  (retour `a_attribuer`), récupère (commande `prete`, sinon 409 ; 503 si Commandes ne répond pas), livre avec le code.
+  Annulée sur `commandes.commande.statut_change` vers `annulee`/`refusee` tant qu'elle n'est pas récupérée.
+  Commandes suit `livraisons.course.statut_change` (`recuperee` → `en_route`, `livree` → `livree`).
+- **Code de remise** : 4 chiffres tirés au hasard, conservés chiffrés AES-256-GCM (`LIVRAISONS_CLE_CODE`, lié à l'id
+  de la course). Lisible en clair par le client seulement, tant que la course est en cours. 5 essais (422
+  `CODE_REMISE_INVALIDE` avec `details.essaisRestants`), puis 429 `TROP_D_ESSAIS_CODE` jusqu'à la réinitialisation.
+- **Gains** : somme des frais de livraison des courses `livree` du livreur, par restaurant, sur des dates locales
+  (Africa/Douala) ; `especesEncaissees` vaut le montant déclaré à la remise, sinon `aEncaisser` pour les espèces.
+- **Événements** : `livraisons.livreur.*`, `livraisons.collaboration.*`, `livraisons.course.statut_change`, écrits dans
+  `outbox` dans la même transaction, publiés sur le flux `LIVRAISONS` (créé au démarrage avec `sujetsDuFlux`).
+  Consommateur durable `livraisons-commandes` sur le flux `COMMANDES` ; un `id` déjà traité est ignoré.
+- **Requêtes internes servies** : `livraisons.restaurant.livreurs` (livreurs validés et rattachés),
+  `livraisons.course.lire` (objet `Course` sans code, erreur `COURSE_INTROUVABLE`).
+- Pas d'`Idempotency-Key` : les créations de Livraisons sont naturellement uniques (409 en cas de doublon).
+
+## Variables
+
+`PORT` (3006), `DATABASE_URL`, `NATS_URL`, `LIVRAISONS_CLE_CODE` (clé des codes de remise ; sans elle, clé de
+développement et avertissement au démarrage), `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais).
+
+## Tests
+
+`pnpm --filter @resto/livraisons test` : unitaires (code de remise, transitions, période) et intégration sur
+PostgreSQL (base `livraisons_test` créée au besoin, ou `DATABASE_URL_TEST`) et NATS JetStream (ignorés s'il est absent).
