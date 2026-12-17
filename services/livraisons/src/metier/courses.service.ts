@@ -1,0 +1,417 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { Evenement, StatutCourse } from '@resto/contracts';
+import { randomUUID } from 'node:crypto';
+import type pg from 'pg';
+import { Depot, type Course } from '../depot.js';
+import {
+  chiffrerCode,
+  cleDepuisEnv,
+  codeCorrect,
+  dechiffrerCode,
+  ESSAIS_CODE_MAX,
+  genererCode,
+} from '../domaine/code-remise.js';
+import { coursePermise, statutsPermisPour, type ActeurCourse } from '../domaine/statuts.js';
+import { ajouterEvenement } from '../evenements/outbox.js';
+import { SOURCES, type Sources } from '../externe/sources.js';
+import { ErreurMetier } from '../http/erreurs.js';
+import type { Identite } from '../http/identite.js';
+import { Droits } from './droits.js';
+
+/** Statuts où le code de remise sert encore : affiché au client, vérifié à la remise. */
+const CODE_UTILE: readonly StatutCourse[] = ['a_attribuer', 'proposee', 'acceptee', 'recuperee'];
+
+/** Objet `Course` de l'OpenAPI. `codeRemise` n'y figure que pour le client de la commande. */
+export interface CourseApi {
+  id: string;
+  commandeId: string;
+  restaurantId: string;
+  restaurantNom?: string;
+  livreurId?: string;
+  livreurNom?: string;
+  livreurTelephone?: string;
+  statut: StatutCourse;
+  adresse?: string;
+  quartier?: string;
+  indications?: string;
+  telephoneClient?: string;
+  position?: { lat: number; lng: number };
+  aEncaisser: number;
+  fraisLivraison: number;
+  codeRemise?: string;
+  essaisCodeRestants: number;
+  historique: { statut: StatutCourse; le: string }[];
+}
+
+/** Écrit le changement de statut, son historique et l'événement `livraisons.course.statut_change`. */
+async function enregistrerStatut(
+  depot: Depot,
+  c: pg.PoolClient,
+  course: Course,
+  vers: StatutCourse,
+  par: string | undefined,
+  champs: { livreurId?: string | null; especesEncaissees?: number; note?: string } = {},
+  correlationId?: string,
+) {
+  const { note, ...maj } = champs;
+  await depot.changerStatutCourse(c, course.id, vers, maj);
+  const livreurId = 'livreurId' in champs ? (champs.livreurId ?? undefined) : course.livreurId;
+  await depot.historiser(c, course.id, course.statut, vers, livreurId, par, note);
+  await ajouterEvenement(
+    c,
+    'livraisons.course.statut_change',
+    {
+      courseId: course.id,
+      commandeId: course.commandeId,
+      restaurantId: course.restaurantId,
+      clientId: course.clientId,
+      // Le livreur qui quitte la course (refus, abandon) reste nommé dans l'événement.
+      ...((livreurId ?? course.livreurId) ? { livreurId: (livreurId ?? course.livreurId)! } : {}),
+      ancien: course.statut,
+      nouveau: vers,
+    },
+    correlationId,
+  );
+}
+
+/** Refus, abandon ou retrait : la course redevient `a_attribuer`, sans livreur. */
+export async function remettreAAttribuer(
+  depot: Depot,
+  c: pg.PoolClient,
+  course: Course,
+  par: string | undefined,
+  note: string | undefined,
+  correlationId?: string,
+) {
+  await enregistrerStatut(depot, c, course, 'a_attribuer', par, { livreurId: null, ...(note ? { note } : {}) }, correlationId);
+}
+
+@Injectable()
+export class CoursesService {
+  private readonly logger = new Logger('Courses');
+  private readonly cle: Buffer;
+
+  constructor(
+    private readonly depot: Depot,
+    private readonly droits: Droits,
+    @Inject(SOURCES) private readonly sources: Sources,
+  ) {
+    const { cle, dev } = cleDepuisEnv();
+    if (dev) {
+      this.logger.warn('LIVRAISONS_CLE_CODE absente : clé de développement utilisée pour les codes de remise');
+    }
+    this.cle = cle;
+  }
+
+  // ---- Lecture ----
+
+  private async versApi(course: Course, avecCode: boolean): Promise<CourseApi> {
+    const l = course.livraison;
+    return {
+      id: course.id,
+      commandeId: course.commandeId,
+      restaurantId: course.restaurantId,
+      ...(course.restaurantNom ? { restaurantNom: course.restaurantNom } : {}),
+      ...(course.livreurId ? { livreurId: course.livreurId } : {}),
+      ...(course.livreurNom ? { livreurNom: course.livreurNom } : {}),
+      ...(course.livreurTelephone ? { livreurTelephone: course.livreurTelephone } : {}),
+      statut: course.statut,
+      ...(l
+        ? {
+            adresse: l.adresse,
+            quartier: l.quartier,
+            ...(l.indications ? { indications: l.indications } : {}),
+            telephoneClient: l.telephone,
+            ...(l.position ? { position: l.position } : {}),
+          }
+        : {}),
+      aEncaisser: course.aEncaisser,
+      fraisLivraison: course.fraisLivraison,
+      ...(avecCode && CODE_UTILE.includes(course.statut)
+        ? { codeRemise: dechiffrerCode(course.codeChiffre, course.id, this.cle) }
+        : {}),
+      essaisCodeRestants: Math.max(0, ESSAIS_CODE_MAX - course.essaisCode),
+      historique: await this.depot.historique(course.id),
+    };
+  }
+
+  /** Adresse absente (Commandes injoignable à la création) : nouvel essai, sans bloquer la lecture. */
+  private async completer(course: Course): Promise<Course> {
+    if (course.livraison || !CODE_UTILE.includes(course.statut)) return course;
+    const infos = await this.sources.livraisonCommande(course.commandeId);
+    if (!infos.ok) return course;
+    const maj = { livraison: infos.valeur.livraison, aEncaisser: infos.valeur.aEncaisser };
+    await this.depot.majInfosLivraison(course.id, maj);
+    return { ...course, ...maj };
+  }
+
+  /** Rôle de l'utilisateur vis-à-vis de la course ; `null` s'il n'a pas à la voir. */
+  private async role(identite: Identite, course: Course): Promise<'client' | ActeurCourse | null> {
+    if (course.livreurId && course.livreurId === identite.utilisateurId) return 'livreur';
+    if (
+      identite.roles.some((r) => r === 'restaurateur' || r === 'admin') &&
+      (await this.droits.estGestionnaire(identite, course.restaurantId))
+    ) {
+      return 'gestionnaire';
+    }
+    if (course.clientId === identite.utilisateurId) return 'client';
+    return null;
+  }
+
+  /** `GET /commandes/{id}/course` : le client y lit son code ; livreur et restaurateur ne le voient jamais. */
+  async lirePourCommande(identite: Identite, commandeId: string): Promise<CourseApi> {
+    const course = await this.depot.lireCourseParCommande(commandeId);
+    const role = course ? await this.role(identite, course) : null;
+    if (!course || !role) throw new ErreurMetier('COURSE_INTROUVABLE');
+    return this.versApi(await this.completer(course), role === 'client');
+  }
+
+  /** Requête interne `livraisons.course.lire` (flux SSE de la passerelle) : jamais de code. */
+  async lireInterne(courseId: string): Promise<CourseApi | null> {
+    const course = await this.depot.lireCourse(courseId);
+    return course ? this.versApi(course, false) : null;
+  }
+
+  async mesCourses(identite: Identite, filtres: { restaurantId?: string; enCours?: boolean }) {
+    const courses = await this.depot.coursesDuLivreur(identite.utilisateurId, filtres);
+    return Promise.all(courses.map(async (c) => this.versApi(await this.completer(c), false)));
+  }
+
+  // ---- Événements de Commandes ----
+
+  /** `commandes.commande.creee` en mode livraison : la course naît `a_attribuer`, avec son code de remise. */
+  async surCommandeCreee(e: Evenement<'commandes.commande.creee'>): Promise<'creee' | 'doublon' | 'ignore'> {
+    const d = e.donnees;
+    if (d.mode !== 'livraison') {
+      await this.depot.base.transaction((c) => this.depot.marquerTraite(c, e.id, e.sujet));
+      return 'ignore';
+    }
+    // Hors transaction : ces lectures peuvent attendre 2 s. Leur échec ne bloque pas la création.
+    const infos = await this.sources.livraisonCommande(d.commandeId);
+    const nom = await this.sources.nomRestaurant(d.restaurantId);
+    if (nom.ok) await this.depot.memoriserNomRestaurant(d.restaurantId, nom.valeur);
+
+    const id = randomUUID();
+    return this.depot.base.transaction(async (c) => {
+      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      const inseree = await this.depot.insererCourse(c, {
+        id,
+        commandeId: d.commandeId,
+        restaurantId: d.restaurantId,
+        clientId: d.clientId,
+        modePaiement: d.modePaiement,
+        fraisLivraison: d.fraisLivraison,
+        aEncaisser: infos.ok ? infos.valeur.aEncaisser : d.modePaiement === 'especes' ? d.total : 0,
+        ...(infos.ok ? { livraison: infos.valeur.livraison } : {}),
+        codeChiffre: chiffrerCode(genererCode(), id, this.cle),
+      });
+      if (!inseree) return 'doublon';
+      await this.depot.historiser(c, id, null, 'a_attribuer', undefined, undefined);
+      await ajouterEvenement(
+        c,
+        'livraisons.course.statut_change',
+        {
+          courseId: id,
+          commandeId: d.commandeId,
+          restaurantId: d.restaurantId,
+          clientId: d.clientId,
+          ancien: null,
+          nouveau: 'a_attribuer',
+        },
+        e.correlationId,
+      );
+      return 'creee';
+    });
+  }
+
+  /** Commande annulée ou refusée : la course est annulée si elle n'est pas encore récupérée. */
+  async surStatutCommande(
+    e: Evenement<'commandes.commande.statut_change'>,
+  ): Promise<'annulee' | 'doublon' | 'ignore'> {
+    return this.depot.base.transaction(async (c) => {
+      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      const { nouveau, commandeId, parUtilisateurId, motif } = e.donnees;
+      if (nouveau !== 'annulee' && nouveau !== 'refusee') return 'ignore';
+      const course = await this.depot.lireCourseParCommande(commandeId, c, true);
+      if (!course || !coursePermise(course.statut, 'annulee')) return 'ignore';
+      await enregistrerStatut(
+        this.depot,
+        c,
+        course,
+        'annulee',
+        parUtilisateurId,
+        motif ? { note: motif } : {},
+        e.correlationId,
+      );
+      return 'annulee';
+    });
+  }
+
+  // ---- Actions ----
+
+  private async exigerCourse(courseId: string): Promise<Course> {
+    const course = await this.depot.lireCourse(courseId);
+    if (!course) throw new ErreurMetier('COURSE_INTROUVABLE');
+    return course;
+  }
+
+  /** Restaurateur : propose la course à un livreur validé, disponible et rattaché au restaurant. */
+  async attribuer(identite: Identite, courseId: string, livreurId: string, correlationId?: string) {
+    const course = await this.exigerCourse(courseId);
+    await this.droits.exigerGestionnaire(identite, course.restaurantId);
+    await this.depot.base.transaction(async (c) => {
+      const cr = (await this.depot.lireCourse(courseId, c, true))!;
+      // Une proposition restée sans réponse peut être redirigée vers un autre livreur.
+      if (cr.statut !== 'a_attribuer' && cr.statut !== 'proposee') {
+        throw new ErreurMetier('TRANSITION_INTERDITE', { de: cr.statut, vers: 'proposee' });
+      }
+      const l = await this.depot.lireLivreur(livreurId, c, true);
+      if (!l) throw new ErreurMetier('LIVREUR_INTROUVABLE');
+      if (l.statut !== 'valide') throw new ErreurMetier('LIVREUR_NON_VALIDE', { statut: l.statut });
+      if (!(await this.depot.estRattache(l.id, cr.restaurantId, c))) {
+        throw new ErreurMetier('LIVREUR_NON_RATTACHE');
+      }
+      if (!l.disponible) throw new ErreurMetier('LIVREUR_INDISPONIBLE');
+      let actuelle = cr;
+      if (cr.statut === 'proposee') {
+        if (cr.livreurId === l.id) return;
+        await remettreAAttribuer(this.depot, c, cr, identite.utilisateurId, 'nouvelle proposition', correlationId);
+        actuelle = { ...cr, statut: 'a_attribuer' };
+        delete actuelle.livreurId;
+      }
+      await enregistrerStatut(
+        this.depot,
+        c,
+        actuelle,
+        'proposee',
+        identite.utilisateurId,
+        { livreurId: l.id },
+        correlationId,
+      );
+    });
+    return this.versApi(await this.completer((await this.depot.lireCourse(courseId))!), false);
+  }
+
+  /**
+   * Livreur de la course : `acceptee`, `a_attribuer` (refus ou abandon), `recuperee` (commande `prete`),
+   * `livree` (code de remise). Restaurateur : `a_attribuer` (retirer). 409 `TRANSITION_INTERDITE` sinon.
+   */
+  async changerStatut(
+    identite: Identite,
+    courseId: string,
+    vers: StatutCourse,
+    saisie: { codeRemise?: string; especesEncaissees?: number },
+    correlationId?: string,
+  ): Promise<CourseApi> {
+    const course = await this.exigerCourse(courseId);
+    const role = await this.role(identite, course);
+    if (!role || role === 'client') {
+      if (role === 'client' || identite.roles.includes('restaurateur')) {
+        throw new ErreurMetier(role === 'client' ? 'ROLE_REQUIS' : 'NON_PROPRIETAIRE', role === 'client' ? { roles: ['livreur'] } : undefined);
+      }
+      throw new ErreurMetier('COURSE_INTROUVABLE');
+    }
+    if (!statutsPermisPour(role).includes(vers)) {
+      throw new ErreurMetier('TRANSITION_INTERDITE', { de: course.statut, vers });
+    }
+    if (vers === 'livree' && !saisie.codeRemise) {
+      throw new ErreurMetier('VALIDATION', { champs: { codeRemise: 'requis pour livree' } });
+    }
+
+    // `recuperee` exige la commande `prete` : lue chez Commandes, hors transaction.
+    let aEncaisser: number | undefined;
+    if (vers === 'recuperee' && coursePermise(course.statut, vers)) {
+      const infos = await this.sources.livraisonCommande(course.commandeId);
+      if (!infos.ok) {
+        throw new ErreurMetier('SERVICE_INDISPONIBLE', { requete: 'commandes.commande.livraison' });
+      }
+      if (infos.valeur.statut !== 'prete') {
+        throw new ErreurMetier('TRANSITION_INTERDITE', { de: course.statut, vers, commande: infos.valeur.statut });
+      }
+      aEncaisser = infos.valeur.aEncaisser;
+      if (!course.livraison) {
+        await this.depot.majInfosLivraison(course.id, { livraison: infos.valeur.livraison, aEncaisser });
+      }
+    }
+
+    const resultat = await this.depot.base.transaction(async (c) => {
+      const cr = (await this.depot.lireCourse(courseId, c, true))!;
+      // Le livreur a pu changer entre la lecture et le verrou.
+      if (role === 'livreur' && cr.livreurId !== identite.utilisateurId) {
+        throw new ErreurMetier('TRANSITION_INTERDITE', { de: cr.statut, vers });
+      }
+      if (!coursePermise(cr.statut, vers)) {
+        throw new ErreurMetier('TRANSITION_INTERDITE', { de: cr.statut, vers });
+      }
+      const par = identite.utilisateurId;
+
+      if (vers === 'a_attribuer') {
+        const note = role === 'gestionnaire' ? 'retirée par le restaurant' : cr.statut === 'proposee' ? 'refusée' : 'abandonnée';
+        await remettreAAttribuer(this.depot, c, cr, par, note, correlationId);
+        return 'ok' as const;
+      }
+      if (vers === 'acceptee') {
+        const l = await this.depot.lireLivreur(par, c);
+        if (!l || l.statut !== 'valide') throw new ErreurMetier('LIVREUR_NON_VALIDE', { statut: l?.statut });
+        await enregistrerStatut(this.depot, c, cr, 'acceptee', par, {}, correlationId);
+        return 'ok' as const;
+      }
+      if (vers === 'recuperee') {
+        if (aEncaisser !== undefined && aEncaisser !== cr.aEncaisser) {
+          await c.query('UPDATE courses SET a_encaisser = $2 WHERE id = $1', [cr.id, aEncaisser]);
+        }
+        await enregistrerStatut(this.depot, c, cr, 'recuperee', par, {}, correlationId);
+        return 'ok' as const;
+      }
+      // livree : 5 essais au plus, puis 429 jusqu'à réinitialisation par le restaurant.
+      if (cr.essaisCode >= ESSAIS_CODE_MAX) return 'bloque' as const;
+      const attendu = dechiffrerCode(cr.codeChiffre, cr.id, this.cle);
+      if (!codeCorrect(saisie.codeRemise!, attendu)) {
+        await this.depot.compterEssaiCode(c, cr.id);
+        return { faux: ESSAIS_CODE_MAX - cr.essaisCode - 1 };
+      }
+      const especes =
+        cr.modePaiement === 'especes' ? (saisie.especesEncaissees ?? cr.aEncaisser) : (saisie.especesEncaissees ?? 0);
+      await enregistrerStatut(this.depot, c, cr, 'livree', par, { especesEncaissees: especes }, correlationId);
+      return 'ok' as const;
+    });
+
+    if (resultat === 'bloque') throw new ErreurMetier('TROP_D_ESSAIS_CODE');
+    if (typeof resultat === 'object') {
+      throw new ErreurMetier('CODE_REMISE_INVALIDE', { essaisRestants: resultat.faux });
+    }
+    return this.versApi((await this.depot.lireCourse(courseId))!, false);
+  }
+
+  /**
+   * Restaurateur propriétaire ou admin : remet à zéro les essais du code de remise (le code ne change pas)
+   * et publie un `statut_change` sans changement de statut, pour l'historique.
+   */
+  async reinitialiserCode(identite: Identite, courseId: string, correlationId?: string): Promise<CourseApi> {
+    const course = await this.exigerCourse(courseId);
+    await this.droits.exigerGestionnaire(identite, course.restaurantId);
+    await this.depot.base.transaction(async (c) => {
+      const cr = (await this.depot.lireCourse(courseId, c, true))!;
+      if (!CODE_UTILE.includes(cr.statut)) {
+        throw new ErreurMetier('TRANSITION_INTERDITE', { de: cr.statut, vers: cr.statut });
+      }
+      await this.depot.reinitialiserEssais(c, cr.id);
+      await this.depot.historiser(c, cr.id, cr.statut, cr.statut, cr.livreurId, identite.utilisateurId, 'code réinitialisé');
+      await ajouterEvenement(
+        c,
+        'livraisons.course.statut_change',
+        {
+          courseId: cr.id,
+          commandeId: cr.commandeId,
+          restaurantId: cr.restaurantId,
+          clientId: cr.clientId,
+          ...(cr.livreurId ? { livreurId: cr.livreurId } : {}),
+          ancien: cr.statut,
+          nouveau: cr.statut,
+        },
+        correlationId,
+      );
+    });
+    return this.versApi((await this.depot.lireCourse(courseId))!, false);
+  }
+}

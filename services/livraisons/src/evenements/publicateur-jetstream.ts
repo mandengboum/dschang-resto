@@ -18,7 +18,7 @@ export class PublicateurJetStream
 
   /**
    * Le flux est créé dès le démarrage (décision de contrat du 15/12) : la passerelle peut ouvrir
-   * un flux SSE avant la toute première commande. Sans NATS, on retente en arrière-plan.
+   * un flux SSE avant la toute première course. Sans NATS, on retente en arrière-plan.
    */
   onApplicationBootstrap() {
     const essayer = () =>
@@ -47,8 +47,8 @@ export class PublicateurJetStream
         this.logger.log(`Flux ${FLUX.LIVRAISONS} créé (${sujets.join(', ')})`);
         return;
       }
-      // Un nouveau sujet ajouté aux contrats (ex. livraisons.course.statut_change) est ajouté au flux existant.
-      if (sujets.some((s) => !existants.includes(s))) {
+      // Sujets ajoutés aux contrats, ou flux déclaré avec un joker : on remet les sujets exacts.
+      if ([...existants].sort().join(',') !== [...sujets].sort().join(',')) {
         await jsm.streams.update(FLUX.LIVRAISONS, { subjects: [...sujets] });
         this.logger.log(`Flux ${FLUX.LIVRAISONS} mis à jour (${sujets.join(', ')})`);
       }
