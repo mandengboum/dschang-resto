@@ -17,6 +17,7 @@
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@resto/contracts": "workspace:*",
+    "redis": "^5.12.5",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },

@@ -17,7 +17,9 @@ Les services se parlent par événements NATS (JetStream) et n'accèdent jamais 
 ## Passerelle : relais et authentification
 
 - La table de relais est dans `gateway/src/relais/routes.ts` (service par route, routes publiques selon `security: []` du contrat).
-- Les URL internes se règlent par `COMPTES_URL`, `RESTAURANTS_URL`… (par défaut `http://localhost:3001` à `3005`).
+- Les URL internes se règlent par `COMPTES_URL`, `RESTAURANTS_URL`… `AVIS_RAPPORTS_URL` (par défaut `http://localhost:3001` à `3008`).
+- Limite de débit par IP sur `/auth/*` : 30 appels par minute, et 5 demandes de code SMS par 10 min (`LIMITE_AUTH`, `LIMITE_OTP`), compteur dans Redis. Réponse 429 `TROP_DE_DEMANDES` avec `Retry-After`. `TRUST_PROXY` (1 par défaut) indique le nombre de proxys devant la passerelle.
+- Un flux SSE servi par un service (ex. `/courses/{id}/flux`, Livraisons) est relayé en continu : le délai de 10 s ne porte que sur l'arrivée des en-têtes.
 - La passerelle retire toujours `X-Utilisateur-Id` et `X-Roles` envoyés par le client et les repose après vérification du jeton.
 - Vérification JWT : implémenter `VerificateurJeton` (`gateway/src/auth/verificateur-jeton.ts`) et le brancher dans `gateway/src/auth/auth.module.ts`. Tant que ce n'est pas fait, toute route protégée répond 401.
 - Les flux SSE (`/commandes/{id}/flux`, `/restaurants/{id}/commandes/flux`) sont servis par la passerelle depuis le flux JetStream `COMMANDES` : à chaque événement, la commande est relue par `commandes.commande.lire`. L'`id` SSE est la séquence JetStream (reprise par `Last-Event-ID`).

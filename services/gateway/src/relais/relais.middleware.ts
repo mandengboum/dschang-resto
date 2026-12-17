@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { identifier } from '../auth/identifier.js';
+import { LIMITES_AUTH, LIMITEUR, type Limiteur } from '../limite/limiteur.js';
 import { VERIFICATEUR_JETON, type VerificateurJeton } from '../auth/verificateur-jeton.js';
 import { estPublique, FLUX_SSE, trouverService, urlService } from './routes.js';
 
@@ -17,7 +18,7 @@ const SAUT_PAR_SAUT = [
   'host',
   'content-length',
 ];
-const DELAI_MS = Number(process.env.RELAIS_DELAI_MS ?? 10_000);
+const delaiMs = () => Number(process.env.RELAIS_DELAI_MS ?? 10_000);
 
 function erreur(res: Response, statut: number, code: string, message: string) {
   res.status(statut).json({ code, message });
@@ -27,7 +28,24 @@ function erreur(res: Response, statut: number, code: string, message: string) {
 export class RelaisMiddleware implements NestMiddleware {
   private readonly logger = new Logger('Relais');
 
-  constructor(@Inject(VERIFICATEUR_JETON) private readonly verificateur: VerificateurJeton) {}
+  constructor(
+    @Inject(VERIFICATEUR_JETON) private readonly verificateur: VerificateurJeton,
+    @Inject(LIMITEUR) private readonly limiteur: Limiteur,
+  ) {}
+
+  /** Renvoie le délai d'attente en secondes si l'IP a dépassé une limite, sinon `undefined`. */
+  private async depasse(req: Request, chemin: string): Promise<number | undefined> {
+    for (const [i, l] of LIMITES_AUTH.entries()) {
+      if (!l.motif.test(chemin)) continue;
+      try {
+        if ((await this.limiteur.compter(`${req.ip}:${i}`, l.fenetreSecondes)) > l.max)
+          return l.fenetreSecondes;
+      } catch (e) {
+        this.logger.warn(`Limite de débit indisponible : ${(e as Error).message}`);
+      }
+    }
+    return undefined;
+  }
 
   async use(req: Request, res: Response, next: NextFunction) {
     const url = new URL(req.originalUrl, 'http://passerelle');
@@ -38,6 +56,12 @@ export class RelaisMiddleware implements NestMiddleware {
     res.setHeader('X-Request-Id', requestId);
 
     if (FLUX_SSE.some((m) => m.test(chemin))) return next(); // géré par la passerelle (SSE)
+
+    const attente = await this.depasse(req, chemin);
+    if (attente) {
+      res.setHeader('Retry-After', String(attente));
+      return erreur(res, 429, 'TROP_DE_DEMANDES', 'Trop de demandes, réessayez plus tard.');
+    }
 
     const service = trouverService(chemin);
     if (!service) return erreur(res, 404, 'ROUTE_INCONNUE', 'Route inconnue.');
@@ -62,6 +86,10 @@ export class RelaisMiddleware implements NestMiddleware {
 
     const cible = urlService(service) + chemin + url.search;
     const avecCorps = !['GET', 'HEAD'].includes(req.method);
+    // Le délai ne porte que sur l'arrivée des en-têtes : un flux SSE relayé peut durer longtemps.
+    const annulation = new AbortController();
+    const minuterie = setTimeout(() => annulation.abort(new Error('délai dépassé')), delaiMs());
+    res.on('close', () => annulation.abort());
     try {
       const reponse = await fetch(cible, {
         method: req.method,
@@ -70,15 +98,20 @@ export class RelaisMiddleware implements NestMiddleware {
         // @ts-expect-error option Node (undici) requise pour un corps en flux
         duplex: 'half',
         redirect: 'manual',
-        signal: AbortSignal.timeout(DELAI_MS),
+        signal: annulation.signal,
       });
+      clearTimeout(minuterie);
       res.status(reponse.status);
       reponse.headers.forEach((valeur, nom) => {
         if (!SAUT_PAR_SAUT.includes(nom) && nom !== 'content-encoding') res.setHeader(nom, valeur);
       });
       if (!reponse.body) return res.end();
-      Readable.fromWeb(reponse.body as never).pipe(res);
+      if (reponse.headers.get('content-type')?.startsWith('text/event-stream')) res.flushHeaders();
+      Readable.fromWeb(reponse.body as never)
+        .on('error', () => res.end())
+        .pipe(res);
     } catch (e) {
+      clearTimeout(minuterie);
       this.logger.warn(
         `${service} injoignable (${req.method} ${chemin}) : ${(e as Error).message}`,
       );
