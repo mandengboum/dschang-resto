@@ -1,0 +1,212 @@
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { Redis } from 'ioredis';
+import pg from 'pg';
+import { connect } from '@nats-io/transport-node';
+import { jetstreamManager } from '@nats-io/jetstream';
+import { FLUX, type Evenement } from '@resto/contracts';
+import { StockageCodesRedis } from '../src/infra/codes.redis.js';
+import { DepotJetonsPg } from '../src/infra/depot-jetons.pg.js';
+import { DepotUtilisateursPg } from '../src/infra/depot-utilisateurs.pg.js';
+import { PublieurOutboxNats } from '../src/infra/outbox.nats.js';
+import { migrer } from '../src/infra/pg.js';
+
+// Intégration sur PostgreSQL, Redis et NATS de Docker Compose ou de la CI (voir CONTRIBUTING.md).
+// Travaille dans une base jetable `comptes_test`, créée à partir de DATABASE_URL, jamais dans `comptes`.
+// Ignorée sans DATABASE_URL, pour que `pnpm test` passe sans infrastructure.
+const URL_BASE = process.env.DATABASE_URL;
+const ignorer = URL_BASE ? false : 'DATABASE_URL absente';
+
+async function preparerBaseDeTest(): Promise<string> {
+  const admin = new pg.Client({ connectionString: URL_BASE });
+  await admin.connect();
+  const { rowCount } = await admin.query(
+    "SELECT 1 FROM pg_database WHERE datname = 'comptes_test'",
+  );
+  if (!rowCount) await admin.query('CREATE DATABASE comptes_test');
+  await admin.end();
+  const url = new URL(URL_BASE!);
+  url.pathname = '/comptes_test';
+  return url.toString();
+}
+
+describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
+  let pool: pg.Pool;
+  let redis: Redis;
+
+  before(async () => {
+    pool = new pg.Pool({ connectionString: await preparerBaseDeTest() });
+    await pool.query(
+      'DROP TABLE IF EXISTS outbox, jetons_rafraichissement, utilisateurs, schema_migrations',
+    );
+    redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379');
+  });
+  after(async () => {
+    await pool?.end();
+    redis?.disconnect();
+  });
+
+  function evenement(utilisateurId: string): Evenement<'comptes.utilisateur.cree'> {
+    return {
+      id: randomUUID(),
+      sujet: 'comptes.utilisateur.cree',
+      version: 1,
+      produitLe: new Date().toISOString(),
+      donnees: { utilisateurId, roles: ['client'], langue: 'fr' },
+    };
+  }
+
+  test('migrations appliquées une seule fois', async () => {
+    assert.deepEqual(await migrer(pool), ['001_initial']);
+    assert.deepEqual(await migrer(pool), []);
+  });
+
+  test('utilisateur et outbox dans la même transaction ; doublons traduits en codes métier', async () => {
+    const depot = new DepotUtilisateursPg(pool);
+    const id = randomUUID();
+    const tel = `+2376${Math.floor(Math.random() * 1e8)
+      .toString()
+      .padStart(8, '0')}`;
+    await depot.creer(
+      { id, nom: 'Awa', telephone: tel, roles: ['client'], langue: 'fr' },
+      evenement(id),
+    );
+    assert.equal((await depot.parTelephone(tel))?.id, id);
+    const { rows } = await pool.query(
+      "SELECT sujet FROM outbox WHERE enveloppe->>'id' IS NOT NULL",
+    );
+    assert.ok(rows.some((r) => r.sujet === 'comptes.utilisateur.cree'));
+
+    const autre = randomUUID();
+    const avant = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    await assert.rejects(
+      depot.creer(
+        { id: autre, nom: 'X', telephone: tel, roles: ['client'], langue: 'fr' },
+        evenement(autre),
+      ),
+      { code: 'TELEPHONE_DEJA_UTILISE' },
+    );
+    const apres = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    assert.equal(apres, avant, 'pas d’événement sans utilisateur');
+
+    const e1 = randomUUID();
+    await depot.creer(
+      { id: e1, nom: 'E', email: 'e@ex.cm', hashMotDePasse: 'h', roles: ['client'], langue: 'fr' },
+      evenement(e1),
+    );
+    const e2 = randomUUID();
+    await assert.rejects(
+      depot.creer(
+        { id: e2, nom: 'E', email: 'e@ex.cm', roles: ['client'], langue: 'fr' },
+        evenement(e2),
+      ),
+      { code: 'EMAIL_DEJA_UTILISE' },
+    );
+    assert.equal((await depot.parEmail('e@ex.cm'))?.hashMotDePasse, 'h');
+    assert.equal((await depot.parId(e1)) && 'hashMotDePasse' in (await depot.parId(e1))!, false);
+    await depot.ajouterRole(e1, 'admin');
+    await depot.ajouterRole(e1, 'admin');
+    assert.deepEqual((await depot.parId(e1))?.roles, ['client', 'admin']);
+  });
+
+  test('un jeton de rafraîchissement ne se consomme qu’une fois, même en parallèle', async () => {
+    const u = randomUUID();
+    await new DepotUtilisateursPg(pool).creer(
+      { id: u, nom: 'J', email: `${u}@ex.cm`, roles: ['client'], langue: 'fr' },
+      evenement(u),
+    );
+    const depot = new DepotJetonsPg(pool);
+    const id = randomUUID();
+    const famille = randomUUID();
+    await depot.enregistrer({
+      id,
+      utilisateurId: u,
+      familleId: famille,
+      hash: randomUUID(),
+      expireLe: new Date(Date.now() + 1e6),
+    });
+    const resultats = await Promise.all([1, 2, 3, 4].map(() => depot.consommer(id, new Date())));
+    assert.equal(resultats.filter(Boolean).length, 1);
+    await depot.revoquerFamille(famille, new Date());
+    const [{ revoque_le }] = (
+      await pool.query('SELECT revoque_le FROM jetons_rafraichissement WHERE id = $1', [id])
+    ).rows;
+    assert.ok(revoque_le);
+  });
+
+  test('Redis : code avec TTL de 5 min, essais comptés, fenêtre d’envoi de 15 min', async () => {
+    const s = new StockageCodesRedis(redis);
+    const tel = `+237699${Date.now() % 1e6}`;
+    assert.equal(await s.compterEnvoi(tel, 900), 1);
+    assert.equal(await s.compterEnvoi(tel, 900), 2);
+    const ttlEnvois = await redis.ttl(`comptes:envois:${tel}`);
+    assert.ok(ttlEnvois > 890 && ttlEnvois <= 900);
+
+    assert.equal(await s.essayer(tel, 'h', 5), 'absent');
+    await s.enregistrer(tel, 'h', 300);
+    const ttl = await redis.ttl(`comptes:code:${tel}`);
+    assert.ok(ttl > 290 && ttl <= 300);
+    assert.equal(await s.essayer(tel, 'x', 2), 'invalide');
+    assert.equal(await s.essayer(tel, 'h', 2), 'ok');
+    assert.equal(await s.essayer(tel, 'x', 2), 'invalide');
+    assert.equal(await s.essayer(tel, 'h', 2), 'bloque');
+    await s.enregistrer(tel, 'h2', 300);
+    assert.equal(await s.essayer(tel, 'h2', 2), 'ok', 'nouveau code : essais remis à zéro');
+    await s.supprimer(tel);
+    assert.equal(await s.essayer(tel, 'h2', 2), 'absent');
+  });
+
+  test(
+    'flux COMPTES créé au démarrage, sans attendre de publication',
+    { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
+    async () => {
+      const nc = await connect({ servers: process.env.NATS_URL });
+      const jsm = await jetstreamManager(nc);
+      await jsm.streams.delete(FLUX.COMPTES).catch(() => undefined);
+      const { rows } = await pool.query<{ id: string }>(
+        'UPDATE outbox SET publie_le = now() WHERE publie_le IS NULL RETURNING id',
+      );
+      const publieur = new PublieurOutboxNats(pool);
+      try {
+        await publieur.onApplicationBootstrap();
+        const info = await jsm.streams.info(FLUX.COMPTES);
+        assert.deepEqual(info.config.subjects, ['comptes.utilisateur.cree']);
+        assert.equal(info.state.messages, 0);
+      } finally {
+        await publieur.onModuleDestroy();
+        await pool.query('UPDATE outbox SET publie_le = NULL WHERE id = ANY($1)', [
+          rows.map((r) => r.id),
+        ]);
+        await nc.close();
+      }
+    },
+  );
+
+  test(
+    'outbox : publie sur le flux COMPTES avec déduplication par id',
+    { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
+    async () => {
+      const publieur = new PublieurOutboxNats(pool);
+      try {
+        let n = 0;
+        while ((await publieur.publierLot()) > 0) n++;
+        const nc = await connect({ servers: process.env.NATS_URL });
+        const jsm = await jetstreamManager(nc);
+        const info = await jsm.streams.info(FLUX.COMPTES);
+        assert.deepEqual(info.config.subjects, ['comptes.utilisateur.cree']);
+        const publies = (await pool.query('SELECT id FROM outbox WHERE publie_le IS NOT NULL'))
+          .rows;
+        assert.ok(publies.length >= 3);
+        // Republier le même id (reprise après panne) ne crée pas de doublon.
+        const avant = info.state.messages;
+        await pool.query('UPDATE outbox SET publie_le = NULL WHERE id = $1', [publies[0].id]);
+        assert.equal(await publieur.publierLot(), 1);
+        assert.equal((await jsm.streams.info(FLUX.COMPTES)).state.messages, avant);
+        await nc.close();
+      } finally {
+        await publieur.onModuleDestroy();
+      }
+    },
+  );
+});

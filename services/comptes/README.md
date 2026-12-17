@@ -1,0 +1,45 @@
+# Service Comptes (port 3001, base `comptes`)
+
+Inscription et connexion par téléphone (code SMS) ou e-mail, rôles, jetons. Contrat : `packages/contracts/openapi/api-v1.yaml` (tag `comptes`).
+
+| Route                                  | Rôle                                                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `POST /auth/otp/demande`               | Code à 6 chiffres, 5 min, 3 envois max par numéro et par 15 min                                      |
+| `POST /auth/otp/verification`          | Vérifie le code (5 essais max) ; crée le compte au premier passage (`nom` requis, `role` facultatif) |
+| `POST /auth/inscription` / `connexion` | E-mail et mot de passe (bcrypt)                                                                      |
+| `POST /auth/rafraichir`                | Jeton de 30 jours à usage unique ; une réutilisation révoque toute la famille                        |
+| `POST /auth/deconnexion`               | Révoque la famille du jeton                                                                          |
+| `GET` / `PATCH /moi`                   | Profil (nom, langue), d'après `X-Utilisateur-Id` posé par la passerelle                              |
+
+- Jeton d'accès : JWT EdDSA (Ed25519) de 15 min, claims `sub`, `roles`, `iss=dschang-resto/comptes`, `aud=dschang-resto`. Comptes signe avec `JWT_CLE_PRIVEE` ; la passerelle vérifie avec `JWT_CLE_PUBLIQUE` (`gateway/src/auth/verificateur-jwt.ts`).
+- Codes SMS : HMAC (`CODES_SMS_SECRET`) dans Redis. Sprint 1 : `EnvoyeurSmsConsole`, le code apparaît dans les logs du service.
+- Événement : `comptes.utilisateur.cree`, écrit dans la table `outbox` dans la transaction de création, puis publié sur le flux `COMPTES` (créé au démarrage) avec `Nats-Msg-Id` = `id` de l'enveloppe.
+- Rôles : `client` par défaut ; un restaurateur reçoit `client` et `restaurateur` (il peut commander ailleurs avec le même compte) ; `admin` uniquement par seed.
+- Migrations : `src/infra/migrations`, appliquées au démarrage.
+
+## À faire plus tard
+
+- Sprint 3, gestion des comptes par l'admin : refuser le rafraîchissement (et la connexion) d'un compte bloqué.
+
+## Commandes
+
+```bash
+pnpm --filter @resto/comptes build
+pnpm --filter @resto/comptes cles:jwt >> .env      # paire Ed25519 de développement
+ADMIN_EMAIL=... ADMIN_MOT_DE_PASSE=... pnpm --filter @resto/comptes seed:admin   # seul moyen de créer un admin
+pnpm --filter @resto/comptes seed:demo               # comptes de démo ci-dessous (idempotent)
+pnpm --filter @resto/comptes test                    # règles métier (sans infrastructure)
+DATABASE_URL=postgres://resto:resto_dev@localhost:5432/resto \
+  NATS_URL=nats://localhost:4222 pnpm --filter @resto/comptes test   # + intégration (base jetable comptes_test)
+```
+
+## Comptes de démo (valeurs de test uniquement)
+
+Créés par `seed:demo` avec des ids fixes. Mots de passe publics : ne jamais lancer ce seed sur un serveur ouvert à de vrais utilisateurs.
+Connexion par e-mail et mot de passe, ou par SMS avec le numéro (le code apparaît dans les logs du service).
+
+| Rôle                                                           | Id                                     | E-mail                                 | Mot de passe             | Téléphone       |
+| -------------------------------------------------------------- | -------------------------------------- | -------------------------------------- | ------------------------ | --------------- |
+| client + restaurateur (propriétaire des 5 restaurants de démo) | `00000000-0000-4000-8000-000000000101` | `restaurateur.demo@dschang-resto.test` | `demo-restaurateur-2026` | `+237690000101` |
+| admin                                                          | `00000000-0000-4000-8000-000000000102` | `admin.demo@dschang-resto.test`        | `demo-admin-2026`        | `+237690000102` |
+| client                                                         | `00000000-0000-4000-8000-000000000103` | `client.demo@dschang-resto.test`       | `demo-client-2026`       | `+237690000103` |
