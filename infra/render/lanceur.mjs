@@ -15,7 +15,13 @@ const PORTS = {
   commandes: 3003,
   reservations: 3004,
   paiements: 3005,
+  livraisons: 3006,
+  notifications: 3007,
+  'avis-rapports': 3008,
 };
+// Nom de variable et de base d'un service : avis-rapports → AVIS_RAPPORTS / avis_rapports.
+const variable = (service) => service.toUpperCase().replace('-', '_');
+const nomBase = (service) => service.replace('-', '_');
 const NATS_URL = 'nats://127.0.0.1:4222';
 
 function arreter(raison) {
@@ -41,12 +47,12 @@ function attendrePort(port, delaiMs = 30_000) {
 
 /** URL de la base d'un service : DATABASE_URL_<SERVICE>, sinon DATABASE_URL_BASE avec le nom du service. */
 function urlBase(service) {
-  const propre = process.env[`DATABASE_URL_${service.toUpperCase()}`];
+  const propre = process.env[`DATABASE_URL_${variable(service)}`];
   if (propre) return propre;
   const base = process.env.DATABASE_URL_BASE;
   if (!base) return undefined;
   const u = new URL(base);
-  u.pathname = `/${service}`;
+  u.pathname = `/${nomBase(service)}`;
   return u.toString();
 }
 
@@ -62,7 +68,7 @@ const commun = {
   NODE_ENV: 'production',
   NATS_URL,
   ...Object.fromEntries(
-    Object.entries(PORTS).map(([s, p]) => [`${s.toUpperCase()}_URL`, `http://127.0.0.1:${p}`]),
+    Object.entries(PORTS).map(([s, p]) => [`${variable(s)}_URL`, `http://127.0.0.1:${p}`]),
   ),
 };
 const services = Object.keys(PORTS).filter((s) =>

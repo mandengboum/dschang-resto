@@ -29,7 +29,7 @@ La base PostgreSQL gratuite de Render n'est **pas** utilisée, car elle expire a
 ## Mise en place (une seule fois, par MB)
 
 1. **Neon** : créer un compte sur <https://neon.com> (sans carte), puis un projet `dschang-resto` en région Europe (Francfort).
-   Dans l'éditeur SQL du projet, exécuter le contenu de `infra/postgres/init/01-databases.sql` (création des 5 bases).
+   Dans l'éditeur SQL du projet, exécuter le contenu de `infra/postgres/init/01-databases.sql` (une base par service).
    Copier la chaîne de connexion (bouton _Connect_), de la forme
    `postgresql://utilisateur:motdepasse@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require`.
 2. **Render** : créer un compte sur <https://render.com> avec GitHub (sans carte), puis _New → Blueprint_ et choisir
@@ -39,11 +39,53 @@ La base PostgreSQL gratuite de Render n'est **pas** utilisée, car elle expire a
 
 Ensuite, chaque fusion dans `main` redéploie automatiquement.
 
-## Secrets
+## Variables secrètes à saisir dans Render
 
-Le dépôt est public : **aucun secret dans le code**. Les secrets (clé privée JWT de Comptes, clés de l'agrégateur de
-paiement…) s'ajoutent dans Render → service `dschang-resto` → _Environment_. Le lanceur transmet toutes les variables
-d'environnement à tous les services.
+Le dépôt est public : **aucun secret dans le code**. Les secrets se saisissent dans Render → service `dschang-resto` →
+_Environment_. Le lanceur transmet toutes les variables d'environnement à tous les services.
+
+| Variable                      | Service    | Valeur                                                         |
+| ----------------------------- | ---------- | -------------------------------------------------------------- |
+| `DATABASE_URL_BASE`           | tous       | chaîne de connexion Neon (demandée à la création du Blueprint) |
+| `JWT_CLE_PRIVEE`              | Comptes    | clé privée Ed25519 au format PEM (voir ci-dessous)             |
+| `JWT_CLE_PUBLIQUE`            | passerelle | clé publique Ed25519 correspondante, au format PEM             |
+| `CODES_SMS_SECRET`            | Comptes    | chaîne aléatoire : `openssl rand -hex 32`                      |
+| `PAIEMENTS_SIMULATEUR_SECRET` | Paiements  | chaîne aléatoire : `openssl rand -hex 32`                      |
+| `REDIS_URL`                   | tous       | rempli automatiquement par le Blueprint (Key Value)            |
+
+Génération des clés JWT, sur votre ordinateur (Node 22 et le dépôt installé) :
+
+```bash
+pnpm install && pnpm build
+pnpm --filter @resto/comptes cles:jwt      # affiche JWT_CLE_PRIVEE="..." et JWT_CLE_PUBLIQUE="..."
+```
+
+ou avec OpenSSL :
+
+```bash
+openssl genpkey -algorithm ed25519 -out jwt-prive.pem
+openssl pkey -in jwt-prive.pem -pubout -out jwt-public.pem
+```
+
+Les clés PEM peuvent être collées sur plusieurs lignes, ou sur une seule ligne avec des `\n`. Ne commitez jamais ces fichiers.
+
+**Compte administrateur** : l'offre gratuite de Render n'a pas de terminal. On crée le premier admin depuis son
+ordinateur, directement sur la base Neon :
+
+```bash
+DATABASE_URL="<chaîne Neon avec /comptes à la place de /neondb>" \
+ADMIN_EMAIL=... ADMIN_MOT_DE_PASSE=... ADMIN_NOM=... \
+pnpm --filter @resto/comptes seed:admin
+```
+
+## Ce qui est perdu au redémarrage
+
+Render redémarre le service quand il s'endort, à chaque déploiement, ou quand il le décide.
+
+- **NATS JetStream** est stocké dans `/tmp` du conteneur : les événements **en transit** au moment du redémarrage sont
+  perdus. Les données métier restent dans PostgreSQL, et chaque service republie ses événements depuis sa table
+  `outbox`. C'est acceptable pour la démo ; un flux SSE interrompu repart sans reprise (`Last-Event-ID`).
+- **Redis** (Key Value gratuit) est vidé : codes SMS en cours, clés d'idempotence et compteurs de limite de débit.
 
 ## Pour la démo
 
