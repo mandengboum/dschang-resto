@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { identifier } from '../auth/identifier.js';
 import { LIMITES_AUTH, LIMITEUR, type Limiteur } from '../limite/limiteur.js';
 import { VERIFICATEUR_JETON, type VerificateurJeton } from '../auth/verificateur-jeton.js';
-import { estPublique, FLUX_SSE, trouverService, urlService } from './routes.js';
+import { estPublique, FLUX_SSE, PAS_ENCORE_SERVIES, trouverService, urlService } from './routes.js';
 
 const PREFIXE = '/api/v1';
 // En-têtes que seul la passerelle a le droit de poser : ceux du client sont toujours retirés.
@@ -63,7 +63,9 @@ export class RelaisMiddleware implements NestMiddleware {
       return erreur(res, 429, 'TROP_DE_DEMANDES', 'Trop de demandes, réessayez plus tard.');
     }
 
-    const service = trouverService(chemin);
+    const service = PAS_ENCORE_SERVIES.some((m) => m.test(chemin))
+      ? undefined
+      : trouverService(chemin);
     if (!service) return erreur(res, 404, 'ROUTE_INCONNUE', 'Route inconnue.');
 
     const enTetes = new Headers();

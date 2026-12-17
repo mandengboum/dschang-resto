@@ -23,7 +23,7 @@ test('chaque route du contrat va au bon service', () => {
     '/restaurants/r1/collaborations': 'livraisons',
     '/collaborations/c1/statut': 'livraisons',
     '/commandes/c1/course': 'livraisons',
-    '/courses/k1/flux': 'livraisons',
+    '/courses/k1/attribution': 'livraisons',
     '/admin/livreurs/l1/decision': 'livraisons',
     '/appareils/jeton': 'notifications',
     '/notifications/lues': 'notifications',

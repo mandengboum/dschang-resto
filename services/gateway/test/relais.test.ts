@@ -16,7 +16,7 @@ let app: INestApplication;
 before(async () => {
   // Faux service : renvoie ce qu'il a reçu.
   amont = createServer((req, res) => {
-    if (req.url?.endsWith('/flux')) {
+    if (req.url?.endsWith('/lent')) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write('event: course\ndata: 1\n\n');
       setTimeout(() => res.end('event: course\ndata: 2\n\n'), 300);
@@ -149,9 +149,17 @@ test('déconnexion publique', async () => {
   assert.equal(res.status, 200);
 });
 
-test('flux SSE relayé au-delà du délai d’en-têtes', async () => {
+test('/courses/{id}/flux pas encore servi : 404 ROUTE_INCONNUE', async () => {
   const res = await request(app.getHttpServer())
     .get('/api/v1/courses/k1/flux')
+    .set('Authorization', 'Bearer bon');
+  assert.equal(res.status, 404);
+  assert.equal(res.body.code, 'ROUTE_INCONNUE');
+});
+
+test('réponse en flux relayée au-delà du délai d’en-têtes', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/livreurs/lent')
     .set('Authorization', 'Bearer bon');
   assert.equal(res.status, 200);
   assert.match(res.text, /data: 1[\s\S]*data: 2/);
