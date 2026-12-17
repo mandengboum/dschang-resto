@@ -38,7 +38,7 @@ PostgreSQL de `TEST_DATABASE_URL`, sinon `DATABASE_URL` (fourni par la CI), sino
 - **Événements** : écrits dans la table `outbox` dans la même transaction que la donnée, puis
   publiés sur JetStream (flux `RESTAURANTS`, sujets exacts) avec l'`id` comme `Nats-Msg-Id`.
 - **Requêtes internes** : `restaurants.carte.verifier`, `restaurants.restaurant.proprietaire`,
-  `restaurants.reservation.config` (groupe de file `restaurants`). Erreur :
+  `restaurants.reservation.config`, `restaurants.restaurant.resume` (groupe de file `restaurants`). Erreur :
   `{ erreur: { code } }`, par exemple `RESTAURANT_INTROUVABLE`.
 - **Photos** : URL seulement au sprint 1.
 

@@ -645,6 +645,12 @@ export class RestaurantsService {
     return { proprietaire: l.proprietaire_id === utilisateurId };
   }
 
+  /** Pour l'en-tête des rapports PDF (sprint 2), quel que soit le statut du restaurant. */
+  async resumeInterne(restaurantId: string) {
+    const l = await this.ligne(restaurantId);
+    return { nom: l.nom, quartier: l.quartier, proprietaireId: l.proprietaire_id };
+  }
+
   async configReservation(restaurantId: string) {
     const l = await this.ligne(restaurantId);
     return {

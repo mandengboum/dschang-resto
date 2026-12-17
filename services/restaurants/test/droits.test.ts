@@ -339,8 +339,19 @@ describe('requêtes internes NATS', () => {
     assert.deepEqual(r.horaires[0], { jour: 1, ouverture: '11:30', fermeture: '15:00' });
   });
 
+  test('restaurant.resume', async () => {
+    assert.deepEqual(
+      await repondre(ctx.service, 'restaurants.restaurant.resume', { restaurantId: DEMO.campus }),
+      { nom: 'Campus Express', quartier: 'campus', proprietaireId: DEMO.proprietaire },
+    );
+  });
+
   test('restaurant inconnu : { erreur: { code: RESTAURANT_INTROUVABLE } }', async () => {
-    for (const sujet of ['restaurants.carte.verifier', 'restaurants.reservation.config'] as const) {
+    for (const sujet of [
+      'restaurants.carte.verifier',
+      'restaurants.reservation.config',
+      'restaurants.restaurant.resume',
+    ] as const) {
       const r = await repondre(ctx.service, sujet, {
         restaurantId: '10000000-0000-4000-8000-00000000ffff',
         platIds: [],
