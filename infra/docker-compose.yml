@@ -49,8 +49,79 @@ services:
       COMMANDES_URL: http://commandes:3003
       RESERVATIONS_URL: http://reservations:3004
       PAIEMENTS_URL: http://paiements:3005
+      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:-}
     ports: ['${GATEWAY_PORT:-3000}:3000']
     depends_on:
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  comptes:
+    image: dschang-resto-comptes
+    build:
+      context: ..
+      dockerfile: services/comptes/Dockerfile
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/comptes
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      # Générées par `pnpm --filter @resto/comptes cles:jwt` (voir .env.example).
+      JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:-}
+      CODES_SMS_SECRET: ${CODES_SMS_SECRET:-dev-uniquement-a-changer}
+    ports: ['${COMPTES_PORT:-3001}:3001']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  commandes:
+    image: dschang-resto-commandes
+    build:
+      context: ..
+      dockerfile: services/commandes/Dockerfile
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/commandes
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+    ports: ['${COMMANDES_PORT:-3003}:3003']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  reservations:
+    image: dschang-resto-reservations
+    build:
+      context: ..
+      dockerfile: services/reservations/Dockerfile
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/reservations
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+    ports: ['${RESERVATIONS_PORT:-3004}:3004']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  paiements:
+    image: dschang-resto-paiements
+    build:
+      context: ..
+      dockerfile: services/paiements/Dockerfile
+    environment:
+      PORT: 3005
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/paiements
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      PAIEMENTS_FOURNISSEUR: simulateur
+      PAIEMENTS_SIMULATEUR_SECRET: ${PAIEMENTS_SIMULATEUR_SECRET:-simulateur_dev}
+      PAIEMENTS_URL_PUBLIQUE: http://paiements:3005
+    ports: ['${PAIEMENTS_PORT:-3005}:3005']
+    depends_on:
+      postgres: { condition: service_healthy }
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 
