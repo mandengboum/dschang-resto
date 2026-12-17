@@ -44,8 +44,29 @@ services:
       PORT: 3000
       NATS_URL: nats://nats:4222
       REDIS_URL: redis://redis:6379
+      COMPTES_URL: http://comptes:3001
+      RESTAURANTS_URL: http://restaurants:3002
+      COMMANDES_URL: http://commandes:3003
+      RESERVATIONS_URL: http://reservations:3004
+      PAIEMENTS_URL: http://paiements:3005
     ports: ['${GATEWAY_PORT:-3000}:3000']
     depends_on:
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  reservations:
+    image: dschang-resto-reservations
+    build:
+      context: ..
+      dockerfile: services/reservations/Dockerfile
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/reservations
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+    ports: ['${RESERVATIONS_PORT:-3004}:3004']
+    depends_on:
+      postgres: { condition: service_healthy }
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 

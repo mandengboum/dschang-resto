@@ -69,3 +69,38 @@ export type StatutPaiement = 'en_attente' | 'reussi' | 'echoue' | 'rembourse';
  * ne peut passer à `acceptee` que si son paiement est `reussi` (sinon 409 PAIEMENT_EN_ATTENTE).
  */
 export type StatutPaiementCommande = StatutPaiement | 'a_encaisser';
+
+// ---- Sprint 2 : livraisons, avis ----
+
+export type TypeLivreur = 'restaurant' | 'independant';
+/** Statut d'un compte livreur indépendant, validé par l'admin (pièce d'identité). */
+export type StatutLivreur = 'en_attente' | 'valide' | 'suspendu' | 'refuse';
+
+export type StatutCollaboration = 'demandee' | 'acceptee' | 'refusee' | 'terminee';
+export const TRANSITIONS_COLLABORATION: Readonly<
+  Record<StatutCollaboration, readonly StatutCollaboration[]>
+> = {
+  demandee: ['acceptee', 'refusee'],
+  acceptee: ['terminee'],
+  refusee: [],
+  terminee: [],
+};
+
+/**
+ * Course de livraison, une par commande en mode livraison.
+ * `a_attribuer` → le restaurateur choisit un livreur → `proposee` → le livreur accepte ou refuse.
+ * Refus : retour à `a_attribuer`. `livree` exige le code de remise donné par le client.
+ */
+export type StatutCourse =
+  'a_attribuer' | 'proposee' | 'acceptee' | 'recuperee' | 'livree' | 'annulee';
+
+export const TRANSITIONS_COURSE: Readonly<Record<StatutCourse, readonly StatutCourse[]>> = {
+  a_attribuer: ['proposee', 'annulee'],
+  proposee: ['acceptee', 'a_attribuer', 'annulee'],
+  acceptee: ['recuperee', 'a_attribuer', 'annulee'],
+  recuperee: ['livree'],
+  livree: [],
+  annulee: [],
+};
+
+export type StatutAvis = 'publie' | 'masque';
