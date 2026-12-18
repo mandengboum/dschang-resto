@@ -18,6 +18,17 @@ services:
           type: keyvalue
           name: dschang-resto-cache
           property: connectionString
+      # Secrets demandés à la création du Blueprint (voir docs/deploiement.md).
+      - key: JWT_CLE_PRIVEE
+        sync: false
+      - key: JWT_CLE_PUBLIQUE
+        sync: false
+      - key: CODES_SMS_SECRET
+        sync: false
+      - key: PAIEMENTS_SIMULATEUR_SECRET
+        sync: false
+      - key: LIVRAISONS_CLE_CODE
+        sync: false # openssl rand -base64 32
       - key: SEED_DEMO
         value: 'true'
 

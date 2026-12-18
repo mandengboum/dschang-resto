@@ -42,7 +42,7 @@ Ensuite, chaque fusion dans `main` redéploie automatiquement.
 ## Variables secrètes à saisir dans Render
 
 Le dépôt est public : **aucun secret dans le code**. Les secrets se saisissent dans Render → service `dschang-resto` →
-_Environment_. Le lanceur transmet toutes les variables d'environnement à tous les services.
+_Environment_ (Render les demande à la création du Blueprint). Le lanceur transmet toutes les variables d'environnement à tous les services.
 
 | Variable                      | Service    | Valeur                                                         |
 | ----------------------------- | ---------- | -------------------------------------------------------------- |
