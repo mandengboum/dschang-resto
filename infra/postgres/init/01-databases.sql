@@ -4,3 +4,4 @@ CREATE DATABASE restaurants;
 CREATE DATABASE commandes;
 CREATE DATABASE reservations;
 CREATE DATABASE paiements;
+CREATE DATABASE avis_rapports;

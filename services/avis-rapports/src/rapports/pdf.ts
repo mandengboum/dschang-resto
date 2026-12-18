@@ -1,0 +1,253 @@
+import PDFDocument from 'pdfkit';
+import type { Langue } from '../http/erreurs.js';
+import type { Statistiques } from './statistiques.js';
+
+export interface EnTeteRapport {
+  /** Nom et quartier du restaurant ; absent pour le rapport global de l'admin. */
+  restaurant?: { nom: string; quartier: string };
+  genereLe: Date;
+}
+
+const TEXTES = {
+  fr: {
+    titre: "Rapport d'activité",
+    global: 'Toute la plateforme',
+    periode: 'Période',
+    au: 'au',
+    genere: 'Généré le',
+    totaux: 'Totaux',
+    commandes: 'Commandes reçues',
+    terminees: 'Commandes terminées (livrées ou servies)',
+    ca: "Chiffre d'affaires (commandes terminées, hors livraison)",
+    panier: 'Panier moyen',
+    reservations: 'Réservations',
+    note: 'Note moyenne des avis',
+    actifs: 'Restaurants actifs',
+    commissions: 'Commissions de la plateforme',
+    parMode: 'Par mode',
+    mode: 'Mode',
+    nombre: 'Commandes',
+    montant: "Chiffre d'affaires",
+    modes: { sur_place: 'Sur place', emporter: 'À emporter', livraison: 'Livraison' },
+    parJour: 'Par jour',
+    date: 'Date',
+    plats: 'Plats les plus vendus',
+    plat: 'Plat',
+    quantite: 'Quantité',
+    aucun: 'Aucune vente sur la période.',
+    page: 'Page',
+  },
+  en: {
+    titre: 'Activity report',
+    global: 'Whole platform',
+    periode: 'Period',
+    au: 'to',
+    genere: 'Generated on',
+    totaux: 'Totals',
+    commandes: 'Orders received',
+    terminees: 'Completed orders (delivered or served)',
+    ca: 'Revenue (completed orders, excluding delivery)',
+    panier: 'Average basket',
+    reservations: 'Reservations',
+    note: 'Average review rating',
+    actifs: 'Active restaurants',
+    commissions: 'Platform commissions',
+    parMode: 'By order type',
+    mode: 'Type',
+    nombre: 'Orders',
+    montant: 'Revenue',
+    modes: { sur_place: 'Dine-in', emporter: 'Takeaway', livraison: 'Delivery' },
+    parJour: 'By day',
+    date: 'Date',
+    plats: 'Best-selling dishes',
+    plat: 'Dish',
+    quantite: 'Quantity',
+    aucun: 'No sales in this period.',
+    page: 'Page',
+  },
+} as const;
+
+/** Montant entier en francs CFA, séparateur de milliers selon la langue (espace simple, police standard). */
+export function formaterMontant(montant: number, langue: Langue): string {
+  const sep = langue === 'fr' ? ' ' : ',';
+  return `${String(Math.trunc(montant)).replace(/\B(?=(\d{3})+(?!\d))/g, sep)} FCFA`;
+}
+
+export function formaterDate(date: string, langue: Langue): string {
+  const [a, m, j] = date.split('-');
+  return langue === 'fr' ? `${j}/${m}/${a}` : `${a}-${m}-${j}`;
+}
+
+/** Date et heure de Dschang (UTC+1), `JJ/MM/AAAA HH:MM`. */
+function formaterInstant(instant: Date, langue: Langue): string {
+  const local = new Date(instant.getTime() + 60 * 60 * 1000).toISOString();
+  return `${formaterDate(local.slice(0, 10), langue)} ${local.slice(11, 16)}`;
+}
+
+const MARGE = 50;
+const LARGEUR = 595.28 - 2 * MARGE; // A4
+const COULEUR = '#B5442A';
+
+/**
+ * Rapport PDF, généré côté serveur avec pdfkit (bibliothèque libre, polices standard intégrées).
+ * `compresser: false` sert aux tests, pour lire le texte du document.
+ */
+export function genererRapportPdf(
+  stats: Statistiques,
+  enTete: EnTeteRapport,
+  langue: Langue,
+  options: { compresser?: boolean } = {},
+): Promise<Buffer> {
+  const t = TEXTES[langue];
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: MARGE,
+    compress: options.compresser ?? true,
+    bufferPages: true,
+    info: {
+      Title: `${t.titre} ${stats.du} - ${stats.au}`,
+      Author: 'Dschang Resto',
+    },
+  });
+  const morceaux: Buffer[] = [];
+  doc.on('data', (b: Buffer) => morceaux.push(b));
+  const fini = new Promise<Buffer>((ok, ko) => {
+    doc.on('end', () => ok(Buffer.concat(morceaux)));
+    doc.on('error', ko);
+  });
+
+  const m = (v: number) => formaterMontant(v, langue);
+  const titreSection = (texte: string) => {
+    if (doc.y > 700) doc.addPage();
+    doc.moveDown(1).font('Helvetica-Bold').fontSize(13).fillColor(COULEUR).text(texte, MARGE);
+    doc.moveDown(0.3).fillColor('black').font('Helvetica').fontSize(10);
+  };
+
+  /** Tableau simple ; colonnes : largeur relative et alignement. */
+  const tableau = (
+    entetes: string[],
+    lignes: string[][],
+    colonnes: { part: number; align: 'left' | 'right' }[],
+  ) => {
+    const largeurs = colonnes.map((c) => c.part * LARGEUR);
+    const ligne = (cellules: string[], gras: boolean) => {
+      if (doc.y > 770) doc.addPage();
+      const y = doc.y;
+      let x = MARGE;
+      doc.font(gras ? 'Helvetica-Bold' : 'Helvetica').fontSize(10);
+      cellules.forEach((cellule, i) => {
+        doc.text(cellule, x, y, {
+          width: largeurs[i]! - 6,
+          align: colonnes[i]!.align,
+          lineBreak: false,
+        });
+        x += largeurs[i]!;
+      });
+      doc.y = y + 16;
+      doc
+        .moveTo(MARGE, doc.y - 3)
+        .lineTo(MARGE + LARGEUR, doc.y - 3)
+        .strokeColor('#DDDDDD')
+        .stroke();
+    };
+    ligne(entetes, true);
+    lignes.forEach((l) => ligne(l, false));
+    doc.x = MARGE;
+  };
+
+  // En-tête
+  doc.font('Helvetica-Bold').fontSize(20).fillColor(COULEUR).text(t.titre);
+  doc.moveDown(0.3).fillColor('black').fontSize(14);
+  doc.text(enTete.restaurant ? enTete.restaurant.nom : t.global);
+  doc.font('Helvetica').fontSize(10);
+  if (enTete.restaurant) doc.text(enTete.restaurant.quartier);
+  doc.moveDown(0.3);
+  doc.text(
+    `${t.periode} : ${formaterDate(stats.du, langue)} ${t.au} ${formaterDate(stats.au, langue)}`,
+  );
+  doc.fillColor('#666666').text(`${t.genere} ${formaterInstant(enTete.genereLe, langue)}`);
+  doc.fillColor('black');
+
+  // Totaux
+  const terminees = Object.entries(stats.commandesParStatut)
+    .filter(([s]) => s === 'livree' || s === 'servie')
+    .reduce((n, [, v]) => n + v, 0);
+  const totaux: [string, string][] = [
+    [t.commandes, String(stats.commandes)],
+    [t.terminees, String(terminees)],
+    [t.ca, m(stats.chiffreAffaires)],
+    [t.panier, m(stats.panierMoyen)],
+    [t.reservations, String(stats.reservations)],
+  ];
+  if (stats.noteMoyenne !== undefined) totaux.push([t.note, `${stats.noteMoyenne} / 5`]);
+  if (stats.restaurantsActifs !== undefined)
+    totaux.push([t.actifs, String(stats.restaurantsActifs)]);
+  if (stats.commissions !== undefined) totaux.push([t.commissions, m(stats.commissions)]);
+  titreSection(t.totaux);
+  tableau(['', ''], totaux, [
+    { part: 0.7, align: 'left' },
+    { part: 0.3, align: 'right' },
+  ]);
+
+  titreSection(t.parMode);
+  tableau(
+    [t.mode, t.nombre, t.montant],
+    (['sur_place', 'emporter', 'livraison'] as const).map((mode) => [
+      t.modes[mode],
+      String(stats.parMode[mode].nombre),
+      m(stats.parMode[mode].montant),
+    ]),
+    [
+      { part: 0.4, align: 'left' },
+      { part: 0.25, align: 'right' },
+      { part: 0.35, align: 'right' },
+    ],
+  );
+
+  titreSection(t.plats);
+  if (stats.platsLesPlusVendus.length === 0) {
+    doc.text(t.aucun);
+  } else {
+    tableau(
+      [t.plat, t.quantite, t.montant],
+      stats.platsLesPlusVendus.map((p) => [p.nom, String(p.quantite), m(p.chiffreAffaires)]),
+      [
+        { part: 0.5, align: 'left' },
+        { part: 0.2, align: 'right' },
+        { part: 0.3, align: 'right' },
+      ],
+    );
+  }
+
+  titreSection(t.parJour);
+  tableau(
+    [t.date, t.nombre, t.montant],
+    stats.parJour.map((j) => [
+      formaterDate(j.date, langue),
+      String(j.commandes),
+      m(j.chiffreAffaires),
+    ]),
+    [
+      { part: 0.4, align: 'left' },
+      { part: 0.25, align: 'right' },
+      { part: 0.35, align: 'right' },
+    ],
+  );
+
+  // Numéros de page
+  const pages = doc.bufferedPageRange();
+  for (let i = 0; i < pages.count; i++) {
+    doc.switchToPage(pages.start + i);
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor('#666666')
+      .text(`${t.page} ${i + 1} / ${pages.count}`, MARGE, 841.89 - 35, {
+        width: LARGEUR,
+        align: 'right',
+        lineBreak: false,
+      });
+  }
+  doc.end();
+  return fini;
+}

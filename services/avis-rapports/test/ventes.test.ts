@@ -1,0 +1,366 @@
+import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import type { Evenement, ModeCommande, StatutCommande } from '@resto/contracts';
+import request from 'supertest';
+import type { EvenementVentes } from '../src/ventes/projection.js';
+import {
+  ADMIN,
+  AUTRE_PROPRIETAIRE,
+  AUTRE_RESTAURANT,
+  CLIENT,
+  demarrer,
+  en,
+  evenement,
+  JUS_FOLERE,
+  NDOLE,
+  POULET_DG,
+  PROPRIETAIRE,
+  RESTAURANT,
+  VIDER,
+  type Contexte,
+} from './outils.js';
+
+const CHEMINS: Record<'servie' | 'livree' | 'annulee' | 'recue', StatutCommande[]> = {
+  recue: [],
+  annulee: ['annulee'],
+  servie: ['acceptee', 'en_preparation', 'prete', 'servie'],
+  livree: ['acceptee', 'en_preparation', 'prete', 'en_route', 'livree'],
+};
+
+describe('vue de lecture des ventes et statistiques', () => {
+  let ctx: Contexte;
+  /** Tous les événements produits, dans l'ordre, pour rejouer le flux. */
+  let journal: EvenementVentes[];
+  const http = () => request(ctx.app.getHttpServer());
+
+  before(async () => {
+    ctx = await demarrer();
+  });
+  after(async () => {
+    await ctx.fermer();
+  });
+  beforeEach(async () => {
+    await ctx.base.pool.query(VIDER);
+    ctx.sources.commandes.clear();
+    ctx.sources.indisponible = false;
+    journal = [];
+  });
+
+  const appliquer = async (e: Evenement) => {
+    journal.push(e as EvenementVentes);
+    return ctx.projection.appliquer(e as EvenementVentes);
+  };
+
+  /** Une commande créée à `le` (UTC), puis menée jusqu'à `fin`. Lignes servies par la fausse source. */
+  async function commande(
+    le: string,
+    fin: keyof typeof CHEMINS,
+    lignes: { platId: string; nom: string; prixUnitaire: number; quantite: number }[],
+    options: { mode?: ModeCommande; restaurantId?: string; fraisLivraison?: number } = {},
+  ): Promise<string> {
+    const commandeId = randomUUID();
+    const mode = options.mode ?? (fin === 'livree' ? 'livraison' : 'sur_place');
+    const restaurantId = options.restaurantId ?? RESTAURANT;
+    const sousTotal = lignes.reduce((s, l) => s + l.prixUnitaire * l.quantite, 0);
+    const frais = options.fraisLivraison ?? (mode === 'livraison' ? 500 : 0);
+    ctx.sources.commandes.set(commandeId, {
+      id: commandeId,
+      restaurantId,
+      clientId: CLIENT,
+      mode,
+      modePaiement: 'especes',
+      statut: fin,
+      sousTotal,
+      fraisLivraison: frais,
+      total: sousTotal + frais,
+      lignes,
+      creeLe: le,
+    });
+    await appliquer(
+      evenement(
+        'commandes.commande.creee',
+        {
+          commandeId,
+          restaurantId,
+          clientId: CLIENT,
+          mode,
+          modePaiement: 'especes',
+          sousTotal,
+          fraisLivraison: frais,
+          total: sousTotal + frais,
+          commission: Math.floor(sousTotal * 0.05),
+        },
+        le,
+      ),
+    );
+    let ancien: StatutCommande = 'recue';
+    for (const nouveau of CHEMINS[fin]) {
+      await appliquer(
+        evenement(
+          'commandes.commande.statut_change',
+          {
+            commandeId,
+            restaurantId,
+            clientId: CLIENT,
+            mode,
+            ancien,
+            nouveau,
+            parUtilisateurId: PROPRIETAIRE,
+          },
+          le,
+        ),
+      );
+      ancien = nouveau;
+    }
+    return commandeId;
+  }
+
+  const ndole = (q: number) => ({
+    platId: NDOLE,
+    nom: 'Ndolé crevettes',
+    prixUnitaire: 2500,
+    quantite: q,
+  });
+  const poulet = (q: number) => ({
+    platId: POULET_DG,
+    nom: 'Poulet DG',
+    prixUnitaire: 3500,
+    quantite: q,
+  });
+  const jus = (q: number) => ({
+    platId: JUS_FOLERE,
+    nom: 'Jus de foléré',
+    prixUnitaire: 500,
+    quantite: q,
+  });
+
+  const stats = (du: string, au: string, qui = PROPRIETAIRE, resto = RESTAURANT) =>
+    http()
+      .get(`/restaurants/${resto}/statistiques?du=${du}&au=${au}`)
+      .set(en(qui, qui === ADMIN ? 'admin' : 'restaurateur'));
+
+  async function jeuDeDonnees() {
+    // 15/12 local
+    await commande('2026-12-15T10:00:00Z', 'servie', [ndole(2), jus(1)]); // 5 500
+    await commande('2026-12-15T12:00:00Z', 'livree', [poulet(1)]); // 3 500 (+500 livraison, hors CA)
+    await commande('2026-12-15T13:00:00Z', 'annulee', [poulet(3)]); // hors CA
+    // 23 h 30 UTC le 15 = 00 h 30 le 16 à Dschang
+    await commande('2026-12-15T23:30:00Z', 'servie', [ndole(1)]); // 2 500, jour local 16
+    await commande('2026-12-16T09:00:00Z', 'recue', [jus(4)]); // en cours
+    // Autre restaurant
+    await commande('2026-12-15T10:00:00Z', 'servie', [poulet(2)], {
+      restaurantId: AUTRE_RESTAURANT,
+    });
+    await appliquer(
+      evenement('reservations.reservation.creee', {
+        reservationId: randomUUID(),
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        date: '2026-12-16',
+        heure: '19:00',
+        personnes: 4,
+      }),
+    );
+    const annulee = randomUUID();
+    await appliquer(
+      evenement('reservations.reservation.creee', {
+        reservationId: annulee,
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        date: '2026-12-16',
+        heure: '20:00',
+        personnes: 2,
+      }),
+    );
+    await appliquer(
+      evenement('reservations.reservation.statut_change', {
+        reservationId: annulee,
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        ancien: 'demandee',
+        nouveau: 'annulee',
+        parUtilisateurId: CLIENT,
+      }),
+    );
+  }
+
+  test('statistiques du restaurant sur la période, journées en heure de Dschang', async () => {
+    await jeuDeDonnees();
+    const res = await stats('2026-12-15', '2026-12-16');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const s = res.body;
+    assert.equal(s.commandes, 5);
+    assert.deepEqual(s.commandesParStatut, { servie: 2, livree: 1, annulee: 1, recue: 1 });
+    assert.equal(s.chiffreAffaires, 5500 + 3500 + 2500);
+    assert.equal(s.panierMoyen, Math.floor(11500 / 3));
+    assert.deepEqual(s.parMode, {
+      sur_place: { nombre: 4, montant: 8000 },
+      emporter: { nombre: 0, montant: 0 },
+      livraison: { nombre: 1, montant: 3500 },
+    });
+    assert.deepEqual(s.parJour, [
+      { date: '2026-12-15', commandes: 3, chiffreAffaires: 9000 },
+      { date: '2026-12-16', commandes: 2, chiffreAffaires: 2500 },
+    ]);
+    assert.deepEqual(s.platsLesPlusVendus, [
+      { platId: NDOLE, nom: 'Ndolé crevettes', quantite: 3, chiffreAffaires: 7500 },
+      { platId: POULET_DG, nom: 'Poulet DG', quantite: 1, chiffreAffaires: 3500 },
+      { platId: JUS_FOLERE, nom: 'Jus de foléré', quantite: 1, chiffreAffaires: 500 },
+    ]);
+    assert.equal(s.reservations, 1);
+
+    // La commande de 23 h 30 UTC appartient au 16 : absente d'une période limitée au 15.
+    const jour15 = (await stats('2026-12-15', '2026-12-15')).body;
+    assert.equal(jour15.commandes, 3);
+    assert.equal(jour15.chiffreAffaires, 9000);
+    assert.equal(jour15.reservations, 0);
+  });
+
+  test('admin : toute la plateforme, restaurants actifs et commissions', async () => {
+    await jeuDeDonnees();
+    const res = await http()
+      .get('/admin/statistiques?du=2026-12-15&au=2026-12-16')
+      .set(en(ADMIN, 'admin'));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.commandes, 6);
+    assert.equal(res.body.chiffreAffaires, 11500 + 7000);
+    assert.equal(res.body.restaurantsActifs, 2);
+    assert.equal(
+      res.body.commissions,
+      Math.floor(5500 * 0.05) +
+        Math.floor(3500 * 0.05) +
+        Math.floor(2500 * 0.05) +
+        Math.floor(7000 * 0.05),
+    );
+    const refuse = await http()
+      .get('/admin/statistiques?du=2026-12-15&au=2026-12-16')
+      .set(en(PROPRIETAIRE, 'restaurateur'));
+    assert.equal(refuse.status, 403);
+  });
+
+  test('note moyenne des avis publiés pendant la période', async () => {
+    await ctx.base.pool.query(
+      `INSERT INTO avis (id, restaurant_id, client_id, note, cree_le) VALUES
+       ($1, $3, $4, 5, '2026-12-15T10:00:00Z'), ($2, $3, $5, 2, '2026-12-15T11:00:00Z'),
+       (gen_random_uuid(), $3, gen_random_uuid(), 1, '2026-11-01T10:00:00Z')`,
+      [randomUUID(), randomUUID(), RESTAURANT, CLIENT, ADMIN],
+    );
+    assert.equal((await stats('2026-12-15', '2026-12-15')).body.noteMoyenne, 3.5);
+    assert.equal((await stats('2026-12-20', '2026-12-21')).body.noteMoyenne, undefined);
+  });
+
+  test('accès : propriétaire ou admin ; période contrôlée', async () => {
+    assert.equal(
+      (await stats('2026-12-15', '2026-12-16', AUTRE_PROPRIETAIRE)).body.code,
+      'NON_PROPRIETAIRE',
+    );
+    assert.equal((await stats('2026-12-15', '2026-12-16', ADMIN)).status, 200);
+    const longue = await stats('2025-01-01', '2026-01-02');
+    assert.equal(longue.status, 400);
+    assert.equal(longue.body.code, 'PERIODE_TROP_LONGUE');
+    const inversee = await stats('2026-12-16', '2026-12-15');
+    assert.equal(inversee.body.code, 'PERIODE_INVALIDE');
+    const vide = (await stats('2026-01-01', '2026-01-03')).body;
+    assert.equal(vide.commandes, 0);
+    assert.equal(vide.panierMoyen, 0);
+    assert.equal(vide.parJour.length, 3);
+  });
+
+  test('doublons ignorés : un même événement reçu deux fois ne compte qu’une fois', async () => {
+    await commande('2026-12-15T10:00:00Z', 'servie', [ndole(2)]);
+    for (const e of journal) assert.equal(await ctx.projection.appliquer(e), 'doublon');
+    const s = (await stats('2026-12-15', '2026-12-15')).body;
+    assert.equal(s.commandes, 1);
+    assert.equal(s.chiffreAffaires, 5000);
+    assert.equal(s.platsLesPlusVendus[0].quantite, 2);
+  });
+
+  test('désordre : statut_change avant creee, statut terminal jamais écrasé', async () => {
+    const commandeId = randomUUID();
+    const base = {
+      commandeId,
+      restaurantId: RESTAURANT,
+      clientId: CLIENT,
+      mode: 'sur_place' as const,
+      parUtilisateurId: PROPRIETAIRE,
+    };
+    await appliquer(
+      evenement(
+        'commandes.commande.statut_change',
+        { ...base, ancien: 'prete', nouveau: 'servie' },
+        '2026-12-15T11:00:00Z',
+      ),
+    );
+    await appliquer(
+      evenement(
+        'commandes.commande.statut_change',
+        { ...base, ancien: 'en_preparation', nouveau: 'prete' },
+        '2026-12-15T10:50:00Z',
+      ),
+    );
+    await appliquer(
+      evenement(
+        'commandes.commande.creee',
+        {
+          ...base,
+          modePaiement: 'especes',
+          sousTotal: 2500,
+          fraisLivraison: 0,
+          total: 2500,
+          commission: 125,
+        },
+        '2026-12-15T10:00:00Z',
+      ),
+    );
+    const { rows } = await ctx.base.pool.query(
+      'SELECT statut, sous_total, cree_le FROM ventes_commandes',
+    );
+    assert.equal(rows[0].statut, 'servie');
+    assert.equal(rows[0].sous_total, 2500);
+    assert.equal(rows[0].cree_le.toISOString(), '2026-12-15T10:00:00.000Z');
+  });
+
+  test('lignes relues par commandes.commande.lire, retentées si Commandes est injoignable', async () => {
+    ctx.sources.indisponible = true;
+    await commande('2026-12-15T10:00:00Z', 'servie', [ndole(1), jus(2)]);
+    await new Promise((r) => setTimeout(r, 20));
+    let s = (await stats('2026-12-15', '2026-12-15', ADMIN)).body;
+    assert.equal(s.chiffreAffaires, 3500, 'les montants viennent de l’événement');
+    assert.equal(s.platsLesPlusVendus.length, 0, 'lignes pas encore relues');
+
+    ctx.sources.indisponible = false;
+    assert.equal(await ctx.projection.chargerLignes(), 1);
+    assert.equal(await ctx.projection.chargerLignes(), 0, 'déjà chargées');
+    s = (await stats('2026-12-15', '2026-12-15', ADMIN)).body;
+    assert.deepEqual(
+      s.platsLesPlusVendus.map((p: { nom: string; quantite: number }) => [p.nom, p.quantite]),
+      [
+        ['Jus de foléré', 2],
+        ['Ndolé crevettes', 1],
+      ],
+    );
+  });
+
+  test('reconstruction : vider puis rejouer le flux depuis le début donne les mêmes chiffres', async () => {
+    await jeuDeDonnees();
+    await new Promise((r) => setTimeout(r, 50)); // lignes chargées en arrière-plan
+    const avant = (
+      await http().get('/admin/statistiques?du=2026-12-01&au=2026-12-31').set(en(ADMIN, 'admin'))
+    ).body;
+
+    await ctx.projection.vider();
+    const videe = (
+      await http().get('/admin/statistiques?du=2026-12-01&au=2026-12-31').set(en(ADMIN, 'admin'))
+    ).body;
+    assert.equal(videe.commandes, 0);
+
+    for (const e of journal) assert.equal(await ctx.projection.appliquer(e), 'applique');
+    await new Promise((r) => setTimeout(r, 50));
+    await ctx.projection.chargerLignes();
+    const apres = (
+      await http().get('/admin/statistiques?du=2026-12-01&au=2026-12-31').set(en(ADMIN, 'admin'))
+    ).body;
+    assert.deepEqual(apres, avant);
+  });
+});
