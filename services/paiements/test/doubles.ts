@@ -91,3 +91,12 @@ export class IdempotenceMemoire implements MagasinIdempotence {
 }
 
 export const attendre = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/** Attend qu'une condition soit vraie (au plus `maxMs`), sans délai fixe fragile en CI. */
+export async function attendreQue(condition: () => boolean, maxMs = 5000) {
+  const fin = Date.now() + maxMs;
+  while (!condition()) {
+    if (Date.now() > fin) throw new Error(`condition non remplie après ${maxMs} ms`);
+    await attendre(10);
+  }
+}

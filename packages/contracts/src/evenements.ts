@@ -74,6 +74,11 @@ export interface ChargesUtiles {
     fraisLivraison: MontantXaf;
     total: MontantXaf;
     commission: MontantXaf;
+    /**
+     * Lignes aux prix figés (sprint 2), pour la vue de lecture d'Avis et rapports.
+     * Facultatif : absent des événements publiés avant le sprint 2. Les notes du client n'y sont pas.
+     */
+    lignes?: { platId: Uuid; nom: string; quantite: number; prixUnitaire: MontantXaf }[];
   };
   'commandes.commande.statut_change': {
     commandeId: Uuid;

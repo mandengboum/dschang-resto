@@ -18,6 +18,23 @@ test('chaque route du contrat va au bon service', () => {
     '/restaurants/r1/reservations': 'reservations',
     '/reservations/x/statut': 'reservations',
     '/paiements/notifications/agg': 'paiements',
+    '/livreurs/moi/courses': 'livraisons',
+    '/restaurants/r1/livreurs': 'livraisons',
+    '/restaurants/r1/collaborations': 'livraisons',
+    '/collaborations/c1/statut': 'livraisons',
+    '/commandes/c1/course': 'livraisons',
+    '/courses/k1/attribution': 'livraisons',
+    '/admin/livreurs/l1/decision': 'livraisons',
+    '/appareils/jeton': 'notifications',
+    '/notifications/lues': 'notifications',
+    '/admin/annonces': 'notifications',
+    '/restaurants/r1/avis': 'avis-rapports',
+    '/avis/a1/reponse': 'avis-rapports',
+    '/restaurants/r1/statistiques': 'avis-rapports',
+    '/restaurants/r1/rapport.pdf': 'avis-rapports',
+    '/admin/avis/a1/moderation': 'avis-rapports',
+    '/admin/statistiques': 'avis-rapports',
+    '/admin/rapport.pdf': 'avis-rapports',
   };
   for (const [chemin, service] of Object.entries(attendu)) {
     assert.equal(trouverService(chemin), service, chemin);
@@ -32,6 +49,8 @@ test('routes publiques selon le contrat', () => {
   assert.ok(!estPublique('PATCH', '/restaurants/r1'));
   assert.ok(!estPublique('GET', '/moi'));
   assert.ok(!estPublique('POST', '/commandes'));
+  assert.ok(estPublique('GET', '/restaurants/r1/avis'));
+  assert.ok(!estPublique('POST', '/restaurants/r1/avis'));
 });
 
 test('URL des services surchargeable par variable', () => {
@@ -40,4 +59,6 @@ test('URL des services surchargeable par variable', () => {
     urlService('commandes', { COMMANDES_URL: 'http://commandes:3003' }),
     'http://commandes:3003',
   );
+  assert.equal(urlService('avis-rapports', {}), 'http://localhost:3008');
+  assert.equal(urlService('avis-rapports', { AVIS_RAPPORTS_URL: 'http://a:1' }), 'http://a:1');
 });

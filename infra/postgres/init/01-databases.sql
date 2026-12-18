@@ -5,3 +5,5 @@ CREATE DATABASE commandes;
 CREATE DATABASE reservations;
 CREATE DATABASE paiements;
 CREATE DATABASE livraisons;
+CREATE DATABASE notifications;
+CREATE DATABASE avis_rapports;

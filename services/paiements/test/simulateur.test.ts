@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { signatureValide } from '../src/domaine/signature.js';
 import { RAISON_REFUS_SIMULE, Simulateur } from '../src/fournisseurs/simulateur.js';
-import { attendre } from './doubles.js';
+import { attendreQue } from './doubles.js';
 
 const SECRET = 'secret-simulateur';
 
@@ -36,7 +36,7 @@ test('numéro ne finissant pas par 0 : notification signée « reussi » après 
   assert.equal(envois.length, 0, 'rien avant le délai');
   assert.deepEqual(await s.lireStatut(referenceAgregateur), { statut: 'en_attente' });
 
-  await attendre(80);
+  await attendreQue(() => envois.length > 0);
   assert.equal(envois.length, 1);
   const [e] = envois;
   assert.equal(e!.url, 'http://paiements/paiements/notifications/simulateur');
@@ -53,7 +53,7 @@ test('numéro ne finissant pas par 0 : notification signée « reussi » après 
 test('numéro finissant par 0 : notification « echoue »', async () => {
   const { s, envois } = simulateur();
   const { referenceAgregateur } = await s.initier(demande('+237690120120'));
-  await attendre(80);
+  await attendreQue(() => envois.length > 0);
   const corps = JSON.parse(envois[0]!.corps);
   assert.equal(corps.statut, 'echoue');
   assert.equal(corps.raison, RAISON_REFUS_SIMULE);
@@ -78,7 +78,7 @@ test('verifierNotification lit une notification qu’il a signée et refuse une 
   const { s, envois } = simulateur();
   const d = demande('+237690120123');
   await s.initier(d);
-  await attendre(80);
+  await attendreQue(() => envois.length > 0);
   const { corps, enTetes } = envois[0]!;
   const n = s.verifierNotification(Buffer.from(corps), enTetes);
   assert.equal(n?.paiementId, d.paiementId);
@@ -99,7 +99,7 @@ test('réessaie la notification si le service répond 5xx', async () => {
     envoyer: async () => (++appels === 1 ? 503 : 200),
   });
   await s.initier(demande('+237690120123'));
-  await attendre(700);
+  await attendreQue(() => appels >= 2);
   assert.equal(appels, 2);
 });
 
