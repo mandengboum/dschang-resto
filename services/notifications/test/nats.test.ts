@@ -40,15 +40,17 @@ test('JetStream : flux NOTIFICATIONS créé, consommateur durable qui reçoit et
   const connexion = new ConnexionNats();
   const recus: Evenement[] = [];
   let echouer = true;
+  let finirPush!: () => void;
+  const pushEnCours = new Promise<void>((r) => (finirPush = r));
   const traitement = {
-    async traiter(e: Evenement) {
+    async enregistrer(e: Evenement) {
       // Premier essai en échec : le message doit revenir (nak), puis être acquitté.
       if (echouer) {
         echouer = false;
         throw new Error('panne passagère');
       }
       recus.push(e);
-      return { statut: 'traite', notifications: 1 };
+      return { resultat: { statut: 'traite', notifications: 1 }, pousser: () => pushEnCours };
     },
   } as unknown as TraitementEvenements;
   const consommateurs = new ConsommateursNats(connexion, traitement);
@@ -69,8 +71,10 @@ test('JetStream : flux NOTIFICATIONS créé, consommateur durable qui reçoit et
     assert.equal(recus[0]?.id, e.id, 'reçu après un renvoi');
     const c = await jsm.consumers.info(FLUX.NOTIFICATIONS, nomConsommateur(FLUX.NOTIFICATIONS));
     assert.equal(c.config.durable_name, 'notifications-notifications');
+    // Acquitté dès l'enregistrement, pendant que le push est encore en cours.
     await new Promise((r) => setTimeout(r, 200));
     assert.equal((await jsm.consumers.info(FLUX.NOTIFICATIONS, c.name)).num_ack_pending, 0);
+    finirPush();
   } finally {
     await consommateurs.onApplicationShutdown();
     await connexion.onModuleDestroy();

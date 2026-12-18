@@ -102,8 +102,9 @@ export class ConsommateursNats implements OnApplicationBootstrap, OnApplicationS
           m.term();
           continue;
         }
+        let pousser: () => Promise<void>;
         try {
-          await this.traitement.traiter(e);
+          ({ pousser } = await this.traitement.enregistrer(e));
           m.ack();
         } catch (err) {
           if (m.info.deliveryCount >= LIVRAISONS_MAX) {
@@ -115,7 +116,10 @@ export class ConsommateursNats implements OnApplicationBootstrap, OnApplicationS
             this.logger.warn(`${m.subject} : ${(err as Error).message} ; renvoi plus tard`);
             m.nak(REESSAI_MS);
           }
+          continue;
         }
+        // Après l'acquittement : la boîte est à jour, le push ne lève jamais.
+        await pousser();
       }
     })();
   }

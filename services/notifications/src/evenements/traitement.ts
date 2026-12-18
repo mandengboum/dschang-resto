@@ -27,8 +27,24 @@ export class TraitementEvenements {
     private readonly diffuseur: Diffuseur,
   ) {}
 
+  /** Enregistre puis pousse (pour les appels directs et les tests). */
   async traiter(e: Evenement): Promise<ResultatTraitement> {
-    if (await this.depot.dejaTraite(e.id)) return { statut: 'doublon', notifications: 0 };
+    const { resultat, pousser } = await this.enregistrer(e);
+    await pousser();
+    return resultat;
+  }
+
+  /**
+   * Enregistre les notifications d'un événement, sans les pousser. Le consommateur acquitte le message
+   * dès ce retour, puis appelle `pousser` : une longue diffusion (annonce « tous ») ne dépasse pas l'ack_wait.
+   */
+  async enregistrer(
+    e: Evenement,
+  ): Promise<{ resultat: ResultatTraitement; pousser: () => Promise<void> }> {
+    const rien = async () => undefined;
+    if (await this.depot.dejaTraite(e.id)) {
+      return { resultat: { statut: 'doublon', notifications: 0 }, pousser: rien };
+    }
 
     // Destinataires et langues avant la transaction : ces lectures passent par NATS (2 s max).
     const ctx: ContexteRoutage = {
@@ -65,9 +81,11 @@ export class TraitementEvenements {
       }
       return liste;
     });
-    if (!creees) return { statut: 'doublon', notifications: 0 };
-    await this.diffuseur.pousser(creees);
-    return { statut: 'traite', notifications: creees.length };
+    if (!creees) return { resultat: { statut: 'doublon', notifications: 0 }, pousser: rien };
+    return {
+      resultat: { statut: 'traite', notifications: creees.length },
+      pousser: () => this.diffuseur.pousser(creees),
+    };
   }
 
   /** Tables locales tenues à partir des événements, dans la transaction de l'idempotence. */
