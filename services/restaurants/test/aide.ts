@@ -52,7 +52,7 @@ export interface Contexte {
 }
 
 export async function demarrer(
-  options: { natsUrl?: string; reessaiAvisMs?: number } = {},
+  options: { natsUrl?: string; reessaiAvisMs?: number; espaceNats?: string } = {},
 ): Promise<Contexte> {
   const nomBase = `restaurants_test_${randomBytes(4).toString('hex')}`;
   const admin = new pg.Client({ connectionString: URL_SERVEUR });
