@@ -68,10 +68,13 @@ const STATUTS_COMMANDE: Partial<Record<StatutCommande, { fr: string; en: string 
 /** Statuts de commande annoncés au client (les autres n'appellent pas de notification). */
 export const STATUTS_COMMANDE_NOTIFIES = Object.keys(STATUTS_COMMANDE) as StatutCommande[];
 
+const minuscule = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** « Chez Mama : votre commande… » si le restaurant est connu, sinon « Votre commande… ». */
 const avecRestaurant = (restaurant: string | undefined, texte: string) =>
-  restaurant ? `${restaurant} : ${texte}` : texte;
+  restaurant ? `${restaurant} : ${minuscule(texte)}` : majuscule(texte);
 const avecRestaurantEn = (restaurant: string | undefined, texte: string) =>
-  restaurant ? `${restaurant}: ${texte}` : texte;
+  restaurant ? `${restaurant}: ${minuscule(texte)}` : majuscule(texte);
 
 /** Compose le titre et le texte d'une notification dans la langue du destinataire. */
 export function composer(g: Gabarit, langue: Langue): Message {

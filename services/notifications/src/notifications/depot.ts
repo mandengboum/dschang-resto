@@ -258,9 +258,7 @@ export class DepotNotifications {
     );
   }
 
-  async reservation(
-    id: string,
-  ): Promise<{
+  async reservation(id: string): Promise<{
     restaurantId: string;
     clientId: string;
     date: string;
