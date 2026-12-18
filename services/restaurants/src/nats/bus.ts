@@ -6,13 +6,24 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { connect, type NatsConnection } from '@nats-io/transport-node';
-import { jetstream, jetstreamManager } from '@nats-io/jetstream';
-import { FLUX, sujetsDuFlux } from '@resto/contracts';
+import {
+  AckPolicy,
+  DeliverPolicy,
+  jetstream,
+  jetstreamManager,
+  type ConsumerMessages,
+} from '@nats-io/jetstream';
+import { FLUX, sujetsDuFlux, type Evenement } from '@resto/contracts';
 import { BASE, type Base } from '../base/base.js';
 import { RestaurantsService } from '../restaurants/restaurants.service.js';
 import { repondre, SUJETS_REQUETES } from './requetes-internes.js';
 
 export const NATS_URL = Symbol('NATS_URL');
+export const REESSAI_AVIS_MS = Symbol('REESSAI_AVIS_MS');
+
+/** Consommateur durable de Restaurants sur le flux AVIS. */
+export const CONSOMMATEUR_AVIS = 'restaurants-notes';
+const SUJETS_AVIS = ['avis.avis.publie', 'avis.avis.masque'] as const;
 
 /**
  * Connexion NATS : crée le flux RESTAURANTS (sujets exacts, jamais `restaurants.>`), répond aux
@@ -24,11 +35,15 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
   private nc?: NatsConnection;
   private minuterie?: NodeJS.Timeout;
   private enCours = false;
+  private messagesAvis?: ConsumerMessages;
+  private reessaiAvis?: NodeJS.Timeout;
+  private arrete = false;
 
   constructor(
     @Inject(BASE) private readonly base: Base,
     @Inject(RestaurantsService) private readonly service: RestaurantsService,
     @Inject(NATS_URL) private readonly url: string | undefined,
+    @Inject(REESSAI_AVIS_MS) private readonly reessaiAvisMs: number,
   ) {}
 
   async onApplicationBootstrap() {
@@ -55,7 +70,63 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
       });
     }
     this.minuterie = setInterval(() => void this.publierOutbox(), 500);
+    void this.consommerAvis();
     this.logger.log('Connecté à NATS.');
+  }
+
+  /**
+   * Notes des avis : consommateur durable sur AVIS. Le flux est créé par le service Avis ;
+   * tant qu'il n'existe pas, on réessaie (sans bloquer le démarrage).
+   */
+  private async consommerAvis() {
+    if (this.arrete || !this.nc) return;
+    try {
+      const jsm = await jetstreamManager(this.nc);
+      await jsm.streams.info(FLUX.AVIS);
+      try {
+        await jsm.consumers.info(FLUX.AVIS, CONSOMMATEUR_AVIS);
+      } catch {
+        await jsm.consumers.add(FLUX.AVIS, {
+          durable_name: CONSOMMATEUR_AVIS,
+          ack_policy: AckPolicy.Explicit,
+          deliver_policy: DeliverPolicy.All,
+          filter_subjects: [...SUJETS_AVIS],
+        });
+      }
+      const consommateur = await jetstream(this.nc).consumers.get(FLUX.AVIS, CONSOMMATEUR_AVIS);
+      this.messagesAvis = await consommateur.consume();
+      this.logger.log(`Consommateur ${CONSOMMATEUR_AVIS} actif sur ${FLUX.AVIS}.`);
+    } catch (e) {
+      this.logger.warn(
+        `Flux ${FLUX.AVIS} indisponible (${(e as Error).message}) ; nouvel essai dans ${this.reessaiAvisMs} ms`,
+      );
+      this.reessaiAvis = setTimeout(() => void this.consommerAvis(), this.reessaiAvisMs);
+      this.reessaiAvis.unref();
+      return;
+    }
+    for await (const m of this.messagesAvis) {
+      let e: Evenement<'avis.avis.publie' | 'avis.avis.masque'>;
+      try {
+        e = m.json();
+      } catch {
+        this.logger.warn(`Message illisible sur ${m.subject}, écarté`);
+        m.term();
+        continue;
+      }
+      try {
+        const r = await this.service.appliquerNoteAvis(e);
+        if (r !== 'applique') this.logger.log(`${m.subject} ${e.id} : ${r}`);
+        m.ack();
+      } catch (err) {
+        if ((err as { code?: string }).code === 'EVENEMENT_INVALIDE') {
+          this.logger.warn(`${m.subject} : événement invalide, écarté`);
+          m.term();
+        } else {
+          this.logger.warn(`${m.subject} : ${(err as Error).message} ; renvoi plus tard`);
+          m.nak(this.reessaiAvisMs);
+        }
+      }
+    }
   }
 
   private async declarerFlux() {
@@ -97,7 +168,10 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async onModuleDestroy() {
+    this.arrete = true;
     if (this.minuterie) clearInterval(this.minuterie);
+    if (this.reessaiAvis) clearTimeout(this.reessaiAvis);
+    await this.messagesAvis?.close().catch(() => undefined);
     await this.nc?.drain().catch(() => undefined);
   }
 }

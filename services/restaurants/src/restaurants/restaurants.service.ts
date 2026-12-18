@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { Page, StatutRestaurant } from '@resto/contracts';
+import type { Evenement, Page, StatutRestaurant } from '@resto/contracts';
 import { BASE, type Base, type Executant } from '../base/base.js';
 import {
   ErreurMetier,
@@ -55,6 +55,8 @@ interface LigneRestaurant {
   places_par_creneau: number;
   duree_creneau_minutes: number;
   delai_preparation_minutes: number;
+  note_moyenne: number | null;
+  nombre_avis: number;
   cuisines: string[];
   horaires: Plage[];
   prix_moyen: number | null;
@@ -107,6 +109,9 @@ function resume(l: LigneRestaurant, maintenant: Date) {
     cuisines: l.cuisines,
     ...(l.photos[0] ? { photoUrl: l.photos[0] } : {}),
     ...(l.prix_moyen !== null ? { prixMoyen: l.prix_moyen } : {}),
+    // Sans avis publié, pas de note (0 laisserait croire à une mauvaise note).
+    ...(l.nombre_avis > 0 && l.note_moyenne !== null ? { noteMoyenne: l.note_moyenne } : {}),
+    nombreAvis: l.nombre_avis,
     ouvertMaintenant: estOuvert(l.horaires, maintenant),
     services: services(l),
   };
@@ -613,6 +618,46 @@ export class RestaurantsService {
       taillePage: f.taillePage,
       total,
     };
+  }
+
+  // ---------- Événements du service Avis ----------
+
+  /**
+   * Applique `avis.avis.publie` / `avis.avis.masque` : reprend noteMoyenne et nombreAvis de
+   * l'événement. Idempotent par id d'enveloppe ; un événement émis avant le dernier appliqué
+   * (produitLe) est ignoré.
+   */
+  async appliquerNoteAvis(
+    e: Evenement<'avis.avis.publie' | 'avis.avis.masque'>,
+  ): Promise<'applique' | 'doublon' | 'perime' | 'restaurant_inconnu'> {
+    const d = e.donnees;
+    const produitLe = new Date(e.produitLe);
+    if (
+      !estUuid(e.id) ||
+      Number.isNaN(produitLe.getTime()) ||
+      typeof d?.noteMoyenne !== 'number' ||
+      d.noteMoyenne < 0 ||
+      d.noteMoyenne > 5 ||
+      !Number.isInteger(d.nombreAvis) ||
+      d.nombreAvis < 0
+    )
+      throw new ErreurMetier('EVENEMENT_INVALIDE', 400);
+    return this.base.transaction(async (c) => {
+      const nouveau = await c.query(
+        'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
+        [e.id, e.sujet],
+      );
+      if (!nouveau.rowCount) return 'doublon';
+      if (!estUuid(d.restaurantId)) return 'restaurant_inconnu';
+      const maj = await c.query(
+        `UPDATE restaurants SET note_moyenne = $2, nombre_avis = $3, avis_maj_le = $4
+         WHERE id = $1 AND (avis_maj_le IS NULL OR avis_maj_le <= $4)`,
+        [d.restaurantId, d.noteMoyenne, d.nombreAvis, produitLe],
+      );
+      if (maj.rowCount) return 'applique';
+      const existe = await c.query('SELECT 1 FROM restaurants WHERE id = $1', [d.restaurantId]);
+      return existe.rowCount ? 'perime' : 'restaurant_inconnu';
+    });
   }
 
   // ---------- Requêtes internes (NATS) ----------
