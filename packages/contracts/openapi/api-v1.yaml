@@ -1063,7 +1063,15 @@ paths:
                 titre: { $ref: '#/components/schemas/TexteBilingue' }
                 texte: { $ref: '#/components/schemas/TexteBilingue' }
       responses:
-        '202': { description: Annonce en cours d'envoi }
+        '202':
+          description: Annonce enregistrée ; envoi en cours aux utilisateurs de la cible
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
 
   # ---------------- Sprint 2 : avis et rapports ----------------
   /restaurants/{restaurantId}/avis:
