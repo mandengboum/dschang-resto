@@ -14,7 +14,7 @@ import { attendre, CommandesFaux, DepotMemoire, IdempotenceMemoire } from './dou
 const SECRET = 'secret-http';
 const CLIENT = randomUUID();
 
-async function monter(t: { after: (f: () => unknown) => void }) {
+async function monter(t: { after: (f: () => unknown) => void }, delaiMs = 30) {
   const depot = new DepotMemoire();
   const commandes = new CommandesFaux();
   let app: INestApplication | undefined;
@@ -22,7 +22,7 @@ async function monter(t: { after: (f: () => unknown) => void }) {
   const simulateur = new Simulateur({
     secret: SECRET,
     urlNotification: '/paiements/notifications/simulateur',
-    delaiMs: 30,
+    delaiMs,
     envoyer: async (url, corps, enTetes) =>
       (await request(app!.getHttpServer()).post(url).set(enTetes).send(corps)).status,
   });
@@ -96,7 +96,9 @@ test('numéro finissant par 0 : le paiement échoue', async (t) => {
 });
 
 test('Idempotency-Key : même clé → même réponse rejouée ; autre corps → 409 ; absente → 400', async (t) => {
-  const { http, commande, depot } = await monter(t);
+  // Le paiement doit rester en cours pendant tout le test (PAIEMENT_EN_COURS à la fin) :
+  // avec 30 ms, une CI chargée laissait le simulateur conclure avant la dernière requête.
+  const { http, commande, depot } = await monter(t, 60_000);
   const cle = randomUUID();
   const corps = { commandeId: commande(), operateur: 'mtn', telephone: '+237690120123' };
   const a = await http()
