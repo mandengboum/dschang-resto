@@ -64,6 +64,10 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Ce restaurant ne livre pas dans ce quartier.',
     en: 'This restaurant does not deliver to this neighbourhood.',
   },
+  MODE_NON_LIVRAISON: {
+    fr: 'Cette commande n’est pas une livraison.',
+    en: 'This order is not a delivery.',
+  },
   PAIEMENT_EN_ATTENTE: {
     fr: 'Le paiement Mobile Money n’est pas encore confirmé.',
     en: 'The Mobile Money payment is not confirmed yet.',

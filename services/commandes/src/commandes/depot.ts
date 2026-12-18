@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   IsoDateTime,
+  StatutCourse,
   ModeCommande,
   ModePaiement,
   MontantXaf,
@@ -41,9 +42,17 @@ export interface Commande {
   creeLe: IsoDateTime;
 }
 
-/** Commande en base, avec ce que l'API ne montre pas (commission). */
+/** Course de livraison suivie d'après `livraisons.course.statut_change` (sprint 2). */
+export interface CourseSuivie {
+  courseId: string;
+  livreurId?: string;
+  statut: StatutCourse;
+}
+
+/** Commande en base, avec ce que l'API ne montre pas (commission, course). */
 export interface CommandeStockee extends Commande {
   commission: MontantXaf;
+  course?: CourseSuivie;
 }
 
 export interface NouvelleCommande {
@@ -79,6 +88,9 @@ interface LigneSql {
   commission: number;
   livraison: Livraison | null;
   table_numero: string | null;
+  course_id: string | null;
+  livreur_id: string | null;
+  statut_course: StatutCourse | null;
   cree_le: Date;
 }
 
@@ -86,7 +98,7 @@ type Executeur = pg.Pool | pg.PoolClient;
 
 /** Retire la commission : l'objet `Commande` de l'API ne l'expose pas. */
 export function versApi(c: CommandeStockee): Commande {
-  const { commission: _commission, ...commande } = c;
+  const { commission: _commission, course: _course, ...commande } = c;
   return commande;
 }
 
@@ -168,6 +180,25 @@ export class DepotCommandes {
       id,
       statut,
     ]);
+  }
+
+  async enregistrerCourse(c: pg.PoolClient, id: string, course: CourseSuivie) {
+    await c.query(
+      `UPDATE commandes SET course_id = $2, livreur_id = $3, statut_course = $4, modifie_le = now()
+       WHERE id = $1`,
+      [id, course.courseId, course.livreurId ?? null, course.statut],
+    );
+  }
+
+  /** Dernière commande `livree` ou `servie` du client dans ce restaurant (avis). */
+  async derniereCommandeTerminee(clientId: string, restaurantId: string) {
+    const { rows } = await this.base.pool.query<{ id: string }>(
+      `SELECT id FROM commandes
+       WHERE client_id = $1 AND restaurant_id = $2 AND statut IN ('livree', 'servie')
+       ORDER BY cree_le DESC LIMIT 1`,
+      [clientId, restaurantId],
+    );
+    return rows[0]?.id ?? null;
   }
 
   /** `verrouiller` : `FOR UPDATE`, à utiliser dans une transaction. */
@@ -271,6 +302,15 @@ export class DepotCommandes {
       commission: r.commission,
       ...(r.livraison ? { livraison: r.livraison } : {}),
       ...(r.table_numero ? { table: r.table_numero } : {}),
+      ...(r.course_id && r.statut_course
+        ? {
+            course: {
+              courseId: r.course_id,
+              statut: r.statut_course,
+              ...(r.livreur_id ? { livreurId: r.livreur_id } : {}),
+            },
+          }
+        : {}),
       historique: historique.rows
         .filter((h) => h.commande_id === r.id)
         .map((h) => ({
