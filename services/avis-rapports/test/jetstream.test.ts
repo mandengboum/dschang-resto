@@ -15,7 +15,8 @@ const URL_NATS = process.env.NATS_URL ?? 'nats://localhost:4222';
 async function attendre(condition: () => Promise<boolean>, ms = 5000) {
   const fin = Date.now() + ms;
   while (Date.now() < fin) {
-    if (await condition()) return;
+    // Une condition qui lève (consommateur pas encore recréé après la reconstruction) vaut « pas encore ».
+    if (await condition().catch(() => false)) return;
     await new Promise((r) => setTimeout(r, 50));
   }
   assert.fail('condition non atteinte à temps');
