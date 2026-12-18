@@ -29,6 +29,8 @@ services:
         sync: false
       - key: LIVRAISONS_CLE_CODE
         sync: false # openssl rand -base64 32
+      - key: FCM_COMPTE_SERVICE
+        sync: false # facultatif : JSON du compte de service Firebase (brut ou base64)
       - key: SEED_DEMO
         value: 'true'
 

@@ -44,15 +44,16 @@ Ensuite, chaque fusion dans `main` redéploie automatiquement.
 Le dépôt est public : **aucun secret dans le code**. Les secrets se saisissent dans Render → service `dschang-resto` →
 _Environment_ (Render les demande à la création du Blueprint). Le lanceur transmet toutes les variables d'environnement à tous les services.
 
-| Variable                      | Service    | Valeur                                                                                |
-| ----------------------------- | ---------- | ------------------------------------------------------------------------------------- |
-| `DATABASE_URL_BASE`           | tous       | chaîne de connexion Neon (demandée à la création du Blueprint)                        |
-| `JWT_CLE_PRIVEE`              | Comptes    | clé privée Ed25519 au format PEM (voir ci-dessous)                                    |
-| `JWT_CLE_PUBLIQUE`            | passerelle | clé publique Ed25519 correspondante, au format PEM                                    |
-| `CODES_SMS_SECRET`            | Comptes    | chaîne aléatoire : `openssl rand -hex 32`                                             |
-| `PAIEMENTS_SIMULATEUR_SECRET` | Paiements  | chaîne aléatoire : `openssl rand -hex 32`                                             |
-| `LIVRAISONS_CLE_CODE`         | Livraisons | 32 octets aléatoires : `openssl rand -base64 32` (le service refuse de démarrer sans) |
-| `REDIS_URL`                   | tous       | rempli automatiquement par le Blueprint (Key Value)                                   |
+| Variable                      | Service       | Valeur                                                                                                                                      |
+| ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL_BASE`           | tous          | chaîne de connexion Neon (demandée à la création du Blueprint)                                                                              |
+| `JWT_CLE_PRIVEE`              | Comptes       | clé privée Ed25519 au format PEM (voir ci-dessous)                                                                                          |
+| `JWT_CLE_PUBLIQUE`            | passerelle    | clé publique Ed25519 correspondante, au format PEM                                                                                          |
+| `CODES_SMS_SECRET`            | Comptes       | chaîne aléatoire : `openssl rand -hex 32`                                                                                                   |
+| `PAIEMENTS_SIMULATEUR_SECRET` | Paiements     | chaîne aléatoire : `openssl rand -hex 32`                                                                                                   |
+| `LIVRAISONS_CLE_CODE`         | Livraisons    | 32 octets aléatoires : `openssl rand -base64 32` (le service refuse de démarrer sans)                                                       |
+| `FCM_COMPTE_SERVICE`          | Notifications | facultatif : JSON du compte de service Firebase, brut ou en base64. Sans lui, les notifications push sont seulement écrites dans le journal |
+| `REDIS_URL`                   | tous          | rempli automatiquement par le Blueprint (Key Value)                                                                                         |
 
 Génération des clés JWT, sur votre ordinateur (Node 22 et le dépôt installé) :
 
