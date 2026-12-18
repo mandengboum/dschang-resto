@@ -55,6 +55,21 @@ services:
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  restaurants:
+    image: dschang-resto-restaurants
+    build:
+      context: ..
+      dockerfile: services/restaurants/Dockerfile
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/restaurants
+      NATS_URL: nats://nats:4222
+      SEED_DEMO: ${SEED_DEMO:-true}
+    ports: ['${RESTAURANTS_PORT:-3002}:3002']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
   comptes:
     image: dschang-resto-comptes
     build:
