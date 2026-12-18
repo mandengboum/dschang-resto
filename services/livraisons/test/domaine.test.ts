@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -29,10 +30,35 @@ test('code de remise : 4 chiffres, chiffré, lié à sa course', () => {
   assert.ok(!codeCorrect('0428', '0427'));
 });
 
-test('clé absente : clé de développement signalée', () => {
-  assert.equal(cleDepuisEnv('').dev, true);
-  assert.equal(cleDepuisEnv(undefined).dev, true);
-  assert.equal(cleDepuisEnv('x').dev, false);
+test('clé absente : clé de développement signalée hors production', () => {
+  assert.equal(cleDepuisEnv('', 'development').dev, true);
+  assert.equal(cleDepuisEnv(undefined, undefined).dev, true);
+  assert.equal(cleDepuisEnv('x', 'production').dev, false);
+});
+
+test('clé absente en production : le service refuse de démarrer', async () => {
+  assert.throws(
+    () => cleDepuisEnv(undefined, 'production'),
+    /LIVRAISONS_CLE_CODE est obligatoire en production/,
+  );
+  assert.throws(() => cleDepuisEnv('   ', 'production'), /LIVRAISONS_CLE_CODE/);
+  // Démarrage réel du module : la construction de CoursesService échoue, Nest ne démarre pas.
+  const avant = { cle: process.env.LIVRAISONS_CLE_CODE, env: process.env.NODE_ENV };
+  delete process.env.LIVRAISONS_CLE_CODE;
+  process.env.NODE_ENV = 'production';
+  try {
+    const { Test } = await import('@nestjs/testing');
+    const { AppModule } = await import('../src/app.module.js');
+    await assert.rejects(
+      Test.createTestingModule({ imports: [AppModule] }).compile(),
+      /LIVRAISONS_CLE_CODE est obligatoire en production/,
+    );
+  } finally {
+    if (avant.cle === undefined) delete process.env.LIVRAISONS_CLE_CODE;
+    else process.env.LIVRAISONS_CLE_CODE = avant.cle;
+    if (avant.env === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = avant.env;
+  }
 });
 
 test('course : transitions et acteurs', () => {

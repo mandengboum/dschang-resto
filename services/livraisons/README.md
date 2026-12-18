@@ -58,8 +58,8 @@ Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIV
 
 ## Variables
 
-`PORT` (3006), `DATABASE_URL`, `NATS_URL`, `LIVRAISONS_CLE_CODE` (clé des codes de remise ; sans elle, clé de
-développement et avertissement au démarrage), `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais).
+`PORT` (3006), `DATABASE_URL`, `NATS_URL`, `LIVRAISONS_CLE_CODE` (clé des codes de remise ; obligatoire en production, le
+service refuse de démarrer sans elle ; ailleurs, clé de développement et avertissement), `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais).
 
 ## Tests
 

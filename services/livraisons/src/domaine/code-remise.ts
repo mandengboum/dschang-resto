@@ -14,14 +14,25 @@ const CLE_DEV = 'cle-de-developpement-livraisons-ne-pas-utiliser-en-production';
 
 /**
  * Clé AES-256 tirée de `LIVRAISONS_CLE_CODE` (n'importe quelle chaîne, hachée en 32 octets).
- * Sans variable, une clé de développement est utilisée et un avertissement est journalisé au démarrage.
+ * En production (`NODE_ENV=production`), la variable est obligatoire : le service refuse de démarrer sans elle.
+ * Ailleurs, une clé de développement est utilisée et un avertissement est journalisé au démarrage.
  */
-export function cleDepuisEnv(valeur = process.env.LIVRAISONS_CLE_CODE): {
-  cle: Buffer;
-  dev: boolean;
-} {
-  const source = valeur?.trim() || CLE_DEV;
-  return { cle: createHash('sha256').update(source).digest(), dev: !valeur?.trim() };
+export function cleDepuisEnv(
+  valeur = process.env.LIVRAISONS_CLE_CODE,
+  environnement = process.env.NODE_ENV,
+): { cle: Buffer; dev: boolean } {
+  const fournie = valeur?.trim();
+  if (!fournie && environnement === 'production') {
+    throw new Error(
+      'LIVRAISONS_CLE_CODE est obligatoire en production : le service Livraisons refuse de démarrer sans clé de chiffrement des codes de remise.',
+    );
+  }
+  return {
+    cle: createHash('sha256')
+      .update(fournie || CLE_DEV)
+      .digest(),
+    dev: !fournie,
+  };
 }
 
 /** Code de remise à 4 chiffres, tiré au hasard (0000 à 9999). */
