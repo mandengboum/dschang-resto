@@ -142,4 +142,60 @@ void main() {
     await capturer(t, '00-demarrage');
     await t.pumpWidget(const SizedBox());
   });
+
+  Future<void> onglet(WidgetTester t, String libelle) async {
+    await t.tap(find.descendant(of: find.byType(InkWell), matching: find.text(libelle)).last);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('captures restaurateur', (t) async {
+    await demarrer(t);
+    await t.tap(find.text('Restaurateur'));
+    await t.pumpAndSettle();
+    await capturer(t, '10-restaurateur-commandes');
+    await onglet(t, 'Carte');
+    await capturer(t, '11-restaurateur-carte');
+    await onglet(t, 'Livreurs');
+    await capturer(t, '12-restaurateur-livreurs');
+    await onglet(t, 'Stats');
+    await capturer(t, '13-restaurateur-ventes');
+    await onglet(t, 'Réservations');
+    await capturer(t, '14-restaurateur-reservations');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('captures livreur', (t) async {
+    await demarrer(t);
+    await t.tap(find.text('Livreur'));
+    await t.pumpAndSettle();
+    await capturer(t, '20-livreur-courses');
+    await t.tap(find.text('Accepter'));
+    await t.pumpAndSettle();
+    await t.tap(find.text("J'ai récupéré la commande"));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('saisie-code-remise')), '47');
+    await t.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+    await capturer(t, '21-livreur-course-en-cours');
+    await t.tap(find.bySemanticsLabel('Retour'));
+    await t.pumpAndSettle();
+    await onglet(t, 'Historique');
+    await capturer(t, '22-livreur-historique');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('captures admin', (t) async {
+    await demarrer(t);
+    await t.tap(find.text('Administrateur'));
+    await t.pumpAndSettle();
+    await capturer(t, '30-admin-tableau');
+    await onglet(t, 'Restaurants');
+    await capturer(t, '31-admin-restaurants');
+    await onglet(t, 'Comptes');
+    await capturer(t, '32-admin-comptes');
+    await onglet(t, 'Rapports');
+    await capturer(t, '33-admin-rapports');
+    await t.pumpWidget(const SizedBox());
+  });
 }

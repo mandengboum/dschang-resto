@@ -188,27 +188,4 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     await fermer(t);
   });
-
-  testWidgets('un restaurateur arrive dans son espace, pas dans celui du client', (t) async {
-    t.view.physicalSize = const Size(390, 844);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiProvider.overrideWithValue(ApiSimulee(latence: Duration.zero)),
-          stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
-        ],
-        child: const AppDschang(),
-      ),
-    );
-    await t.pumpAndSettle();
-    await t.tap(find.text('Restaurateur'));
-    await t.pumpAndSettle();
-    expect(find.text('Espace Restaurateur'), findsOneWidget);
-    await t.tap(find.text('Se déconnecter'));
-    await t.pumpAndSettle();
-    expect(find.text('Connexion'), findsOneWidget);
-    await fermer(t);
-  });
 }

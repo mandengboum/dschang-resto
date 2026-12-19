@@ -12,16 +12,28 @@ import 'ecrans/client/panier.dart';
 import 'ecrans/client/recherche.dart';
 import 'ecrans/client/reservation.dart';
 import 'ecrans/client/suivi_commande.dart';
+import 'ecrans/admin/gestion.dart';
+import 'ecrans/admin/rapports.dart';
+import 'ecrans/admin/tableau.dart';
 import 'ecrans/connexion.dart';
-import 'ecrans/espace_a_venir.dart';
+import 'ecrans/livreur/course_en_cours.dart';
+import 'ecrans/livreur/courses.dart';
+import 'ecrans/livreur/historique.dart';
+import 'ecrans/pro/coquilles.dart';
+import 'ecrans/pro/commun_pro.dart';
+import 'ecrans/restaurateur/carte.dart';
+import 'ecrans/restaurateur/commandes.dart';
+import 'ecrans/restaurateur/livreurs.dart';
+import 'ecrans/restaurateur/reservations.dart';
+import 'ecrans/restaurateur/ventes.dart';
 import 'etat/fournisseurs.dart';
 
 /// Chemin d'accueil de chaque rôle.
 String accueilDuRole(Role r) => switch (r) {
   Role.client => '/client/accueil',
-  Role.restaurateur => '/restaurateur',
-  Role.livreur => '/livreur',
-  Role.admin => '/admin',
+  Role.restaurateur => '/restaurateur/commandes',
+  Role.livreur => '/livreur/courses',
+  Role.admin => '/admin/tableau',
 };
 
 /// Rôle requis pour un chemin, ou `null` pour les pages publiques.
@@ -38,6 +50,10 @@ String? redirection(EtatSession etat, String chemin) {
   final u = etat.utilisateur;
   if (u == null) return chemin == '/connexion' ? null : '/connexion';
   if (chemin == '/connexion' || chemin == '/chargement' || chemin == '/') return accueilDuRole(u.rolePrincipal);
+  // « /livreur » seul mène à l'onglet d'accueil de l'espace.
+  for (final r in u.roles) {
+    if (chemin == '/${r.valeur}') return accueilDuRole(r);
+  }
   final requis = roleDuChemin(chemin);
   if (requis != null && !u.roles.contains(requis)) return accueilDuRole(u.rolePrincipal);
   return null;
@@ -98,18 +114,43 @@ final routeurProvider = Provider<GoRouter>((ref) {
         path: '/client/commandes/:id/suivi',
         builder: (_, s) => EcranSuiviCommande(commandeId: s.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/restaurateur',
-        builder: (_, _) => const EspaceAVenir(role: Role.restaurateur),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, coquille) => CoquilleRestaurateur(coquille: coquille),
+        branches: [
+          _branche('/restaurateur/commandes', const EcranCommandesResto()),
+          _branche('/restaurateur/carte', const EcranCarteResto()),
+          _branche('/restaurateur/reservations', const EcranReservationsResto()),
+          _branche('/restaurateur/livreurs', const EcranLivreursResto()),
+          _branche('/restaurateur/stats', const EcranVentesResto()),
+        ],
+      ),
+      GoRoute(path: '/restaurateur/profil', builder: (_, _) => const EcranProfilSimple()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, coquille) => CoquilleLivreur(coquille: coquille),
+        branches: [
+          _branche('/livreur/courses', const EcranCoursesLivreur()),
+          _branche('/livreur/historique', const EcranHistoriqueLivreur()),
+          _branche('/livreur/profil', const EcranProfilLivreur()),
+        ],
       ),
       GoRoute(
-        path: '/livreur',
-        builder: (_, _) => const EspaceAVenir(role: Role.livreur),
+        path: '/livreur/courses/:id',
+        builder: (_, s) => EcranCourseEnCours(courseId: s.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/admin',
-        builder: (_, _) => const EspaceAVenir(role: Role.admin),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, coquille) => CoquilleAdmin(coquille: coquille),
+        branches: [
+          _branche('/admin/tableau', const EcranTableauAdmin()),
+          _branche('/admin/restaurants', const EcranRestaurantsAdmin()),
+          _branche('/admin/comptes', const EcranComptesAdmin()),
+          _branche('/admin/rapports', const EcranRapportsAdmin()),
+          _branche('/admin/profil', const ProfilPro()),
+        ],
       ),
     ],
   );
 });
+
+StatefulShellBranch _branche(String chemin, Widget ecran) => StatefulShellBranch(
+  routes: [GoRoute(path: chemin, builder: (_, _) => ecran)],
+);

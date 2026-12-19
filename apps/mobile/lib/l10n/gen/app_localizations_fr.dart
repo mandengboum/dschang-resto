@@ -52,14 +52,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get langue => 'Langue';
 
   @override
-  String espaceEnPreparation(String role) {
-    return 'Espace $role';
-  }
-
-  @override
-  String get espaceEnPreparationAide => 'Ces écrans arrivent dès que leur maquette est validée.';
-
-  @override
   String get actionReessayer => 'Réessayer';
 
   @override
@@ -681,4 +673,702 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get profilTelephone => 'Téléphone';
+
+  @override
+  String get actionAccepter => 'Accepter';
+
+  @override
+  String get actionConfirmer => 'Confirmer';
+
+  @override
+  String get actionRefuser => 'Refuser';
+
+  @override
+  String get proMotif => 'Motif';
+
+  @override
+  String get proDisponible => 'Disponible';
+
+  @override
+  String get proIndisponible => 'Indisponible';
+
+  @override
+  String get proLivreurIndependant => 'Indépendant';
+
+  @override
+  String get proLivreurRestaurant => 'Du restaurant';
+
+  @override
+  String get proMoyenMoto => 'Moto';
+
+  @override
+  String get proMoyenVelo => 'Vélo';
+
+  @override
+  String get proMoyenVoiture => 'Voiture';
+
+  @override
+  String get proMoyenPied => 'À pied';
+
+  @override
+  String get proPeriodeJour => 'Jour';
+
+  @override
+  String get proPeriodeSemaine => 'Semaine';
+
+  @override
+  String get proPeriodeMois => 'Mois';
+
+  @override
+  String proIlYASecondes(int n) {
+    return 'il y a $n s';
+  }
+
+  @override
+  String proIlYAMinutes(int n) {
+    return 'il y a $n min';
+  }
+
+  @override
+  String proIlYAHeures(int n) {
+    return 'il y a $n h';
+  }
+
+  @override
+  String proDuAu(String du, String au) {
+    return '$du au $au';
+  }
+
+  @override
+  String get proChiffreAffaires => 'Chiffre d\'affaires';
+
+  @override
+  String proCommandesPanierMoyen(int n, String panier) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n commandes · panier moyen $panier',
+      one: '1 commande · panier moyen $panier',
+      zero: 'Aucune commande',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get proPlatsLesPlusVendus => 'Plats les plus vendus';
+
+  @override
+  String get proAucuneVente => 'Aucune vente sur cette période.';
+
+  @override
+  String proVendus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n vendus', one: '1 vendu');
+    return '$_temp0';
+  }
+
+  @override
+  String get proGraphiqueVentes => 'Chiffre d\'affaires par jour';
+
+  @override
+  String get proTelechargerRapport => 'Télécharger le rapport PDF';
+
+  @override
+  String proRapportPret(int ko) {
+    return 'Rapport PDF prêt ($ko Ko).';
+  }
+
+  @override
+  String get proModeDemoAide =>
+      'Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur. Les données s\'effacent quand l\'app est fermée.';
+
+  @override
+  String get restoEspace => 'Espace restaurateur';
+
+  @override
+  String get restoOngletCommandes => 'Commandes';
+
+  @override
+  String get restoOngletCarte => 'Carte';
+
+  @override
+  String get restoOngletLivreurs => 'Livreurs';
+
+  @override
+  String get restoOngletStats => 'Stats';
+
+  @override
+  String get restoTuileCommandes => 'commandes aujourd\'hui';
+
+  @override
+  String get restoTuileChiffre => 'FCFA aujourd\'hui';
+
+  @override
+  String get restoTuileReservations => 'réservations aujourd\'hui';
+
+  @override
+  String get restoFileNouvelles => 'Nouvelles';
+
+  @override
+  String get restoFileEnCours => 'En cours';
+
+  @override
+  String get restoFilePretes => 'Prêtes';
+
+  @override
+  String get restoCommandesVide => 'Aucune commande ici pour le moment.';
+
+  @override
+  String get restoCommandesVideAide => 'Les nouvelles commandes arrivent en direct, sans recharger.';
+
+  @override
+  String get restoPaiementEspeces => 'Espèces';
+
+  @override
+  String get restoPaiementMomoPaye => 'MoMo payé';
+
+  @override
+  String get restoPaiementMomoAttente => 'MoMo en attente';
+
+  @override
+  String restoRefuserTitre(String numero) {
+    return 'Refuser la commande $numero';
+  }
+
+  @override
+  String get restoMotifRupture => 'Plat en rupture';
+
+  @override
+  String get restoMotifTropDeCommandes => 'Trop de commandes';
+
+  @override
+  String get restoMotifFermeture => 'Fermeture';
+
+  @override
+  String get restoLancerPreparation => 'Lancer la préparation';
+
+  @override
+  String get restoMarquerPrete => 'Marquer prête';
+
+  @override
+  String get restoRemiseClient => 'Remise au client';
+
+  @override
+  String get restoServie => 'Servie';
+
+  @override
+  String get restoAttribuerLivreur => 'Attribuer un livreur';
+
+  @override
+  String get restoChoisirLivreur => 'Choisir un livreur';
+
+  @override
+  String restoCourseProposee(String nom) {
+    return 'Course proposée à $nom.';
+  }
+
+  @override
+  String get restoCourseEnAttente => 'en attente de réponse';
+
+  @override
+  String get restoCourseAcceptee => 'en route vers le restaurant';
+
+  @override
+  String get restoCourseEnRoute => 'en route vers le client';
+
+  @override
+  String get restoCarteTitre => 'Ma carte';
+
+  @override
+  String get restoAjouterPlat => 'Ajouter';
+
+  @override
+  String get restoCarteVide => 'Votre carte est vide.';
+
+  @override
+  String get restoCarteVideAide => 'Ajoutez vos plats pour recevoir des commandes.';
+
+  @override
+  String get restoCategorieEntrees => 'Entrées';
+
+  @override
+  String get restoCategoriePlats => 'Plats';
+
+  @override
+  String get restoCategorieGrillades => 'Grillades';
+
+  @override
+  String get restoCategorieBoissons => 'Boissons';
+
+  @override
+  String get restoCategorieDesserts => 'Desserts';
+
+  @override
+  String get restoCategorieAutres => 'Autres';
+
+  @override
+  String get restoPlatIndisponible => 'Indisponible aujourd\'hui';
+
+  @override
+  String restoDisponibiliteDe(String plat) {
+    return 'Disponibilité de $plat';
+  }
+
+  @override
+  String get restoNouveauPlat => 'Nouveau plat';
+
+  @override
+  String get restoModifierPlat => 'Modifier le plat';
+
+  @override
+  String get restoChampNomPlat => 'Nom du plat';
+
+  @override
+  String get restoChampPrix => 'Prix';
+
+  @override
+  String get restoChampDescription => 'Description (facultatif)';
+
+  @override
+  String get restoSupprimerPlat => 'Supprimer le plat';
+
+  @override
+  String restoSupprimerPlatTitre(String plat) {
+    return 'Supprimer « $plat » ?';
+  }
+
+  @override
+  String get restoSupprimerPlatTexte => 'Le plat disparaît de la carte. Les commandes passées ne changent pas.';
+
+  @override
+  String restoPersonnes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n personnes', one: '1 personne');
+    return '$_temp0';
+  }
+
+  @override
+  String get restoClientArrive => 'Arrivé';
+
+  @override
+  String get restoReservationsVide => 'Aucune réservation ce jour-là.';
+
+  @override
+  String get restoReservationsVideAide => 'Les demandes des clients apparaissent ici, à confirmer ou refuser.';
+
+  @override
+  String get restoLivreursTitre => 'Livreurs';
+
+  @override
+  String get restoAjouterLivreur => 'Ajouter un livreur';
+
+  @override
+  String get restoAjouterLivreurAide => 'Un livreur salarié du restaurant, qui livre seulement vos commandes.';
+
+  @override
+  String get restoChampNomLivreur => 'Nom du livreur';
+
+  @override
+  String get restoDemandesCollaboration => 'Demandes de collaboration';
+
+  @override
+  String get restoMesLivreurs => 'Mes livreurs';
+
+  @override
+  String get restoLivreursVide => 'Aucun livreur pour le moment.';
+
+  @override
+  String get restoLivreursVideAide => 'Ajoutez un livreur du restaurant ou acceptez une demande.';
+
+  @override
+  String get restoVentesTitre => 'Ventes';
+
+  @override
+  String get livreurEspace => 'Espace livreur';
+
+  @override
+  String livreurBonjour(String prenom) {
+    return 'Bonjour $prenom';
+  }
+
+  @override
+  String get livreurOngletCourses => 'Courses';
+
+  @override
+  String get livreurHorsLigne => 'Vous êtes hors ligne. Passez en disponible pour recevoir des courses.';
+
+  @override
+  String get livreurCourseEnCours => 'Course en cours';
+
+  @override
+  String get livreurCoursesProposees => 'Courses proposées';
+
+  @override
+  String get livreurOuvrir => 'Ouvrir';
+
+  @override
+  String get livreurAucuneCourse => 'Aucune course proposée.';
+
+  @override
+  String get livreurAucuneCourseAide => 'Les restaurants partenaires vous proposent leurs livraisons ici.';
+
+  @override
+  String get livreurAucuneCourseHorsLigne => 'Passez en disponible pour en recevoir.';
+
+  @override
+  String livreurRetrait(String resto) {
+    return 'Retrait : $resto';
+  }
+
+  @override
+  String livreurLivraisonA(String lieu) {
+    return 'Livraison : $lieu';
+  }
+
+  @override
+  String livreurAEncaisser(String montant) {
+    return 'À encaisser : $montant';
+  }
+
+  @override
+  String get livreurStatutAAttribuer => 'À attribuer';
+
+  @override
+  String get livreurStatutProposee => 'Proposée';
+
+  @override
+  String get livreurStatutAcceptee => 'Acceptée';
+
+  @override
+  String get livreurStatutRecuperee => 'Récupérée';
+
+  @override
+  String livreurDirectionResto(String resto) {
+    return 'Retrait chez $resto';
+  }
+
+  @override
+  String livreurDirectionClient(String quartier) {
+    return 'Livraison à $quartier';
+  }
+
+  @override
+  String livreurRecupererCommande(String numero) {
+    return 'Commande $numero à récupérer';
+  }
+
+  @override
+  String get livreurAppelerClient => 'Appeler le client';
+
+  @override
+  String get livreurCopierNumero => 'Copier le numéro';
+
+  @override
+  String get livreurJaiRecupere => 'J\'ai récupéré la commande';
+
+  @override
+  String get livreurCodeRemise => 'Code de remise donné par le client';
+
+  @override
+  String livreurCodeIncorrect(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Code incorrect, $n essais restants.',
+      one: 'Code incorrect, 1 essai restant.',
+      zero: 'Code incorrect. Plus aucun essai : appelez le restaurant.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get livreurConfirmerLivraison => 'Confirmer la livraison';
+
+  @override
+  String livreurCourseTerminee(String gain) {
+    return 'Course terminée · + $gain';
+  }
+
+  @override
+  String get livreurHistorique => 'Historique';
+
+  @override
+  String get livreurGains => 'Gains';
+
+  @override
+  String livreurEspecesEncaissees(String montant) {
+    return 'Espèces encaissées : $montant à reverser';
+  }
+
+  @override
+  String get livreurParRestaurant => 'Par restaurant';
+
+  @override
+  String livreurNombreCourses(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n courses', one: '1 course');
+    return '$_temp0';
+  }
+
+  @override
+  String get livreurCoursesTerminees => 'Courses terminées';
+
+  @override
+  String get livreurHistoriqueVide => 'Aucune course terminée sur cette période.';
+
+  @override
+  String get livreurHistoriqueVideAide => 'Vos livraisons apparaissent ici une fois remises.';
+
+  @override
+  String get livreurMoyen => 'Moyen de transport';
+
+  @override
+  String get livreurRestaurantsPartenaires => 'Restaurants partenaires';
+
+  @override
+  String get livreurAucunPartenaire => 'Aucun pour le moment.';
+
+  @override
+  String get adminEspace => 'Administration';
+
+  @override
+  String get adminTableauTitre => 'Tableau de bord';
+
+  @override
+  String get adminOngletTableau => 'Tableau';
+
+  @override
+  String get adminOngletRestaurants => 'Restaurants';
+
+  @override
+  String get adminOngletComptes => 'Comptes';
+
+  @override
+  String get adminOngletRapports => 'Rapports';
+
+  @override
+  String get adminTuileCommandes => 'Commandes';
+
+  @override
+  String adminTuileRestaurants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'restaurants actifs · $n en attente',
+      zero: 'restaurants actifs',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminTuileCommissions => 'Commissions';
+
+  @override
+  String get adminATraiter => 'À traiter';
+
+  @override
+  String adminRestaurantsAValider(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n restaurants à valider',
+      one: '1 restaurant à valider',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String adminLivreursAValider(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n livreurs à valider',
+      one: '1 livreur à valider',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminCommandesParStatut => 'Commandes par statut';
+
+  @override
+  String get adminStatutPrete => 'Prête';
+
+  @override
+  String get adminParMode => 'Par mode';
+
+  @override
+  String adminNombreCommandes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n commandes', one: '1 commande');
+    return '$_temp0';
+  }
+
+  @override
+  String get adminVentesParJour => 'Chiffre d\'affaires par jour';
+
+  @override
+  String get adminRestaurantsTitre => 'Restaurants';
+
+  @override
+  String get adminEnAttente => 'En attente';
+
+  @override
+  String get adminValides => 'Validés';
+
+  @override
+  String get adminSuspendus => 'Suspendus';
+
+  @override
+  String get adminRefuses => 'Refusés';
+
+  @override
+  String get adminValider => 'Valider';
+
+  @override
+  String get adminValide => 'Validé';
+
+  @override
+  String get adminSuspendre => 'Suspendre';
+
+  @override
+  String get adminReactiver => 'Réactiver';
+
+  @override
+  String get adminVoirAvis => 'Voir les avis';
+
+  @override
+  String adminRefuserTitre(String nom) {
+    return 'Refuser $nom';
+  }
+
+  @override
+  String adminSuspendreTitre(String nom) {
+    return 'Suspendre $nom';
+  }
+
+  @override
+  String get adminMotifPieces => 'Pièces manquantes';
+
+  @override
+  String get adminMotifAdresse => 'Adresse introuvable';
+
+  @override
+  String get adminMotifPlaintes => 'Plaintes répétées';
+
+  @override
+  String get adminMotifPieceIllisible => 'Pièce d\'identité illisible';
+
+  @override
+  String get adminMotifInjurieux => 'Propos injurieux';
+
+  @override
+  String get adminMotifHorsSujet => 'Hors sujet';
+
+  @override
+  String get adminDecisionEnregistree => 'Décision enregistrée.';
+
+  @override
+  String get adminRestaurantsVide => 'Aucun restaurant dans cette liste.';
+
+  @override
+  String get adminRestaurantsVideAide => 'Les nouvelles inscriptions arrivent dans « En attente ».';
+
+  @override
+  String get adminComptesTitre => 'Comptes';
+
+  @override
+  String get adminLivreurs => 'Livreurs';
+
+  @override
+  String get adminAvis => 'Avis';
+
+  @override
+  String get adminLivreursVide => 'Aucun livreur dans cette liste.';
+
+  @override
+  String get adminLivreursVideAide => 'Les livreurs indépendants inscrits apparaissent ici.';
+
+  @override
+  String get adminAvisVide => 'Aucun avis pour le moment.';
+
+  @override
+  String get adminAvisVideAide => 'Les avis des clients apparaissent ici, les plus sévères en premier.';
+
+  @override
+  String get adminMasque => 'Masqué';
+
+  @override
+  String get adminMasquer => 'Masquer';
+
+  @override
+  String get adminRepublier => 'Republier';
+
+  @override
+  String get adminMasquerAvis => 'Masquer l\'avis';
+
+  @override
+  String get adminRapportsTitre => 'Rapports';
+
+  @override
+  String get adminRapportGlobal => 'Rapport global';
+
+  @override
+  String get adminAnnonce => 'Annonce';
+
+  @override
+  String get adminAnnonceAide => 'Envoyée en notification, en français et en anglais selon la langue de chacun.';
+
+  @override
+  String get adminCibleTous => 'Tous';
+
+  @override
+  String get adminCibleClients => 'Clients';
+
+  @override
+  String get adminCibleRestaurateurs => 'Restaurateurs';
+
+  @override
+  String get adminCibleLivreurs => 'Livreurs';
+
+  @override
+  String get adminTitreFr => 'Titre (français)';
+
+  @override
+  String get adminTitreEn => 'Titre (anglais)';
+
+  @override
+  String get adminTexteFr => 'Texte (français)';
+
+  @override
+  String get adminTexteEn => 'Texte (anglais)';
+
+  @override
+  String get adminPublierAnnonce => 'Publier l\'annonce';
+
+  @override
+  String get adminAnnoncePubliee => 'Annonce publiée.';
+
+  @override
+  String get proStatutLivree => 'Livrée';
+
+  @override
+  String get proStatutAnnulee => 'Annulée';
+
+  @override
+  String get adminStatutRecue => 'Reçue';
+
+  @override
+  String get adminStatutAcceptee => 'Acceptée';
+
+  @override
+  String get adminStatutEnPreparation => 'En préparation';
+
+  @override
+  String get adminStatutEnRoute => 'En route';
+
+  @override
+  String get adminStatutServie => 'Servie';
+
+  @override
+  String get adminStatutRefusee => 'Refusée';
+
+  @override
+  String get adminReservations => 'Réservations';
 }

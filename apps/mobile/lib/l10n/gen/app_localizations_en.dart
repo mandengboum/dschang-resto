@@ -52,14 +52,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get langue => 'Language';
 
   @override
-  String espaceEnPreparation(String role) {
-    return '$role area';
-  }
-
-  @override
-  String get espaceEnPreparationAide => 'These screens arrive as soon as their design is approved.';
-
-  @override
   String get actionReessayer => 'Try again';
 
   @override
@@ -671,4 +663,701 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profilTelephone => 'Phone';
+
+  @override
+  String get actionAccepter => 'Accept';
+
+  @override
+  String get actionConfirmer => 'Confirm';
+
+  @override
+  String get actionRefuser => 'Decline';
+
+  @override
+  String get proMotif => 'Reason';
+
+  @override
+  String get proDisponible => 'Available';
+
+  @override
+  String get proIndisponible => 'Unavailable';
+
+  @override
+  String get proLivreurIndependant => 'Independent';
+
+  @override
+  String get proLivreurRestaurant => 'In-house';
+
+  @override
+  String get proMoyenMoto => 'Motorbike';
+
+  @override
+  String get proMoyenVelo => 'Bicycle';
+
+  @override
+  String get proMoyenVoiture => 'Car';
+
+  @override
+  String get proMoyenPied => 'On foot';
+
+  @override
+  String get proPeriodeJour => 'Day';
+
+  @override
+  String get proPeriodeSemaine => 'Week';
+
+  @override
+  String get proPeriodeMois => 'Month';
+
+  @override
+  String proIlYASecondes(int n) {
+    return '$n s ago';
+  }
+
+  @override
+  String proIlYAMinutes(int n) {
+    return '$n min ago';
+  }
+
+  @override
+  String proIlYAHeures(int n) {
+    return '$n h ago';
+  }
+
+  @override
+  String proDuAu(String du, String au) {
+    return '$du to $au';
+  }
+
+  @override
+  String get proChiffreAffaires => 'Revenue';
+
+  @override
+  String proCommandesPanierMoyen(int n, String panier) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n orders · average $panier',
+      one: '1 order · average $panier',
+      zero: 'No orders',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get proPlatsLesPlusVendus => 'Best-selling dishes';
+
+  @override
+  String get proAucuneVente => 'No sales in this period.';
+
+  @override
+  String proVendus(int n) {
+    return '$n sold';
+  }
+
+  @override
+  String get proGraphiqueVentes => 'Revenue per day';
+
+  @override
+  String get proTelechargerRapport => 'Download the PDF report';
+
+  @override
+  String proRapportPret(int ko) {
+    return 'PDF report ready ($ko KB).';
+  }
+
+  @override
+  String get proModeDemoAide =>
+      'Orders, deliveries and accounts in this area are simulated on this phone. Nothing is sent to a server. Data is cleared when the app is closed.';
+
+  @override
+  String get restoEspace => 'Restaurant area';
+
+  @override
+  String get restoOngletCommandes => 'Orders';
+
+  @override
+  String get restoOngletCarte => 'Menu';
+
+  @override
+  String get restoOngletLivreurs => 'Riders';
+
+  @override
+  String get restoOngletStats => 'Stats';
+
+  @override
+  String get restoTuileCommandes => 'orders today';
+
+  @override
+  String get restoTuileChiffre => 'FCFA today';
+
+  @override
+  String get restoTuileReservations => 'bookings today';
+
+  @override
+  String get restoFileNouvelles => 'New';
+
+  @override
+  String get restoFileEnCours => 'In progress';
+
+  @override
+  String get restoFilePretes => 'Ready';
+
+  @override
+  String get restoCommandesVide => 'No orders here for now.';
+
+  @override
+  String get restoCommandesVideAide => 'New orders show up live, no refresh needed.';
+
+  @override
+  String get restoPaiementEspeces => 'Cash';
+
+  @override
+  String get restoPaiementMomoPaye => 'MoMo paid';
+
+  @override
+  String get restoPaiementMomoAttente => 'MoMo pending';
+
+  @override
+  String restoRefuserTitre(String numero) {
+    return 'Decline order $numero';
+  }
+
+  @override
+  String get restoMotifRupture => 'Dish sold out';
+
+  @override
+  String get restoMotifTropDeCommandes => 'Too many orders';
+
+  @override
+  String get restoMotifFermeture => 'Closing';
+
+  @override
+  String get restoLancerPreparation => 'Start preparing';
+
+  @override
+  String get restoMarquerPrete => 'Mark as ready';
+
+  @override
+  String get restoRemiseClient => 'Handed to customer';
+
+  @override
+  String get restoServie => 'Served';
+
+  @override
+  String get restoAttribuerLivreur => 'Assign a rider';
+
+  @override
+  String get restoChoisirLivreur => 'Choose a rider';
+
+  @override
+  String restoCourseProposee(String nom) {
+    return 'Delivery offered to $nom.';
+  }
+
+  @override
+  String get restoCourseEnAttente => 'waiting for reply';
+
+  @override
+  String get restoCourseAcceptee => 'heading to the restaurant';
+
+  @override
+  String get restoCourseEnRoute => 'heading to the customer';
+
+  @override
+  String get restoCarteTitre => 'My menu';
+
+  @override
+  String get restoAjouterPlat => 'Add';
+
+  @override
+  String get restoCarteVide => 'Your menu is empty.';
+
+  @override
+  String get restoCarteVideAide => 'Add your dishes to start receiving orders.';
+
+  @override
+  String get restoCategorieEntrees => 'Starters';
+
+  @override
+  String get restoCategoriePlats => 'Mains';
+
+  @override
+  String get restoCategorieGrillades => 'Grills';
+
+  @override
+  String get restoCategorieBoissons => 'Drinks';
+
+  @override
+  String get restoCategorieDesserts => 'Desserts';
+
+  @override
+  String get restoCategorieAutres => 'Other';
+
+  @override
+  String get restoPlatIndisponible => 'Unavailable today';
+
+  @override
+  String restoDisponibiliteDe(String plat) {
+    return 'Availability of $plat';
+  }
+
+  @override
+  String get restoNouveauPlat => 'New dish';
+
+  @override
+  String get restoModifierPlat => 'Edit dish';
+
+  @override
+  String get restoChampNomPlat => 'Dish name';
+
+  @override
+  String get restoChampPrix => 'Price';
+
+  @override
+  String get restoChampDescription => 'Description (optional)';
+
+  @override
+  String get restoSupprimerPlat => 'Delete dish';
+
+  @override
+  String restoSupprimerPlatTitre(String plat) {
+    return 'Delete “$plat”?';
+  }
+
+  @override
+  String get restoSupprimerPlatTexte => 'The dish disappears from the menu. Past orders are not affected.';
+
+  @override
+  String restoPersonnes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n guests', one: '1 guest');
+    return '$_temp0';
+  }
+
+  @override
+  String get restoClientArrive => 'Arrived';
+
+  @override
+  String get restoReservationsVide => 'No bookings that day.';
+
+  @override
+  String get restoReservationsVideAide => 'Customer requests show up here, to confirm or decline.';
+
+  @override
+  String get restoLivreursTitre => 'Riders';
+
+  @override
+  String get restoAjouterLivreur => 'Add a rider';
+
+  @override
+  String get restoAjouterLivreurAide => 'An in-house rider who only delivers your orders.';
+
+  @override
+  String get restoChampNomLivreur => 'Rider name';
+
+  @override
+  String get restoDemandesCollaboration => 'Partnership requests';
+
+  @override
+  String get restoMesLivreurs => 'My riders';
+
+  @override
+  String get restoLivreursVide => 'No riders yet.';
+
+  @override
+  String get restoLivreursVideAide => 'Add an in-house rider or accept a request.';
+
+  @override
+  String get restoVentesTitre => 'Sales';
+
+  @override
+  String get livreurEspace => 'Rider area';
+
+  @override
+  String livreurBonjour(String prenom) {
+    return 'Hello $prenom';
+  }
+
+  @override
+  String get livreurOngletCourses => 'Deliveries';
+
+  @override
+  String get livreurHorsLigne => 'You are offline. Switch to available to receive deliveries.';
+
+  @override
+  String get livreurCourseEnCours => 'Current delivery';
+
+  @override
+  String get livreurCoursesProposees => 'Offered deliveries';
+
+  @override
+  String get livreurOuvrir => 'Open';
+
+  @override
+  String get livreurAucuneCourse => 'No delivery offered.';
+
+  @override
+  String get livreurAucuneCourseAide => 'Partner restaurants offer you their deliveries here.';
+
+  @override
+  String get livreurAucuneCourseHorsLigne => 'Switch to available to receive some.';
+
+  @override
+  String livreurRetrait(String resto) {
+    return 'Pick-up: $resto';
+  }
+
+  @override
+  String livreurLivraisonA(String lieu) {
+    return 'Drop-off: $lieu';
+  }
+
+  @override
+  String livreurAEncaisser(String montant) {
+    return 'To collect: $montant';
+  }
+
+  @override
+  String get livreurStatutAAttribuer => 'To assign';
+
+  @override
+  String get livreurStatutProposee => 'Offered';
+
+  @override
+  String get livreurStatutAcceptee => 'Accepted';
+
+  @override
+  String get livreurStatutRecuperee => 'Picked up';
+
+  @override
+  String livreurDirectionResto(String resto) {
+    return 'Pick up at $resto';
+  }
+
+  @override
+  String livreurDirectionClient(String quartier) {
+    return 'Deliver to $quartier';
+  }
+
+  @override
+  String livreurRecupererCommande(String numero) {
+    return 'Order $numero to pick up';
+  }
+
+  @override
+  String get livreurAppelerClient => 'Call the customer';
+
+  @override
+  String get livreurCopierNumero => 'Copy number';
+
+  @override
+  String get livreurJaiRecupere => 'I picked up the order';
+
+  @override
+  String get livreurCodeRemise => 'Handover code from the customer';
+
+  @override
+  String livreurCodeIncorrect(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Wrong code, $n tries left.',
+      one: 'Wrong code, 1 try left.',
+      zero: 'Wrong code. No tries left: call the restaurant.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get livreurConfirmerLivraison => 'Confirm delivery';
+
+  @override
+  String livreurCourseTerminee(String gain) {
+    return 'Delivery done · + $gain';
+  }
+
+  @override
+  String get livreurHistorique => 'History';
+
+  @override
+  String get livreurGains => 'Earnings';
+
+  @override
+  String livreurEspecesEncaissees(String montant) {
+    return 'Cash collected: $montant to hand over';
+  }
+
+  @override
+  String get livreurParRestaurant => 'By restaurant';
+
+  @override
+  String livreurNombreCourses(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n deliveries', one: '1 delivery');
+    return '$_temp0';
+  }
+
+  @override
+  String get livreurCoursesTerminees => 'Completed deliveries';
+
+  @override
+  String get livreurHistoriqueVide => 'No completed delivery in this period.';
+
+  @override
+  String get livreurHistoriqueVideAide => 'Your deliveries show up here once handed over.';
+
+  @override
+  String get livreurMoyen => 'Vehicle';
+
+  @override
+  String get livreurRestaurantsPartenaires => 'Partner restaurants';
+
+  @override
+  String get livreurAucunPartenaire => 'None yet.';
+
+  @override
+  String get adminEspace => 'Administration';
+
+  @override
+  String get adminTableauTitre => 'Dashboard';
+
+  @override
+  String get adminOngletTableau => 'Dashboard';
+
+  @override
+  String get adminOngletRestaurants => 'Restaurants';
+
+  @override
+  String get adminOngletComptes => 'Accounts';
+
+  @override
+  String get adminOngletRapports => 'Reports';
+
+  @override
+  String get adminTuileCommandes => 'Orders';
+
+  @override
+  String adminTuileRestaurants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'active restaurants · $n pending',
+      zero: 'active restaurants',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminTuileCommissions => 'Commissions';
+
+  @override
+  String get adminATraiter => 'To do';
+
+  @override
+  String adminRestaurantsAValider(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n restaurants to approve',
+      one: '1 restaurant to approve',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String adminLivreursAValider(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n riders to approve',
+      one: '1 rider to approve',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminCommandesParStatut => 'Orders by status';
+
+  @override
+  String get adminStatutPrete => 'Ready';
+
+  @override
+  String get adminParMode => 'By mode';
+
+  @override
+  String adminNombreCommandes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n orders', one: '1 order');
+    return '$_temp0';
+  }
+
+  @override
+  String get adminVentesParJour => 'Revenue per day';
+
+  @override
+  String get adminRestaurantsTitre => 'Restaurants';
+
+  @override
+  String get adminEnAttente => 'Pending';
+
+  @override
+  String get adminValides => 'Approved';
+
+  @override
+  String get adminSuspendus => 'Suspended';
+
+  @override
+  String get adminRefuses => 'Declined';
+
+  @override
+  String get adminValider => 'Approve';
+
+  @override
+  String get adminValide => 'Approved';
+
+  @override
+  String get adminSuspendre => 'Suspend';
+
+  @override
+  String get adminReactiver => 'Reactivate';
+
+  @override
+  String get adminVoirAvis => 'See reviews';
+
+  @override
+  String adminRefuserTitre(String nom) {
+    return 'Decline $nom';
+  }
+
+  @override
+  String adminSuspendreTitre(String nom) {
+    return 'Suspend $nom';
+  }
+
+  @override
+  String get adminMotifPieces => 'Missing documents';
+
+  @override
+  String get adminMotifAdresse => 'Address not found';
+
+  @override
+  String get adminMotifPlaintes => 'Repeated complaints';
+
+  @override
+  String get adminMotifPieceIllisible => 'Unreadable ID';
+
+  @override
+  String get adminMotifInjurieux => 'Abusive language';
+
+  @override
+  String get adminMotifHorsSujet => 'Off-topic';
+
+  @override
+  String get adminDecisionEnregistree => 'Decision saved.';
+
+  @override
+  String get adminRestaurantsVide => 'No restaurant in this list.';
+
+  @override
+  String get adminRestaurantsVideAide => 'New sign-ups arrive in “Pending”.';
+
+  @override
+  String get adminComptesTitre => 'Accounts';
+
+  @override
+  String get adminLivreurs => 'Riders';
+
+  @override
+  String get adminAvis => 'Reviews';
+
+  @override
+  String get adminLivreursVide => 'No rider in this list.';
+
+  @override
+  String get adminLivreursVideAide => 'Registered independent riders show up here.';
+
+  @override
+  String get adminAvisVide => 'No reviews yet.';
+
+  @override
+  String get adminAvisVideAide => 'Customer reviews show up here, harshest first.';
+
+  @override
+  String get adminMasque => 'Hidden';
+
+  @override
+  String get adminMasquer => 'Hide';
+
+  @override
+  String get adminRepublier => 'Republish';
+
+  @override
+  String get adminMasquerAvis => 'Hide review';
+
+  @override
+  String get adminRapportsTitre => 'Reports';
+
+  @override
+  String get adminRapportGlobal => 'Platform report';
+
+  @override
+  String get adminAnnonce => 'Announcement';
+
+  @override
+  String get adminAnnonceAide => 'Sent as a notification, in French and English depending on each person\'s language.';
+
+  @override
+  String get adminCibleTous => 'Everyone';
+
+  @override
+  String get adminCibleClients => 'Customers';
+
+  @override
+  String get adminCibleRestaurateurs => 'Restaurants';
+
+  @override
+  String get adminCibleLivreurs => 'Riders';
+
+  @override
+  String get adminTitreFr => 'Title (French)';
+
+  @override
+  String get adminTitreEn => 'Title (English)';
+
+  @override
+  String get adminTexteFr => 'Text (French)';
+
+  @override
+  String get adminTexteEn => 'Text (English)';
+
+  @override
+  String get adminPublierAnnonce => 'Publish announcement';
+
+  @override
+  String get adminAnnoncePubliee => 'Announcement published.';
+
+  @override
+  String get proStatutLivree => 'Delivered';
+
+  @override
+  String get proStatutAnnulee => 'Cancelled';
+
+  @override
+  String get adminStatutRecue => 'Received';
+
+  @override
+  String get adminStatutAcceptee => 'Accepted';
+
+  @override
+  String get adminStatutEnPreparation => 'Preparing';
+
+  @override
+  String get adminStatutEnRoute => 'On the way';
+
+  @override
+  String get adminStatutServie => 'Served';
+
+  @override
+  String get adminStatutRefusee => 'Declined';
+
+  @override
+  String get adminReservations => 'Bookings';
 }
