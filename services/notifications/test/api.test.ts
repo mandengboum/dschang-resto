@@ -255,6 +255,28 @@ describe('API Notifications', () => {
       assert.equal((await ctx.traitement.traiter(publie)).statut, 'doublon');
     });
 
+    test('comptes.utilisateur.roles_modifies : la liste publiée remplace les rôles connus', async () => {
+      await ctx.traitement.traiter(
+        evt('comptes.utilisateur.cree', {
+          utilisateurId: LIVREUR,
+          roles: ['client'],
+          langue: 'fr',
+        }),
+      );
+      await ctx.traitement.traiter(
+        evt('comptes.utilisateur.roles_modifies', { utilisateurId: LIVREUR, roles: ['livreur'] }),
+      );
+      await http()
+        .post('/admin/annonces')
+        .set(en(ADMIN, 'admin'))
+        .send({ ...annonce, cible: 'livreur' })
+        .expect(202);
+      await http().post('/admin/annonces').set(en(ADMIN, 'admin')).send(annonce).expect(202);
+      await ctx.outbox.vider();
+      for (const e of ctx.publicateur.publies) await ctx.traitement.traiter(e);
+      assert.equal((await boite(ctx.base, LIVREUR)).length, 1, 'l’annonce livreur seulement');
+    });
+
     test('cible « tous » : chaque utilisateur connu, quel que soit son rôle', async () => {
       await ctx.traitement.traiter(
         evt('comptes.utilisateur.cree', { utilisateurId: CLIENT, roles: ['client'], langue: 'fr' }),

@@ -199,6 +199,15 @@ export class DepotNotifications {
     );
   }
 
+  /** Remplace les rôles connus par la liste complète publiée par Comptes. */
+  async remplacerRoles(c: Executant, id: string, roles: readonly Role[]): Promise<void> {
+    await c.query(
+      `INSERT INTO utilisateurs (id, roles) VALUES ($1, $2::text[])
+       ON CONFLICT (id) DO UPDATE SET roles = EXCLUDED.roles, maj_le = now()`,
+      [id, [...new Set(roles)].sort()],
+    );
+  }
+
   async langueConnue(id: string): Promise<Langue | null> {
     const { rows } = await this.base.pool.query<{ langue: Langue | null }>(
       'SELECT langue FROM utilisateurs WHERE id = $1',

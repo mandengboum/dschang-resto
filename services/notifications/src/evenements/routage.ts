@@ -29,6 +29,7 @@ export interface ContexteRoutage {
 /** Sujets consommés par Notifications, par flux émetteur. */
 export const SUJETS_ECOUTES = [
   'comptes.utilisateur.cree',
+  'comptes.utilisateur.roles_modifies',
   'restaurants.restaurant.soumis',
   'restaurants.restaurant.valide',
   'restaurants.restaurant.refuse',

@@ -96,6 +96,12 @@ export class TraitementEvenements {
         await this.depot.noterUtilisateur(c, d.utilisateurId, d.roles, d.langue);
         break;
       }
+      case 'comptes.utilisateur.roles_modifies': {
+        // Liste complète des rôles : elle remplace celle connue (un rôle retiré ne reçoit plus ses annonces).
+        const d = (e as Evenement<'comptes.utilisateur.roles_modifies'>).donnees;
+        await this.depot.remplacerRoles(c, d.utilisateurId, d.roles);
+        break;
+      }
       case 'restaurants.restaurant.soumis': {
         const d = (e as Evenement<'restaurants.restaurant.soumis'>).donnees;
         await this.depot.retenirProprietaire(c, d.restaurantId, d.proprietaireId, d.nom);

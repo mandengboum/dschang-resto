@@ -37,9 +37,7 @@ Un consommateur JetStream durable par flux (`notifications-<flux>`), filtré sur
 - **Langue** : `comptes.utilisateur.contact` à chaque notification ; à défaut, la dernière langue connue
   (`comptes.utilisateur.cree`, réponses précédentes), sinon le français. Textes dans `src/textes/textes.ts`.
 - **Annonces** : enregistrées puis publiées par l'outbox ; le consommateur du flux `NOTIFICATIONS` crée une
-  notification par utilisateur connu de la cible. Les rôles viennent de `comptes.utilisateur.cree`, de `X-Roles` sur
-  les routes de ce service, de `livraisons.livreur.inscrit` et de `restaurants.restaurant.soumis` (sprint 3 :
-  `comptes.utilisateur.roles_modifies`, à brancher quand Comptes le publiera).
+  notification par utilisateur connu de la cible. Les rôles viennent de `comptes.utilisateur.cree` et `comptes.utilisateur.roles_modifies` (liste complète, qui remplace la précédente), complétés par `X-Roles` sur les routes de ce service, `livraisons.livreur.inscrit` et `restaurants.restaurant.soumis`.
 - **Rappels** : date et heure retenues depuis `reservations.reservation.creee` ; `confirmee` programme le rappel à
   créneau − 2 h (heure de Dschang, UTC+1) ; `annulee`, `refusee`, `honoree`, `absent` le suppriment. La table `rappels`
   est relue chaque minute ; un rappel dont le créneau a commencé est clos sans envoi.
