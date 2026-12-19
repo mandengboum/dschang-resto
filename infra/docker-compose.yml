@@ -170,5 +170,21 @@ services:
       postgres: { condition: service_healthy }
       nats: { condition: service_healthy }
 
+  notifications:
+    image: dschang-resto-notifications
+    build:
+      context: ..
+      dockerfile: services/notifications/Dockerfile
+    environment:
+      PORT: 3007
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/notifications
+      NATS_URL: nats://nats:4222
+      # Vide : pushs écrits dans le journal. En production : JSON du compte de service Firebase (ou base64).
+      FCM_COMPTE_SERVICE: ${FCM_COMPTE_SERVICE:-}
+    ports: ['${NOTIFICATIONS_PORT:-3007}:3007']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
 volumes:
   pgdata:

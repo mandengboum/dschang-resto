@@ -1,0 +1,196 @@
+import type { Evenement, SujetEvenement } from '@resto/contracts';
+import { STATUTS_COMMANDE_NOTIFIES, type Gabarit } from '../textes/textes.js';
+
+/** Une notification à créer pour un utilisateur. */
+export interface Intention {
+  utilisateurId: string;
+  gabarit: Gabarit;
+  lien?: string;
+}
+
+export interface RestaurantConnu {
+  proprietaireId: string;
+  nom?: string;
+}
+
+export interface ReservationConnue {
+  date: string;
+  heure: string;
+  personnes: number;
+}
+
+/** Ce dont le routage a besoin pour trouver les destinataires (restaurateur, date d'une réservation). */
+export interface ContexteRoutage {
+  /** `null` : restaurant inconnu de Restaurants. Lève une erreur si Restaurants ne répond pas. */
+  restaurant(restaurantId: string): Promise<RestaurantConnu | null>;
+  reservation(reservationId: string): Promise<ReservationConnue | null>;
+}
+
+/** Sujets consommés par Notifications, par flux émetteur. */
+export const SUJETS_ECOUTES = [
+  'comptes.utilisateur.cree',
+  'comptes.utilisateur.roles_modifies',
+  'restaurants.restaurant.soumis',
+  'restaurants.restaurant.valide',
+  'restaurants.restaurant.refuse',
+  'restaurants.restaurant.suspendu',
+  'commandes.commande.creee',
+  'commandes.commande.statut_change',
+  'commandes.commande.paiement_change',
+  'reservations.reservation.creee',
+  'reservations.reservation.statut_change',
+  'livraisons.livreur.inscrit',
+  'livraisons.collaboration.demandee',
+  'livraisons.collaboration.acceptee',
+  'livraisons.collaboration.refusee',
+  'livraisons.course.statut_change',
+  'avis.avis.publie',
+  'notifications.annonce.publiee',
+] as const satisfies readonly SujetEvenement[];
+
+export type SujetEcoute = (typeof SUJETS_ECOUTES)[number];
+
+const nomDe = async (ctx: ContexteRoutage, restaurantId: string) =>
+  (await ctx.restaurant(restaurantId).catch(() => null))?.nom;
+
+/**
+ * Destinataires et contenu des notifications d'un événement. Les annonces (diffusées à un rôle)
+ * et la tenue des tables locales sont traitées à part, dans `TraitementEvenements`.
+ */
+export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intention[]> {
+  const pourProprietaire = async (restaurantId: string, gabarit: Gabarit, lien?: string) => {
+    const r = await ctx.restaurant(restaurantId);
+    return r ? [{ utilisateurId: r.proprietaireId, gabarit, ...(lien ? { lien } : {}) }] : [];
+  };
+
+  switch (e.sujet) {
+    case 'commandes.commande.creee': {
+      const d = (e as Evenement<'commandes.commande.creee'>).donnees;
+      return pourProprietaire(
+        d.restaurantId,
+        { type: 'commande_nouvelle', mode: d.mode, total: d.total },
+        `/commandes/${d.commandeId}`,
+      );
+    }
+    case 'commandes.commande.statut_change': {
+      const d = (e as Evenement<'commandes.commande.statut_change'>).donnees;
+      const lien = `/commandes/${d.commandeId}`;
+      // Le client a annulé lui-même : c'est le restaurateur qu'il faut prévenir.
+      if (d.nouveau === 'annulee' && d.parUtilisateurId === d.clientId) {
+        return pourProprietaire(d.restaurantId, { type: 'commande_annulee_client' }, lien);
+      }
+      if (!STATUTS_COMMANDE_NOTIFIES.includes(d.nouveau)) return [];
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: {
+            type: 'commande_statut',
+            nouveau: d.nouveau,
+            ...(restaurant ? { restaurant } : {}),
+            ...(d.motif ? { motif: d.motif } : {}),
+          },
+          lien,
+        },
+      ];
+    }
+    case 'commandes.commande.paiement_change': {
+      const d = (e as Evenement<'commandes.commande.paiement_change'>).donnees;
+      // Espèces encaissées à la remise : pas de notification de paiement.
+      if (d.ancien === 'a_encaisser') return [];
+      if (d.nouveau !== 'reussi' && d.nouveau !== 'echoue') return [];
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: {
+            type: d.nouveau === 'reussi' ? 'paiement_reussi' : 'paiement_echoue',
+            ...(restaurant ? { restaurant } : {}),
+          },
+          lien: `/commandes/${d.commandeId}`,
+        },
+      ];
+    }
+    case 'reservations.reservation.creee': {
+      const d = (e as Evenement<'reservations.reservation.creee'>).donnees;
+      return pourProprietaire(
+        d.restaurantId,
+        { type: 'reservation_nouvelle', date: d.date, heure: d.heure, personnes: d.personnes },
+        `/reservations/${d.reservationId}`,
+      );
+    }
+    case 'reservations.reservation.statut_change': {
+      const d = (e as Evenement<'reservations.reservation.statut_change'>).donnees;
+      const lien = `/reservations/${d.reservationId}`;
+      const resa = await ctx.reservation(d.reservationId);
+      const quand = resa ? { date: resa.date, heure: resa.heure } : {};
+      if (d.nouveau === 'annulee' && d.parUtilisateurId === d.clientId) {
+        return pourProprietaire(
+          d.restaurantId,
+          { type: 'reservation_annulee_client', ...quand },
+          lien,
+        );
+      }
+      if (!['confirmee', 'refusee', 'annulee'].includes(d.nouveau)) return [];
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: {
+            type: 'reservation_statut',
+            nouveau: d.nouveau,
+            ...(restaurant ? { restaurant } : {}),
+            ...quand,
+          },
+          lien,
+        },
+      ];
+    }
+    case 'livraisons.course.statut_change': {
+      const d = (e as Evenement<'livraisons.course.statut_change'>).donnees;
+      if (d.nouveau !== 'proposee' || !d.livreurId) return [];
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: { type: 'course_proposee', ...(restaurant ? { restaurant } : {}) },
+          lien: `/commandes/${d.commandeId}/course`,
+        },
+      ];
+    }
+    case 'livraisons.collaboration.demandee': {
+      const d = (e as Evenement<'livraisons.collaboration.demandee'>).donnees;
+      return pourProprietaire(
+        d.restaurantId,
+        { type: 'collaboration_demandee' },
+        `/collaborations/${d.collaborationId}`,
+      );
+    }
+    case 'livraisons.collaboration.acceptee':
+    case 'livraisons.collaboration.refusee': {
+      const d = (e as Evenement<'livraisons.collaboration.acceptee'>).donnees;
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: {
+            type: 'collaboration_decidee',
+            acceptee: e.sujet === 'livraisons.collaboration.acceptee',
+            ...(restaurant ? { restaurant } : {}),
+          },
+          lien: `/collaborations/${d.collaborationId}`,
+        },
+      ];
+    }
+    case 'avis.avis.publie': {
+      const d = (e as Evenement<'avis.avis.publie'>).donnees;
+      return pourProprietaire(
+        d.restaurantId,
+        { type: 'avis_publie', note: d.note },
+        `/restaurants/${d.restaurantId}/avis`,
+      );
+    }
+    default:
+      return [];
+  }
+}

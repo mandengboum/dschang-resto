@@ -7,7 +7,7 @@ import {
   type Identite,
   type VerificateurJeton,
 } from '../auth/verificateur-jeton.js';
-import { SOURCE_COMMANDES, type SourceCommandes } from './source-commandes.js';
+import { SOURCE_COMMANDES, type FluxSuivi, type SourceCommandes } from './source-commandes.js';
 
 const BATTEMENT_MS = Number(process.env.SSE_BATTEMENT_MS ?? 20_000);
 
@@ -15,10 +15,12 @@ function erreur(res: Response, statut: number, code: string, message: string) {
   res.status(statut).json({ code, message });
 }
 
-// Flux temps réel des commandes (Server-Sent Events), servis par la passerelle depuis NATS.
-// À chaque événement commandes.commande.*, la commande complète est relue par
-// `commandes.commande.lire` puis envoyée en `event: commande`. L'`id` SSE est la séquence
-// JetStream : le client qui se reconnecte avec `Last-Event-ID` reprend où il en était.
+// Flux temps réel (Server-Sent Events) servis par la passerelle depuis NATS JetStream.
+// Commandes : à chaque événement commandes.commande.*, la commande est relue par
+// `commandes.commande.lire` puis envoyée en `event: commande`.
+// Courses : à chaque `livraisons.course.statut_change`, la course est relue par
+// `livraisons.course.lire` puis envoyée en `event: course`.
+// L'`id` SSE est la séquence JetStream : avec `Last-Event-ID`, le client reprend où il en était.
 @Controller()
 export class FluxController {
   private readonly logger = new Logger('Flux');
@@ -46,11 +48,12 @@ export class FluxController {
     } catch {
       return erreur(res, 503, 'SERVICE_INDISPONIBLE', 'Service momentanément indisponible.');
     }
-    await this.diffuser(
-      req,
-      res,
-      (e) => (e.donnees as { restaurantId?: string }).restaurantId === restaurantId,
-    );
+    await this.diffuser(req, res, 'COMMANDES', 'commande', (e) => {
+      const d = e.donnees as { restaurantId?: string; commandeId?: string };
+      return d.restaurantId === restaurantId && d.commandeId
+        ? () => this.source.lire(d.commandeId!)
+        : undefined;
+    });
   }
 
   @Get('commandes/:commandeId/flux')
@@ -73,10 +76,36 @@ export class FluxController {
     } catch {
       return erreur(res, 503, 'SERVICE_INDISPONIBLE', 'Service momentanément indisponible.');
     }
-    await this.diffuser(
-      req,
-      res,
-      (e) => (e.donnees as { commandeId?: string }).commandeId === commandeId,
+    await this.diffuser(req, res, 'COMMANDES', 'commande', (e) =>
+      (e.donnees as { commandeId?: string }).commandeId === commandeId
+        ? () => this.source.lire(commandeId)
+        : undefined,
+    );
+  }
+
+  @Get('courses/:courseId/flux')
+  async fluxCourse(@Param('courseId') courseId: string, @Req() req: Request, @Res() res: Response) {
+    const id = await this.authentifier(req, res);
+    if (!id) return;
+    try {
+      const course = await this.source.lireCourse(courseId);
+      if (!course) return erreur(res, 404, 'COURSE_INTROUVABLE', 'Course introuvable.');
+      // Livreur de la course, client de la commande, restaurateur propriétaire ou admin.
+      const autorise =
+        id.roles.includes('admin') ||
+        course.livreurId === id.utilisateurId ||
+        (await this.source.lire(String(course.commandeId)))?.clientId === id.utilisateurId ||
+        (await this.source.estProprietaire(String(course.restaurantId), id.utilisateurId));
+      if (!autorise)
+        return erreur(res, 403, 'NON_PROPRIETAIRE', "Cette course n'est pas la vôtre.");
+    } catch {
+      return erreur(res, 503, 'SERVICE_INDISPONIBLE', 'Service momentanément indisponible.');
+    }
+    await this.diffuser(req, res, 'LIVRAISONS', 'course', (e) =>
+      e.sujet === 'livraisons.course.statut_change' &&
+      (e.donnees as { courseId?: string }).courseId === courseId
+        ? () => this.source.lireCourse(courseId)
+        : undefined,
     );
   }
 
@@ -87,7 +116,17 @@ export class FluxController {
     return id ?? undefined;
   }
 
-  private async diffuser(req: Request, res: Response, garder: (e: Evenement) => boolean) {
+  /**
+   * `relire` renvoie, pour un événement à garder, la fonction qui relit l'objet complet ;
+   * `undefined` pour un événement qui ne concerne pas ce flux.
+   */
+  private async diffuser(
+    req: Request,
+    res: Response,
+    flux: FluxSuivi,
+    nomEvenement: string,
+    relire: (e: Evenement) => (() => Promise<Record<string, unknown> | null>) | undefined,
+  ) {
     const dernier = Number(req.headers['last-event-id']);
     const depuis = Number.isInteger(dernier) && dernier > 0 ? dernier + 1 : undefined;
 
@@ -95,18 +134,20 @@ export class FluxController {
     // Les événements sont traités l'un après l'autre pour garder l'ordre des statuts.
     let file = Promise.resolve();
     try {
-      arreter = await this.source.suivre(depuis, (sequence, evenement) => {
-        if (!garder(evenement)) return;
+      arreter = await this.source.suivre(flux, depuis, (sequence, evenement) => {
+        const lire = relire(evenement);
+        if (!lire) return;
         file = file.then(async () => {
-          const commandeId = (evenement.donnees as { commandeId: string }).commandeId;
           try {
-            const commande = await this.source.lire(commandeId);
-            if (commande && !res.writableEnded) {
-              res.write(`id: ${sequence}\nevent: commande\ndata: ${JSON.stringify(commande)}\n\n`);
+            const objet = await lire();
+            if (objet && !res.writableEnded) {
+              res.write(
+                `id: ${sequence}\nevent: ${nomEvenement}\ndata: ${JSON.stringify(objet)}\n\n`,
+              );
             }
           } catch (e) {
             this.logger.warn(
-              `Lecture de la commande ${commandeId} impossible : ${(e as Error).message}`,
+              `Relecture après ${evenement.sujet} impossible : ${(e as Error).message}`,
             );
           }
         });

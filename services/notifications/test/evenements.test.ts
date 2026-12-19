@@ -1,0 +1,274 @@
+import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import {
+  AUTRE_PROPRIETAIRE,
+  AUTRE_RESTAURANT,
+  boite,
+  CLIENT,
+  demarrer,
+  evt,
+  LIVREUR,
+  PROPRIETAIRE,
+  RESTAURANT,
+  type Contexte,
+} from './outils.js';
+
+describe('routage des événements vers les destinataires', () => {
+  let ctx: Contexte;
+  before(async () => {
+    ctx = await demarrer();
+  });
+  after(async () => {
+    await ctx.fermer();
+  });
+  beforeEach(async () => {
+    await ctx.vider();
+  });
+
+  const commandeCreee = (commandeId = randomUUID()) =>
+    evt('commandes.commande.creee', {
+      commandeId,
+      restaurantId: RESTAURANT,
+      clientId: CLIENT,
+      mode: 'livraison',
+      modePaiement: 'especes',
+      sousTotal: 6000,
+      fraisLivraison: 500,
+      total: 6500,
+      commission: 300,
+    });
+
+  const statut = (
+    nouveau: 'acceptee' | 'prete' | 'annulee' | 'en_preparation' | 'refusee',
+    par = PROPRIETAIRE,
+    motif?: string,
+  ) =>
+    evt('commandes.commande.statut_change', {
+      commandeId: '0c000000-0000-4000-8000-000000000001',
+      restaurantId: RESTAURANT,
+      clientId: CLIENT,
+      mode: 'emporter',
+      ancien: 'recue',
+      nouveau,
+      parUtilisateurId: par,
+      ...(motif ? { motif } : {}),
+    });
+
+  test('commande créée : le restaurateur du restaurant est prévenu, en français par défaut', async () => {
+    const e = commandeCreee();
+    assert.deepEqual(await ctx.traitement.traiter(e), { statut: 'traite', notifications: 1 });
+    assert.deepEqual(await boite(ctx.base, PROPRIETAIRE), [
+      {
+        type: 'commande_nouvelle',
+        titre: 'Nouvelle commande',
+        texte: 'Commande en livraison de 6 500 FCFA à traiter.',
+        lien: `/commandes/${e.donnees.commandeId}`,
+      },
+    ]);
+    assert.deepEqual(await boite(ctx.base, CLIENT), []);
+  });
+
+  test('langue de Comptes : un restaurateur anglophone reçoit le texte anglais', async () => {
+    ctx.annuaire.langues.set(PROPRIETAIRE, 'en');
+    await ctx.traitement.traiter(commandeCreee());
+    const [n] = await boite(ctx.base, PROPRIETAIRE);
+    assert.equal(n!.titre, 'New order');
+    assert.equal(n!.texte, 'A delivery order of 6,500 FCFA is waiting.');
+  });
+
+  test('Comptes muet : langue retenue de comptes.utilisateur.cree, sinon français', async () => {
+    await ctx.traitement.traiter(
+      evt('comptes.utilisateur.cree', { utilisateurId: CLIENT, roles: ['client'], langue: 'en' }),
+    );
+    ctx.annuaire.comptesEnPanne = true;
+    await ctx.traitement.traiter(statut('acceptee'));
+    assert.equal(
+      (await boite(ctx.base, CLIENT))[0]!.texte,
+      'Chez Mama Dschang: your order has been accepted.',
+    );
+  });
+
+  test('un même événement reçu deux fois ne crée qu’une notification', async () => {
+    const e = commandeCreee();
+    await ctx.traitement.traiter(e);
+    assert.deepEqual(await ctx.traitement.traiter(e), { statut: 'doublon', notifications: 0 });
+    assert.equal((await boite(ctx.base, PROPRIETAIRE)).length, 1);
+    assert.equal(ctx.envoyeur.envois.length, 0, 'aucun appareil enregistré');
+  });
+
+  test('changement de statut : le client est prévenu, avec le nom du restaurant et le motif', async () => {
+    await ctx.traitement.traiter(statut('refusee', PROPRIETAIRE, 'Plus de ndolé'));
+    assert.deepEqual(await boite(ctx.base, CLIENT), [
+      {
+        type: 'commande_statut',
+        titre: 'Suivi de commande',
+        texte: 'Chez Mama Dschang : votre commande a été refusée. Motif : Plus de ndolé',
+        lien: '/commandes/0c000000-0000-4000-8000-000000000001',
+      },
+    ]);
+  });
+
+  test('annulation par le client : c’est le restaurateur qui est prévenu', async () => {
+    await ctx.traitement.traiter(statut('annulee', CLIENT));
+    assert.deepEqual(await boite(ctx.base, CLIENT), []);
+    assert.equal((await boite(ctx.base, PROPRIETAIRE))[0]!.type, 'commande_annulee_client');
+  });
+
+  test('paiement Mobile Money réussi ou échoué : le client ; espèces encaissées : personne', async () => {
+    const paiement = (ancien: 'en_attente' | 'a_encaisser', nouveau: 'reussi' | 'echoue') =>
+      evt('commandes.commande.paiement_change', {
+        commandeId: randomUUID(),
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        ancien,
+        nouveau,
+      });
+    await ctx.traitement.traiter(paiement('en_attente', 'echoue'));
+    await ctx.traitement.traiter(paiement('en_attente', 'reussi'));
+    await ctx.traitement.traiter(paiement('a_encaisser', 'reussi'));
+    assert.deepEqual(
+      (await boite(ctx.base, CLIENT)).map((n) => n.type),
+      ['paiement_echoue', 'paiement_reussi'],
+    );
+  });
+
+  test('réservation créée : restaurateur ; confirmée ou refusée : client', async () => {
+    const reservationId = randomUUID();
+    await ctx.traitement.traiter(
+      evt('reservations.reservation.creee', {
+        reservationId,
+        restaurantId: AUTRE_RESTAURANT,
+        clientId: CLIENT,
+        date: '2026-12-24',
+        heure: '19:30',
+        personnes: 4,
+      }),
+    );
+    assert.deepEqual(await boite(ctx.base, AUTRE_PROPRIETAIRE), [
+      {
+        type: 'reservation_nouvelle',
+        titre: 'Nouvelle réservation',
+        texte: 'Table pour 4 le 24/12/2026 à 19:30, à confirmer.',
+        lien: `/reservations/${reservationId}`,
+      },
+    ]);
+    await ctx.traitement.traiter(
+      evt('reservations.reservation.statut_change', {
+        reservationId,
+        restaurantId: AUTRE_RESTAURANT,
+        clientId: CLIENT,
+        ancien: 'demandee',
+        nouveau: 'confirmee',
+        parUtilisateurId: AUTRE_PROPRIETAIRE,
+      }),
+    );
+    assert.equal(
+      (await boite(ctx.base, CLIENT))[0]!.texte,
+      'Le Foto : votre réservation est confirmée (24/12/2026 à 19:30).',
+    );
+  });
+
+  test('course proposée : le livreur ; autres statuts de course : personne', async () => {
+    const course = (nouveau: 'proposee' | 'acceptee') =>
+      evt('livraisons.course.statut_change', {
+        courseId: randomUUID(),
+        commandeId: '0c000000-0000-4000-8000-000000000002',
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        livreurId: LIVREUR,
+        ancien: null,
+        nouveau,
+      });
+    await ctx.traitement.traiter(course('proposee'));
+    await ctx.traitement.traiter(course('acceptee'));
+    assert.deepEqual(await boite(ctx.base, LIVREUR), [
+      {
+        type: 'course_proposee',
+        titre: 'Nouvelle course',
+        texte: 'Chez Mama Dschang : une livraison vous est proposée.',
+        lien: '/commandes/0c000000-0000-4000-8000-000000000002/course',
+      },
+    ]);
+  });
+
+  test('collaboration demandée : restaurateur ; acceptée ou refusée : livreur', async () => {
+    const d = { collaborationId: randomUUID(), livreurId: LIVREUR, restaurantId: RESTAURANT };
+    await ctx.traitement.traiter(evt('livraisons.collaboration.demandee', d));
+    await ctx.traitement.traiter(evt('livraisons.collaboration.refusee', d));
+    assert.equal((await boite(ctx.base, PROPRIETAIRE))[0]!.type, 'collaboration_demandee');
+    const [n] = await boite(ctx.base, LIVREUR);
+    assert.equal(n!.titre, 'Collaboration refusée');
+  });
+
+  test('avis publié : le restaurateur', async () => {
+    await ctx.traitement.traiter(
+      evt('avis.avis.publie', {
+        avisId: randomUUID(),
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        note: 5,
+        noteMoyenne: 4.5,
+        nombreAvis: 12,
+      }),
+    );
+    assert.deepEqual(await boite(ctx.base, PROPRIETAIRE), [
+      {
+        type: 'avis_publie',
+        titre: 'Nouvel avis',
+        texte: 'Un client a laissé un avis 5/5.',
+        lien: `/restaurants/${RESTAURANT}/avis`,
+      },
+    ]);
+  });
+
+  test('propriétaire en cache après restaurants.restaurant.soumis ; validé : cache invalidé', async () => {
+    const restaurantId = randomUUID();
+    await ctx.traitement.traiter(
+      evt('restaurants.restaurant.soumis', {
+        restaurantId,
+        proprietaireId: PROPRIETAIRE,
+        nom: 'Nouveau',
+      }),
+    );
+    const avis = () =>
+      evt('avis.avis.publie', {
+        avisId: randomUUID(),
+        restaurantId,
+        clientId: CLIENT,
+        note: 4,
+        noteMoyenne: 4,
+        nombreAvis: 1,
+      });
+    await ctx.traitement.traiter(avis());
+    assert.equal(ctx.annuaire.appelsRestaurant, 0, 'servi par le cache');
+    await ctx.traitement.traiter(
+      evt('restaurants.restaurant.valide', {
+        restaurantId,
+        proprietaireId: PROPRIETAIRE,
+        adminId: randomUUID(),
+      }),
+    );
+    ctx.annuaire.restaurants.set(restaurantId, { nom: 'Nouveau', proprietaireId: PROPRIETAIRE });
+    await ctx.traitement.traiter(avis());
+    assert.equal(ctx.annuaire.appelsRestaurant, 1, 'relu par restaurants.restaurant.resume');
+    assert.equal((await boite(ctx.base, PROPRIETAIRE)).length, 2);
+  });
+
+  test('Restaurants muet : l’événement échoue (relivré plus tard) sans être marqué traité', async () => {
+    ctx.annuaire.restaurantsEnPanne = true;
+    const e = commandeCreee();
+    await assert.rejects(ctx.traitement.traiter(e));
+    ctx.annuaire.restaurantsEnPanne = false;
+    assert.deepEqual(await ctx.traitement.traiter(e), { statut: 'traite', notifications: 1 });
+  });
+
+  test('restaurant inconnu : pas de destinataire, événement traité', async () => {
+    const e = evt('livraisons.collaboration.demandee', {
+      collaborationId: randomUUID(),
+      livreurId: LIVREUR,
+      restaurantId: randomUUID(),
+    });
+    assert.deepEqual(await ctx.traitement.traiter(e), { statut: 'traite', notifications: 0 });
+  });
+});
