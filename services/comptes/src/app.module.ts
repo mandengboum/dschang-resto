@@ -24,6 +24,8 @@ import { PUBLIEUR_OUTBOX, PublieurOutboxNats } from './infra/outbox.nats.js';
 import { creerPool, migrer, POOL_PG } from './infra/pg.js';
 import { EnvoyeurSmsConsole } from './infra/sms.console.js';
 import { MoiController } from './moi/moi.controller.js';
+import { REPONDEUR_NATS, RepondeurNats } from './nats/repondeur.nats.js';
+import { ServiceRequetesInternes } from './nats/requetes-internes.js';
 
 function requis(nom: string): string {
   const v = process.env[nom];
@@ -56,6 +58,8 @@ function requis(nom: string): string {
     { provide: STOCKAGE_CODES, useClass: StockageCodesRedis },
     { provide: ENVOYEUR_SMS, useClass: EnvoyeurSmsConsole },
     { provide: PUBLIEUR_OUTBOX, useClass: PublieurOutboxNats },
+    { provide: REPONDEUR_NATS, useClass: RepondeurNats },
+    ServiceRequetesInternes,
     CodesSmsService,
     JetonsService,
     ComptesService,

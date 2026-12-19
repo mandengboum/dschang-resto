@@ -28,7 +28,15 @@ export interface DepotUtilisateurs {
    */
   creer(u: NouvelUtilisateur, evenement: Evenement<'comptes.utilisateur.cree'>): Promise<void>;
   modifier(id: string, champs: { nom?: string; langue?: Langue }): Promise<Utilisateur | null>;
-  ajouterRole(id: string, role: Role): Promise<void>;
+  /**
+   * Ajoute un rôle et écrit `comptes.utilisateur.roles_modifies` dans l'outbox, dans la même transaction.
+   * Renvoie les rôles après ajout, ou `null` si l'utilisateur est inconnu ou avait déjà ce rôle (rien n'est publié).
+   */
+  ajouterRole(
+    id: string,
+    role: Role,
+    evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
+  ): Promise<Role[] | null>;
 }
 export const DEPOT_UTILISATEURS = Symbol('DEPOT_UTILISATEURS');
 
