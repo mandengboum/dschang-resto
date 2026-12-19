@@ -1,0 +1,349 @@
+{
+  "@@locale": "fr",
+  "nomApp": "Dschang Saveurs",
+  "connexionTitre": "Connexion",
+  "connexionSousTitre": "Commandez, réservez et gérez vos restaurants à Dschang.",
+  "champEmail": "E-mail",
+  "champMotDePasse": "Mot de passe",
+  "actionSeConnecter": "Se connecter",
+  "actionSeDeconnecter": "Se déconnecter",
+  "modeDemo": "Mode démo (données simulées)",
+  "modeDemoAide": "Choisissez un rôle pour parcourir l'application sans serveur.",
+  "roleClient": "Client",
+  "roleRestaurateur": "Restaurateur",
+  "roleLivreur": "Livreur",
+  "roleAdmin": "Administrateur",
+  "langue": "Langue",
+  "espaceEnPreparation": "Espace {role}",
+  "@espaceEnPreparation": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "espaceEnPreparationAide": "Ces écrans arrivent dès que leur maquette est validée.",
+  "actionReessayer": "Réessayer",
+  "montantXaf": "{montant} FCFA",
+  "@montantXaf": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
+  "erreurReseau": "Pas de connexion. Vérifiez votre réseau puis réessayez.",
+  "erreurInconnue": "Un problème est survenu. Réessayez dans un instant.",
+  "erreurIdentifiants": "E-mail ou mot de passe incorrect.",
+  "erreurSessionExpiree": "Votre session a expiré. Reconnectez-vous.",
+  "erreurAccesRefuse": "Vous n'avez pas accès à cette action.",
+  "erreurIntrouvable": "Élément introuvable.",
+  "erreurTropDeTentatives": "Trop de tentatives. Patientez quelques minutes.",
+  "erreurCodeInvalide": "Code incorrect ou expiré.",
+  "erreurTransitionInterdite": "Cette commande ne peut plus changer de statut ainsi.",
+  "erreurPlatIndisponible": "Un plat de votre panier n'est plus disponible.",
+  "erreurRestaurantFerme": "Ce restaurant est fermé pour le moment.",
+  "erreurHorsZone": "Ce quartier n'est pas desservi par le restaurant.",
+  "erreurPaiementEnAttente": "Le paiement n'est pas encore confirmé.",
+  "erreurPaiementEchoue": "Le paiement a échoué. Réessayez ou payez en espèces.",
+  "erreurCreneauComplet": "Ce créneau est complet. Choisissez une autre heure.",
+  "erreurReservationsFermees": "Ce restaurant ne prend pas de réservation pour l'instant.",
+  "erreurDatePassee": "Cette date est déjà passée.",
+  "erreurCreneauInvalide": "Ce créneau n'existe pas pour ce restaurant.",
+  "erreurDonneesInvalides": "Certaines informations sont incorrectes. Vérifiez le formulaire.",
+  "erreurModeNonPropose": "Ce restaurant ne propose pas ce mode de commande.",
+  "erreurServiceIndisponible": "Le service est momentanément indisponible. Réessayez dans un instant.",
+  "erreurMotifRequis": "Indiquez un motif.",
+  "accueilLivrerA": "Livrer à",
+  "accueilQuartierDschang": "{quartier}, Dschang",
+  "@accueilQuartierDschang": {
+    "placeholders": {
+      "quartier": {
+        "type": "String"
+      }
+    }
+  },
+  "accueilTitre": "On mange quoi ce soir, {prenom} ?",
+  "@accueilTitre": {
+    "placeholders": {
+      "prenom": {
+        "type": "String"
+      }
+    }
+  },
+  "accueilTitreAnonyme": "On mange quoi ce soir ?",
+  "accueilPlatDuJour": "Plat du jour",
+  "accueilPopulaires": "Populaires à Dschang",
+  "notifications": "Notifications",
+  "actionToutVoir": "Tout voir",
+  "actionAjouter": "Ajouter",
+  "actionAjouterPlat": "Ajouter {plat} au panier",
+  "@actionAjouterPlat": {
+    "placeholders": {
+      "plat": {
+        "type": "String"
+      }
+    }
+  },
+  "actionAjouterUn": "Ajouter un",
+  "actionRetirerUn": "Retirer un",
+  "actionAnnuler": "Annuler",
+  "actionCommander": "Commander",
+  "actionCompris": "Compris",
+  "actionEffacer": "Effacer",
+  "actionEnregistrer": "Enregistrer",
+  "actionModifier": "Modifier",
+  "actionPayer": "Payer {montant}",
+  "@actionPayer": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
+  "actionReserver": "Réserver",
+  "actionReserverPour": "Réserver pour {jour} à {heure}",
+  "@actionReserverPour": {
+    "placeholders": {
+      "jour": {
+        "type": "String"
+      },
+      "heure": {
+        "type": "String"
+      }
+    }
+  },
+  "actionRetour": "Retour",
+  "actionValider": "Valider",
+  "actionVoirPanier": "Voir le panier",
+  "ongletAccueil": "Accueil",
+  "ongletRecherche": "Recherche",
+  "ongletCommandes": "Commandes",
+  "ongletReservations": "Réservations",
+  "ongletProfil": "Profil",
+  "rechercheIndication": "Ndolé, poulet DG, soya…",
+  "rechercheServiDans": "{n, plural, =0{servi dans aucun restaurant} =1{servi dans 1 restaurant} other{servi dans {n} restaurants}}",
+  "@rechercheServiDans": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "rechercheAucunResultat": "Aucun résultat. Essayez un autre plat ou retirez un filtre.",
+  "filtreLivraison": "Livraison",
+  "filtreQuartier": "Quartier",
+  "filtrePrix": "Prix",
+  "filtrePrixMax": "Jusqu'à {montant}",
+  "@filtrePrixMax": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
+  "filtreNote4": "Note 4+",
+  "filtreTous": "Tous",
+  "restaurantOuvert": "Ouvert",
+  "restaurantFerme": "Fermé",
+  "platIndisponible": "Indisponible",
+  "infoAujourdhui": "Aujourd'hui",
+  "infoFraisLivraison": "Frais de livraison",
+  "infoUneTable": "une table",
+  "modeLivraison": "Livraison",
+  "modeEmporter": "À emporter",
+  "modeSurPlace": "Sur place",
+  "categoriePlats": "Plats",
+  "categorieGrillades": "Grillades",
+  "categorieEntrees": "Entrées",
+  "categorieDesserts": "Desserts",
+  "categorieBoissons": "Boissons",
+  "categorieAutres": "Autres",
+  "panierTitre": "Votre commande",
+  "panierVide": "Votre panier est vide.",
+  "panierAjouterPlat": "Ajouter un plat",
+  "panierSousTotal": "Sous-total",
+  "panierLivraison": "Livraison",
+  "panierTotal": "Total",
+  "panierNouveauTitre": "Nouveau panier ?",
+  "panierNouveauTexte": "Votre panier contient des plats de {ancien}. Les retirer pour commander chez {nouveau} ?",
+  "@panierNouveauTexte": {
+    "placeholders": {
+      "ancien": {
+        "type": "String"
+      },
+      "nouveau": {
+        "type": "String"
+      }
+    }
+  },
+  "panierNouveauConfirmer": "Nouveau panier",
+  "adresseTitre": "Adresse de livraison",
+  "adresseAjouter": "Ajoutez votre adresse",
+  "adresseAide": "Un repère suffit : le livreur vous appelle en arrivant.",
+  "adresseRepere": "Repère (ex. près de la pharmacie)",
+  "adresseIndications": "Indications (ex. portail bleu)",
+  "adresseTelephone": "Téléphone",
+  "adresseRequise": "Indiquez un repère.",
+  "erreurTelephone": "Numéro camerounais à 9 chiffres, par ex. 690 12 34 41.",
+  "paiementTitre": "Paiement",
+  "paiementMtn": "MTN Mobile Money",
+  "paiementOrange": "Orange Money",
+  "paiementEspecesLivraison": "Espèces à la livraison",
+  "paiementEspecesRetrait": "Espèces au retrait",
+  "paiementEspecesSurPlace": "Espèces sur place",
+  "paiementNumeroMomo": "Numéro Mobile Money",
+  "paiementDebitSur": "Débit sur {numero} · Modifier",
+  "@paiementDebitSur": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "paiementAjouterNumero": "Ajouter le numéro à débiter",
+  "paiementConfirmerTelephone": "Confirmez ensuite sur votre téléphone avec votre code MoMo.",
+  "suiviRecue": "Commande envoyée",
+  "suiviAcceptee": "Commande acceptée",
+  "suiviEnPreparation": "En préparation",
+  "suiviPreteLivraison": "Prête, bientôt en route",
+  "suiviPreteRetrait": "Votre commande est prête",
+  "suiviEnRoute": "Votre commande est en route",
+  "suiviLivree": "Commande livrée",
+  "suiviRecuperee": "Commande récupérée",
+  "suiviServie": "Bon appétit !",
+  "suiviRefusee": "Commande refusée",
+  "suiviAnnulee": "Commande annulée",
+  "suiviArriveeVers": "Arrivée vers {heure}",
+  "@suiviArriveeVers": {
+    "placeholders": {
+      "heure": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviPreteVers": "Prête vers {heure}",
+  "@suiviPreteVers": {
+    "placeholders": {
+      "heure": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviNumero": "Commande {numero}",
+  "@suiviNumero": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviMin": "min",
+  "suiviMotif": "Motif : {motif}",
+  "@suiviMotif": {
+    "placeholders": {
+      "motif": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviEchecAide": "Le restaurant n'a pas pu prendre votre commande. Si vous avez payé par Mobile Money, vous êtes remboursé.",
+  "suiviArticles": "{n, plural, =1{1 article} other{{n} articles}}",
+  "@suiviArticles": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "suiviPaiementReussi": "Paiement Mobile Money reçu.",
+  "suiviPaiementEnAttente": "Paiement en attente : validez la demande sur votre téléphone.",
+  "suiviPaiementRembourse": "Paiement remboursé.",
+  "suiviPaiementEspeces": "À payer en espèces : {montant}",
+  "@suiviPaiementEspeces": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
+  "etapeRecue": "Reçue",
+  "etapePreparee": "Préparée",
+  "etapePrete": "Prête",
+  "etapeEnRoute": "En route",
+  "etapeLivree": "Livrée",
+  "etapeRecuperee": "Récupérée",
+  "etapeServie": "Servie",
+  "reservationTitre": "Réserver une table",
+  "reservationDate": "Date",
+  "reservationHeure": "Heure",
+  "reservationPersonnes": "Personnes",
+  "reservationDemande": "Demande particulière",
+  "reservationDemandeExemple": "Anniversaire, table au calme si possible",
+  "reservationAucunCreneau": "Aucun créneau ce jour-là. Essayez une autre date.",
+  "reservationComplet": "{heures} complet",
+  "@reservationComplet": {
+    "placeholders": {
+      "heures": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationPlacesRestantes": "{n, plural, =1{1 place restante à {heure}} other{{n} places restantes à {heure}}}",
+  "@reservationPlacesRestantes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "heure": {
+        "type": "String"
+      }
+    }
+  },
+  "reservationChoisirHeure": "Choisissez une heure",
+  "reservationGratuit": "Gratuit · le restaurant confirme votre table",
+  "reservationEnvoyee": "Demande envoyée",
+  "reservationEnvoyeeAide": "{restaurant} confirme votre table pour le {jour} à {heure} ({personnes, plural, =1{1 personne} other{{personnes} personnes}}).",
+  "@reservationEnvoyeeAide": {
+    "placeholders": {
+      "restaurant": {
+        "type": "String"
+      },
+      "jour": {
+        "type": "String"
+      },
+      "heure": {
+        "type": "String"
+      },
+      "personnes": {
+        "type": "int"
+      }
+    }
+  },
+  "erreurNomRequis": "Indiquez votre nom pour créer le compte.",
+  "erreurEmailDejaUtilise": "Un compte existe déjà avec cet e-mail.",
+  "erreurTelephoneDejaUtilise": "Un compte existe déjà avec ce numéro.",
+  "erreurPaiementDejaReussi": "Cette commande est déjà payée.",
+  "erreurCommandeNonPayable": "Cette commande ne peut pas être payée par Mobile Money.",
+  "erreurIdempotenceConflit": "Cette demande a déjà été envoyée avec d'autres informations. Réessayez.",
+  "erreurModeNonLivraison": "Cette commande n'est pas en livraison.",
+  "erreurCreneauNonCommence": "Ce créneau n'a pas encore commencé.",
+  "erreurLivreurDejaInscrit": "Vous êtes déjà inscrit comme livreur.",
+  "erreurLivreurNonValide": "Votre compte livreur n'est pas encore validé.",
+  "erreurLivreurIndisponible": "Ce livreur n'est pas disponible pour le moment.",
+  "erreurLivreurNonRattache": "Ce livreur ne livre pas pour ce restaurant.",
+  "erreurCollaborationExistante": "Une demande existe déjà avec ce restaurant.",
+  "erreurCodeRemiseInvalide": "Code de remise incorrect. Demandez-le à nouveau au client.",
+  "erreurTropDEssaisCode": "Trop de codes faux. Le restaurant doit débloquer la course.",
+  "erreurCommandeRequise": "Vous pourrez noter ce restaurant après une commande livrée ou servie.",
+  "erreurPeriodeInvalide": "Cette période n'est pas valide.",
+  "erreurPeriodeTropLongue": "Choisissez une période plus courte.",
+  "nombreAvis": "{n, plural, =1{1 avis} other{{n} avis}}",
+  "@nombreAvis": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
+}

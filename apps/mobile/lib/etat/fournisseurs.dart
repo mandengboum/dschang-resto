@@ -1,0 +1,125 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show Locale;
+
+import '../api/api_dschang.dart';
+import '../api/api_http.dart';
+import '../api/api_simulee.dart';
+import '../api/modeles.dart';
+import 'stockage_session.dart';
+
+/// Adresse de la passerelle, fournie au build : `--dart-define=API_URL=https://.../api/v1`.
+/// Vide : l'app tourne sur les données simulées.
+const urlApi = String.fromEnvironment('API_URL');
+
+final stockageSessionProvider = Provider<StockageSession>((ref) => StockageSessionSecurise());
+
+/// Langue de l'interface (fr par défaut, en).
+class ControleurLangue extends Notifier<Locale> {
+  @override
+  Locale build() => const Locale('fr');
+
+  void choisir(String code) => state = Locale(code);
+  void basculer() => state = Locale(state.languageCode == 'fr' ? 'en' : 'fr');
+}
+
+final langueProvider = NotifierProvider<ControleurLangue, Locale>(ControleurLangue.new);
+
+final apiProvider = Provider<ApiDschang>((ref) {
+  if (urlApi.isEmpty) return ApiSimulee();
+  return ApiHttp(urlBase: urlApi, jetons: _JetonsSession(ref), langue: () => ref.read(langueProvider).languageCode);
+});
+
+bool get modeDemo => urlApi.isEmpty;
+
+/// Session courante ; `null` = déconnecté. [chargee] passe à vrai après la lecture du stockage.
+class EtatSession {
+  const EtatSession({this.session, this.chargee = false});
+  final Session? session;
+  final bool chargee;
+
+  Utilisateur? get utilisateur => session?.utilisateur;
+  bool get connecte => session != null;
+}
+
+class ControleurSession extends Notifier<EtatSession> {
+  @override
+  EtatSession build() {
+    unawaited(_restaurer());
+    return const EtatSession();
+  }
+
+  StockageSession get _stockage => ref.read(stockageSessionProvider);
+  ApiDschang get _api => ref.read(apiProvider);
+
+  Future<void> _restaurer() async {
+    // Laisse build() renvoyer son état initial avant de le remplacer.
+    await Future<void>.value();
+    final s = modeDemo ? null : await _stockage.lire();
+    state = EtatSession(session: s, chargee: true);
+  }
+
+  Future<void> _ouvrir(Session s) async {
+    state = EtatSession(session: s, chargee: true);
+    ref.read(langueProvider.notifier).choisir(s.utilisateur.langue.valeur);
+    if (!modeDemo) await _stockage.ecrire(s);
+  }
+
+  Future<void> connecter(String email, String motDePasse) async => _ouvrir(await _api.connecter(email, motDePasse));
+
+  /// Mode démo : session simulée pour le rôle choisi.
+  Future<void> connecterDemo(Role role) async {
+    final api = _api;
+    if (api is! ApiSimulee) throw StateError('Mode démo indisponible avec une vraie passerelle');
+    await _ouvrir(api.sessionDemo(role));
+  }
+
+  /// Renouvelle la session ; renvoie le nouveau jeton d'accès ou `null` si elle est perdue.
+  Future<String?> rafraichir() async {
+    final s = state.session;
+    if (s == null) return null;
+    try {
+      final n = await _api.rafraichirSession(s.jetonRafraichissement);
+      state = EtatSession(session: n, chargee: true);
+      await _stockage.ecrire(n);
+      return n.jetonAcces;
+    } catch (_) {
+      await _fermer();
+      return null;
+    }
+  }
+
+  Future<void> deconnecter() async {
+    final s = state.session;
+    if (s != null) {
+      try {
+        await _api.deconnecter(s.jetonRafraichissement);
+      } catch (_) {
+        // La session locale est fermée même hors ligne.
+      }
+    }
+    await _fermer();
+  }
+
+  Future<void> _fermer() async {
+    state = const EtatSession(chargee: true);
+    if (!modeDemo) await _stockage.ecrire(null);
+  }
+}
+
+final sessionProvider = NotifierProvider<ControleurSession, EtatSession>(ControleurSession.new);
+
+class _JetonsSession implements FournisseurJetons {
+  _JetonsSession(this.ref);
+  final Ref ref;
+  Future<String?>? _enCours;
+
+  @override
+  String? get jetonAcces => ref.read(sessionProvider).session?.jetonAcces;
+
+  /// Plusieurs requêtes en 401 en même temps partagent un seul renouvellement.
+  @override
+  Future<String?> rafraichir() =>
+      _enCours ??= ref.read(sessionProvider.notifier).rafraichir().whenComplete(() => _enCours = null);
+}
