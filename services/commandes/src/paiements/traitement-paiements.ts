@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Evenement } from '@resto/contracts';
 import { DepotCommandes } from '../commandes/depot.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
+import { appliquerStatutPaiement } from '../commandes/transitions.js';
 
 export type EvenementPaiement = Evenement<
   'paiements.paiement.reussi' | 'paiements.paiement.echoue'
@@ -36,19 +36,7 @@ export class TraitementPaiements {
       const nouveau = e.sujet === 'paiements.paiement.reussi' ? 'reussi' : 'echoue';
       if (commande.statutPaiement === 'reussi' || commande.statutPaiement === nouveau)
         return 'ignore';
-      await this.depot.changerStatutPaiement(c, commande.id, nouveau);
-      await ajouterEvenement(
-        c,
-        'commandes.commande.paiement_change',
-        {
-          commandeId: commande.id,
-          restaurantId: commande.restaurantId,
-          clientId: commande.clientId,
-          ancien: commande.statutPaiement,
-          nouveau,
-        },
-        e.correlationId,
-      );
+      await appliquerStatutPaiement(this.depot, c, commande, nouveau, e.correlationId);
       return 'applique';
     });
   }

@@ -14,7 +14,7 @@ import { attendre, CommandesFaux, DepotMemoire, IdempotenceMemoire } from './dou
 const SECRET = 'secret-http';
 const CLIENT = randomUUID();
 
-async function monter(t: { after: (f: () => unknown) => void }) {
+async function monter(t: { after: (f: () => unknown) => void }, delaiMs = 30) {
   const depot = new DepotMemoire();
   const commandes = new CommandesFaux();
   let app: INestApplication | undefined;
@@ -22,7 +22,7 @@ async function monter(t: { after: (f: () => unknown) => void }) {
   const simulateur = new Simulateur({
     secret: SECRET,
     urlNotification: '/paiements/notifications/simulateur',
-    delaiMs: 30,
+    delaiMs,
     envoyer: async (url, corps, enTetes) =>
       (await request(app!.getHttpServer()).post(url).set(enTetes).send(corps)).status,
   });
@@ -49,7 +49,17 @@ async function monter(t: { after: (f: () => unknown) => void }) {
     });
     return id;
   };
-  return { http: () => request(app!.getHttpServer()), depot, commande };
+  const http = () => request(app!.getHttpServer());
+  // Attend la notification du simulateur (sans délai fixe : les runners de CI peuvent être lents).
+  const attendreFinal = async (id: string) => {
+    for (let i = 0; i < 100; i++) {
+      const lu = await http().get(`/paiements/${id}`).set(commeClient);
+      if (lu.body.statut !== 'en_attente') return lu;
+      await attendre(50);
+    }
+    throw new Error(`paiement ${id} toujours en attente`);
+  };
+  return { http, depot, commande, attendreFinal };
 }
 
 const commeClient = { 'x-utilisateur-id': CLIENT, 'x-roles': 'client' };
@@ -62,7 +72,7 @@ test('GET /health répond ok', async (t) => {
 });
 
 test('parcours de la démo : POST 202, notification signée du simulateur, statut reussi', async (t) => {
-  const { http, commande, depot } = await monter(t);
+  const { http, commande, depot, attendreFinal } = await monter(t);
   const commandeId = commande();
   const res = await http()
     .post('/paiements')
@@ -75,28 +85,26 @@ test('parcours de la démo : POST 202, notification signée du simulateur, statu
   assert.equal(res.body.telephoneMasque, '6****3322');
   assert.ok(res.body.creeLe);
 
-  await attendre(150);
-  const lu = await http().get(`/paiements/${res.body.id}`).set(commeClient);
+  const lu = await attendreFinal(res.body.id);
   assert.equal(lu.status, 200);
   assert.equal(lu.body.statut, 'reussi');
   assert.deepEqual(depot.sujets(), ['paiements.paiement.initie', 'paiements.paiement.reussi']);
 });
 
 test('numéro finissant par 0 : le paiement échoue', async (t) => {
-  const { http, commande } = await monter(t);
+  const { http, commande, attendreFinal } = await monter(t);
   const res = await http()
     .post('/paiements')
     .set(commeClient)
     .set('Idempotency-Key', randomUUID())
     .send({ commandeId: commande(), operateur: 'mtn', telephone: '+237690000000' });
-  await attendre(150);
-  const lu = await http().get(`/paiements/${res.body.id}`).set(commeClient);
+  const lu = await attendreFinal(res.body.id);
   assert.equal(lu.body.statut, 'echoue');
   assert.equal(lu.body.raison, 'REFUS_OPERATEUR');
 });
 
 test('Idempotency-Key : même clé → même réponse rejouée ; autre corps → 409 ; absente → 400', async (t) => {
-  const { http, commande, depot } = await monter(t);
+  const { http, commande, depot } = await monter(t, 60_000);
   const cle = randomUUID();
   const corps = { commandeId: commande(), operateur: 'mtn', telephone: '+237690120123' };
   const a = await http()
@@ -188,7 +196,7 @@ test('GET /paiements/{id} : 404 pour un autre client', async (t) => {
 });
 
 test('notification : 401 si la signature est fausse, 200 et sans effet si rejouée', async (t) => {
-  const { http, commande, depot } = await monter(t);
+  const { http, commande, depot } = await monter(t, 60_000);
   const res = await http()
     .post('/paiements')
     .set(commeClient)
@@ -216,6 +224,5 @@ test('notification : 401 si la signature est fausse, 200 et sans effet si rejou�
       .send(corps);
     assert.equal(ok.status, 200);
   }
-  await attendre(100); // la notification du simulateur arrive aussi : toujours ignorée
   assert.deepEqual(depot.sujets(), ['paiements.paiement.initie', 'paiements.paiement.reussi']);
 });

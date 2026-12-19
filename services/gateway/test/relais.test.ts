@@ -8,6 +8,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { VERIFICATEUR_JETON } from '../src/auth/verificateur-jeton.js';
+import { LIMITEUR, LimiteurMemoire } from '../src/limite/limiteur.js';
 
 let amont: Server;
 let app: INestApplication;
@@ -15,6 +16,12 @@ let app: INestApplication;
 before(async () => {
   // Faux service : renvoie ce qu'il a reçu.
   amont = createServer((req, res) => {
+    if (req.url?.endsWith('/lent')) {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('event: course\ndata: 1\n\n');
+      setTimeout(() => res.end('event: course\ndata: 2\n\n'), 2500);
+      return;
+    }
     let corps = '';
     req.on('data', (c) => (corps += c));
     req.on('end', () => {
@@ -24,7 +31,15 @@ before(async () => {
   });
   await new Promise<void>((ok) => amont.listen(0, ok));
   const base = `http://localhost:${(amont.address() as AddressInfo).port}`;
-  for (const s of ['COMPTES', 'RESTAURANTS', 'COMMANDES', 'RESERVATIONS', 'PAIEMENTS']) {
+  process.env.RELAIS_DELAI_MS = '1500';
+  for (const s of [
+    'COMPTES',
+    'RESTAURANTS',
+    'COMMANDES',
+    'RESERVATIONS',
+    'PAIEMENTS',
+    'LIVRAISONS',
+  ]) {
     process.env[`${s}_URL`] = base;
   }
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -33,6 +48,8 @@ before(async () => {
       verifier: async (j: string) =>
         j === 'bon' ? { utilisateurId: 'u1', roles: ['client'] } : null,
     })
+    .overrideProvider(LIMITEUR)
+    .useValue(new LimiteurMemoire())
     .compile();
   app = moduleRef.createNestApplication({ bodyParser: false });
   app.setGlobalPrefix('api/v1', { exclude: ['health'] });
@@ -130,4 +147,33 @@ test('notification d’agrégateur : sans jeton, corps brut relayé à l’octet
 test('déconnexion publique', async () => {
   const res = await request(app.getHttpServer()).post('/api/v1/auth/deconnexion').send({});
   assert.equal(res.status, 200);
+});
+
+test('/courses/{id}/flux pas encore servi : 404 ROUTE_INCONNUE', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/courses/k1/flux')
+    .set('Authorization', 'Bearer bon');
+  assert.equal(res.status, 404);
+  assert.equal(res.body.code, 'ROUTE_INCONNUE');
+});
+
+test('réponse en flux relayée au-delà du délai d’en-têtes', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/api/v1/livreurs/lent')
+    .set('Authorization', 'Bearer bon');
+  assert.equal(res.status, 200);
+  assert.match(res.text, /data: 1[\s\S]*data: 2/);
+});
+
+test('limite de débit sur /auth/otp/demande : 429 au-delà de 5 par IP', async () => {
+  const statuts: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const r = await request(app.getHttpServer()).post('/api/v1/auth/otp/demande').send({});
+    statuts.push(r.status);
+    if (r.status === 429) {
+      assert.equal(r.body.code, 'TROP_DE_DEMANDES');
+      assert.ok(r.headers['retry-after']);
+    }
+  }
+  assert.deepEqual(statuts, [200, 200, 200, 200, 200, 429]);
 });

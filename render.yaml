@@ -1,0 +1,42 @@
+# Blueprint Render (offre gratuite) : Render → New → Blueprint → ce dépôt.
+# Voir docs/deploiement.md. Les secrets (sync: false) se saisissent dans le tableau de bord, jamais ici.
+services:
+  - type: web
+    name: dschang-resto
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infra/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL_BASE
+        sync: false # URL Neon, ex. postgresql://user:motdepasse@hote.neon.tech/neondb?sslmode=require
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dschang-resto-cache
+          property: connectionString
+      # Secrets demandés à la création du Blueprint (voir docs/deploiement.md).
+      - key: JWT_CLE_PRIVEE
+        sync: false
+      - key: JWT_CLE_PUBLIQUE
+        sync: false
+      - key: CODES_SMS_SECRET
+        sync: false
+      - key: PAIEMENTS_SIMULATEUR_SECRET
+        sync: false
+      - key: LIVRAISONS_CLE_CODE
+        sync: false # openssl rand -base64 32
+      - key: FCM_COMPTE_SERVICE
+        sync: false # facultatif : JSON du compte de service Firebase (brut ou base64)
+      - key: SEED_DEMO
+        value: 'true'
+
+  - type: keyvalue
+    name: dschang-resto-cache
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []

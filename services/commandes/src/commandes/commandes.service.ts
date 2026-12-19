@@ -6,6 +6,7 @@ import {
   refusTransition,
   statutPaiementInitial,
   STATUTS_AVEC_MOTIF,
+  STATUTS_LIVRAISON,
   type Acteur,
 } from '../domaine/statuts.js';
 import { bornesJourLocal } from '../domaine/temps.js';
@@ -13,7 +14,15 @@ import { ajouterEvenement } from '../evenements/outbox.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { estAdmin, exigerRole, type Identite } from '../http/identite.js';
 import { SOURCE_RESTAURANTS, type SourceRestaurants } from '../restaurants/source-restaurants.js';
-import { DepotCommandes, versApi, type Commande, type Livraison } from './depot.js';
+import type pg from 'pg';
+import {
+  DepotCommandes,
+  versApi,
+  type Commande,
+  type CommandeStockee,
+  type Livraison,
+} from './depot.js';
+import { appliquerStatut, appliquerStatutPaiement } from './transitions.js';
 
 export interface DemandeCommande {
   restaurantId: string;
@@ -86,6 +95,12 @@ export class CommandesService {
           fraisLivraison: creee.fraisLivraison,
           total: creee.total,
           commission: creee.commission,
+          lignes: creee.lignes.map((l) => ({
+            platId: l.platId,
+            nom: l.nom,
+            quantite: l.quantite,
+            prixUnitaire: l.prixUnitaire,
+          })),
         },
         correlationId,
       );
@@ -146,9 +161,14 @@ export class CommandesService {
     // Droits, vérifiés hors transaction pour ne pas garder de verrou pendant la requête NATS.
     const estClient = actuelle.clientId === identite.utilisateurId;
     const gestionnairePossible = identite.roles.some((r) => r === 'restaurateur' || r === 'admin');
+    const livreurDeLaCourse =
+      identite.roles.includes('livreur') &&
+      actuelle.course?.livreurId?.toLowerCase() === identite.utilisateurId.toLowerCase();
     let acteur: Acteur;
     if (estClient && (vers === 'annulee' || !gestionnairePossible)) {
       acteur = 'client';
+    } else if (livreurDeLaCourse && STATUTS_LIVRAISON.includes(vers)) {
+      acteur = 'livreur';
     } else if (gestionnairePossible) {
       if (!(await this.estGestionnaire(identite, actuelle.restaurantId))) {
         if (!estClient) throw new ErreurMetier('NON_PROPRIETAIRE');
@@ -156,35 +176,51 @@ export class CommandesService {
       } else {
         acteur = 'gestionnaire';
       }
+    } else if (livreurDeLaCourse) {
+      acteur = 'livreur';
     } else {
-      // Ni le client de la commande, ni un gestionnaire : on ne révèle pas son existence.
+      // Ni le client, ni un gestionnaire, ni le livreur de la course : on ne révèle pas son existence.
       throw new ErreurMetier('COMMANDE_INTROUVABLE');
     }
 
     const maj = await this.depot.base.transaction(async (c) => {
       const cmd = (await this.depot.lire(commandeId, c, true))!;
-      const refus = refusTransition(acteur, cmd, vers);
-      if (refus === 'ROLE_REQUIS') throw new ErreurMetier(refus, { roles: ['restaurateur'] });
-      if (refus) throw new ErreurMetier(refus, { de: cmd.statut, vers });
-      await this.depot.changerStatut(c, cmd.id, vers);
-      await this.depot.historiser(c, cmd.id, cmd.statut, vers, identite.utilisateurId, motif);
-      await ajouterEvenement(
+      // La course a pu faire la transition juste avant (événement de Livraisons) : même résultat, pas d'erreur.
+      if (acteur === 'livreur' && cmd.statut === vers) return cmd;
+      const refus = refusTransition(acteur, cmd, vers, identite.utilisateurId);
+      if (refus?.code === 'ROLE_REQUIS') {
+        throw new ErreurMetier(refus.code, {
+          roles: acteur === 'livreur' ? ['restaurateur'] : ['restaurateur', 'livreur'],
+        });
+      }
+      if (refus) {
+        throw new ErreurMetier(refus.code, {
+          de: cmd.statut,
+          vers,
+          ...(refus.raison ? { raison: refus.raison } : {}),
+        });
+      }
+      const apres = await appliquerStatut(
+        this.depot,
         c,
-        'commandes.commande.statut_change',
-        {
-          commandeId: cmd.id,
-          restaurantId: cmd.restaurantId,
-          clientId: cmd.clientId,
-          mode: cmd.mode,
-          ancien: cmd.statut,
-          nouveau: vers,
-          parUtilisateurId: identite.utilisateurId,
-          ...(motif ? { motif } : {}),
-        },
+        cmd,
+        vers,
+        identite.utilisateurId,
+        motif,
         correlationId,
       );
-      return (await this.depot.lire(cmd.id, c))!;
+      return vers === 'livree' ? this.encaisserEspeces(c, apres, correlationId) : apres;
     });
-    return versApi(maj);
+    return versApi((await this.depot.lire(maj.id))!);
+  }
+
+  /** Commande en espèces livrée : l'argent est encaissé à la remise (`statutPaiement` → `reussi`). */
+  async encaisserEspeces(
+    c: pg.PoolClient,
+    cmd: CommandeStockee,
+    correlationId?: string,
+  ): Promise<CommandeStockee> {
+    if (cmd.modePaiement !== 'especes' || cmd.statutPaiement === 'reussi') return cmd;
+    return appliquerStatutPaiement(this.depot, c, cmd, 'reussi', correlationId);
   }
 }
