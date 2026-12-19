@@ -140,6 +140,22 @@ services:
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  livraisons:
+    image: dschang-resto-livraisons
+    build:
+      context: ..
+      dockerfile: services/livraisons/Dockerfile
+    environment:
+      PORT: 3006
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/livraisons
+      NATS_URL: nats://nats:4222
+      # Clé de chiffrement des codes de remise (chaîne aléatoire longue, voir .env.example).
+      LIVRAISONS_CLE_CODE: ${LIVRAISONS_CLE_CODE:-dev-uniquement-a-changer}
+    ports: ['${LIVRAISONS_PORT:-3006}:3006']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
   avis-rapports:
     image: dschang-resto-avis-rapports
     build:
