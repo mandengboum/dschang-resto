@@ -1,0 +1,214 @@
+import 'package:dschang_saveurs/api/api_simulee.dart';
+import 'package:dschang_saveurs/api/modeles.dart';
+import 'package:dschang_saveurs/app.dart';
+import 'package:dschang_saveurs/etat/fournisseurs.dart';
+import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/composants.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Texte exact, en traitant les espaces insécables comme des espaces.
+Finder texte(String attendu) => find.byWidgetPredicate((w) {
+  final d = w is Text ? (w.data ?? w.textSpan?.toPlainText()) : null;
+  return d != null && d.replaceAll(RegExp('[\u00A0\u202F]'), ' ') == attendu;
+});
+
+Finder ajouter(String plat) =>
+    find.byWidgetPredicate((w) => w is BoutonAjouter && w.libelle == 'Ajouter $plat au panier');
+
+void main() {
+  setUpAll(initializeDateFormatting);
+
+  late ApiSimulee api;
+
+  Future<void> lancer(WidgetTester t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(seconds: 2));
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiProvider.overrideWithValue(api),
+          stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
+        ],
+        child: const AppDschang(),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Client'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> fermer(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  }
+
+  testWidgets('commande en livraison payée en espèces, puis suivi en temps réel', (t) async {
+    await lancer(t);
+    expect(find.text('On mange quoi ce soir, Ange ?'), findsOneWidget);
+    expect(find.text('Populaires à Dschang'), findsOneWidget);
+
+    await t.tap(find.text('Chez Mama Ngo').first);
+    await t.pumpAndSettle();
+    expect(find.text('Ouvert'), findsOneWidget);
+    expect(find.text('Livraison'), findsWidgets);
+
+    await t.tap(ajouter('Ndolé crevettes'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(Compteur), matching: find.byIcon(Icons.add_rounded)).first);
+    await t.pumpAndSettle();
+    expect(find.text('Voir le panier'), findsOneWidget);
+    expect(texte('5 000 FCFA'), findsWidgets);
+
+    await t.tap(find.text('Voir le panier'));
+    await t.pumpAndSettle();
+    expect(find.text('Votre commande'), findsOneWidget);
+    expect(texte('Payer 5 500 FCFA'), findsOneWidget);
+
+    await t.tap(find.text('Espèces à la livraison'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Commander'));
+    await t.pumpAndSettle();
+
+    // Pas encore d'adresse : la feuille s'ouvre.
+    expect(find.text('Adresse de livraison'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Repère (ex. près de la pharmacie)'), 'Près de la pharmacie');
+    await t.tap(find.text('Enregistrer'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Commande envoyée'), findsOneWidget);
+    expect(texte('À payer en espèces : 5 500 FCFA'), findsOneWidget);
+
+    await t.pump(const Duration(seconds: 2));
+    await t.pump();
+    expect(find.text('Commande acceptée'), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    await t.pump();
+    expect(find.text('En préparation'), findsOneWidget);
+
+    await fermer(t);
+  });
+
+  testWidgets('Mobile Money : le paiement est lancé et confirmé dans le suivi', (t) async {
+    await lancer(t);
+    await t.tap(find.text('Chez Mama Ngo').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('À emporter'));
+    await t.pumpAndSettle();
+    await t.tap(ajouter('Achu sauce jaune'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Voir le panier'));
+    await t.pumpAndSettle();
+    expect(texte('Débit sur +237 6•• •• •• 41 · Modifier'), findsOneWidget);
+    await t.tap(texte('Payer 2 000 FCFA'));
+    await t.pumpAndSettle();
+    expect(find.text('Paiement en attente : validez la demande sur votre téléphone.'), findsOneWidget);
+    await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    expect(find.text('Paiement Mobile Money reçu.'), findsOneWidget);
+    await fermer(t);
+  });
+
+  testWidgets('recherche par plat insensible aux accents', (t) async {
+    await lancer(t);
+    await t.tap(find.text('Recherche'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'ndole');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(find.text('Ndolé crevettes'), findsOneWidget);
+    expect(find.text('servi dans 3 restaurants'), findsOneWidget);
+    await fermer(t);
+  });
+
+  testWidgets('réservation : créneau complet grisé, puis demande envoyée', (t) async {
+    await lancer(t);
+    await t.tap(find.text('Le Menoua Grill').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Réserver'));
+    await t.pumpAndSettle();
+    expect(find.text('Réserver une table'), findsOneWidget);
+    expect(find.textContaining('19:00 complet'), findsOneWidget);
+    await t.tap(find.text('19:00'));
+    await t.pumpAndSettle();
+    expect(find.text('Choisissez une heure'), findsOneWidget);
+    await t.tap(find.text('20:00'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('6 places restantes à 20:00'), findsOneWidget);
+    await t.tap(find.textContaining('Réserver pour'));
+    await t.pumpAndSettle();
+    expect(find.text('Demande envoyée'), findsOneWidget);
+    await fermer(t);
+  });
+
+  testWidgets('onglets Commandes et Réservations vides : un bouton renvoie vers les restaurants', (t) async {
+    await lancer(t);
+    await t.tap(find.text('Commandes'));
+    for (var k = 0; k < 3; k++) {
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Aucune commande pour l\'instant.'), findsOneWidget);
+    await t.tap(find.text('Réservations'));
+    for (var k = 0; k < 3; k++) {
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Aucune réservation pour l\'instant.'), findsOneWidget);
+    await fermer(t);
+  });
+
+  test('réservation simulée : confirmée par le restaurant après 5 s, puis annulable', () async {
+    final api = ApiSimulee(latence: Duration.zero)..sessionDemo(Role.client);
+    final demain = DateTime.now().add(const Duration(days: 1));
+    final r = await api.reserver(
+      ReservationSaisie(
+        restaurantId: 'a1b2c3d4-0000-4000-8000-000000000002',
+        date: demain.toIso8601String().substring(0, 10),
+        heure: '20:00',
+        personnes: 4,
+      ),
+      cleIdempotence: 'test-reservation',
+    );
+    expect(r.statut, StatutReservation.demandee);
+    await Future<void>.delayed(const Duration(seconds: 6));
+    expect((await api.listerMesReservations()).single.statut, StatutReservation.confirmee);
+    await api.changerStatutReservation(r.id, StatutReservation.annulee);
+    expect((await api.listerMesReservations()).single.statut, StatutReservation.annulee);
+  });
+
+  testWidgets('la pilule FR/EN bascule toute l\'interface', (t) async {
+    await lancer(t);
+    await t.tap(find.text('FR'));
+    await t.pumpAndSettle();
+    expect(find.text('What\'s for dinner tonight, Ange?'), findsOneWidget);
+    expect(find.text('Popular in Dschang'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    await fermer(t);
+  });
+
+  testWidgets('un restaurateur arrive dans son espace, pas dans celui du client', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiProvider.overrideWithValue(ApiSimulee(latence: Duration.zero)),
+          stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
+        ],
+        child: const AppDschang(),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Restaurateur'));
+    await t.pumpAndSettle();
+    expect(find.text('Espace Restaurateur'), findsOneWidget);
+    await t.tap(find.text('Se déconnecter'));
+    await t.pumpAndSettle();
+    expect(find.text('Connexion'), findsOneWidget);
+    await fermer(t);
+  });
+}

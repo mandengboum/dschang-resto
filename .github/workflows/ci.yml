@@ -84,3 +84,36 @@ jobs:
       - if: steps.app.outputs.presente == 'oui'
         working-directory: apps/mobile
         run: flutter pub get && flutter analyze && flutter test
+
+  mobile-apk:
+    name: Flutter (APK de démo et build web)
+    needs: mobile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: app
+        run: echo "presente=$([ -f apps/mobile/pubspec.yaml ] && echo oui || echo non)" >> "$GITHUB_OUTPUT"
+      - if: steps.app.outputs.presente == 'oui'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - if: steps.app.outputs.presente == 'oui'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      # Sans API_URL, l'app tourne en mode démo (données simulées). APK signé avec la clé de debug : test uniquement.
+      - if: steps.app.outputs.presente == 'oui'
+        working-directory: apps/mobile
+        run: flutter pub get && flutter build apk --release && flutter build web --release
+      - if: steps.app.outputs.presente == 'oui'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dschang-saveurs-demo-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+      - if: steps.app.outputs.presente == 'oui'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dschang-saveurs-demo-web
+          path: apps/mobile/build/web
