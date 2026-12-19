@@ -1363,6 +1363,7 @@ components:
         photoUrl: { type: string, format: uri }
         prixMoyen: { $ref: '#/components/schemas/Montant' }
         noteMoyenne: { type: number, minimum: 0, maximum: 5 }
+        nombreAvis: { type: integer, minimum: 0 }
         ouvertMaintenant: { type: boolean }
         services: { $ref: '#/components/schemas/Services' }
     RestaurantSaisie:
