@@ -12,6 +12,12 @@ flutter run -d chrome --dart-define=API_URL=http://localhost:3000/api/v1   # pas
 
 Sans `API_URL`, l'app tourne sur `ApiSimulee` : l'écran de connexion propose un bouton par rôle.
 
+## Démo en ligne
+
+À chaque push sur `main`, le workflow `.github/workflows/pages.yml` construit la version web sans `API_URL`
+(données simulées) et la publie sur https://mandengboum.github.io/dschang-resto/. Il faut avoir choisi une fois
+Settings > Pages > Source: GitHub Actions.
+
 ## Organisation
 
 | Dossier | Contenu |
