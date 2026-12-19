@@ -149,14 +149,6 @@ test('déconnexion publique', async () => {
   assert.equal(res.status, 200);
 });
 
-test('/courses/{id}/flux pas encore servi : 404 ROUTE_INCONNUE', async () => {
-  const res = await request(app.getHttpServer())
-    .get('/api/v1/courses/k1/flux')
-    .set('Authorization', 'Bearer bon');
-  assert.equal(res.status, 404);
-  assert.equal(res.body.code, 'ROUTE_INCONNUE');
-});
-
 test('réponse en flux relayée au-delà du délai d’en-têtes', async () => {
   const res = await request(app.getHttpServer())
     .get('/api/v1/livreurs/lent')

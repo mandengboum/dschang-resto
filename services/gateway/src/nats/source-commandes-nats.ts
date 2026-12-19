@@ -12,9 +12,13 @@ import {
   type SujetRequete,
 } from '@resto/contracts';
 
+import type { FluxSuivi, SourceCommandes } from '../flux/source-commandes.js';
+
 // Sujets d'événements exacts (règle 10 : pas de joker, qui capterait les requêtes internes).
-const SUJETS_COMMANDES = sujetsDuFlux(FLUX.COMMANDES);
-import type { SourceCommandes } from '../flux/source-commandes.js';
+const SUJETS = {
+  COMMANDES: sujetsDuFlux(FLUX.COMMANDES),
+  LIVRAISONS: sujetsDuFlux(FLUX.LIVRAISONS),
+};
 
 @Injectable()
 export class SourceCommandesNats implements SourceCommandes, OnModuleDestroy {
@@ -61,13 +65,21 @@ export class SourceCommandesNats implements SourceCommandes, OnModuleDestroy {
     return r.proprietaire;
   }
 
+  async lireCourse(courseId: string) {
+    const r = await this.requete('livraisons.course.lire', { courseId });
+    if (!estErreurInterne(r)) return r;
+    if (r.erreur.code === 'COURSE_INTROUVABLE') return null;
+    throw new Error(`livraisons.course.lire : ${r.erreur.code}`);
+  }
+
   async suivre(
+    flux: FluxSuivi,
     depuisSequence: number | undefined,
     surEvenement: (sequence: number, evenement: Evenement) => void,
   ) {
     const js = jetstream(await this.nc());
-    const consommateur = await js.consumers.get(FLUX.COMMANDES, {
-      filter_subjects: [...SUJETS_COMMANDES],
+    const consommateur = await js.consumers.get(FLUX[flux], {
+      filter_subjects: [...SUJETS[flux]],
       ...(depuisSequence
         ? { deliver_policy: DeliverPolicy.StartSequence, opt_start_seq: depuisSequence }
         : { deliver_policy: DeliverPolicy.New }),
