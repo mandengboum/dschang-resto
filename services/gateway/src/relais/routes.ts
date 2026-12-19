@@ -60,13 +60,13 @@ const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
 
 // Flux temps réel servis par la passerelle elle-même (NATS → SSE), pas relayés.
 export const FLUX_SSE = [
+  new RegExp(`^/courses/${SEG}/flux$`),
   new RegExp(`^/restaurants/${SEG}/commandes/flux$`),
   new RegExp(`^/commandes/${SEG}/flux$`),
 ];
 
 // Routes du contrat pas encore servies : 404 ROUTE_INCONNUE au lieu d'un relais.
-// `/courses/{id}/flux` sera servi par la passerelle depuis NATS (`livraisons.course.lire`).
-export const PAS_ENCORE_SERVIES = [new RegExp(`^/courses/${SEG}/flux$`)];
+export const PAS_ENCORE_SERVIES: RegExp[] = [];
 
 export function trouverService(chemin: string): NomService | undefined {
   return REGLES.find((r) => r.motif.test(chemin))?.service;

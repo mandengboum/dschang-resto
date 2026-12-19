@@ -15,16 +15,26 @@ const UTILISATEURS: Record<string, { utilisateurId: string; roles: string[] }> =
   client: { utilisateurId: 'u-client', roles: ['client'] },
   resto: { utilisateurId: 'u-resto', roles: ['restaurateur'] },
   autre: { utilisateurId: 'u-autre', roles: ['client'] },
+  livreur: { utilisateurId: 'u-livreur', roles: ['livreur'] },
 };
 
 const commandes: Record<string, Record<string, unknown>> = {
   c1: { id: 'c1', restaurantId: 'r1', clientId: 'u-client', statut: 'recue' },
 };
-let abonnes: Array<{ depuis?: number; cb: (s: number, e: Evenement) => void }> = [];
+let abonnes: Array<{ flux: string; depuis?: number; cb: (s: number, e: Evenement) => void }> = [];
+const courses: Record<string, Record<string, unknown>> = {
+  k1: {
+    id: 'k1',
+    commandeId: 'c1',
+    restaurantId: 'r1',
+    livreurId: 'u-livreur',
+    statut: 'acceptee',
+  },
+};
 
 const source: SourceCommandes = {
-  async suivre(depuis, cb) {
-    const a = { depuis, cb };
+  async suivre(flux, depuis, cb) {
+    const a = { flux, depuis, cb };
     abonnes.push(a);
     return async () => {
       abonnes = abonnes.filter((x) => x !== a);
@@ -33,10 +43,23 @@ const source: SourceCommandes = {
   async lire(id) {
     return commandes[id] ?? null;
   },
+  async lireCourse(id) {
+    return courses[id] ?? null;
+  },
   async estProprietaire(restaurantId, utilisateurId) {
     return restaurantId === 'r1' && utilisateurId === 'u-resto';
   },
 };
+
+function publierCourse(sequence: number, sujet: string, courseId: string) {
+  const e = {
+    id: `e${sequence}`,
+    sujet,
+    donnees: { courseId, commandeId: 'c1', restaurantId: 'r1' },
+  };
+  for (const a of abonnes.filter((x) => x.flux === 'LIVRAISONS'))
+    a.cb(sequence, e as unknown as Evenement);
+}
 
 function publier(sequence: number, commandeId: string, restaurantId: string) {
   const e = {
@@ -44,7 +67,8 @@ function publier(sequence: number, commandeId: string, restaurantId: string) {
     sujet: 'commandes.commande.statut_change',
     donnees: { commandeId, restaurantId },
   };
-  for (const a of abonnes) a.cb(sequence, e as unknown as Evenement);
+  for (const a of abonnes.filter((x) => x.flux === 'COMMANDES'))
+    a.cb(sequence, e as unknown as Evenement);
 }
 
 let app: INestApplication;
@@ -134,4 +158,32 @@ test("flux de commande : la commande d'un autre client 403, inconnue 404", async
     .get('/api/v1/commandes/zz/flux')
     .set('Authorization', 'Bearer client');
   assert.equal(b.status, 404);
+});
+
+test('flux de course : livreur, client et restaurateur suivent la course relue ; autres événements ignorés', async () => {
+  for (const qui of ['livreur', 'client', 'resto']) {
+    const flux = await ouvrir('/api/v1/courses/k1/flux', qui);
+    assert.equal(flux.statut, 200, qui);
+    assert.equal(abonnes.at(-1)?.flux, 'LIVRAISONS');
+    publierCourse(5, 'livraisons.course.statut_change', 'k1');
+    publierCourse(6, 'livraisons.collaboration.acceptee', 'k1');
+    publierCourse(7, 'livraisons.course.statut_change', 'k2');
+    await attendre(50);
+    assert.match(flux.texte(), /id: 5\nevent: course\ndata: \{"id":"k1"/, qui);
+    assert.doesNotMatch(flux.texte(), /id: [67]/, qui);
+    flux.fermer();
+    await attendre(20);
+  }
+});
+
+test('flux de course : un autre client 403, course inconnue 404', async () => {
+  const a = await request(app.getHttpServer())
+    .get('/api/v1/courses/k1/flux')
+    .set('Authorization', 'Bearer autre');
+  assert.equal(a.status, 403);
+  const b = await request(app.getHttpServer())
+    .get('/api/v1/courses/zz/flux')
+    .set('Authorization', 'Bearer client');
+  assert.equal(b.status, 404);
+  assert.equal(b.body.code, 'COURSE_INTROUVABLE');
 });
