@@ -1,0 +1,43 @@
+// Migrations versionnées, appliquées dans l'ordre au démarrage (voir migrer.ts).
+// Ne jamais modifier une migration publiée : en ajouter une nouvelle.
+
+export const MIGRATIONS: ReadonlyArray<{ version: string; sql: string }> = [
+  {
+    version: '001_initial',
+    sql: `
+      CREATE TABLE utilisateurs (
+        id uuid PRIMARY KEY,
+        nom text NOT NULL,
+        telephone text UNIQUE,
+        email text UNIQUE,
+        hash_mot_de_passe text,
+        roles text[] NOT NULL,
+        langue text NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'en')),
+        cree_le timestamptz NOT NULL DEFAULT now(),
+        modifie_le timestamptz NOT NULL DEFAULT now(),
+        CHECK (telephone IS NOT NULL OR email IS NOT NULL)
+      );
+
+      CREATE TABLE jetons_rafraichissement (
+        id uuid PRIMARY KEY,
+        utilisateur_id uuid NOT NULL REFERENCES utilisateurs (id) ON DELETE CASCADE,
+        famille_id uuid NOT NULL,
+        hash text NOT NULL UNIQUE,
+        expire_le timestamptz NOT NULL,
+        utilise_le timestamptz,
+        revoque_le timestamptz,
+        cree_le timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX jetons_famille_idx ON jetons_rafraichissement (famille_id);
+
+      CREATE TABLE outbox (
+        id uuid PRIMARY KEY,
+        sujet text NOT NULL,
+        enveloppe jsonb NOT NULL,
+        cree_le timestamptz NOT NULL DEFAULT now(),
+        publie_le timestamptz
+      );
+      CREATE INDEX outbox_a_publier_idx ON outbox (cree_le) WHERE publie_le IS NULL;
+    `,
+  },
+];

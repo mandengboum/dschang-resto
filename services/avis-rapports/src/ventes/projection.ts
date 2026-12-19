@@ -38,8 +38,9 @@ const estTerminal = (s: string) =>
  * - Les événements peuvent arriver dans le désordre (renvoi après un échec) : un `statut_change` reçu
  *   avant `creee` crée la ligne sans montants, que `creee` complète ; un statut terminal n'est jamais
  *   remplacé par un statut plus ancien.
- * - Les lignes de commande ne sont pas dans l'événement : elles sont relues une fois par
- *   `commandes.commande.lire`, hors du traitement de l'événement, et retentées tant qu'elles manquent.
+ * - Les lignes de commande viennent de `creee` (sprint 2). Pour un événement plus ancien qui ne les a pas,
+ *   elles sont relues une fois par `commandes.commande.lire`, hors du traitement de l'événement, et
+ *   retentées tant qu'elles manquent.
  */
 @Injectable()
 export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -78,7 +79,11 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
       await this.appliquerDans(c, e);
       return 'applique' as const;
     });
-    if (resultat === 'applique' && e.sujet === 'commandes.commande.creee') {
+    if (
+      resultat === 'applique' &&
+      e.sujet === 'commandes.commande.creee' &&
+      !(e as Evenement<'commandes.commande.creee'>).donnees.lignes
+    ) {
       // Sans attendre : un Commandes lent ne doit pas retenir le consommateur.
       void this.chargerLignes([
         (e as Evenement<'commandes.commande.creee'>).donnees.commandeId,
@@ -116,6 +121,21 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
             le,
           ],
         );
+        // Depuis le sprint 2, les lignes figées sont dans l'événement : pas besoin de relire la commande.
+        if (d.lignes) {
+          await c.query('DELETE FROM ventes_lignes WHERE commande_id = $1', [d.commandeId]);
+          for (const [rang, l] of d.lignes.entries()) {
+            await c.query(
+              `INSERT INTO ventes_lignes (commande_id, rang, plat_id, nom, prix_unitaire, quantite)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [d.commandeId, rang, l.platId, l.nom, l.prixUnitaire, l.quantite],
+            );
+          }
+          await c.query(
+            'UPDATE ventes_commandes SET lignes_chargees = true WHERE commande_id = $1',
+            [d.commandeId],
+          );
+        }
         return;
       }
       case 'commandes.commande.statut_change': {

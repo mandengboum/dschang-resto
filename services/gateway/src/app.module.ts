@@ -3,6 +3,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { FluxController } from './flux/flux.controller.js';
 import { SOURCE_COMMANDES } from './flux/source-commandes.js';
 import { HealthController } from './health/health.controller.js';
+import { LIMITEUR, LimiteurRedis } from './limite/limiteur.js';
 import { SourceCommandesNats } from './nats/source-commandes-nats.js';
 import { RelaisMiddleware } from './relais/relais.middleware.js';
 
@@ -12,7 +13,10 @@ import { RelaisMiddleware } from './relais/relais.middleware.js';
 @Module({
   imports: [AuthModule],
   controllers: [HealthController, FluxController],
-  providers: [{ provide: SOURCE_COMMANDES, useClass: SourceCommandesNats }],
+  providers: [
+    { provide: SOURCE_COMMANDES, useClass: SourceCommandesNats },
+    { provide: LIMITEUR, useClass: LimiteurRedis },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

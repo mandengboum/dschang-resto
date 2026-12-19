@@ -44,6 +44,7 @@ describe('vue de lecture des ventes et statistiques', () => {
     await ctx.base.pool.query(VIDER);
     ctx.sources.commandes.clear();
     ctx.sources.indisponible = false;
+    ctx.sources.lecturesCommandes = 0;
     journal = [];
   });
 
@@ -340,6 +341,39 @@ describe('vue de lecture des ventes et statistiques', () => {
         ['Ndolé crevettes', 1],
       ],
     );
+  });
+
+  test('lignes figées dans creee (sprint 2) : prises dans l’événement, sans relire la commande', async () => {
+    const commandeId = randomUUID();
+    const d = { commandeId, restaurantId: RESTAURANT, clientId: CLIENT, mode: 'emporter' as const };
+    await appliquer(
+      evenement(
+        'commandes.commande.creee',
+        {
+          ...d,
+          modePaiement: 'especes',
+          sousTotal: 7000,
+          fraisLivraison: 0,
+          total: 7000,
+          commission: 350,
+          lignes: [{ platId: POULET_DG, nom: 'Poulet DG', quantite: 2, prixUnitaire: 3500 }],
+        },
+        '2026-12-15T10:00:00Z',
+      ),
+    );
+    await appliquer(
+      evenement(
+        'commandes.commande.statut_change',
+        { ...d, ancien: 'prete', nouveau: 'servie', parUtilisateurId: PROPRIETAIRE },
+        '2026-12-15T10:30:00Z',
+      ),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(ctx.sources.lecturesCommandes, 0);
+    const s = (await stats('2026-12-15', '2026-12-15')).body;
+    assert.deepEqual(s.platsLesPlusVendus, [
+      { platId: POULET_DG, nom: 'Poulet DG', quantite: 2, chiffreAffaires: 7000 },
+    ]);
   });
 
   test('reconstruction : vider puis rejouer le flux depuis le début donne les mêmes chiffres', async () => {

@@ -33,9 +33,20 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
   `commandes.commande.paiement_change`, relayé par la passerelle dans les flux SSE.
 - **Événements** : `commandes.commande.creee` et `.statut_change`, écrits dans `outbox` dans la même transaction, puis
   publiés sur le flux `COMMANDES` créé avec `sujetsDuFlux` (jamais `commandes.>`, qui capterait les requêtes internes).
-- **Requêtes internes servies** : `commandes.commande.lire` (objet `Commande`) et `commandes.commande.montant`
-  (`total`, `modePaiement`, `statut` ; commande d'un autre client = introuvable). Erreur :
-  `{ erreur: { code: 'COMMANDE_INTROUVABLE' } }`.
+- **Requêtes internes servies** : `commandes.commande.lire` (objet `Commande`), `commandes.commande.montant`
+  (`total`, `modePaiement`, `statut` ; commande d'un autre client = introuvable), `commandes.client.a_commande`
+  (dernière commande `livree` ou `servie` du client dans le restaurant) et `commandes.commande.livraison` (adresse,
+  téléphone, `aEncaisser` = total en espèces non réglé, sinon 0 ; commande sans livraison : `MODE_NON_LIVRAISON`).
+  Erreur : `{ erreur: { code: 'COMMANDE_INTROUVABLE' } }`.
+- **Événement `creee`** : porte aussi les `lignes` aux prix figés (sans les notes du client), pour Avis et rapports.
+- **Livraison par course (sprint 2)** : `livraisons.course.statut_change` (consommateur durable `commandes-courses` sur
+  le flux `LIVRAISONS`) tient la course sur la commande (id, livreur, statut). `recuperee` fait passer une commande
+  `prete` à `en_route`, `livree` la fait passer à `livree` (via `en_route` si besoin) ; en espèces, `statutPaiement`
+  passe alors à `reussi` (+ `paiement_change`). Le livreur qui tient la course peut aussi faire `en_route`/`livree`
+  par `POST /commandes/{id}/statut` ; s'il arrive après l'événement, il reçoit la commande telle quelle (200).
+  Course attribuée (proposée, acceptée, récupérée, livrée) : le restaurateur ne fait plus `en_route`/`livree`
+  lui-même (409 `TRANSITION_INTERDITE`, `details.raison` = `course_attribuee`) ; sans course attribuée (livreur hors
+  application), il les garde. Livrée ainsi par le restaurateur, une commande en espèces passe aussi à `reussi`.
 - **Idempotence** : `Idempotency-Key` (UUID) obligatoire sur `POST /commandes`, par utilisateur, réponse conservée 24 h
   dans Redis. Clé absente : 400 `IDEMPOTENCY_KEY_REQUISE` ; même clé avec un autre corps : 409 `IDEMPOTENCE_CONFLIT`.
 
