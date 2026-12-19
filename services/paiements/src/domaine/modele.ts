@@ -1,0 +1,46 @@
+import type { MontantXaf, Operateur, StatutCommande, StatutPaiement, Uuid } from '@resto/contracts';
+
+export interface PaiementEnregistre {
+  id: Uuid;
+  commandeId: Uuid;
+  clientId: Uuid;
+  montant: MontantXaf;
+  operateur: Operateur;
+  /** Nom du fournisseur (`simulateur` au sprint 1). */
+  fournisseur: string;
+  statut: StatutPaiement;
+  raison?: string;
+  telephoneMasque: string;
+  referenceAgregateur?: string;
+  creeLe: Date;
+}
+
+/** Objet `Paiement` de l'OpenAPI. */
+export interface PaiementApi {
+  id: Uuid;
+  commandeId: Uuid;
+  montant: MontantXaf;
+  operateur: Operateur;
+  statut: StatutPaiement;
+  raison?: string;
+  telephoneMasque: string;
+  referenceAgregateur?: string;
+  creeLe: string;
+}
+
+export function versApi(p: PaiementEnregistre): PaiementApi {
+  return {
+    id: p.id,
+    commandeId: p.commandeId,
+    montant: p.montant,
+    operateur: p.operateur,
+    statut: p.statut,
+    ...(p.raison ? { raison: p.raison } : {}),
+    telephoneMasque: p.telephoneMasque,
+    ...(p.referenceAgregateur ? { referenceAgregateur: p.referenceAgregateur } : {}),
+    creeLe: p.creeLe.toISOString(),
+  };
+}
+
+/** Statuts de commande pour lesquels un paiement n'a plus de sens. */
+export const STATUTS_COMMANDE_NON_PAYABLES: readonly StatutCommande[] = ['refusee', 'annulee'];

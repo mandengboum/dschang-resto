@@ -44,10 +44,147 @@ services:
       PORT: 3000
       NATS_URL: nats://nats:4222
       REDIS_URL: redis://redis:6379
+      COMPTES_URL: http://comptes:3001
+      RESTAURANTS_URL: http://restaurants:3002
+      COMMANDES_URL: http://commandes:3003
+      RESERVATIONS_URL: http://reservations:3004
+      PAIEMENTS_URL: http://paiements:3005
+      JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:-}
     ports: ['${GATEWAY_PORT:-3000}:3000']
     depends_on:
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  restaurants:
+    image: dschang-resto-restaurants
+    build:
+      context: ..
+      dockerfile: services/restaurants/Dockerfile
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/restaurants
+      NATS_URL: nats://nats:4222
+      SEED_DEMO: ${SEED_DEMO:-true}
+    ports: ['${RESTAURANTS_PORT:-3002}:3002']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  comptes:
+    image: dschang-resto-comptes
+    build:
+      context: ..
+      dockerfile: services/comptes/Dockerfile
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/comptes
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      # Générées par `pnpm --filter @resto/comptes cles:jwt` (voir .env.example).
+      JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:-}
+      CODES_SMS_SECRET: ${CODES_SMS_SECRET:-dev-uniquement-a-changer}
+    ports: ['${COMPTES_PORT:-3001}:3001']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  commandes:
+    image: dschang-resto-commandes
+    build:
+      context: ..
+      dockerfile: services/commandes/Dockerfile
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/commandes
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+    ports: ['${COMMANDES_PORT:-3003}:3003']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  reservations:
+    image: dschang-resto-reservations
+    build:
+      context: ..
+      dockerfile: services/reservations/Dockerfile
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/reservations
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+    ports: ['${RESERVATIONS_PORT:-3004}:3004']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  paiements:
+    image: dschang-resto-paiements
+    build:
+      context: ..
+      dockerfile: services/paiements/Dockerfile
+    environment:
+      PORT: 3005
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/paiements
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      PAIEMENTS_FOURNISSEUR: simulateur
+      PAIEMENTS_SIMULATEUR_SECRET: ${PAIEMENTS_SIMULATEUR_SECRET:-simulateur_dev}
+      PAIEMENTS_URL_PUBLIQUE: http://paiements:3005
+    ports: ['${PAIEMENTS_PORT:-3005}:3005']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  livraisons:
+    image: dschang-resto-livraisons
+    build:
+      context: ..
+      dockerfile: services/livraisons/Dockerfile
+    environment:
+      PORT: 3006
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/livraisons
+      NATS_URL: nats://nats:4222
+      # Clé de chiffrement des codes de remise (chaîne aléatoire longue, voir .env.example).
+      LIVRAISONS_CLE_CODE: ${LIVRAISONS_CLE_CODE:-dev-uniquement-a-changer}
+    ports: ['${LIVRAISONS_PORT:-3006}:3006']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  avis-rapports:
+    image: dschang-resto-avis-rapports
+    build:
+      context: ..
+      dockerfile: services/avis-rapports/Dockerfile
+    environment:
+      PORT: 3008
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/avis_rapports
+      NATS_URL: nats://nats:4222
+    ports: ['${AVIS_RAPPORTS_PORT:-3008}:3008']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+
+  notifications:
+    image: dschang-resto-notifications
+    build:
+      context: ..
+      dockerfile: services/notifications/Dockerfile
+    environment:
+      PORT: 3007
+      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/notifications
+      NATS_URL: nats://nats:4222
+      # Vide : pushs écrits dans le journal. En production : JSON du compte de service Firebase (ou base64).
+      FCM_COMPTE_SERVICE: ${FCM_COMPTE_SERVICE:-}
+    ports: ['${NOTIFICATIONS_PORT:-3007}:3007']
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
 
 volumes:
   pgdata:

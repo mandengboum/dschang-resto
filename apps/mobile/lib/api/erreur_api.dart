@@ -33,6 +33,11 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'EMAIL_DEJA_UTILISE' => l.erreurEmailDejaUtilise,
     'TELEPHONE_DEJA_UTILISE' => l.erreurTelephoneDejaUtilise,
     'ROLE_REQUIS' || 'NON_PROPRIETAIRE' => l.erreurAccesRefuse,
+    'UTILISATEUR_INTROUVABLE' ||
+    'LIVREUR_INTROUVABLE' ||
+    'COURSE_INTROUVABLE' ||
+    'COLLABORATION_INTROUVABLE' ||
+    'AVIS_INTROUVABLE' ||
     'RESTAURANT_INTROUVABLE' ||
     'PLAT_INTROUVABLE' ||
     'COMMANDE_INTROUVABLE' ||
@@ -53,6 +58,18 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'DATE_PASSEE' => l.erreurDatePassee,
     'CRENEAU_INVALIDE' => l.erreurCreneauInvalide,
     'MOTIF_REQUIS' => l.erreurMotifRequis,
+    'MODE_NON_LIVRAISON' => l.erreurModeNonLivraison,
+    'CRENEAU_NON_COMMENCE' => l.erreurCreneauNonCommence,
+    'LIVREUR_DEJA_INSCRIT' => l.erreurLivreurDejaInscrit,
+    'LIVREUR_NON_VALIDE' => l.erreurLivreurNonValide,
+    'LIVREUR_INDISPONIBLE' => l.erreurLivreurIndisponible,
+    'LIVREUR_NON_RATTACHE' => l.erreurLivreurNonRattache,
+    'COLLABORATION_EXISTANTE' => l.erreurCollaborationExistante,
+    'CODE_REMISE_INVALIDE' => l.erreurCodeRemiseInvalide,
+    'TROP_D_ESSAIS_CODE' => l.erreurTropDEssaisCode,
+    'COMMANDE_REQUISE' => l.erreurCommandeRequise,
+    'PERIODE_INVALIDE' => l.erreurPeriodeInvalide,
+    'PERIODE_TROP_LONGUE' => l.erreurPeriodeTropLongue,
     'VALIDATION' || 'IDEMPOTENCY_KEY_REQUISE' => l.erreurDonneesInvalides,
     'IDEMPOTENCE_CONFLIT' => l.erreurIdempotenceConflit,
     'SERVICE_INDISPONIBLE' => l.erreurServiceIndisponible,

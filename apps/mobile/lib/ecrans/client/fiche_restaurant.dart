@@ -130,7 +130,11 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
                           spacing: Espace.e12,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (r.noteMoyenne != null) Note(valeur: r.noteMoyenne!),
+                            if (r.noteMoyenne != null)
+                              Note(
+                                valeur: r.noteMoyenne!,
+                                avis: r.nombreAvis == null ? null : l.nombreAvis(r.nombreAvis!),
+                              ),
                             Meta([
                               if (r.cuisines.isNotEmpty) libelleDe(cat?.cuisines, r.cuisines.first, l.localeName),
                               libelleDe(cat?.quartiers, r.quartier, l.localeName),

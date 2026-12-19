@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'modeles.dart';
+import 'modeles_sprint2.dart';
 
 /// Contrat de la passerelle `/api/v1` vu par l'app.
 ///
@@ -83,4 +86,55 @@ abstract interface class ApiDschang {
   // Admin
   Future<List<Restaurant>> listerRestaurantsAdmin({StatutRestaurant? statut});
   Future<Restaurant> deciderRestaurant(String restaurantId, StatutRestaurant decision, {String? motif});
+
+  // Livraisons (sprint 2) : livreurs, collaborations, courses
+  Future<Livreur> inscrireLivreur(InscriptionLivreur saisie);
+  Future<Livreur> lireMonProfilLivreur();
+  Future<Livreur> changerDisponibilite(bool disponible);
+  Future<List<Collaboration>> listerMesCollaborations();
+  Future<Collaboration> demanderCollaboration(String restaurantId, {String? message});
+  Future<List<Course>> listerMesCourses({String? restaurantId, bool? enCours});
+  Future<Gains> lireMesGains({required String du, required String au});
+  Future<List<Livreur>> listerLivreursRestaurant(String restaurantId);
+  Future<Livreur> ajouterLivreurRestaurant(String restaurantId, {required String nom, required String telephone});
+  Future<List<Collaboration>> listerCollaborationsRestaurant(String restaurantId, {StatutCollaboration? statut});
+  Future<Collaboration> changerStatutCollaboration(String collaborationId, StatutCollaboration statut, {String? motif});
+  Future<Course> lireCourseCommande(String commandeId);
+  Future<Course> attribuerCourse(String courseId, String livreurId);
+  Future<Course> changerStatutCourse(
+    String courseId,
+    StatutCourse statut, {
+    String? codeRemise,
+    int? especesEncaissees,
+  });
+  Future<Course> reinitialiserCodeRemise(String courseId);
+
+  /// Flux temps réel de la course (événements `course`).
+  Stream<Course> suivreCourse(String courseId);
+  Future<List<Livreur>> listerLivreursAdmin({StatutLivreur? statut});
+  Future<Livreur> deciderLivreur(String livreurId, StatutLivreur decision, {String? motif});
+
+  // Notifications et annonces (sprint 2)
+  Future<void> enregistrerAppareil(String jetonFcm, Plateforme plateforme);
+  Future<void> oublierAppareil(String jetonFcm);
+  Future<BoiteNotifications> listerMesNotifications({int page = 1, int taillePage = 20});
+
+  /// Sans [ids], marque toutes les notifications comme lues.
+  Future<void> marquerNotificationsLues({List<String>? ids});
+
+  /// Renvoie l'identifiant de l'annonce.
+  Future<String> publierAnnonce(CibleAnnonce cible, {required TexteBilingue titre, required TexteBilingue texte});
+
+  // Avis (sprint 2)
+  Future<PageAvis> listerAvis(String restaurantId, {int page = 1, int taillePage = 20});
+  Future<Avis> publierAvis(String restaurantId, {required int note, String? commentaire});
+  Future<Avis> repondreAvis(String avisId, String texte);
+  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId});
+  Future<Avis> modererAvis(String avisId, StatutAvis statut, {String? motif});
+
+  // Statistiques et rapports (sprint 2) ; dates AAAA-MM-JJ, heure de Dschang
+  Future<Statistiques> lireStatistiquesRestaurant(String restaurantId, {required String du, required String au});
+  Future<Uint8List> telechargerRapportRestaurant(String restaurantId, {required String du, required String au});
+  Future<Statistiques> lireStatistiquesGlobales({required String du, required String au});
+  Future<Uint8List> telechargerRapportGlobal({required String du, required String au});
 }

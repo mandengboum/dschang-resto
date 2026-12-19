@@ -573,4 +573,46 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get erreurIdempotenceConflit => 'Cette demande a déjà été envoyée avec d\'autres informations. Réessayez.';
+
+  @override
+  String get erreurModeNonLivraison => 'Cette commande n\'est pas en livraison.';
+
+  @override
+  String get erreurCreneauNonCommence => 'Ce créneau n\'a pas encore commencé.';
+
+  @override
+  String get erreurLivreurDejaInscrit => 'Vous êtes déjà inscrit comme livreur.';
+
+  @override
+  String get erreurLivreurNonValide => 'Votre compte livreur n\'est pas encore validé.';
+
+  @override
+  String get erreurLivreurIndisponible => 'Ce livreur n\'est pas disponible pour le moment.';
+
+  @override
+  String get erreurLivreurNonRattache => 'Ce livreur ne livre pas pour ce restaurant.';
+
+  @override
+  String get erreurCollaborationExistante => 'Une demande existe déjà avec ce restaurant.';
+
+  @override
+  String get erreurCodeRemiseInvalide => 'Code de remise incorrect. Demandez-le à nouveau au client.';
+
+  @override
+  String get erreurTropDEssaisCode => 'Trop de codes faux. Le restaurant doit débloquer la course.';
+
+  @override
+  String get erreurCommandeRequise => 'Vous pourrez noter ce restaurant après une commande livrée ou servie.';
+
+  @override
+  String get erreurPeriodeInvalide => 'Cette période n\'est pas valide.';
+
+  @override
+  String get erreurPeriodeTropLongue => 'Choisissez une période plus courte.';
+
+  @override
+  String nombreAvis(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n avis', one: '1 avis');
+    return '$_temp0';
+  }
 }

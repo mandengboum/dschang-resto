@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:dschang_saveurs/api/api_http.dart';
 import 'package:dschang_saveurs/api/erreur_api.dart';
 import 'package:dschang_saveurs/api/modeles.dart';
+import 'package:dschang_saveurs/api/modeles_sprint2.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -174,5 +175,84 @@ void main() {
     expect(entetes.first['Accept'], 'text/event-stream');
     expect(entetes.first.containsKey('Last-Event-ID'), isFalse);
     expect(entetes[1]['Last-Event-ID'], '1');
+  });
+
+  test('suivreCourse lit les événements `course`', () async {
+    final flux = MockClient.streaming((req, _) async {
+      final course = {
+        'id': 'k1',
+        'commandeId': 'c1',
+        'restaurantId': 'r1',
+        'statut': 'recuperee',
+        'codeRemise': '4729',
+      };
+      return http.StreamedResponse(
+        Stream.value(utf8.encode('event: commande\ndata: {}\n\nid: 3\nevent: course\ndata: ${jsonEncode(course)}\n\n')),
+        200,
+      );
+    });
+    final a = api((_) => json({}, 200), flux: flux);
+    final k = await a.suivreCourse('k1').first;
+    expect(k.codeRemise, '4729');
+    expect(k.statut.valeur, 'recuperee');
+  });
+
+  test('changerStatutCourse envoie le code de remise ; un code faux donne CODE_REMISE_INVALIDE', () async {
+    final a = api((_) => json({'code': 'CODE_REMISE_INVALIDE', 'message': ''}, 422));
+    await expectLater(
+      a.changerStatutCourse('k1', StatutCourse.livree, codeRemise: '0000'),
+      throwsA(isA<ErreurApi>().having((e) => e.code, 'code', 'CODE_REMISE_INVALIDE')),
+    );
+    expect(adaptateur.requetes.single.data, {'statut': 'livree', 'codeRemise': '0000'});
+  });
+
+  test('le rapport PDF arrive en octets ; une erreur JSON dans le corps binaire est relue', () async {
+    var essai = 0;
+    final a = api(
+      (_) => essai++ == 0
+          ? ResponseBody.fromBytes(
+              utf8.encode('%PDF-1.4'),
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['application/pdf'],
+              },
+            )
+          : json({'code': 'PERIODE_TROP_LONGUE', 'message': ''}, 400),
+    );
+    final pdf = await a.telechargerRapportRestaurant('r1', du: '2026-12-01', au: '2026-12-15');
+    expect(utf8.decode(pdf), startsWith('%PDF'));
+    expect(adaptateur.requetes.first.queryParameters, {'du': '2026-12-01', 'au': '2026-12-15'});
+    await expectLater(
+      a.telechargerRapportGlobal(du: '2026-01-01', au: '2026-12-31'),
+      throwsA(isA<ErreurApi>().having((e) => e.code, 'code', 'PERIODE_TROP_LONGUE')),
+    );
+  });
+
+  test('la boîte de notifications lit nonLues ; marquer tout lu n\'envoie pas d\'ids', () async {
+    final a = api(
+      (o) => o.method == 'GET'
+          ? json({
+              'elements': [
+                {
+                  'id': 'n1',
+                  'type': 'annonce',
+                  'titre': 'Fête',
+                  'texte': '-10 %',
+                  'lue': false,
+                  'creeLe': '2026-12-19T10:00:00Z',
+                },
+              ],
+              'page': 1,
+              'taillePage': 20,
+              'total': 1,
+              'nonLues': 1,
+            }, 200)
+          : ResponseBody.fromString('', 204),
+    );
+    final b = await a.listerMesNotifications();
+    expect(b.nonLues, 1);
+    expect(b.page.elements.single.titre, 'Fête');
+    await a.marquerNotificationsLues();
+    expect(adaptateur.requetes.last.data, <String, dynamic>{});
   });
 }

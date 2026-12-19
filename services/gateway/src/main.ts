@@ -3,8 +3,14 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   app.setGlobalPrefix('api/v1', { exclude: ['health'] });
+  // Derrière le proxy de l'hébergeur : l'IP du client (limite de débit) vient de X-Forwarded-For.
+  // TRUST_PROXY = nombre de proxys de confiance devant la passerelle (0 en accès direct).
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
   app.enableShutdownHooks();
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, '0.0.0.0');

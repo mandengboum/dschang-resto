@@ -227,6 +227,7 @@ class RestaurantResume {
     this.photoUrl,
     this.prixMoyen,
     this.noteMoyenne,
+    this.nombreAvis,
   });
 
   final String id;
@@ -238,6 +239,7 @@ class RestaurantResume {
   final String? photoUrl;
   final int? prixMoyen;
   final double? noteMoyenne;
+  final int? nombreAvis;
 
   factory RestaurantResume.fromJson(Json j) => RestaurantResume(
     id: j['id'] as String,
@@ -249,6 +251,7 @@ class RestaurantResume {
     photoUrl: j['photoUrl'] as String?,
     prixMoyen: j['prixMoyen'] as int?,
     noteMoyenne: _opt(j['noteMoyenne'], (v) => (v as num).toDouble()),
+    nombreAvis: j['nombreAvis'] as int?,
   );
 }
 
@@ -264,6 +267,7 @@ class Restaurant extends RestaurantResume {
     super.photoUrl,
     super.prixMoyen,
     super.noteMoyenne,
+    super.nombreAvis,
     this.description,
     this.adresse,
     this.telephone,
@@ -295,6 +299,7 @@ class Restaurant extends RestaurantResume {
       photoUrl: r.photoUrl,
       prixMoyen: r.prixMoyen,
       noteMoyenne: r.noteMoyenne,
+      nombreAvis: r.nombreAvis,
       description: j['description'] as String?,
       adresse: j['adresse'] as String?,
       telephone: j['telephone'] as String?,

@@ -568,4 +568,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get erreurIdempotenceConflit => 'This request was already sent with different details. Try again.';
+
+  @override
+  String get erreurModeNonLivraison => 'This order isn\'t a delivery.';
+
+  @override
+  String get erreurCreneauNonCommence => 'This time slot hasn\'t started yet.';
+
+  @override
+  String get erreurLivreurDejaInscrit => 'You\'re already registered as a rider.';
+
+  @override
+  String get erreurLivreurNonValide => 'Your rider account isn\'t approved yet.';
+
+  @override
+  String get erreurLivreurIndisponible => 'This rider isn\'t available right now.';
+
+  @override
+  String get erreurLivreurNonRattache => 'This rider doesn\'t deliver for this restaurant.';
+
+  @override
+  String get erreurCollaborationExistante => 'A request already exists with this restaurant.';
+
+  @override
+  String get erreurCodeRemiseInvalide => 'Wrong handover code. Ask the customer again.';
+
+  @override
+  String get erreurTropDEssaisCode => 'Too many wrong codes. The restaurant must unlock the delivery.';
+
+  @override
+  String get erreurCommandeRequise => 'You can rate this restaurant after a delivered or served order.';
+
+  @override
+  String get erreurPeriodeInvalide => 'This period isn\'t valid.';
+
+  @override
+  String get erreurPeriodeTropLongue => 'Pick a shorter period.';
+
+  @override
+  String nombreAvis(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n reviews', one: '1 review');
+    return '$_temp0';
+  }
 }

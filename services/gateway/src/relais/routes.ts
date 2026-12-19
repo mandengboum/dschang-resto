@@ -1,0 +1,95 @@
+// Table de relais : quel service possède quelle route de /api/v1.
+// Source : tags de packages/contracts/openapi/api-v1.yaml et docs/architecture.md.
+// L'ordre compte : la première règle qui correspond gagne.
+
+export type NomService =
+  | 'comptes'
+  | 'restaurants'
+  | 'commandes'
+  | 'reservations'
+  | 'paiements'
+  | 'livraisons'
+  | 'notifications'
+  | 'avis-rapports';
+
+interface Regle {
+  service: NomService;
+  motif: RegExp;
+}
+
+const SEG = '[^/]+';
+const sousRestaurant = (fin: string) => new RegExp(`^/restaurants/${SEG}/(${fin})(/|$)`);
+
+export const REGLES: readonly Regle[] = [
+  { service: 'comptes', motif: /^\/(auth|moi)(\/|$)/ },
+  // Sous-ressources d'un restaurant possédées par d'autres services (avant la règle générale).
+  { service: 'commandes', motif: sousRestaurant('commandes') },
+  { service: 'reservations', motif: sousRestaurant('creneaux|reservations') },
+  { service: 'livraisons', motif: sousRestaurant('livreurs|collaborations') },
+  { service: 'avis-rapports', motif: sousRestaurant('avis|statistiques|rapport\\.pdf') },
+  { service: 'livraisons', motif: new RegExp(`^/commandes/${SEG}/course$`) },
+  { service: 'commandes', motif: /^\/commandes(\/|$)/ },
+  { service: 'reservations', motif: /^\/reservations(\/|$)/ },
+  { service: 'paiements', motif: /^\/paiements(\/|$)/ },
+  { service: 'livraisons', motif: /^\/(livreurs|collaborations|courses|admin\/livreurs)(\/|$)/ },
+  { service: 'notifications', motif: /^\/(appareils|notifications|admin\/annonces)(\/|$)/ },
+  {
+    service: 'avis-rapports',
+    motif: /^\/(avis|admin\/avis|admin\/statistiques|admin\/rapport\.pdf)(\/|$)/,
+  },
+  {
+    service: 'restaurants',
+    motif: /^\/(restaurants|categories|recherche|admin\/restaurants)(\/|$)/,
+  },
+];
+
+// Routes sans jeton (`security: []` dans le contrat OpenAPI).
+const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
+  [
+    'POST',
+    /^\/auth\/(otp\/demande|otp\/verification|inscription|connexion|rafraichir|deconnexion)$/,
+  ],
+  ['GET', /^\/categories$/],
+  ['GET', /^\/restaurants$/],
+  ['GET', new RegExp(`^/restaurants/(?!mes-restaurants$)${SEG}$`)],
+  ['GET', /^\/recherche\/plats$/],
+  ['GET', new RegExp(`^/restaurants/${SEG}/creneaux$`)],
+  ['GET', new RegExp(`^/restaurants/${SEG}/avis$`)],
+  ['POST', new RegExp(`^/paiements/notifications/${SEG}$`)],
+];
+
+// Flux temps réel servis par la passerelle elle-même (NATS → SSE), pas relayés.
+export const FLUX_SSE = [
+  new RegExp(`^/courses/${SEG}/flux$`),
+  new RegExp(`^/restaurants/${SEG}/commandes/flux$`),
+  new RegExp(`^/commandes/${SEG}/flux$`),
+];
+
+// Routes du contrat pas encore servies : 404 ROUTE_INCONNUE au lieu d'un relais.
+export const PAS_ENCORE_SERVIES: RegExp[] = [];
+
+export function trouverService(chemin: string): NomService | undefined {
+  return REGLES.find((r) => r.motif.test(chemin))?.service;
+}
+
+export function estPublique(methode: string, chemin: string): boolean {
+  return PUBLIQUES.some(([m, motif]) => m === methode && motif.test(chemin));
+}
+
+const PORTS: Record<NomService, number> = {
+  comptes: 3001,
+  restaurants: 3002,
+  commandes: 3003,
+  reservations: 3004,
+  paiements: 3005,
+  livraisons: 3006,
+  notifications: 3007,
+  'avis-rapports': 3008,
+};
+
+// URL interne d'un service : variable COMPTES_URL, RESTAURANTS_URL… sinon localhost:300x.
+export function urlService(service: NomService, env = process.env): string {
+  return (
+    env[`${service.toUpperCase().replace('-', '_')}_URL`] ?? `http://localhost:${PORTS[service]}`
+  );
+}

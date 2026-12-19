@@ -76,7 +76,7 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - Codes d'erreur génériques : `CODES_ERREUR_COMMUNS` dans `src/common.ts`. Toute erreur de saisie, y compris un motif manquant, renvoie 400 (`VALIDATION`, `MOTIF_REQUIS`). Une règle métier non respectée renvoie 409 ou 422, avec un code propre au service. Un délai NATS dépassé renvoie 503 `SERVICE_INDISPONIBLE`.
 - Droits : la passerelle authentifie (jeton valide) ; les services contrôlent le rôle (`X-Roles`, 403 `ROLE_REQUIS`) et la propriété (403 `NON_PROPRIETAIRE`). L'admin passe tous les contrôles de propriété.
 - Sur une route publique, si un jeton valide est fourni, la passerelle pose quand même `X-Utilisateur-Id` et `X-Roles`. Un propriétaire voit donc son restaurant non validé.
-- Flux JetStream : chaque service crée au démarrage le flux qu'il publie, s'il n'existe pas ; les consommateurs créent leurs consommateurs durables.
+- Flux JetStream : chaque service crée au démarrage (pas à la première publication) le flux qu'il publie, et met à jour ses sujets (`streams.update`) s'il existe déjà, pour que les sujets ajoutés aux contrats y entrent, s'il n'existe pas ; les consommateurs créent leurs consommateurs durables.
 - `Idempotency-Key` absente : 400 `IDEMPOTENCY_KEY_REQUISE`. Même clé avec un corps différent : 409 `IDEMPOTENCE_CONFLIT`.
 
 ### Comptes
@@ -100,6 +100,8 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - Statut de paiement d'une commande (`StatutPaiementCommande`) : `a_encaisser` pour les espèces, `en_attente` pour Mobile Money au départ.
 - Une commande Mobile Money non payée reste `recue` et le restaurateur la voit. Il ne peut l'accepter qu'une fois le paiement `reussi`, sinon 409 `PAIEMENT_EN_ATTENTE`.
 - Le restaurateur peut annuler une commande `acceptee`, avec un motif. Le client ne peut annuler qu'une commande `recue`.
+- Quand un événement de Paiements change `statutPaiement`, Commandes publie `commandes.commande.paiement_change`, que la passerelle relaie en SSE comme les autres événements `commandes.*`.
+- Remboursements (commande Mobile Money payée puis annulée ou refusée) : sprint 3.
 - Flux SSE : la passerelle relit la commande complète par la requête `commandes.commande.lire` à chaque événement. Les événements restent légers.
 - Le filtre `date` s'applique en heure locale (Africa/Douala).
 
@@ -114,3 +116,41 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - Les espèces sont gérées entièrement par Commandes : `POST /paiements` sur une commande en espèces renvoie 409 `MODE_PAIEMENT_ESPECES`.
 - `Paiement` gagne `telephoneMasque`, `referenceAgregateur` et `creeLe` (facultatifs). Il n'est lisible que par le client propriétaire et l'admin, 404 sinon.
 - Notification du simulateur : en-tête `X-Signature: sha256=<hex>` (HMAC-SHA256 du corps brut, secret `PAIEMENTS_SIMULATEUR_SECRET`). La passerelle relaie cette route sans jeton et sans altérer le corps brut.
+
+## Sprint 2 : livraisons, notifications, avis et rapports
+
+Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dans l'OpenAPI ; événements et requêtes internes « Sprint 2 » dans `src/evenements.ts` ; machines à états `TRANSITIONS_COLLABORATION` et `TRANSITIONS_COURSE`.
+
+| Service       | Port | Base          | Possède                                                                     | Écoute                                                                                                                                                     |
+| ------------- | ---- | ------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| livraisons    | 3006 | livraisons    | livreurs, collaborations, courses, codes de remise                          | `commandes.commande.creee` (crée la course en `a_attribuer` si mode livraison), `commandes.commande.statut_change` (annule la course si la commande l'est) |
+| notifications | 3007 | notifications | appareils FCM, boîte de notifications, annonces, rappels programmés         | tous les flux ; compose les messages FR/EN                                                                                                                 |
+| avis-rapports | 3008 | avis_rapports | avis, réponses ; vue de lecture des ventes construite depuis les événements | `commandes.*`, `reservations.*`                                                                                                                            |
+
+### Règles du parcours de livraison
+
+1. La course naît à la création d'une commande en livraison. Le restaurateur la propose à un livreur disponible et rattaché (le sien, ou un indépendant à collaboration `acceptee`).
+2. Le livreur accepte ou refuse ; un refus ou un abandon avant récupération la remet `a_attribuer`.
+3. `recuperee` exige la commande `prete` (lue par `commandes.commande.livraison`). Livraisons n'appelle pas Commandes en HTTP : Commandes écoute `livraisons.course.statut_change` et passe la commande `en_route` quand la course devient `recuperee`.
+4. `livree` exige le code de remise à 4 chiffres, que seul le client voit (5 essais, puis 429). Livraisons publie la course `livree` ; Commandes passe la commande `livree` et, en espèces, `statutPaiement` → `reussi`.
+5. Le restaurateur garde les transitions manuelles `en_route`/`livree` pour une commande sans course attribuée (livreur hors application).
+
+### Notifications
+
+- Push FCM (gratuit) ; la boîte `/notifications` garde tout. SMS seulement pour les codes de connexion (Comptes) au sprint 2.
+- Rappel de réservation 2 h avant le créneau confirmé, programmé à partir de `reservations.reservation.statut_change`, annulé si la réservation l'est.
+- Un jeton FCM refusé par Firebase (`UNREGISTERED`) est supprimé.
+
+### Avis et rapports
+
+- Un avis par client et par restaurant, modifiable ; exige une commande `livree` ou `servie` (`commandes.client.a_commande`).
+- Restaurants écoute `avis.avis.publie` et `avis.avis.masque` pour tenir `noteMoyenne` et `nombreAvis`.
+- Statistiques et PDF sont calculés sur la vue de lecture du service (jamais en lisant la base Commandes). Période max : 366 jours. PDF généré côté serveur sans service payant (bibliothèque libre, ex. pdfkit).
+
+### Décisions Livraisons (17 décembre)
+
+- Requête interne `comptes.utilisateur.ajouter_role` (Livraisons → Comptes) : ajoute le rôle `livreur` à un compte désigné par `utilisateurId` ou par `telephone` (compte créé s'il n'existe pas, connexion ensuite par SMS). Comptes publie alors `comptes.utilisateur.roles_modifies` ; le rôle apparaît dans le jeton au rafraîchissement suivant.
+- Le jeton n'ayant le rôle qu'après rafraîchissement, Livraisons n'exige pas `X-Roles=livreur` : `/livreurs/moi*` et les actions du livreur sur `/courses/*` s'appuient sur le profil livreur dont l'id est `X-Utilisateur-Id`.
+- Code de remise : tiré au hasard à la création de la course, conservé seulement chiffré en AES-256-GCM (`LIVRAISONS_CLE_CODE`), déchiffré pour l'afficher au client et pour la comparaison en temps constant. Pas de hachage : 4 chiffres se forcent en 10 000 essais, la protection est la limite de 5 essais.
+- Après 5 codes faux : 429 `TROP_D_ESSAIS_CODE`. `POST /courses/{id}/code/reinitialisation` (restaurateur propriétaire ou admin) remet le compteur à zéro et publie un `livraisons.course.statut_change` sans changement de statut.
+- Flux SSE `/courses/{id}/flux` : servi par la passerelle depuis le flux `LIVRAISONS`, la course étant relue par `livraisons.course.lire` (objet `Course` sans `codeRemise` ; erreur `COURSE_INTROUVABLE`).

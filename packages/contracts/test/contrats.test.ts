@@ -56,3 +56,11 @@ test('réponse interne : erreur reconnue', () => {
   assert.ok(estErreurInterne({ erreur: { code: 'COMMANDE_INTROUVABLE' } }));
   assert.ok(!estErreurInterne({ id: 'x' }));
 });
+
+test('course : refus et abandon reviennent à a_attribuer, livree est finale', async () => {
+  const { TRANSITIONS_COURSE } = await import('../src/index.js');
+  assert.ok(TRANSITIONS_COURSE.proposee.includes('a_attribuer'));
+  assert.ok(TRANSITIONS_COURSE.acceptee.includes('a_attribuer'));
+  assert.ok(!TRANSITIONS_COURSE.recuperee.includes('annulee'));
+  assert.deepEqual(TRANSITIONS_COURSE.livree, []);
+});

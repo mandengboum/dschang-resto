@@ -1,0 +1,66 @@
+# Service Commandes
+
+Passer une commande (sur place, à emporter, livraison) et suivre ses statuts. Port 3003, base `commandes`.
+
+## Routes (relayées par la passerelle sous `/api/v1`)
+
+| Méthode | Route                                         | Qui                                                      |
+| ------- | --------------------------------------------- | -------------------------------------------------------- |
+| POST    | `/commandes` (`Idempotency-Key`)              | client                                                   |
+| GET     | `/commandes?page&taillePage`                  | utilisateur connecté (les siennes)                       |
+| GET     | `/commandes/{id}`                             | client de la commande, restaurateur du restaurant, admin |
+| POST    | `/commandes/{id}/statut`                      | client (annuler) ; restaurateur propriétaire ou admin    |
+| GET     | `/restaurants/{id}/commandes?statut=a,b&date` | restaurateur propriétaire ou admin                       |
+
+Les flux SSE (`/commandes/{id}/flux`, `/restaurants/{id}/commandes/flux`) sont servis par la passerelle, qui relit
+la commande par `commandes.commande.lire` à chaque événement du flux `COMMANDES`.
+
+## Règles
+
+- **Prix côté serveur** : `restaurants.carte.verifier` donne nom, état, services, frais, zone et prix. Les prix sont
+  figés dans `lignes_commande` ; ceux envoyés par l'app sont ignorés. Frais de livraison seulement en mode livraison.
+  Commission `calculerCommission(sousTotal)`, hors frais de livraison, gardée en base mais absente de l'API.
+- **Refus à la création** (422) : `RESTAURANT_FERME` (non validé ou fermé), `MODE_NON_PROPOSE` (`sur_place` toujours
+  permis), `HORS_ZONE_LIVRAISON` (zone non vide sans le quartier, sans tenir compte de la casse),
+  `PLAT_INDISPONIBLE` (`details.platIds`). Restaurant inconnu : 404 `RESTAURANT_INTROUVABLE`.
+- **Numéro** lisible par restaurant (`DR-0001`, `DR-0002`…), tiré d'un compteur verrouillé dans la transaction.
+- **Statuts** : `transitionCommandePermise` des contrats, sinon 409 `TRANSITION_INTERDITE`. Le client ne peut
+  qu'annuler une commande `recue`. Motif obligatoire pour `refusee` et `annulee` (400 `MOTIF_REQUIS`). Une commande
+  Mobile Money ne passe à `acceptee` qu'avec un paiement `reussi` (409 `PAIEMENT_EN_ATTENTE`).
+- **Paiement** : `statutPaiement` vaut `a_encaisser` (espèces) ou `en_attente` (Mobile Money), puis suit
+  `paiements.paiement.reussi/echoue` (consommateur durable `commandes-paiements` sur le flux `PAIEMENTS`). Un succès
+  n'est jamais écrasé par un échec ; un `id` déjà traité est ignoré (`evenements_traites`). Chaque changement publie
+  `commandes.commande.paiement_change`, relayé par la passerelle dans les flux SSE.
+- **Événements** : `commandes.commande.creee` et `.statut_change`, écrits dans `outbox` dans la même transaction, puis
+  publiés sur le flux `COMMANDES` créé avec `sujetsDuFlux` (jamais `commandes.>`, qui capterait les requêtes internes).
+- **Requêtes internes servies** : `commandes.commande.lire` (objet `Commande`), `commandes.commande.montant`
+  (`total`, `modePaiement`, `statut` ; commande d'un autre client = introuvable), `commandes.client.a_commande`
+  (dernière commande `livree` ou `servie` du client dans le restaurant) et `commandes.commande.livraison` (adresse,
+  téléphone, `aEncaisser` = total en espèces non réglé, sinon 0 ; commande sans livraison : `MODE_NON_LIVRAISON`).
+  Erreur : `{ erreur: { code: 'COMMANDE_INTROUVABLE' } }`.
+- **Événement `creee`** : porte aussi les `lignes` aux prix figés (sans les notes du client), pour Avis et rapports.
+- **Livraison par course (sprint 2)** : `livraisons.course.statut_change` (consommateur durable `commandes-courses` sur
+  le flux `LIVRAISONS`) tient la course sur la commande (id, livreur, statut). `recuperee` fait passer une commande
+  `prete` à `en_route`, `livree` la fait passer à `livree` (via `en_route` si besoin) ; en espèces, `statutPaiement`
+  passe alors à `reussi` (+ `paiement_change`). Le livreur qui tient la course peut aussi faire `en_route`/`livree`
+  par `POST /commandes/{id}/statut` ; s'il arrive après l'événement, il reçoit la commande telle quelle (200).
+  Course attribuée (proposée, acceptée, récupérée, livrée) : le restaurateur ne fait plus `en_route`/`livree`
+  lui-même (409 `TRANSITION_INTERDITE`, `details.raison` = `course_attribuee`) ; sans course attribuée (livreur hors
+  application), il les garde. Livrée ainsi par le restaurateur, une commande en espèces passe aussi à `reussi`.
+- **Idempotence** : `Idempotency-Key` (UUID) obligatoire sur `POST /commandes`, par utilisateur, réponse conservée 24 h
+  dans Redis. Clé absente : 400 `IDEMPOTENCY_KEY_REQUISE` ; même clé avec un autre corps : 409 `IDEMPOTENCE_CONFLIT`.
+
+## À faire (sprint 3)
+
+- Une commande Mobile Money payée (`statutPaiement` `reussi`) puis refusée ou annulée devra être remboursée
+  (demande au service Paiements, puis `statutPaiement` `rembourse`). Rien n'est fait au sprint 1.
+
+## Variables
+
+`PORT` (3003), `DATABASE_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais).
+Les migrations (`migrations/NNN_*.sql`) s'appliquent au démarrage.
+
+## Tests
+
+`pnpm --filter @resto/commandes test` : unitaires (machine à états, recalcul des prix) et intégration sur PostgreSQL
+(`pnpm infra:up` ; base `commandes_test` créée au besoin, ou `DATABASE_URL_TEST`).

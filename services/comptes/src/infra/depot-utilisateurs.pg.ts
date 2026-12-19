@@ -1,0 +1,148 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type pg from 'pg';
+import type { Evenement, Langue, Role } from '@resto/contracts';
+import { ErreurMetier } from '../commun/erreurs.js';
+import type {
+  DepotUtilisateurs,
+  NouvelUtilisateur,
+  Utilisateur,
+  UtilisateurAvecSecret,
+} from '../domaine/modele.js';
+import { POOL_PG } from './pg.js';
+
+interface Ligne {
+  id: string;
+  nom: string;
+  telephone: string | null;
+  email: string | null;
+  hash_mot_de_passe: string | null;
+  roles: Role[];
+  langue: Langue;
+}
+
+const COLONNES = 'id, nom, telephone, email, hash_mot_de_passe, roles, langue';
+
+function versUtilisateur(l: Ligne): UtilisateurAvecSecret {
+  return {
+    id: l.id,
+    nom: l.nom,
+    roles: l.roles,
+    langue: l.langue,
+    ...(l.telephone && { telephone: l.telephone }),
+    ...(l.email && { email: l.email }),
+    ...(l.hash_mot_de_passe && { hashMotDePasse: l.hash_mot_de_passe }),
+  };
+}
+
+function sansSecret(u: UtilisateurAvecSecret | null): Utilisateur | null {
+  if (!u) return null;
+  const { hashMotDePasse: _, ...reste } = u;
+  return reste;
+}
+
+@Injectable()
+export class DepotUtilisateursPg implements DepotUtilisateurs {
+  constructor(@Inject(POOL_PG) private readonly pool: pg.Pool) {}
+
+  private async un(sql: string, valeurs: unknown[]): Promise<UtilisateurAvecSecret | null> {
+    const { rows } = await this.pool.query<Ligne>(sql, valeurs);
+    return rows[0] ? versUtilisateur(rows[0]) : null;
+  }
+
+  async parId(id: string) {
+    return sansSecret(await this.un(`SELECT ${COLONNES} FROM utilisateurs WHERE id = $1`, [id]));
+  }
+
+  async parTelephone(telephone: string) {
+    return sansSecret(
+      await this.un(`SELECT ${COLONNES} FROM utilisateurs WHERE telephone = $1`, [telephone]),
+    );
+  }
+
+  parEmail(email: string) {
+    return this.un(`SELECT ${COLONNES} FROM utilisateurs WHERE email = $1`, [email]);
+  }
+
+  async creer(u: NouvelUtilisateur, evenement: Evenement<'comptes.utilisateur.cree'>) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO utilisateurs (id, nom, telephone, email, hash_mot_de_passe, roles, langue)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          u.id,
+          u.nom,
+          u.telephone ?? null,
+          u.email ?? null,
+          u.hashMotDePasse ?? null,
+          u.roles,
+          u.langue,
+        ],
+      );
+      await client.query('INSERT INTO outbox (id, sujet, enveloppe) VALUES ($1, $2, $3)', [
+        evenement.id,
+        evenement.sujet,
+        evenement,
+      ]);
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      const err = e as { code?: string; constraint?: string };
+      if (err.code === '23505' && err.constraint === 'utilisateurs_email_key') {
+        throw new ErreurMetier('EMAIL_DEJA_UTILISE');
+      }
+      if (err.code === '23505' && err.constraint === 'utilisateurs_telephone_key') {
+        throw new ErreurMetier('TELEPHONE_DEJA_UTILISE');
+      }
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  async modifier(id: string, champs: { nom?: string; langue?: Langue }) {
+    return sansSecret(
+      await this.un(
+        `UPDATE utilisateurs
+            SET nom = COALESCE($2, nom), langue = COALESCE($3, langue), modifie_le = now()
+          WHERE id = $1
+      RETURNING ${COLONNES}`,
+        [id, champs.nom ?? null, champs.langue ?? null],
+      ),
+    );
+  }
+
+  async ajouterRole(
+    id: string,
+    role: Role,
+    evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
+  ) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query<{ roles: Role[] }>(
+        `UPDATE utilisateurs SET roles = array_append(roles, $2), modifie_le = now()
+          WHERE id = $1 AND NOT ($2 = ANY (roles))
+      RETURNING roles`,
+        [id, role],
+      );
+      const roles = rows[0]?.roles ?? null;
+      if (roles) {
+        const e = evenement(roles);
+        await client.query('INSERT INTO outbox (id, sujet, enveloppe) VALUES ($1, $2, $3)', [
+          e.id,
+          e.sujet,
+          e,
+        ]);
+      }
+      await client.query('COMMIT');
+      return roles;
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+}

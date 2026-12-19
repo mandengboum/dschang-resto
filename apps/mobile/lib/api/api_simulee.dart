@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
 import 'api_dschang.dart';
 import 'erreur_api.dart';
 import 'modeles.dart';
+import 'modeles_sprint2.dart';
 
 const _uuid = Uuid();
 
@@ -85,6 +88,7 @@ class ApiSimulee implements ApiDschang {
         ouvertMaintenant: true,
         prixMoyen: 2500,
         noteMoyenne: 4.7,
+        nombreAvis: 128,
         description: 'Cuisine de l\'Ouest faite maison.',
         adresse: 'Foréké, près de la pharmacie',
         telephone: '+237677000001',
@@ -755,4 +759,427 @@ class ApiSimulee implements ApiDschang {
   @override
   Future<Restaurant> deciderRestaurant(String restaurantId, StatutRestaurant decision, {String? motif}) =>
       throw UnimplementedError('Écrans admin pas encore validés');
+
+  // ------------------------------------------------- livraisons (sprint 2)
+
+  final _livreurs = <String, Livreur>{};
+  final _collaborations = <String, Collaboration>{};
+  final _courses = <String, Course>{};
+  final _notifications = <NotificationApp>[];
+  final _avis = <String, Avis>{};
+
+  Livreur _livreur(String id) => _livreurs[id] ?? (throw const ErreurApi('LIVREUR_INTROUVABLE', statutHttp: 404));
+
+  @override
+  Future<Livreur> inscrireLivreur(InscriptionLivreur saisie) => _attendre(() {
+    final u = _moi;
+    if (_livreurs.containsKey(u.id)) throw const ErreurApi('LIVREUR_DEJA_INSCRIT', statutHttp: 409);
+    return _livreurs[u.id] = Livreur(
+      id: u.id,
+      nom: saisie.nom,
+      telephone: saisie.telephone,
+      type: TypeLivreur.independant,
+      statut: StatutLivreur.enAttente,
+      disponible: false,
+      moyen: saisie.moyen?.valeur,
+    );
+  });
+
+  @override
+  Future<Livreur> lireMonProfilLivreur() => _attendre(() => _livreur(_moi.id));
+
+  @override
+  Future<Livreur> changerDisponibilite(bool disponible) =>
+      _attendre(() => _livreurs[_moi.id] = _livreur(_moi.id).avec(disponible: disponible));
+
+  @override
+  Future<List<Collaboration>> listerMesCollaborations() =>
+      _attendre(() => _collaborations.values.where((c) => c.livreurId == _moi.id).toList());
+
+  @override
+  Future<Collaboration> demanderCollaboration(String restaurantId, {String? message}) => _attendre(() {
+    final l = _livreur(_moi.id);
+    if (l.statut != StatutLivreur.valide) throw const ErreurApi('LIVREUR_NON_VALIDE', statutHttp: 409);
+    if (_collaborations.values.any((c) => c.livreurId == l.id && c.restaurantId == restaurantId)) {
+      throw const ErreurApi('COLLABORATION_EXISTANTE', statutHttp: 409);
+    }
+    final c = Collaboration(
+      id: _uuid.v4(),
+      livreurId: l.id,
+      livreurNom: l.nom,
+      restaurantId: restaurantId,
+      restaurantNom: _resto(restaurantId).nom,
+      statut: StatutCollaboration.demandee,
+      message: message,
+      creeLe: DateTime.now().toUtc(),
+    );
+    return _collaborations[c.id] = c;
+  });
+
+  @override
+  Future<List<Course>> listerMesCourses({String? restaurantId, bool? enCours}) => _attendre(
+    () => _courses.values.where((c) {
+      if (c.livreurId != _moi.id) return false;
+      if (restaurantId != null && c.restaurantId != restaurantId) return false;
+      final fini = c.statut == StatutCourse.livree || c.statut == StatutCourse.annulee;
+      return enCours == null || enCours != fini;
+    }).toList(),
+  );
+
+  @override
+  Future<Gains> lireMesGains({required String du, required String au}) => _attendre(() {
+    final livrees = _courses.values.where((c) => c.livreurId == _moi.id && c.statut == StatutCourse.livree);
+    final parResto = <String, GainsRestaurant>{};
+    for (final c in livrees) {
+      final g = parResto[c.restaurantId];
+      parResto[c.restaurantId] = GainsRestaurant(
+        restaurantId: c.restaurantId,
+        restaurantNom: c.restaurantNom,
+        courses: (g?.courses ?? 0) + 1,
+        gains: (g?.gains ?? 0) + (c.fraisLivraison ?? 0),
+      );
+    }
+    return Gains(
+      total: parResto.values.fold(0, (s, g) => s + g.gains),
+      especesEncaissees: livrees.fold(0, (s, c) => s + (c.aEncaisser ?? 0)),
+      parRestaurant: parResto.values.toList(),
+    );
+  });
+
+  @override
+  Future<List<Livreur>> listerLivreursRestaurant(String restaurantId) =>
+      _attendre(() => _livreurs.values.where((l) => l.restaurants.any((r) => r.restaurantId == restaurantId)).toList());
+
+  @override
+  Future<Livreur> ajouterLivreurRestaurant(String restaurantId, {required String nom, required String telephone}) =>
+      _attendre(() {
+        final l = Livreur(
+          id: _uuid.v4(),
+          nom: nom,
+          telephone: telephone,
+          type: TypeLivreur.restaurant,
+          statut: StatutLivreur.valide,
+          disponible: true,
+          restaurants: [RestaurantDuLivreur(restaurantId: restaurantId, restaurantNom: _resto(restaurantId).nom)],
+        );
+        return _livreurs[l.id] = l;
+      });
+
+  @override
+  Future<List<Collaboration>> listerCollaborationsRestaurant(String restaurantId, {StatutCollaboration? statut}) =>
+      _attendre(
+        () => _collaborations.values
+            .where((c) => c.restaurantId == restaurantId && (statut == null || c.statut == statut))
+            .toList(),
+      );
+
+  @override
+  Future<Collaboration> changerStatutCollaboration(
+    String collaborationId,
+    StatutCollaboration statut, {
+    String? motif,
+  }) => _attendre(() {
+    final c = _collaborations[collaborationId] ?? (throw const ErreurApi('COLLABORATION_INTROUVABLE', statutHttp: 404));
+    return _collaborations[c.id] = Collaboration(
+      id: c.id,
+      livreurId: c.livreurId,
+      livreurNom: c.livreurNom,
+      restaurantId: c.restaurantId,
+      restaurantNom: c.restaurantNom,
+      statut: statut,
+      message: c.message,
+      creeLe: c.creeLe,
+    );
+  });
+
+  /// Course d'une commande en livraison, créée à la première lecture (code de remise à 4 chiffres).
+  Course _courseDe(Commande c) => _courses.values.firstWhere(
+    (k) => k.commandeId == c.id,
+    orElse: () {
+      final k = Course(
+        id: _uuid.v4(),
+        commandeId: c.id,
+        numeroCommande: c.numero,
+        restaurantId: c.restaurantId,
+        restaurantNom: c.restaurantNom,
+        statut: StatutCourse.aAttribuer,
+        adresse: c.livraison?.adresse,
+        quartier: c.livraison?.quartier,
+        indications: c.livraison?.indications,
+        telephoneClient: c.livraison?.telephone,
+        aEncaisser: c.modePaiement == ModePaiement.especes ? c.total : 0,
+        fraisLivraison: c.fraisLivraison,
+        codeRemise: (1000 + c.numero.hashCode.abs() % 9000).toString(),
+        essaisCodeRestants: 5,
+      );
+      return _courses[k.id] = k;
+    },
+  );
+
+  Course _course(String id) => _courses[id] ?? (throw const ErreurApi('COURSE_INTROUVABLE', statutHttp: 404));
+
+  Course _majCourse(Course k, {StatutCourse? statut, String? livreurId, int? essais}) {
+    final l = livreurId == null ? null : _livreurs[livreurId];
+    return _courses[k.id] = Course(
+      id: k.id,
+      commandeId: k.commandeId,
+      numeroCommande: k.numeroCommande,
+      restaurantId: k.restaurantId,
+      restaurantNom: k.restaurantNom,
+      statut: statut ?? k.statut,
+      livreurId: livreurId ?? k.livreurId,
+      livreurNom: l?.nom ?? k.livreurNom,
+      livreurTelephone: l?.telephone ?? k.livreurTelephone,
+      adresse: k.adresse,
+      quartier: k.quartier,
+      indications: k.indications,
+      telephoneClient: k.telephoneClient,
+      aEncaisser: k.aEncaisser,
+      fraisLivraison: k.fraisLivraison,
+      codeRemise: k.codeRemise,
+      essaisCodeRestants: essais ?? k.essaisCodeRestants,
+      historique: statut == null
+          ? k.historique
+          : [...k.historique, EtapeCourse(statut: statut, le: DateTime.now().toUtc())],
+    );
+  }
+
+  @override
+  Future<Course> lireCourseCommande(String commandeId) => _attendre(() {
+    final c = _commande(commandeId);
+    if (c.mode != ModeCommande.livraison) throw const ErreurApi('COURSE_INTROUVABLE', statutHttp: 404);
+    return _courseDe(c);
+  });
+
+  @override
+  Future<Course> attribuerCourse(String courseId, String livreurId) => _attendre(() {
+    final l = _livreur(livreurId);
+    if (!l.disponible) throw const ErreurApi('LIVREUR_INDISPONIBLE', statutHttp: 409);
+    return _majCourse(_course(courseId), statut: StatutCourse.proposee, livreurId: l.id);
+  });
+
+  @override
+  Future<Course> changerStatutCourse(
+    String courseId,
+    StatutCourse statut, {
+    String? codeRemise,
+    int? especesEncaissees,
+  }) => _attendre(() {
+    final k = _course(courseId);
+    if (statut == StatutCourse.livree) {
+      final essais = k.essaisCodeRestants ?? 5;
+      if (essais <= 0) throw const ErreurApi('TROP_D_ESSAIS_CODE', statutHttp: 429);
+      if (codeRemise != k.codeRemise) {
+        _majCourse(k, essais: essais - 1);
+        throw const ErreurApi('CODE_REMISE_INVALIDE', statutHttp: 422);
+      }
+    }
+    return _majCourse(k, statut: statut);
+  });
+
+  @override
+  Future<Course> reinitialiserCodeRemise(String courseId) => _attendre(() => _majCourse(_course(courseId), essais: 5));
+
+  @override
+  Stream<Course> suivreCourse(String courseId) => Stream.fromFuture(_attendre(() => _course(courseId)));
+
+  @override
+  Future<List<Livreur>> listerLivreursAdmin({StatutLivreur? statut}) => _attendre(
+    () => _livreurs.values
+        .where((l) => l.type == TypeLivreur.independant && (statut == null || l.statut == statut))
+        .toList(),
+  );
+
+  @override
+  Future<Livreur> deciderLivreur(String livreurId, StatutLivreur decision, {String? motif}) =>
+      _attendre(() => _livreurs[livreurId] = _livreur(livreurId).avec(statut: decision));
+
+  // ---------------------------------------------- notifications (sprint 2)
+
+  @override
+  Future<void> enregistrerAppareil(String jetonFcm, Plateforme plateforme) => _attendre(() {});
+
+  @override
+  Future<void> oublierAppareil(String jetonFcm) => _attendre(() {});
+
+  @override
+  Future<BoiteNotifications> listerMesNotifications({int page = 1, int taillePage = 20}) => _attendre(
+    () => BoiteNotifications(
+      page: _paginer(_notifications, page, taillePage),
+      nonLues: _notifications.where((n) => !n.lue).length,
+    ),
+  );
+
+  @override
+  Future<void> marquerNotificationsLues({List<String>? ids}) => _attendre(() {
+    for (var i = 0; i < _notifications.length; i++) {
+      final n = _notifications[i];
+      if (ids == null || ids.contains(n.id)) {
+        _notifications[i] = NotificationApp(
+          id: n.id,
+          type: n.type,
+          titre: n.titre,
+          texte: n.texte,
+          lue: true,
+          creeLe: n.creeLe,
+          lien: n.lien,
+        );
+      }
+    }
+  });
+
+  @override
+  Future<String> publierAnnonce(CibleAnnonce cible, {required TexteBilingue titre, required TexteBilingue texte}) =>
+      _attendre(() {
+        final id = _uuid.v4();
+        _notifications.insert(
+          0,
+          NotificationApp(
+            id: id,
+            type: 'annonce',
+            titre: (_utilisateur?.langue ?? Langue.fr) == Langue.en ? titre.en : titre.fr,
+            texte: (_utilisateur?.langue ?? Langue.fr) == Langue.en ? texte.en : texte.fr,
+            lue: false,
+            creeLe: DateTime.now().toUtc(),
+          ),
+        );
+        return id;
+      });
+
+  // ------------------------------------------------------- avis (sprint 2)
+
+  Avis _majAvis(Avis a, {StatutAvis? statut, ReponseAvis? reponse}) => _avis[a.id] = Avis(
+    id: a.id,
+    restaurantId: a.restaurantId,
+    clientId: a.clientId,
+    clientNom: a.clientNom,
+    note: a.note,
+    commentaire: a.commentaire,
+    statut: statut ?? a.statut,
+    reponse: reponse ?? a.reponse,
+    creeLe: a.creeLe,
+  );
+
+  @override
+  Future<PageAvis> listerAvis(String restaurantId, {int page = 1, int taillePage = 20}) => _attendre(() {
+    final l = _avis.values.where((a) => a.restaurantId == restaurantId && a.statut == StatutAvis.publie).toList()
+      ..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+    return PageAvis(
+      page: _paginer(l, page, taillePage),
+      noteMoyenne: l.isEmpty ? null : l.fold(0, (s, a) => s + a.note) / l.length,
+      repartition: {for (var n = 1; n <= 5; n++) n: l.where((a) => a.note == n).length},
+    );
+  });
+
+  @override
+  Future<Avis> publierAvis(String restaurantId, {required int note, String? commentaire}) => _attendre(() {
+    final u = _moi;
+    final aCommande = _commandes.values.any(
+      (c) =>
+          c.clientId == u.id &&
+          c.restaurantId == restaurantId &&
+          (c.statut == StatutCommande.livree || c.statut == StatutCommande.servie),
+    );
+    if (!aCommande) throw const ErreurApi('COMMANDE_REQUISE', statutHttp: 403);
+    final existant = _avis.values.where((a) => a.clientId == u.id && a.restaurantId == restaurantId).firstOrNull;
+    final a = Avis(
+      id: existant?.id ?? _uuid.v4(),
+      restaurantId: restaurantId,
+      clientId: u.id,
+      clientNom: u.nom,
+      note: note,
+      commentaire: commentaire,
+      statut: StatutAvis.publie,
+      creeLe: DateTime.now().toUtc(),
+    );
+    return _avis[a.id] = a;
+  });
+
+  @override
+  Future<Avis> repondreAvis(String avisId, String texte) => _attendre(() {
+    final a = _avis[avisId] ?? (throw const ErreurApi('AVIS_INTROUVABLE', statutHttp: 404));
+    return _majAvis(
+      a,
+      reponse: ReponseAvis(texte: texte, le: DateTime.now().toUtc()),
+    );
+  });
+
+  @override
+  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId}) => _attendre(
+    () => _avis.values
+        .where(
+          (a) => (statut == null || a.statut == statut) && (restaurantId == null || a.restaurantId == restaurantId),
+        )
+        .toList(),
+  );
+
+  @override
+  Future<Avis> modererAvis(String avisId, StatutAvis statut, {String? motif}) => _attendre(() {
+    final a = _avis[avisId] ?? (throw const ErreurApi('AVIS_INTROUVABLE', statutHttp: 404));
+    return _majAvis(a, statut: statut);
+  });
+
+  // ----------------------------------------------- statistiques (sprint 2)
+
+  Statistiques _stats(Iterable<Commande> commandes, String du, String au) {
+    final l = commandes.where((c) => c.statut != StatutCommande.annulee && c.statut != StatutCommande.refusee).toList();
+    final ca = l.fold(0, (s, c) => s + c.total);
+    final plats = <String, PlatVendu>{};
+    for (final c in l) {
+      for (final li in c.lignes) {
+        final p = plats[li.platId];
+        plats[li.platId] = PlatVendu(
+          platId: li.platId,
+          nom: li.nom,
+          quantite: (p?.quantite ?? 0) + li.quantite,
+          chiffreAffaires: (p?.chiffreAffaires ?? 0) + li.total,
+        );
+      }
+    }
+    return Statistiques(
+      du: du,
+      au: au,
+      commandes: l.length,
+      chiffreAffaires: ca,
+      panierMoyen: l.isEmpty ? 0 : ca ~/ l.length,
+      platsLesPlusVendus: plats.values.toList()..sort((a, b) => b.quantite.compareTo(a.quantite)),
+      reservations: _reservations.length,
+    );
+  }
+
+  @override
+  Future<Statistiques> lireStatistiquesRestaurant(String restaurantId, {required String du, required String au}) =>
+      _attendre(() => _stats(_commandes.values.where((c) => c.restaurantId == restaurantId), du, au));
+
+  @override
+  Future<Statistiques> lireStatistiquesGlobales({required String du, required String au}) => _attendre(() {
+    final s = _stats(_commandes.values, du, au);
+    return Statistiques(
+      du: s.du,
+      au: s.au,
+      commandes: s.commandes,
+      chiffreAffaires: s.chiffreAffaires,
+      panierMoyen: s.panierMoyen,
+      platsLesPlusVendus: s.platsLesPlusVendus,
+      reservations: s.reservations,
+      restaurantsActifs: _valides.length,
+      commissions: s.chiffreAffaires * 10 ~/ 100,
+    );
+  });
+
+  /// PDF minimal d'une page (démo) : le vrai rapport vient du service Avis et rapports.
+  Uint8List _pdfDemo(String titre) => Uint8List.fromList(
+    latin1.encode(
+      '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\n%% $titre\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+    ),
+  );
+
+  @override
+  Future<Uint8List> telechargerRapportRestaurant(String restaurantId, {required String du, required String au}) =>
+      _attendre(() => _pdfDemo('Rapport ${_resto(restaurantId).nom} $du-$au'));
+
+  @override
+  Future<Uint8List> telechargerRapportGlobal({required String du, required String au}) =>
+      _attendre(() => _pdfDemo('Rapport global $du-$au'));
 }
