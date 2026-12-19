@@ -13,6 +13,7 @@ import { COUT_BCRYPT } from '../src/domaine/comptes.service.js';
 import { DEPOT_JETONS, DEPOT_UTILISATEURS, ENVOYEUR_SMS } from '../src/domaine/modele.js';
 import { CLIENT_REDIS, creerClientRedis } from '../src/infra/codes.redis.js';
 import { PUBLIEUR_OUTBOX } from '../src/infra/outbox.nats.js';
+import { REPONDEUR_NATS } from '../src/nats/repondeur.nats.js';
 import { POOL_PG } from '../src/infra/pg.js';
 import { DepotJetonsMemoire, DepotUtilisateursMemoire, EnvoyeurSmsMemoire } from './fakes.js';
 import { CLES } from './montage.js';
@@ -28,6 +29,8 @@ async function monter(urlRedis: string) {
     .overrideProvider(CLIENT_REDIS)
     .useValue(redis)
     .overrideProvider(PUBLIEUR_OUTBOX)
+    .useValue({})
+    .overrideProvider(REPONDEUR_NATS)
     .useValue({})
     .overrideProvider(ENVOYEUR_SMS)
     .useValue(new EnvoyeurSmsMemoire())

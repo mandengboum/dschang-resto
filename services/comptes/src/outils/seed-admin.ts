@@ -4,6 +4,7 @@ import { AppModule } from '../app.module.js';
 import { ComptesService } from '../domaine/comptes.service.js';
 import { DEPOT_UTILISATEURS, type DepotUtilisateurs } from '../domaine/modele.js';
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 
 // Crée le compte administrateur (aucune API publique ne donne le rôle admin).
 //   ADMIN_EMAIL=... ADMIN_MOT_DE_PASSE=... ADMIN_NOM=... pnpm --filter @resto/comptes seed:admin
@@ -21,7 +22,13 @@ async function principal() {
     const depot = app.get<DepotUtilisateurs>(DEPOT_UTILISATEURS);
     const existant = await depot.parEmail(email);
     if (existant) {
-      await depot.ajouterRole(existant.id, 'admin');
+      await depot.ajouterRole(existant.id, 'admin', (roles) => ({
+        id: randomUUID(),
+        sujet: 'comptes.utilisateur.roles_modifies',
+        version: 1,
+        produitLe: new Date().toISOString(),
+        donnees: { utilisateurId: existant.id, roles },
+      }));
       console.log(`Rôle admin ajouté à ${email}.`);
     } else {
       await app

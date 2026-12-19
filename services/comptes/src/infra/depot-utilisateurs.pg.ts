@@ -113,11 +113,36 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
     );
   }
 
-  async ajouterRole(id: string, role: Role) {
-    await this.pool.query(
-      `UPDATE utilisateurs SET roles = array_append(roles, $2), modifie_le = now()
-        WHERE id = $1 AND NOT ($2 = ANY (roles))`,
-      [id, role],
-    );
+  async ajouterRole(
+    id: string,
+    role: Role,
+    evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
+  ) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query<{ roles: Role[] }>(
+        `UPDATE utilisateurs SET roles = array_append(roles, $2), modifie_le = now()
+          WHERE id = $1 AND NOT ($2 = ANY (roles))
+      RETURNING roles`,
+        [id, role],
+      );
+      const roles = rows[0]?.roles ?? null;
+      if (roles) {
+        const e = evenement(roles);
+        await client.query('INSERT INTO outbox (id, sujet, enveloppe) VALUES ($1, $2, $3)', [
+          e.id,
+          e.sujet,
+          e,
+        ]);
+      }
+      await client.query('COMMIT');
+      return roles;
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
   }
 }

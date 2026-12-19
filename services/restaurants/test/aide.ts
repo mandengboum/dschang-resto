@@ -1,8 +1,9 @@
 import 'reflect-metadata';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import pg from 'pg';
+import type { Evenement } from '@resto/contracts';
 import { AppModule } from '../src/app.module.js';
 import { Base } from '../src/base/base.js';
 import { RestaurantsService } from '../src/restaurants/restaurants.service.js';
@@ -50,7 +51,9 @@ export interface Contexte {
   fermer(): Promise<void>;
 }
 
-export async function demarrer(options: { natsUrl?: string } = {}): Promise<Contexte> {
+export async function demarrer(
+  options: { natsUrl?: string; reessaiAvisMs?: number; espaceNats?: string } = {},
+): Promise<Contexte> {
   const nomBase = `restaurants_test_${randomBytes(4).toString('hex')}`;
   const admin = new pg.Client({ connectionString: URL_SERVEUR });
   await admin.connect();
@@ -71,7 +74,7 @@ export async function demarrer(options: { natsUrl?: string } = {}): Promise<Cont
     },
   };
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.avec({ base, horloge, natsUrl: options.natsUrl })],
+    imports: [AppModule.avec({ base, horloge, ...options })],
   }).compile();
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();
@@ -101,4 +104,25 @@ export async function evenements(base: Base, sujet?: string) {
     [sujet ?? null],
   );
   return rows;
+}
+
+/** Enveloppe d'événement du service Avis, pour les tests. */
+export function evenementAvis(
+  restaurantId: string,
+  noteMoyenne: number,
+  nombreAvis: number,
+  produitLe: string,
+  sujet: 'avis.avis.publie' | 'avis.avis.masque' = 'avis.avis.publie',
+): Evenement<'avis.avis.publie' | 'avis.avis.masque'> {
+  const commun = { avisId: randomUUID(), restaurantId, noteMoyenne, nombreAvis };
+  return {
+    id: randomUUID(),
+    sujet,
+    version: 1,
+    produitLe,
+    donnees:
+      sujet === 'avis.avis.publie'
+        ? { ...commun, clientId: randomUUID(), note: 4 }
+        : { ...commun, adminId: randomUUID(), motif: 'Propos injurieux' },
+  } as Evenement<'avis.avis.publie' | 'avis.avis.masque'>;
 }

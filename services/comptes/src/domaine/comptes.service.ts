@@ -108,6 +108,60 @@ export class ComptesService {
     return u;
   }
 
+  /**
+   * Requête interne `comptes.utilisateur.ajouter_role` (Livraisons). Idempotente : un rôle déjà
+   * présent renvoie simplement l'utilisateur. Par téléphone, crée le compte s'il n'existe pas ; il se
+   * connecte ensuite par SMS. Le nouveau rôle apparaît dans le jeton au rafraîchissement suivant.
+   */
+  async ajouterRole(entree: {
+    role: Role;
+    utilisateurId?: string;
+    telephone?: string;
+    nom?: string;
+  }): Promise<{ utilisateurId: string; cree: boolean }> {
+    let u = entree.utilisateurId
+      ? await this.utilisateurs.parId(entree.utilisateurId)
+      : await this.utilisateurs.parTelephone(entree.telephone!);
+    if (!u && entree.utilisateurId) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    if (!u) {
+      try {
+        const cree = await this.creer(
+          {
+            nom: entree.nom ?? 'Livreur',
+            telephone: entree.telephone,
+            roles: rolesAvec(entree.role),
+          },
+          { langue: 'fr' },
+        );
+        return { utilisateurId: cree.id, cree: true };
+      } catch (e) {
+        // Deux appels simultanés pour le même numéro : l'autre a créé le compte, on lui ajoute le rôle.
+        if (!(e instanceof ErreurMetier && e.code === 'TELEPHONE_DEJA_UTILISE')) throw e;
+        u = await this.utilisateurs.parTelephone(entree.telephone!);
+        if (!u) throw e;
+      }
+    }
+    if (!u.roles.includes(entree.role)) {
+      await this.utilisateurs.ajouterRole(u.id, entree.role, (roles) => ({
+        id: randomUUID(),
+        sujet: 'comptes.utilisateur.roles_modifies',
+        version: 1,
+        produitLe: this.horloge.maintenant().toISOString(),
+        donnees: { utilisateurId: u.id, roles },
+      }));
+    }
+    return { utilisateurId: u.id, cree: false };
+  }
+
+  /** Requête interne `comptes.utilisateur.contact` (Notifications). */
+  async contact(
+    utilisateurId: string,
+  ): Promise<{ langue: Langue; telephone?: string; nom: string }> {
+    const u = await this.utilisateurs.parId(utilisateurId);
+    if (!u) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    return { langue: u.langue, nom: u.nom, ...(u.telephone && { telephone: u.telephone }) };
+  }
+
   /** Crée un compte et publie `comptes.utilisateur.cree` (via l'outbox). */
   async creer(
     donnees: {
@@ -149,6 +203,11 @@ export class ComptesService {
     );
     return utilisateur;
   }
+}
+
+/** Un compte créé pour un rôle de service (livreur) est aussi client, comme un restaurateur. */
+function rolesAvec(role: Role): Role[] {
+  return role === 'client' ? ['client'] : ['client', role];
 }
 
 /**
