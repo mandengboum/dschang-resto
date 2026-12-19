@@ -25,14 +25,16 @@ void main() {
 
   test('chaque rôle arrive dans son espace', () {
     expect(redirection(avec([Role.client]), '/connexion'), '/client/accueil');
-    expect(redirection(avec([Role.restaurateur]), '/connexion'), '/restaurateur');
-    expect(redirection(avec([Role.livreur]), '/connexion'), '/livreur');
-    expect(redirection(avec([Role.client, Role.admin]), '/connexion'), '/admin');
+    expect(redirection(avec([Role.restaurateur]), '/connexion'), '/restaurateur/commandes');
+    expect(redirection(avec([Role.livreur]), '/connexion'), '/livreur/courses');
+    expect(redirection(avec([Role.client, Role.admin]), '/connexion'), '/admin/tableau');
   });
 
   test('un rôle ne peut pas ouvrir l\'espace d\'un autre', () {
     expect(redirection(avec([Role.client]), '/admin'), '/client/accueil');
-    expect(redirection(avec([Role.restaurateur]), '/client/panier'), '/restaurateur');
+    expect(redirection(avec([Role.restaurateur]), '/client/panier'), '/restaurateur/commandes');
+    expect(redirection(avec([Role.livreur]), '/restaurateur/carte'), '/livreur/courses');
+    expect(redirection(avec([Role.livreur]), '/livreur'), '/livreur/courses');
     expect(redirection(avec([Role.client]), '/client/restaurants/abc'), isNull);
   });
 }

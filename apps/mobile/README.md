@@ -20,7 +20,7 @@ Settings > Pages > Source: GitHub Actions.
 
 ## Mode démo : ce qui est simulé
 
-Connexion par bouton de rôle, restaurants de démo, commande qui avance toute seule, paiement Mobile Money sans débit (réussi au bout de 3 s), réservation confirmée au bout de 5 s. Les données s'effacent à la fermeture. L'APK de démo (signé clé de debug, test uniquement) est un artefact du job CI « Flutter (APK de démo et build web) ».
+Connexion par bouton de rôle, restaurants de démo, commandes du jour chez Mama Ngo (restaurateur), course proposée à Paul (livreur), restaurants et livreurs en attente de validation (admin), commande qui avance toute seule, paiement Mobile Money sans débit (réussi au bout de 3 s), réservation confirmée au bout de 5 s. Les données s'effacent à la fermeture. L'APK de démo (signé clé de debug, test uniquement) est un artefact du job CI « Flutter (APK de démo et build web) ».
 
 ## Organisation
 
@@ -30,7 +30,7 @@ Connexion par bouton de rôle, restaurants de démo, commande qui avance toute s
 | `lib/etat/` | Riverpod : session, langue, panier, données client |
 | `lib/theme/` | `tokens.g.dart` **généré** depuis `design/tokens-charte.json`, `app_theme.dart` |
 | `lib/l10n/` | Textes FR (`app_fr.arb`, modèle) et EN (`app_en.arb`) |
-| `lib/ecrans/` | Écrans ; `client/` = maquettes 01 à 06 validées |
+| `lib/ecrans/` | Écrans ; `client/` = maquettes 01 à 06 validées ; `restaurateur/` (10 à 14), `livreur/` (20 à 22), `admin/` (30 à 33) et `pro/` (coquilles et composants communs) = maquettes v0.3, conçues le 19/12 sans validation préalable à la demande de MB |
 | `lib/routeur.dart` | go_router, redirection selon le rôle |
 
 ## Règles
@@ -40,12 +40,12 @@ Connexion par bouton de rôle, restaurants de démo, commande qui avance toute s
 - **Montants** : XAF entiers, formatés par `formaterXaf`.
 - **Idempotence** : la clé d'une commande vit dans le panier (renouvelée quand le panier change) ; celle d'un paiement est créée une fois par commande ; celle d'une réservation est renouvelée quand un choix change. Un renvoi réutilise toujours la même clé.
 - **Erreurs** : jamais le `message` du serveur ; le texte vient du `code` (`messageErreur`).
-- **Écrans** : aucun écran avant la validation de sa maquette par MB.
+- **Écrans** : chaque écran suit une maquette du dossier projet `maquettes/` (client v0.2 validée ; restaurateur, livreur et admin v0.3 à relire sur les captures).
 
 ## Vérifier
 
 ```bash
 flutter analyze
-flutter test                         # contrat, API, SSE, panier, navigation, parcours client
+flutter test                         # contrat, API, SSE, panier, navigation, parcours client et pros
 flutter test tool/captures_test.dart # captures PNG des écrans dans build/captures/
 ```

@@ -14,15 +14,6 @@
   "roleLivreur": "Livreur",
   "roleAdmin": "Administrateur",
   "langue": "Langue",
-  "espaceEnPreparation": "Espace {role}",
-  "@espaceEnPreparation": {
-    "placeholders": {
-      "role": {
-        "type": "String"
-      }
-    }
-  },
-  "espaceEnPreparationAide": "Ces écrans arrivent dès que leur maquette est validée.",
   "actionReessayer": "Réessayer",
   "montantXaf": "{montant} FCFA",
   "@montantXaf": {
@@ -377,5 +368,415 @@
         "type": "int"
       }
     }
-  }
+  },
+  "actionAccepter": "Accepter",
+  "actionConfirmer": "Confirmer",
+  "actionRefuser": "Refuser",
+  "proMotif": "Motif",
+  "proDisponible": "Disponible",
+  "proIndisponible": "Indisponible",
+  "proLivreurIndependant": "Indépendant",
+  "proLivreurRestaurant": "Du restaurant",
+  "proMoyenMoto": "Moto",
+  "proMoyenVelo": "Vélo",
+  "proMoyenVoiture": "Voiture",
+  "proMoyenPied": "À pied",
+  "proPeriodeJour": "Jour",
+  "proPeriodeSemaine": "Semaine",
+  "proPeriodeMois": "Mois",
+  "proIlYASecondes": "il y a {n} s",
+  "@proIlYASecondes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "proIlYAMinutes": "il y a {n} min",
+  "@proIlYAMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "proIlYAHeures": "il y a {n} h",
+  "@proIlYAHeures": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "proDuAu": "{du} au {au}",
+  "@proDuAu": {
+    "placeholders": {
+      "du": {
+        "type": "String"
+      },
+      "au": {
+        "type": "String"
+      }
+    }
+  },
+  "proChiffreAffaires": "Chiffre d'affaires",
+  "proCommandesPanierMoyen": "{n, plural, =0{Aucune commande} =1{1 commande · panier moyen {panier}} other{{n} commandes · panier moyen {panier}}}",
+  "@proCommandesPanierMoyen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "panier": {
+        "type": "String"
+      }
+    }
+  },
+  "proPlatsLesPlusVendus": "Plats les plus vendus",
+  "proAucuneVente": "Aucune vente sur cette période.",
+  "proVendus": "{n, plural, =1{1 vendu} other{{n} vendus}}",
+  "@proVendus": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "proGraphiqueVentes": "Chiffre d'affaires par jour",
+  "proTelechargerRapport": "Télécharger le rapport PDF",
+  "proRapportPret": "Rapport PDF prêt ({ko} Ko).",
+  "@proRapportPret": {
+    "placeholders": {
+      "ko": {
+        "type": "int"
+      }
+    }
+  },
+  "proModeDemoAide": "Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n'est envoyé à un serveur. Les données s'effacent quand l'app est fermée.",
+  "restoEspace": "Espace restaurateur",
+  "restoOngletCommandes": "Commandes",
+  "restoOngletCarte": "Carte",
+  "restoOngletLivreurs": "Livreurs",
+  "restoOngletStats": "Stats",
+  "restoTuileCommandes": "commandes aujourd'hui",
+  "restoTuileChiffre": "FCFA aujourd'hui",
+  "restoTuileReservations": "réservations aujourd'hui",
+  "restoFileNouvelles": "Nouvelles",
+  "restoFileEnCours": "En cours",
+  "restoFilePretes": "Prêtes",
+  "restoCommandesVide": "Aucune commande ici pour le moment.",
+  "restoCommandesVideAide": "Les nouvelles commandes arrivent en direct, sans recharger.",
+  "restoPaiementEspeces": "Espèces",
+  "restoPaiementMomoPaye": "MoMo payé",
+  "restoPaiementMomoAttente": "MoMo en attente",
+  "restoRefuserTitre": "Refuser la commande {numero}",
+  "@restoRefuserTitre": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "restoMotifRupture": "Plat en rupture",
+  "restoMotifTropDeCommandes": "Trop de commandes",
+  "restoMotifFermeture": "Fermeture",
+  "restoLancerPreparation": "Lancer la préparation",
+  "restoMarquerPrete": "Marquer prête",
+  "restoRemiseClient": "Remise au client",
+  "restoServie": "Servie",
+  "restoAttribuerLivreur": "Attribuer un livreur",
+  "restoChoisirLivreur": "Choisir un livreur",
+  "restoCourseProposee": "Course proposée à {nom}.",
+  "@restoCourseProposee": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "restoCourseEnAttente": "en attente de réponse",
+  "restoCourseAcceptee": "en route vers le restaurant",
+  "restoCourseEnRoute": "en route vers le client",
+  "restoCarteTitre": "Ma carte",
+  "restoAjouterPlat": "Ajouter",
+  "restoCarteVide": "Votre carte est vide.",
+  "restoCarteVideAide": "Ajoutez vos plats pour recevoir des commandes.",
+  "restoCategorieEntrees": "Entrées",
+  "restoCategoriePlats": "Plats",
+  "restoCategorieGrillades": "Grillades",
+  "restoCategorieBoissons": "Boissons",
+  "restoCategorieDesserts": "Desserts",
+  "restoCategorieAutres": "Autres",
+  "restoPlatIndisponible": "Indisponible aujourd'hui",
+  "restoDisponibiliteDe": "Disponibilité de {plat}",
+  "@restoDisponibiliteDe": {
+    "placeholders": {
+      "plat": {
+        "type": "String"
+      }
+    }
+  },
+  "restoNouveauPlat": "Nouveau plat",
+  "restoModifierPlat": "Modifier le plat",
+  "restoChampNomPlat": "Nom du plat",
+  "restoChampPrix": "Prix",
+  "restoChampDescription": "Description (facultatif)",
+  "restoSupprimerPlat": "Supprimer le plat",
+  "restoSupprimerPlatTitre": "Supprimer « {plat} » ?",
+  "@restoSupprimerPlatTitre": {
+    "placeholders": {
+      "plat": {
+        "type": "String"
+      }
+    }
+  },
+  "restoSupprimerPlatTexte": "Le plat disparaît de la carte. Les commandes passées ne changent pas.",
+  "restoPersonnes": "{n, plural, =1{1 personne} other{{n} personnes}}",
+  "@restoPersonnes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "restoClientArrive": "Arrivé",
+  "restoReservationsVide": "Aucune réservation ce jour-là.",
+  "restoReservationsVideAide": "Les demandes des clients apparaissent ici, à confirmer ou refuser.",
+  "restoLivreursTitre": "Livreurs",
+  "restoAjouterLivreur": "Ajouter un livreur",
+  "restoAjouterLivreurAide": "Un livreur salarié du restaurant, qui livre seulement vos commandes.",
+  "restoChampNomLivreur": "Nom du livreur",
+  "restoDemandesCollaboration": "Demandes de collaboration",
+  "restoMesLivreurs": "Mes livreurs",
+  "restoLivreursVide": "Aucun livreur pour le moment.",
+  "restoLivreursVideAide": "Ajoutez un livreur du restaurant ou acceptez une demande.",
+  "restoVentesTitre": "Ventes",
+  "livreurEspace": "Espace livreur",
+  "livreurBonjour": "Bonjour {prenom}",
+  "@livreurBonjour": {
+    "placeholders": {
+      "prenom": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurOngletCourses": "Courses",
+  "livreurHorsLigne": "Vous êtes hors ligne. Passez en disponible pour recevoir des courses.",
+  "livreurCourseEnCours": "Course en cours",
+  "livreurCoursesProposees": "Courses proposées",
+  "livreurOuvrir": "Ouvrir",
+  "livreurAucuneCourse": "Aucune course proposée.",
+  "livreurAucuneCourseAide": "Les restaurants partenaires vous proposent leurs livraisons ici.",
+  "livreurAucuneCourseHorsLigne": "Passez en disponible pour en recevoir.",
+  "livreurRetrait": "Retrait : {resto}",
+  "@livreurRetrait": {
+    "placeholders": {
+      "resto": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurLivraisonA": "Livraison : {lieu}",
+  "@livreurLivraisonA": {
+    "placeholders": {
+      "lieu": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurAEncaisser": "À encaisser : {montant}",
+  "@livreurAEncaisser": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurStatutAAttribuer": "À attribuer",
+  "livreurStatutProposee": "Proposée",
+  "livreurStatutAcceptee": "Acceptée",
+  "livreurStatutRecuperee": "Récupérée",
+  "livreurDirectionResto": "Retrait chez {resto}",
+  "@livreurDirectionResto": {
+    "placeholders": {
+      "resto": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurDirectionClient": "Livraison à {quartier}",
+  "@livreurDirectionClient": {
+    "placeholders": {
+      "quartier": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurRecupererCommande": "Commande {numero} à récupérer",
+  "@livreurRecupererCommande": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurAppelerClient": "Appeler le client",
+  "livreurCopierNumero": "Copier le numéro",
+  "livreurJaiRecupere": "J'ai récupéré la commande",
+  "livreurCodeRemise": "Code de remise donné par le client",
+  "livreurCodeIncorrect": "{n, plural, =0{Code incorrect. Plus aucun essai : appelez le restaurant.} =1{Code incorrect, 1 essai restant.} other{Code incorrect, {n} essais restants.}}",
+  "@livreurCodeIncorrect": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "livreurConfirmerLivraison": "Confirmer la livraison",
+  "livreurCourseTerminee": "Course terminée · + {gain}",
+  "@livreurCourseTerminee": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurHistorique": "Historique",
+  "livreurGains": "Gains",
+  "livreurEspecesEncaissees": "Espèces encaissées : {montant} à reverser",
+  "@livreurEspecesEncaissees": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
+  "livreurParRestaurant": "Par restaurant",
+  "livreurNombreCourses": "{n, plural, =1{1 course} other{{n} courses}}",
+  "@livreurNombreCourses": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "livreurCoursesTerminees": "Courses terminées",
+  "livreurHistoriqueVide": "Aucune course terminée sur cette période.",
+  "livreurHistoriqueVideAide": "Vos livraisons apparaissent ici une fois remises.",
+  "livreurMoyen": "Moyen de transport",
+  "livreurRestaurantsPartenaires": "Restaurants partenaires",
+  "livreurAucunPartenaire": "Aucun pour le moment.",
+  "adminEspace": "Administration",
+  "adminTableauTitre": "Tableau de bord",
+  "adminOngletTableau": "Tableau",
+  "adminOngletRestaurants": "Restaurants",
+  "adminOngletComptes": "Comptes",
+  "adminOngletRapports": "Rapports",
+  "adminTuileCommandes": "Commandes",
+  "adminTuileRestaurants": "{n, plural, =0{restaurants actifs} other{restaurants actifs · {n} en attente}}",
+  "@adminTuileRestaurants": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "adminTuileCommissions": "Commissions",
+  "adminATraiter": "À traiter",
+  "adminRestaurantsAValider": "{n, plural, =1{1 restaurant à valider} other{{n} restaurants à valider}}",
+  "@adminRestaurantsAValider": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "adminLivreursAValider": "{n, plural, =1{1 livreur à valider} other{{n} livreurs à valider}}",
+  "@adminLivreursAValider": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "adminCommandesParStatut": "Commandes par statut",
+  "adminStatutPrete": "Prête",
+  "adminParMode": "Par mode",
+  "adminNombreCommandes": "{n, plural, =1{1 commande} other{{n} commandes}}",
+  "@adminNombreCommandes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "adminVentesParJour": "Chiffre d'affaires par jour",
+  "adminRestaurantsTitre": "Restaurants",
+  "adminEnAttente": "En attente",
+  "adminValides": "Validés",
+  "adminSuspendus": "Suspendus",
+  "adminRefuses": "Refusés",
+  "adminValider": "Valider",
+  "adminValide": "Validé",
+  "adminSuspendre": "Suspendre",
+  "adminReactiver": "Réactiver",
+  "adminVoirAvis": "Voir les avis",
+  "adminRefuserTitre": "Refuser {nom}",
+  "@adminRefuserTitre": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "adminSuspendreTitre": "Suspendre {nom}",
+  "@adminSuspendreTitre": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMotifPieces": "Pièces manquantes",
+  "adminMotifAdresse": "Adresse introuvable",
+  "adminMotifPlaintes": "Plaintes répétées",
+  "adminMotifPieceIllisible": "Pièce d'identité illisible",
+  "adminMotifInjurieux": "Propos injurieux",
+  "adminMotifHorsSujet": "Hors sujet",
+  "adminDecisionEnregistree": "Décision enregistrée.",
+  "adminRestaurantsVide": "Aucun restaurant dans cette liste.",
+  "adminRestaurantsVideAide": "Les nouvelles inscriptions arrivent dans « En attente ».",
+  "adminComptesTitre": "Comptes",
+  "adminLivreurs": "Livreurs",
+  "adminAvis": "Avis",
+  "adminLivreursVide": "Aucun livreur dans cette liste.",
+  "adminLivreursVideAide": "Les livreurs indépendants inscrits apparaissent ici.",
+  "adminAvisVide": "Aucun avis pour le moment.",
+  "adminAvisVideAide": "Les avis des clients apparaissent ici, les plus sévères en premier.",
+  "adminMasque": "Masqué",
+  "adminMasquer": "Masquer",
+  "adminRepublier": "Republier",
+  "adminMasquerAvis": "Masquer l'avis",
+  "adminRapportsTitre": "Rapports",
+  "adminRapportGlobal": "Rapport global",
+  "adminAnnonce": "Annonce",
+  "adminAnnonceAide": "Envoyée en notification, en français et en anglais selon la langue de chacun.",
+  "adminCibleTous": "Tous",
+  "adminCibleClients": "Clients",
+  "adminCibleRestaurateurs": "Restaurateurs",
+  "adminCibleLivreurs": "Livreurs",
+  "adminTitreFr": "Titre (français)",
+  "adminTitreEn": "Titre (anglais)",
+  "adminTexteFr": "Texte (français)",
+  "adminTexteEn": "Texte (anglais)",
+  "adminPublierAnnonce": "Publier l'annonce",
+  "adminAnnoncePubliee": "Annonce publiée.",
+  "proStatutLivree": "Livrée",
+  "proStatutAnnulee": "Annulée",
+  "adminStatutRecue": "Reçue",
+  "adminStatutAcceptee": "Acceptée",
+  "adminStatutEnPreparation": "En préparation",
+  "adminStatutEnRoute": "En route",
+  "adminStatutServie": "Servie",
+  "adminStatutRefusee": "Refusée",
+  "adminReservations": "Réservations"
 }

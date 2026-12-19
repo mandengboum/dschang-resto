@@ -173,18 +173,6 @@ abstract class AppLocalizations {
   /// **'Langue'**
   String get langue;
 
-  /// No description provided for @espaceEnPreparation.
-  ///
-  /// In fr, this message translates to:
-  /// **'Espace {role}'**
-  String espaceEnPreparation(String role);
-
-  /// No description provided for @espaceEnPreparationAide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Ces écrans arrivent dès que leur maquette est validée.'**
-  String get espaceEnPreparationAide;
-
   /// No description provided for @actionReessayer.
   ///
   /// In fr, this message translates to:
@@ -1288,6 +1276,1212 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Téléphone'**
   String get profilTelephone;
+
+  /// No description provided for @actionAccepter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accepter'**
+  String get actionAccepter;
+
+  /// No description provided for @actionConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmer'**
+  String get actionConfirmer;
+
+  /// No description provided for @actionRefuser.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refuser'**
+  String get actionRefuser;
+
+  /// No description provided for @proMotif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Motif'**
+  String get proMotif;
+
+  /// No description provided for @proDisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Disponible'**
+  String get proDisponible;
+
+  /// No description provided for @proIndisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indisponible'**
+  String get proIndisponible;
+
+  /// No description provided for @proLivreurIndependant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indépendant'**
+  String get proLivreurIndependant;
+
+  /// No description provided for @proLivreurRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Du restaurant'**
+  String get proLivreurRestaurant;
+
+  /// No description provided for @proMoyenMoto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Moto'**
+  String get proMoyenMoto;
+
+  /// No description provided for @proMoyenVelo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vélo'**
+  String get proMoyenVelo;
+
+  /// No description provided for @proMoyenVoiture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voiture'**
+  String get proMoyenVoiture;
+
+  /// No description provided for @proMoyenPied.
+  ///
+  /// In fr, this message translates to:
+  /// **'À pied'**
+  String get proMoyenPied;
+
+  /// No description provided for @proPeriodeJour.
+  ///
+  /// In fr, this message translates to:
+  /// **'Jour'**
+  String get proPeriodeJour;
+
+  /// No description provided for @proPeriodeSemaine.
+  ///
+  /// In fr, this message translates to:
+  /// **'Semaine'**
+  String get proPeriodeSemaine;
+
+  /// No description provided for @proPeriodeMois.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mois'**
+  String get proPeriodeMois;
+
+  /// No description provided for @proIlYASecondes.
+  ///
+  /// In fr, this message translates to:
+  /// **'il y a {n} s'**
+  String proIlYASecondes(int n);
+
+  /// No description provided for @proIlYAMinutes.
+  ///
+  /// In fr, this message translates to:
+  /// **'il y a {n} min'**
+  String proIlYAMinutes(int n);
+
+  /// No description provided for @proIlYAHeures.
+  ///
+  /// In fr, this message translates to:
+  /// **'il y a {n} h'**
+  String proIlYAHeures(int n);
+
+  /// No description provided for @proDuAu.
+  ///
+  /// In fr, this message translates to:
+  /// **'{du} au {au}'**
+  String proDuAu(String du, String au);
+
+  /// No description provided for @proChiffreAffaires.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chiffre d\'affaires'**
+  String get proChiffreAffaires;
+
+  /// No description provided for @proCommandesPanierMoyen.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{Aucune commande} =1{1 commande · panier moyen {panier}} other{{n} commandes · panier moyen {panier}}}'**
+  String proCommandesPanierMoyen(int n, String panier);
+
+  /// No description provided for @proPlatsLesPlusVendus.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plats les plus vendus'**
+  String get proPlatsLesPlusVendus;
+
+  /// No description provided for @proAucuneVente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune vente sur cette période.'**
+  String get proAucuneVente;
+
+  /// No description provided for @proVendus.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 vendu} other{{n} vendus}}'**
+  String proVendus(int n);
+
+  /// No description provided for @proGraphiqueVentes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chiffre d\'affaires par jour'**
+  String get proGraphiqueVentes;
+
+  /// No description provided for @proTelechargerRapport.
+  ///
+  /// In fr, this message translates to:
+  /// **'Télécharger le rapport PDF'**
+  String get proTelechargerRapport;
+
+  /// No description provided for @proRapportPret.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rapport PDF prêt ({ko} Ko).'**
+  String proRapportPret(int ko);
+
+  /// No description provided for @proModeDemoAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur. Les données s\'effacent quand l\'app est fermée.'**
+  String get proModeDemoAide;
+
+  /// No description provided for @restoEspace.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espace restaurateur'**
+  String get restoEspace;
+
+  /// No description provided for @restoOngletCommandes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commandes'**
+  String get restoOngletCommandes;
+
+  /// No description provided for @restoOngletCarte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Carte'**
+  String get restoOngletCarte;
+
+  /// No description provided for @restoOngletLivreurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livreurs'**
+  String get restoOngletLivreurs;
+
+  /// No description provided for @restoOngletStats.
+  ///
+  /// In fr, this message translates to:
+  /// **'Stats'**
+  String get restoOngletStats;
+
+  /// No description provided for @restoTuileCommandes.
+  ///
+  /// In fr, this message translates to:
+  /// **'commandes aujourd\'hui'**
+  String get restoTuileCommandes;
+
+  /// No description provided for @restoTuileChiffre.
+  ///
+  /// In fr, this message translates to:
+  /// **'FCFA aujourd\'hui'**
+  String get restoTuileChiffre;
+
+  /// No description provided for @restoTuileReservations.
+  ///
+  /// In fr, this message translates to:
+  /// **'réservations aujourd\'hui'**
+  String get restoTuileReservations;
+
+  /// No description provided for @restoFileNouvelles.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvelles'**
+  String get restoFileNouvelles;
+
+  /// No description provided for @restoFileEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cours'**
+  String get restoFileEnCours;
+
+  /// No description provided for @restoFilePretes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prêtes'**
+  String get restoFilePretes;
+
+  /// No description provided for @restoCommandesVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune commande ici pour le moment.'**
+  String get restoCommandesVide;
+
+  /// No description provided for @restoCommandesVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les nouvelles commandes arrivent en direct, sans recharger.'**
+  String get restoCommandesVideAide;
+
+  /// No description provided for @restoPaiementEspeces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espèces'**
+  String get restoPaiementEspeces;
+
+  /// No description provided for @restoPaiementMomoPaye.
+  ///
+  /// In fr, this message translates to:
+  /// **'MoMo payé'**
+  String get restoPaiementMomoPaye;
+
+  /// No description provided for @restoPaiementMomoAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'MoMo en attente'**
+  String get restoPaiementMomoAttente;
+
+  /// No description provided for @restoRefuserTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refuser la commande {numero}'**
+  String restoRefuserTitre(String numero);
+
+  /// No description provided for @restoMotifRupture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plat en rupture'**
+  String get restoMotifRupture;
+
+  /// No description provided for @restoMotifTropDeCommandes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Trop de commandes'**
+  String get restoMotifTropDeCommandes;
+
+  /// No description provided for @restoMotifFermeture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fermeture'**
+  String get restoMotifFermeture;
+
+  /// No description provided for @restoLancerPreparation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lancer la préparation'**
+  String get restoLancerPreparation;
+
+  /// No description provided for @restoMarquerPrete.
+  ///
+  /// In fr, this message translates to:
+  /// **'Marquer prête'**
+  String get restoMarquerPrete;
+
+  /// No description provided for @restoRemiseClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remise au client'**
+  String get restoRemiseClient;
+
+  /// No description provided for @restoServie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Servie'**
+  String get restoServie;
+
+  /// No description provided for @restoAttribuerLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Attribuer un livreur'**
+  String get restoAttribuerLivreur;
+
+  /// No description provided for @restoChoisirLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisir un livreur'**
+  String get restoChoisirLivreur;
+
+  /// No description provided for @restoCourseProposee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Course proposée à {nom}.'**
+  String restoCourseProposee(String nom);
+
+  /// No description provided for @restoCourseEnAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'en attente de réponse'**
+  String get restoCourseEnAttente;
+
+  /// No description provided for @restoCourseAcceptee.
+  ///
+  /// In fr, this message translates to:
+  /// **'en route vers le restaurant'**
+  String get restoCourseAcceptee;
+
+  /// No description provided for @restoCourseEnRoute.
+  ///
+  /// In fr, this message translates to:
+  /// **'en route vers le client'**
+  String get restoCourseEnRoute;
+
+  /// No description provided for @restoCarteTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ma carte'**
+  String get restoCarteTitre;
+
+  /// No description provided for @restoAjouterPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter'**
+  String get restoAjouterPlat;
+
+  /// No description provided for @restoCarteVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre carte est vide.'**
+  String get restoCarteVide;
+
+  /// No description provided for @restoCarteVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajoutez vos plats pour recevoir des commandes.'**
+  String get restoCarteVideAide;
+
+  /// No description provided for @restoCategorieEntrees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Entrées'**
+  String get restoCategorieEntrees;
+
+  /// No description provided for @restoCategoriePlats.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plats'**
+  String get restoCategoriePlats;
+
+  /// No description provided for @restoCategorieGrillades.
+  ///
+  /// In fr, this message translates to:
+  /// **'Grillades'**
+  String get restoCategorieGrillades;
+
+  /// No description provided for @restoCategorieBoissons.
+  ///
+  /// In fr, this message translates to:
+  /// **'Boissons'**
+  String get restoCategorieBoissons;
+
+  /// No description provided for @restoCategorieDesserts.
+  ///
+  /// In fr, this message translates to:
+  /// **'Desserts'**
+  String get restoCategorieDesserts;
+
+  /// No description provided for @restoCategorieAutres.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autres'**
+  String get restoCategorieAutres;
+
+  /// No description provided for @restoPlatIndisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indisponible aujourd\'hui'**
+  String get restoPlatIndisponible;
+
+  /// No description provided for @restoDisponibiliteDe.
+  ///
+  /// In fr, this message translates to:
+  /// **'Disponibilité de {plat}'**
+  String restoDisponibiliteDe(String plat);
+
+  /// No description provided for @restoNouveauPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouveau plat'**
+  String get restoNouveauPlat;
+
+  /// No description provided for @restoModifierPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier le plat'**
+  String get restoModifierPlat;
+
+  /// No description provided for @restoChampNomPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du plat'**
+  String get restoChampNomPlat;
+
+  /// No description provided for @restoChampPrix.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prix'**
+  String get restoChampPrix;
+
+  /// No description provided for @restoChampDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Description (facultatif)'**
+  String get restoChampDescription;
+
+  /// No description provided for @restoSupprimerPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer le plat'**
+  String get restoSupprimerPlat;
+
+  /// No description provided for @restoSupprimerPlatTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer « {plat} » ?'**
+  String restoSupprimerPlatTitre(String plat);
+
+  /// No description provided for @restoSupprimerPlatTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le plat disparaît de la carte. Les commandes passées ne changent pas.'**
+  String get restoSupprimerPlatTexte;
+
+  /// No description provided for @restoPersonnes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 personne} other{{n} personnes}}'**
+  String restoPersonnes(int n);
+
+  /// No description provided for @restoClientArrive.
+  ///
+  /// In fr, this message translates to:
+  /// **'Arrivé'**
+  String get restoClientArrive;
+
+  /// No description provided for @restoReservationsVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune réservation ce jour-là.'**
+  String get restoReservationsVide;
+
+  /// No description provided for @restoReservationsVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les demandes des clients apparaissent ici, à confirmer ou refuser.'**
+  String get restoReservationsVideAide;
+
+  /// No description provided for @restoLivreursTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livreurs'**
+  String get restoLivreursTitre;
+
+  /// No description provided for @restoAjouterLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un livreur'**
+  String get restoAjouterLivreur;
+
+  /// No description provided for @restoAjouterLivreurAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un livreur salarié du restaurant, qui livre seulement vos commandes.'**
+  String get restoAjouterLivreurAide;
+
+  /// No description provided for @restoChampNomLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du livreur'**
+  String get restoChampNomLivreur;
+
+  /// No description provided for @restoDemandesCollaboration.
+  ///
+  /// In fr, this message translates to:
+  /// **'Demandes de collaboration'**
+  String get restoDemandesCollaboration;
+
+  /// No description provided for @restoMesLivreurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes livreurs'**
+  String get restoMesLivreurs;
+
+  /// No description provided for @restoLivreursVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun livreur pour le moment.'**
+  String get restoLivreursVide;
+
+  /// No description provided for @restoLivreursVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajoutez un livreur du restaurant ou acceptez une demande.'**
+  String get restoLivreursVideAide;
+
+  /// No description provided for @restoVentesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ventes'**
+  String get restoVentesTitre;
+
+  /// No description provided for @livreurEspace.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espace livreur'**
+  String get livreurEspace;
+
+  /// No description provided for @livreurBonjour.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bonjour {prenom}'**
+  String livreurBonjour(String prenom);
+
+  /// No description provided for @livreurOngletCourses.
+  ///
+  /// In fr, this message translates to:
+  /// **'Courses'**
+  String get livreurOngletCourses;
+
+  /// No description provided for @livreurHorsLigne.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes hors ligne. Passez en disponible pour recevoir des courses.'**
+  String get livreurHorsLigne;
+
+  /// No description provided for @livreurCourseEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Course en cours'**
+  String get livreurCourseEnCours;
+
+  /// No description provided for @livreurCoursesProposees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Courses proposées'**
+  String get livreurCoursesProposees;
+
+  /// No description provided for @livreurOuvrir.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrir'**
+  String get livreurOuvrir;
+
+  /// No description provided for @livreurAucuneCourse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune course proposée.'**
+  String get livreurAucuneCourse;
+
+  /// No description provided for @livreurAucuneCourseAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les restaurants partenaires vous proposent leurs livraisons ici.'**
+  String get livreurAucuneCourseAide;
+
+  /// No description provided for @livreurAucuneCourseHorsLigne.
+  ///
+  /// In fr, this message translates to:
+  /// **'Passez en disponible pour en recevoir.'**
+  String get livreurAucuneCourseHorsLigne;
+
+  /// No description provided for @livreurRetrait.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retrait : {resto}'**
+  String livreurRetrait(String resto);
+
+  /// No description provided for @livreurLivraisonA.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livraison : {lieu}'**
+  String livreurLivraisonA(String lieu);
+
+  /// No description provided for @livreurAEncaisser.
+  ///
+  /// In fr, this message translates to:
+  /// **'À encaisser : {montant}'**
+  String livreurAEncaisser(String montant);
+
+  /// No description provided for @livreurStatutAAttribuer.
+  ///
+  /// In fr, this message translates to:
+  /// **'À attribuer'**
+  String get livreurStatutAAttribuer;
+
+  /// No description provided for @livreurStatutProposee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Proposée'**
+  String get livreurStatutProposee;
+
+  /// No description provided for @livreurStatutAcceptee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Acceptée'**
+  String get livreurStatutAcceptee;
+
+  /// No description provided for @livreurStatutRecuperee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Récupérée'**
+  String get livreurStatutRecuperee;
+
+  /// No description provided for @livreurDirectionResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retrait chez {resto}'**
+  String livreurDirectionResto(String resto);
+
+  /// No description provided for @livreurDirectionClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livraison à {quartier}'**
+  String livreurDirectionClient(String quartier);
+
+  /// No description provided for @livreurRecupererCommande.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commande {numero} à récupérer'**
+  String livreurRecupererCommande(String numero);
+
+  /// No description provided for @livreurAppelerClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Appeler le client'**
+  String get livreurAppelerClient;
+
+  /// No description provided for @livreurCopierNumero.
+  ///
+  /// In fr, this message translates to:
+  /// **'Copier le numéro'**
+  String get livreurCopierNumero;
+
+  /// No description provided for @livreurJaiRecupere.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'ai récupéré la commande'**
+  String get livreurJaiRecupere;
+
+  /// No description provided for @livreurCodeRemise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code de remise donné par le client'**
+  String get livreurCodeRemise;
+
+  /// No description provided for @livreurCodeIncorrect.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{Code incorrect. Plus aucun essai : appelez le restaurant.} =1{Code incorrect, 1 essai restant.} other{Code incorrect, {n} essais restants.}}'**
+  String livreurCodeIncorrect(int n);
+
+  /// No description provided for @livreurConfirmerLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmer la livraison'**
+  String get livreurConfirmerLivraison;
+
+  /// No description provided for @livreurCourseTerminee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Course terminée · + {gain}'**
+  String livreurCourseTerminee(String gain);
+
+  /// No description provided for @livreurHistorique.
+  ///
+  /// In fr, this message translates to:
+  /// **'Historique'**
+  String get livreurHistorique;
+
+  /// No description provided for @livreurGains.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gains'**
+  String get livreurGains;
+
+  /// No description provided for @livreurEspecesEncaissees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espèces encaissées : {montant} à reverser'**
+  String livreurEspecesEncaissees(String montant);
+
+  /// No description provided for @livreurParRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par restaurant'**
+  String get livreurParRestaurant;
+
+  /// No description provided for @livreurNombreCourses.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 course} other{{n} courses}}'**
+  String livreurNombreCourses(int n);
+
+  /// No description provided for @livreurCoursesTerminees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Courses terminées'**
+  String get livreurCoursesTerminees;
+
+  /// No description provided for @livreurHistoriqueVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune course terminée sur cette période.'**
+  String get livreurHistoriqueVide;
+
+  /// No description provided for @livreurHistoriqueVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos livraisons apparaissent ici une fois remises.'**
+  String get livreurHistoriqueVideAide;
+
+  /// No description provided for @livreurMoyen.
+  ///
+  /// In fr, this message translates to:
+  /// **'Moyen de transport'**
+  String get livreurMoyen;
+
+  /// No description provided for @livreurRestaurantsPartenaires.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurants partenaires'**
+  String get livreurRestaurantsPartenaires;
+
+  /// No description provided for @livreurAucunPartenaire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun pour le moment.'**
+  String get livreurAucunPartenaire;
+
+  /// No description provided for @adminEspace.
+  ///
+  /// In fr, this message translates to:
+  /// **'Administration'**
+  String get adminEspace;
+
+  /// No description provided for @adminTableauTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tableau de bord'**
+  String get adminTableauTitre;
+
+  /// No description provided for @adminOngletTableau.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tableau'**
+  String get adminOngletTableau;
+
+  /// No description provided for @adminOngletRestaurants.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurants'**
+  String get adminOngletRestaurants;
+
+  /// No description provided for @adminOngletComptes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comptes'**
+  String get adminOngletComptes;
+
+  /// No description provided for @adminOngletRapports.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rapports'**
+  String get adminOngletRapports;
+
+  /// No description provided for @adminTuileCommandes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commandes'**
+  String get adminTuileCommandes;
+
+  /// No description provided for @adminTuileRestaurants.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{restaurants actifs} other{restaurants actifs · {n} en attente}}'**
+  String adminTuileRestaurants(int n);
+
+  /// No description provided for @adminTuileCommissions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commissions'**
+  String get adminTuileCommissions;
+
+  /// No description provided for @adminATraiter.
+  ///
+  /// In fr, this message translates to:
+  /// **'À traiter'**
+  String get adminATraiter;
+
+  /// No description provided for @adminRestaurantsAValider.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 restaurant à valider} other{{n} restaurants à valider}}'**
+  String adminRestaurantsAValider(int n);
+
+  /// No description provided for @adminLivreursAValider.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 livreur à valider} other{{n} livreurs à valider}}'**
+  String adminLivreursAValider(int n);
+
+  /// No description provided for @adminCommandesParStatut.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commandes par statut'**
+  String get adminCommandesParStatut;
+
+  /// No description provided for @adminStatutPrete.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prête'**
+  String get adminStatutPrete;
+
+  /// No description provided for @adminParMode.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par mode'**
+  String get adminParMode;
+
+  /// No description provided for @adminNombreCommandes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 commande} other{{n} commandes}}'**
+  String adminNombreCommandes(int n);
+
+  /// No description provided for @adminVentesParJour.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chiffre d\'affaires par jour'**
+  String get adminVentesParJour;
+
+  /// No description provided for @adminRestaurantsTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurants'**
+  String get adminRestaurantsTitre;
+
+  /// No description provided for @adminEnAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'En attente'**
+  String get adminEnAttente;
+
+  /// No description provided for @adminValides.
+  ///
+  /// In fr, this message translates to:
+  /// **'Validés'**
+  String get adminValides;
+
+  /// No description provided for @adminSuspendus.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suspendus'**
+  String get adminSuspendus;
+
+  /// No description provided for @adminRefuses.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refusés'**
+  String get adminRefuses;
+
+  /// No description provided for @adminValider.
+  ///
+  /// In fr, this message translates to:
+  /// **'Valider'**
+  String get adminValider;
+
+  /// No description provided for @adminValide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Validé'**
+  String get adminValide;
+
+  /// No description provided for @adminSuspendre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suspendre'**
+  String get adminSuspendre;
+
+  /// No description provided for @adminReactiver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réactiver'**
+  String get adminReactiver;
+
+  /// No description provided for @adminVoirAvis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir les avis'**
+  String get adminVoirAvis;
+
+  /// No description provided for @adminRefuserTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refuser {nom}'**
+  String adminRefuserTitre(String nom);
+
+  /// No description provided for @adminSuspendreTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suspendre {nom}'**
+  String adminSuspendreTitre(String nom);
+
+  /// No description provided for @adminMotifPieces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pièces manquantes'**
+  String get adminMotifPieces;
+
+  /// No description provided for @adminMotifAdresse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Adresse introuvable'**
+  String get adminMotifAdresse;
+
+  /// No description provided for @adminMotifPlaintes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plaintes répétées'**
+  String get adminMotifPlaintes;
+
+  /// No description provided for @adminMotifPieceIllisible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pièce d\'identité illisible'**
+  String get adminMotifPieceIllisible;
+
+  /// No description provided for @adminMotifInjurieux.
+  ///
+  /// In fr, this message translates to:
+  /// **'Propos injurieux'**
+  String get adminMotifInjurieux;
+
+  /// No description provided for @adminMotifHorsSujet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Hors sujet'**
+  String get adminMotifHorsSujet;
+
+  /// No description provided for @adminDecisionEnregistree.
+  ///
+  /// In fr, this message translates to:
+  /// **'Décision enregistrée.'**
+  String get adminDecisionEnregistree;
+
+  /// No description provided for @adminRestaurantsVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun restaurant dans cette liste.'**
+  String get adminRestaurantsVide;
+
+  /// No description provided for @adminRestaurantsVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les nouvelles inscriptions arrivent dans « En attente ».'**
+  String get adminRestaurantsVideAide;
+
+  /// No description provided for @adminComptesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comptes'**
+  String get adminComptesTitre;
+
+  /// No description provided for @adminLivreurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livreurs'**
+  String get adminLivreurs;
+
+  /// No description provided for @adminAvis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Avis'**
+  String get adminAvis;
+
+  /// No description provided for @adminLivreursVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun livreur dans cette liste.'**
+  String get adminLivreursVide;
+
+  /// No description provided for @adminLivreursVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les livreurs indépendants inscrits apparaissent ici.'**
+  String get adminLivreursVideAide;
+
+  /// No description provided for @adminAvisVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun avis pour le moment.'**
+  String get adminAvisVide;
+
+  /// No description provided for @adminAvisVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les avis des clients apparaissent ici, les plus sévères en premier.'**
+  String get adminAvisVideAide;
+
+  /// No description provided for @adminMasque.
+  ///
+  /// In fr, this message translates to:
+  /// **'Masqué'**
+  String get adminMasque;
+
+  /// No description provided for @adminMasquer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Masquer'**
+  String get adminMasquer;
+
+  /// No description provided for @adminRepublier.
+  ///
+  /// In fr, this message translates to:
+  /// **'Republier'**
+  String get adminRepublier;
+
+  /// No description provided for @adminMasquerAvis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Masquer l\'avis'**
+  String get adminMasquerAvis;
+
+  /// No description provided for @adminRapportsTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rapports'**
+  String get adminRapportsTitre;
+
+  /// No description provided for @adminRapportGlobal.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rapport global'**
+  String get adminRapportGlobal;
+
+  /// No description provided for @adminAnnonce.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annonce'**
+  String get adminAnnonce;
+
+  /// No description provided for @adminAnnonceAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyée en notification, en français et en anglais selon la langue de chacun.'**
+  String get adminAnnonceAide;
+
+  /// No description provided for @adminCibleTous.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tous'**
+  String get adminCibleTous;
+
+  /// No description provided for @adminCibleClients.
+  ///
+  /// In fr, this message translates to:
+  /// **'Clients'**
+  String get adminCibleClients;
+
+  /// No description provided for @adminCibleRestaurateurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurateurs'**
+  String get adminCibleRestaurateurs;
+
+  /// No description provided for @adminCibleLivreurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livreurs'**
+  String get adminCibleLivreurs;
+
+  /// No description provided for @adminTitreFr.
+  ///
+  /// In fr, this message translates to:
+  /// **'Titre (français)'**
+  String get adminTitreFr;
+
+  /// No description provided for @adminTitreEn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Titre (anglais)'**
+  String get adminTitreEn;
+
+  /// No description provided for @adminTexteFr.
+  ///
+  /// In fr, this message translates to:
+  /// **'Texte (français)'**
+  String get adminTexteFr;
+
+  /// No description provided for @adminTexteEn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Texte (anglais)'**
+  String get adminTexteEn;
+
+  /// No description provided for @adminPublierAnnonce.
+  ///
+  /// In fr, this message translates to:
+  /// **'Publier l\'annonce'**
+  String get adminPublierAnnonce;
+
+  /// No description provided for @adminAnnoncePubliee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annonce publiée.'**
+  String get adminAnnoncePubliee;
+
+  /// No description provided for @proStatutLivree.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livrée'**
+  String get proStatutLivree;
+
+  /// No description provided for @proStatutAnnulee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annulée'**
+  String get proStatutAnnulee;
+
+  /// No description provided for @adminStatutRecue.
+  ///
+  /// In fr, this message translates to:
+  /// **'Reçue'**
+  String get adminStatutRecue;
+
+  /// No description provided for @adminStatutAcceptee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Acceptée'**
+  String get adminStatutAcceptee;
+
+  /// No description provided for @adminStatutEnPreparation.
+  ///
+  /// In fr, this message translates to:
+  /// **'En préparation'**
+  String get adminStatutEnPreparation;
+
+  /// No description provided for @adminStatutEnRoute.
+  ///
+  /// In fr, this message translates to:
+  /// **'En route'**
+  String get adminStatutEnRoute;
+
+  /// No description provided for @adminStatutServie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Servie'**
+  String get adminStatutServie;
+
+  /// No description provided for @adminStatutRefusee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refusée'**
+  String get adminStatutRefusee;
+
+  /// No description provided for @adminReservations.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservations'**
+  String get adminReservations;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

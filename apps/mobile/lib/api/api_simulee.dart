@@ -80,9 +80,11 @@ class ApiSimulee implements ApiDschang {
         services: const Services(
           livraison: true,
           emporter: true,
-          reservation: false,
+          reservation: true,
           fraisLivraison: 500,
           zoneLivraison: ['foreke', 'centre', 'universite'],
+          placesParCreneau: 20,
+          dureeCreneauMinutes: 60,
           delaiPreparationMinutes: 25,
         ),
         ouvertMaintenant: true,
@@ -270,8 +272,23 @@ class ApiSimulee implements ApiDschang {
         ouvertMaintenant: true,
         statut: StatutRestaurant.enAttente,
         adresse: 'Ngui, derrière l\'église',
+        telephone: '+237677000005',
       ),
     );
+    ajouter(
+      const Restaurant(
+        id: 'a1b2c3d4-0000-4000-8000-000000000006',
+        nom: 'Snack Paid Ground',
+        quartier: 'paid-ground',
+        cuisines: ['poulet', 'grillades'],
+        services: Services(emporter: true, livraison: true, fraisLivraison: 400, zoneLivraison: ['paid-ground']),
+        ouvertMaintenant: true,
+        statut: StatutRestaurant.enAttente,
+        adresse: 'Paid Ground, face à la station',
+        telephone: '+237677000006',
+      ),
+    );
+    _amorcerPro();
   }
 
   // ------------------------------------------------------------ comptes
@@ -407,27 +424,97 @@ class ApiSimulee implements ApiDschang {
   @override
   Future<Restaurant> inscrireRestaurant(Json saisie) => throw UnimplementedError('Hors périmètre de la démo');
 
+  /// Identifiant du restaurant de la session restaurateur de démo (Chez Mama Ngo).
+  static const restaurantDemo = 'a1b2c3d4-0000-4000-8000-000000000001';
+
   @override
-  Future<List<Restaurant>> listerMesRestaurants() =>
-      _attendre(() => [_restaurants['a1b2c3d4-0000-4000-8000-000000000001']!]);
+  Future<List<Restaurant>> listerMesRestaurants() => _attendre(() => [_restaurants[restaurantDemo]!]);
 
   @override
   Future<Restaurant> lireRestaurant(String restaurantId) => _attendre(() => _resto(restaurantId));
 
   @override
-  Future<Restaurant> modifierRestaurant(String restaurantId, Json saisie) =>
-      throw UnimplementedError('Hors périmètre de la démo');
+  Future<Restaurant> modifierRestaurant(String restaurantId, Json saisie) => _attendre(() {
+    final r = _resto(restaurantId);
+    return _restaurants[r.id] = _copieResto(
+      r,
+      nom: saisie['nom'] as String?,
+      description: saisie['description'] as String?,
+      adresse: saisie['adresse'] as String?,
+      telephone: saisie['telephone'] as String?,
+    );
+  });
+
+  /// Copie d'un restaurant avec quelques champs changés (les modèles sont immuables).
+  Restaurant _copieResto(
+    Restaurant r, {
+    List<Plat>? carte,
+    StatutRestaurant? statut,
+    String? nom,
+    String? description,
+    String? adresse,
+    String? telephone,
+  }) => Restaurant(
+    id: r.id,
+    nom: nom ?? r.nom,
+    quartier: r.quartier,
+    cuisines: r.cuisines,
+    services: r.services,
+    ouvertMaintenant: r.ouvertMaintenant,
+    photoUrl: r.photoUrl,
+    prixMoyen: r.prixMoyen,
+    noteMoyenne: r.noteMoyenne,
+    nombreAvis: r.nombreAvis,
+    description: description ?? r.description,
+    adresse: adresse ?? r.adresse,
+    telephone: telephone ?? r.telephone,
+    photos: r.photos,
+    horaires: r.horaires,
+    statut: statut ?? r.statut,
+    proprietaireId: r.proprietaireId,
+    carte: carte ?? r.carte,
+  );
+
+  Plat _platDepuis(String restaurantId, String id, Json saisie, [Plat? base]) {
+    final nom = (saisie['nom'] as String? ?? base?.nom ?? '').trim();
+    final prix = saisie['prix'] as int? ?? base?.prix ?? 0;
+    if (nom.isEmpty || prix <= 0) throw const ErreurApi('VALIDATION', statutHttp: 400);
+    return Plat(
+      id: id,
+      restaurantId: restaurantId,
+      nom: nom,
+      prix: prix,
+      disponible: saisie['disponible'] as bool? ?? base?.disponible ?? true,
+      description: saisie.containsKey('description') ? saisie['description'] as String? : base?.description,
+      categorie: saisie['categorie'] as String? ?? base?.categorie,
+      photoUrl: saisie['photoUrl'] as String? ?? base?.photoUrl,
+    );
+  }
 
   @override
-  Future<Plat> creerPlat(String restaurantId, Json saisie) => throw UnimplementedError('Hors périmètre de la démo');
+  Future<Plat> creerPlat(String restaurantId, Json saisie) => _attendre(() {
+    final r = _resto(restaurantId);
+    final p = _platDepuis(r.id, _uuid.v4(), saisie);
+    _restaurants[r.id] = _copieResto(r, carte: [...r.carte, p]);
+    return p;
+  });
 
   @override
-  Future<Plat> modifierPlat(String restaurantId, String platId, Json saisie) =>
-      throw UnimplementedError('Hors périmètre de la démo');
+  Future<Plat> modifierPlat(String restaurantId, String platId, Json saisie) => _attendre(() {
+    final r = _resto(restaurantId);
+    final i = r.carte.indexWhere((p) => p.id == platId);
+    if (i < 0) throw const ErreurApi('PLAT_INTROUVABLE', statutHttp: 404);
+    final p = _platDepuis(r.id, platId, saisie, r.carte[i]);
+    _restaurants[r.id] = _copieResto(r, carte: [...r.carte]..[i] = p);
+    return p;
+  });
 
   @override
-  Future<void> supprimerPlat(String restaurantId, String platId) =>
-      throw UnimplementedError('Hors périmètre de la démo');
+  Future<void> supprimerPlat(String restaurantId, String platId) => _attendre(() {
+    final r = _resto(restaurantId);
+    if (!r.carte.any((p) => p.id == platId)) throw const ErreurApi('PLAT_INTROUVABLE', statutHttp: 404);
+    _restaurants[r.id] = _copieResto(r, carte: r.carte.where((p) => p.id != platId).toList());
+  });
 
   /// Comparaison insensible aux accents et à la casse, comme le service Restaurants.
   static String normaliser(String s) {
@@ -586,10 +673,20 @@ class ApiSimulee implements ApiDschang {
     List<StatutCommande>? statuts,
     String? date,
   }) => _attendre(
-    () => _commandes.values
-        .where((c) => c.restaurantId == restaurantId && (statuts == null || statuts.contains(c.statut)))
-        .toList(),
+    () =>
+        _commandes.values
+            .where(
+              (c) =>
+                  c.restaurantId == restaurantId &&
+                  (statuts == null || statuts.contains(c.statut)) &&
+                  (date == null || jourDe(c.creeLe) == date),
+            )
+            .toList()
+          ..sort((a, b) => b.creeLe.compareTo(a.creeLe)),
   );
+
+  /// Date « AAAA-MM-JJ » d'un instant, à l'heure locale.
+  static String jourDe(DateTime d) => d.toLocal().toIso8601String().substring(0, 10);
 
   @override
   Stream<Commande> suivreCommandesRestaurant(String restaurantId) =>
@@ -718,14 +815,18 @@ class ApiSimulee implements ApiDschang {
       heure: r.heure,
       personnes: r.personnes,
       note: r.note,
+      clientNom: r.clientNom,
       statut: statut,
       creeLe: r.creeLe,
     );
   });
 
   @override
-  Future<List<Reservation>> listerReservationsRestaurant(String restaurantId, {String? date}) =>
-      _attendre(() => _reservations.values.where((r) => r.restaurantId == restaurantId).toList());
+  Future<List<Reservation>> listerReservationsRestaurant(String restaurantId, {String? date}) => _attendre(
+    () =>
+        _reservations.values.where((r) => r.restaurantId == restaurantId && (date == null || r.date == date)).toList()
+          ..sort((a, b) => '${a.date} ${a.heure}'.compareTo('${b.date} ${b.heure}')),
+  );
 
   // ---------------------------------------------------------- paiements
 
@@ -776,7 +877,14 @@ class ApiSimulee implements ApiDschang {
 
   @override
   Future<Restaurant> deciderRestaurant(String restaurantId, StatutRestaurant decision, {String? motif}) =>
-      throw UnimplementedError('Écrans admin pas encore validés');
+      _attendre(() {
+        final r = _resto(restaurantId);
+        if (decision == StatutRestaurant.enAttente) throw const ErreurApi('VALIDATION', statutHttp: 400);
+        if (decision != StatutRestaurant.valide && (motif == null || motif.trim().isEmpty)) {
+          throw const ErreurApi('MOTIF_REQUIS', statutHttp: 400);
+        }
+        return _restaurants[r.id] = _copieResto(r, statut: decision);
+      });
 
   // ------------------------------------------------- livraisons (sprint 2)
 
@@ -846,7 +954,14 @@ class ApiSimulee implements ApiDschang {
 
   @override
   Future<Gains> lireMesGains({required String du, required String au}) => _attendre(() {
-    final livrees = _courses.values.where((c) => c.livreurId == _moi.id && c.statut == StatutCourse.livree);
+    bool dansPeriode(Course c) {
+      final j = c.historique.isEmpty ? jourDe(DateTime.now()) : jourDe(c.historique.last.le);
+      return j.compareTo(du) >= 0 && j.compareTo(au) <= 0;
+    }
+
+    final livrees = _courses.values.where(
+      (c) => c.livreurId == _moi.id && c.statut == StatutCourse.livree && dansPeriode(c),
+    );
     final parResto = <String, GainsRestaurant>{};
     for (final c in livrees) {
       final g = parResto[c.restaurantId];
@@ -898,6 +1013,24 @@ class ApiSimulee implements ApiDschang {
     String? motif,
   }) => _attendre(() {
     final c = _collaborations[collaborationId] ?? (throw const ErreurApi('COLLABORATION_INTROUVABLE', statutHttp: 404));
+    final lv = _livreurs[c.livreurId];
+    if (statut == StatutCollaboration.acceptee &&
+        lv != null &&
+        !lv.restaurants.any((r) => r.restaurantId == c.restaurantId)) {
+      _livreurs[lv.id] = Livreur(
+        id: lv.id,
+        nom: lv.nom,
+        type: lv.type,
+        statut: lv.statut,
+        disponible: lv.disponible,
+        telephone: lv.telephone,
+        moyen: lv.moyen,
+        restaurants: [
+          ...lv.restaurants,
+          RestaurantDuLivreur(restaurantId: c.restaurantId, restaurantNom: c.restaurantNom),
+        ],
+      );
+    }
     return _collaborations[c.id] = Collaboration(
       id: c.id,
       livreurId: c.livreurId,
@@ -938,6 +1071,29 @@ class ApiSimulee implements ApiDschang {
 
   Course _majCourse(Course k, {StatutCourse? statut, String? livreurId, int? essais}) {
     final l = livreurId == null ? null : _livreurs[livreurId];
+    // Course refusée par le livreur : elle redevient à attribuer, sans livreur.
+    if (statut == StatutCourse.aAttribuer) {
+      return _courses[k.id] = Course(
+        id: k.id,
+        commandeId: k.commandeId,
+        numeroCommande: k.numeroCommande,
+        restaurantId: k.restaurantId,
+        restaurantNom: k.restaurantNom,
+        statut: statut!,
+        adresse: k.adresse,
+        quartier: k.quartier,
+        indications: k.indications,
+        telephoneClient: k.telephoneClient,
+        aEncaisser: k.aEncaisser,
+        fraisLivraison: k.fraisLivraison,
+        codeRemise: k.codeRemise,
+        essaisCodeRestants: k.essaisCodeRestants,
+        historique: [
+          ...k.historique,
+          EtapeCourse(statut: statut, le: DateTime.now().toUtc()),
+        ],
+      );
+    }
     return _courses[k.id] = Course(
       id: k.id,
       commandeId: k.commandeId,
@@ -992,7 +1148,20 @@ class ApiSimulee implements ApiDschang {
         throw const ErreurApi('CODE_REMISE_INVALIDE', statutHttp: 422);
       }
     }
-    return _majCourse(k, statut: statut);
+    final n = _majCourse(k, statut: statut);
+    // La commande suit sa course : récupérée = en route, livrée = livrée.
+    final c = _commandes[k.commandeId];
+    if (c != null && !c.statut.estFinal) {
+      if (statut == StatutCourse.recuperee) _avecStatut(c, StatutCommande.enRoute);
+      if (statut == StatutCourse.livree) {
+        _avecStatut(
+          c,
+          StatutCommande.livree,
+          paiement: c.modePaiement == ModePaiement.especes ? StatutPaiementCommande.reussi : null,
+        );
+      }
+    }
+    return n;
   });
 
   @override
@@ -1000,6 +1169,299 @@ class ApiSimulee implements ApiDschang {
 
   @override
   Stream<Course> suivreCourse(String courseId) => Stream.fromFuture(_attendre(() => _course(courseId)));
+
+  // ------------------------------------------- données de démo des pros
+
+  /// Livreur de la session de démo (Paul T.), même identifiant que [sessionDemo].
+  static const livreurDemo = 'c0000000-0000-4000-8000-000000000003';
+
+  void _amorcerPro() {
+    const mama = restaurantDemo;
+    const menoua = 'a1b2c3d4-0000-4000-8000-000000000002';
+    const saveurs = 'a1b2c3d4-0000-4000-8000-000000000003';
+    final maintenant = DateTime.now().toUtc();
+
+    // Livreurs : Paul (indépendant, partenaire de Mama Ngo et du Menoua), Junior (salarié de Mama Ngo),
+    // Boris (demande de collaboration), Sandrine et Hervé (en attente de validation par l'admin).
+    RestaurantDuLivreur rd(String id) => RestaurantDuLivreur(restaurantId: id, restaurantNom: _restaurants[id]!.nom);
+    for (final l in [
+      Livreur(
+        id: livreurDemo,
+        nom: 'Paul T.',
+        telephone: '+237690123441',
+        type: TypeLivreur.independant,
+        statut: StatutLivreur.valide,
+        disponible: true,
+        moyen: 'moto',
+        restaurants: [rd(mama), rd(menoua)],
+      ),
+      Livreur(
+        id: 'd0000000-0000-4000-8000-000000000002',
+        nom: 'Junior K.',
+        telephone: '+237699112233',
+        type: TypeLivreur.restaurant,
+        statut: StatutLivreur.valide,
+        disponible: true,
+        moyen: 'moto',
+        restaurants: [rd(mama)],
+      ),
+      const Livreur(
+        id: 'd0000000-0000-4000-8000-000000000003',
+        nom: 'Boris M.',
+        telephone: '+237655443322',
+        type: TypeLivreur.independant,
+        statut: StatutLivreur.valide,
+        disponible: false,
+        moyen: 'velo',
+      ),
+      const Livreur(
+        id: 'd0000000-0000-4000-8000-000000000004',
+        nom: 'Sandrine N.',
+        telephone: '+237677889900',
+        type: TypeLivreur.independant,
+        statut: StatutLivreur.enAttente,
+        disponible: false,
+        moyen: 'velo',
+      ),
+      const Livreur(
+        id: 'd0000000-0000-4000-8000-000000000005',
+        nom: 'Hervé D.',
+        telephone: '+237670001122',
+        type: TypeLivreur.independant,
+        statut: StatutLivreur.enAttente,
+        disponible: false,
+        moyen: 'moto',
+      ),
+    ]) {
+      _livreurs[l.id] = l;
+    }
+    _collaborations['e0000000-0000-4000-8000-000000000001'] = Collaboration(
+      id: 'e0000000-0000-4000-8000-000000000001',
+      livreurId: 'd0000000-0000-4000-8000-000000000003',
+      livreurNom: 'Boris M.',
+      restaurantId: mama,
+      restaurantNom: _restaurants[mama]!.nom,
+      statut: StatutCollaboration.demandee,
+      message: 'Je livre à vélo autour du campus, le soir.',
+      creeLe: maintenant.subtract(const Duration(hours: 3)),
+    );
+
+    // Commandes passées par d'autres clients (pas celui de la démo client).
+    var n = 0;
+    Commande cmd(
+      String rid,
+      List<(int, int)> lignes, // (index du plat dans la carte, quantité)
+      ModeCommande mode,
+      ModePaiement paiement,
+      StatutCommande statut,
+      Duration ilYA, {
+      String quartier = 'foreke',
+    }) {
+      final r = _restaurants[rid]!;
+      final lc = [
+        for (final (i, q) in lignes)
+          LigneCommande(platId: r.carte[i].id, nom: r.carte[i].nom, prixUnitaire: r.carte[i].prix, quantite: q),
+      ];
+      final st = lc.fold(0, (s, l) => s + l.total);
+      final frais = mode == ModeCommande.livraison ? r.services.fraisLivraison : 0;
+      final le = maintenant.subtract(ilYA);
+      final payee = statut.estFinal && statut != StatutCommande.refusee && statut != StatutCommande.annulee;
+      final c = Commande(
+        id: 'f0000000-0000-4000-8000-${(++n).toString().padLeft(12, '0')}',
+        numero: 'DR-${n.toString().padLeft(4, '0')}',
+        restaurantId: rid,
+        restaurantNom: r.nom,
+        clientId: 'c0000000-0000-4000-8000-0000000000${(10 + n % 5)}',
+        mode: mode,
+        modePaiement: paiement,
+        statutPaiement: paiement == ModePaiement.mobileMoney || payee
+            ? StatutPaiementCommande.reussi
+            : StatutPaiementCommande.aEncaisser,
+        statut: statut,
+        lignes: lc,
+        sousTotal: st,
+        fraisLivraison: frais,
+        total: st + frais,
+        livraison: mode == ModeCommande.livraison
+            ? AdresseLivraison(
+                quartier: quartier,
+                adresse: const {
+                  'foreke': 'Foréké, près de la pharmacie',
+                  'centre': 'Centre, rue du marché A',
+                  'universite': 'Université, mini-cité Les Palmiers',
+                  'ngui': 'Ngui, derrière l\'église',
+                }[quartier]!,
+                telephone: '+2376901234${(10 + n % 80)}',
+                indications: n.isEven ? 'Portail bleu' : null,
+              )
+            : null,
+        creeLe: le,
+        historique: [
+          EtapeCommande(statut: StatutCommande.recue, le: le),
+          if (statut != StatutCommande.recue) EtapeCommande(statut: statut, le: le.add(const Duration(minutes: 20))),
+        ],
+      );
+      return _commandes[c.id] = c;
+    }
+
+    // Historique des 7 derniers jours, pour les ventes et le tableau de bord.
+    final restos = [mama, mama, menoua, mama, saveurs, menoua, mama];
+    final quartiersLivraison = ['foreke', 'centre', 'universite', 'ngui'];
+    final passees = <Commande>[];
+    for (var j = 6; j >= 1; j--) {
+      for (var k = 0; k < 3 + (j * 5) % 4; k++) {
+        final rid = restos[(j + k) % restos.length];
+        final carte = _restaurants[rid]!.carte;
+        final mode = ModeCommande.values[(j + k) % 3];
+        passees.add(
+          cmd(
+            rid,
+            [((j + k) % carte.where((p) => p.disponible).length, 1 + (k % 2)), if (k.isEven) (carte.length - 1, 1)],
+            mode,
+            k % 3 == 0 ? ModePaiement.especes : ModePaiement.mobileMoney,
+            k == 3
+                ? StatutCommande.annulee
+                : mode == ModeCommande.surPlace
+                ? StatutCommande.servie
+                : StatutCommande.livree,
+            Duration(days: j, hours: k * 2 + 1),
+            quartier: quartiersLivraison[(j + k) % 4],
+          ),
+        );
+      }
+    }
+
+    // Commandes du jour de Mama Ngo, une par état.
+    cmd(
+      mama,
+      [(0, 2), (4, 1)],
+      ModeCommande.livraison,
+      ModePaiement.mobileMoney,
+      StatutCommande.recue,
+      const Duration(seconds: 30),
+    );
+    cmd(mama, [(1, 1)], ModeCommande.emporter, ModePaiement.especes, StatutCommande.recue, const Duration(minutes: 2));
+    cmd(
+      mama,
+      [(2, 2), (5, 2)],
+      ModeCommande.surPlace,
+      ModePaiement.especes,
+      StatutCommande.enPreparation,
+      const Duration(minutes: 14),
+    );
+    cmd(
+      mama,
+      [(0, 1)],
+      ModeCommande.livraison,
+      ModePaiement.especes,
+      StatutCommande.acceptee,
+      const Duration(minutes: 9),
+      quartier: 'universite',
+    );
+    cmd(
+      mama,
+      [(1, 2), (4, 2)],
+      ModeCommande.livraison,
+      ModePaiement.especes,
+      StatutCommande.prete,
+      const Duration(minutes: 31),
+      quartier: 'centre',
+    );
+    cmd(
+      mama,
+      [(2, 1)],
+      ModeCommande.emporter,
+      ModePaiement.mobileMoney,
+      StatutCommande.livree,
+      const Duration(hours: 2),
+    );
+
+    // Course proposée à Paul par le Menoua (commande prête), et ses courses déjà livrées.
+    final proposee = cmd(
+      menoua,
+      [(1, 3), (4, 1)],
+      ModeCommande.livraison,
+      ModePaiement.especes,
+      StatutCommande.prete,
+      const Duration(minutes: 25),
+      quartier: 'ngui',
+    );
+    final kp = _courseDe(proposee);
+    _courses[kp.id] = _majCourse(kp, statut: StatutCourse.proposee, livreurId: livreurDemo);
+    for (final c in passees.where((c) => c.mode == ModeCommande.livraison && c.statut == StatutCommande.livree)) {
+      if (c.restaurantId != mama && c.restaurantId != menoua) continue;
+      final k = _courseDe(c);
+      final l = _livreurs[livreurDemo]!;
+      _courses[k.id] = Course(
+        id: k.id,
+        commandeId: k.commandeId,
+        numeroCommande: k.numeroCommande,
+        restaurantId: k.restaurantId,
+        restaurantNom: k.restaurantNom,
+        statut: StatutCourse.livree,
+        livreurId: l.id,
+        livreurNom: l.nom,
+        livreurTelephone: l.telephone,
+        adresse: k.adresse,
+        quartier: k.quartier,
+        indications: k.indications,
+        telephoneClient: k.telephoneClient,
+        aEncaisser: k.aEncaisser,
+        fraisLivraison: k.fraisLivraison,
+        codeRemise: k.codeRemise,
+        essaisCodeRestants: 5,
+        historique: [
+          EtapeCourse(statut: StatutCourse.acceptee, le: c.creeLe.add(const Duration(minutes: 15))),
+          EtapeCourse(statut: StatutCourse.recuperee, le: c.creeLe.add(const Duration(minutes: 25))),
+          EtapeCourse(statut: StatutCourse.livree, le: c.creeLe.add(const Duration(minutes: 40))),
+        ],
+      );
+    }
+
+    // Réservations chez Mama Ngo (aujourd'hui et demain).
+    final aujourdhui = jourDe(maintenant);
+    final demain = jourDe(maintenant.add(const Duration(days: 1)));
+    for (final (i, date, heure, pers, nom, statut, note) in [
+      (1, aujourdhui, '12:00', 4, 'Rodrigue T.', StatutReservation.demandee, 'Une chaise bébé si possible'),
+      (2, aujourdhui, '13:00', 2, 'Clarisse F.', StatutReservation.confirmee, null),
+      (3, aujourdhui, '20:00', 6, 'Famille Tchinda', StatutReservation.demandee, 'Anniversaire'),
+      (4, demain, '19:00', 3, 'Ange B.', StatutReservation.confirmee, null),
+    ]) {
+      final id = 'e1000000-0000-4000-8000-00000000000$i';
+      _reservations[id] = Reservation(
+        id: id,
+        restaurantId: mama,
+        restaurantNom: _restaurants[mama]!.nom,
+        clientId: 'c0000000-0000-4000-8000-00000000002$i',
+        clientNom: nom,
+        date: date,
+        heure: heure,
+        personnes: pers,
+        note: note,
+        statut: statut,
+        creeLe: maintenant.subtract(Duration(hours: i)),
+      );
+    }
+
+    // Avis publiés (modérables par l'admin).
+    for (final (i, rid, note, nom, texte) in [
+      (1, mama, 5, 'Clarisse F.', 'Le meilleur ndolé de Dschang, livré chaud.'),
+      (2, mama, 4, 'Rodrigue T.', 'Très bon, un peu d\'attente à midi.'),
+      (3, menoua, 2, 'Anonyme 237', 'Poisson trop salé, livreur injoignable !!!'),
+    ]) {
+      final id = 'e2000000-0000-4000-8000-00000000000$i';
+      _avis[id] = Avis(
+        id: id,
+        restaurantId: rid,
+        clientId: 'c0000000-0000-4000-8000-00000000003$i',
+        clientNom: nom,
+        note: note,
+        commentaire: texte,
+        statut: StatutAvis.publie,
+        creeLe: maintenant.subtract(Duration(days: i)),
+      );
+    }
+  }
 
   @override
   Future<List<Livreur>> listerLivreursAdmin({StatutLivreur? statut}) => _attendre(
@@ -1139,8 +1601,29 @@ class ApiSimulee implements ApiDschang {
 
   // ----------------------------------------------- statistiques (sprint 2)
 
-  Statistiques _stats(Iterable<Commande> commandes, String du, String au) {
-    final l = commandes.where((c) => c.statut != StatutCommande.annulee && c.statut != StatutCommande.refusee).toList();
+  Statistiques _stats(Iterable<Commande> commandes, String du, String au, {String? restaurantId}) {
+    if (du.compareTo(au) > 0) throw const ErreurApi('PERIODE_INVALIDE', statutHttp: 400);
+    bool dansPeriode(String j) => j.compareTo(du) >= 0 && j.compareTo(au) <= 0;
+    final periode = commandes.where((c) => dansPeriode(jourDe(c.creeLe))).toList();
+    final parStatut = <String, int>{};
+    for (final c in periode) {
+      parStatut[c.statut.valeur] = (parStatut[c.statut.valeur] ?? 0) + 1;
+    }
+    final l = periode.where((c) => c.statut != StatutCommande.annulee && c.statut != StatutCommande.refusee).toList();
+    final parMode = <String, dynamic>{
+      for (final m in ModeCommande.values)
+        m.valeur: {
+          'nombre': l.where((c) => c.mode == m).length,
+          'montant': l.where((c) => c.mode == m).fold(0, (s, c) => s + c.total),
+        },
+    };
+    final jours = <VentesJour>[];
+    for (var d = DateTime.parse(du); jourDe(d).compareTo(au) <= 0; d = d.add(const Duration(days: 1))) {
+      final j = jourDe(d);
+      final cj = l.where((c) => jourDe(c.creeLe) == j);
+      jours.add(VentesJour(date: j, commandes: cj.length, chiffreAffaires: cj.fold(0, (s, c) => s + c.total)));
+      if (jours.length > 62) break;
+    }
     final ca = l.fold(0, (s, c) => s + c.total);
     final plats = <String, PlatVendu>{};
     for (final c in l) {
@@ -1160,14 +1643,22 @@ class ApiSimulee implements ApiDschang {
       commandes: l.length,
       chiffreAffaires: ca,
       panierMoyen: l.isEmpty ? 0 : ca ~/ l.length,
+      commandesParStatut: parStatut,
+      parMode: parMode,
+      parJour: jours,
       platsLesPlusVendus: plats.values.toList()..sort((a, b) => b.quantite.compareTo(a.quantite)),
-      reservations: _reservations.length,
+      reservations: _reservations.values
+          .where((r) => (restaurantId == null || r.restaurantId == restaurantId) && dansPeriode(r.date))
+          .length,
     );
   }
 
   @override
   Future<Statistiques> lireStatistiquesRestaurant(String restaurantId, {required String du, required String au}) =>
-      _attendre(() => _stats(_commandes.values.where((c) => c.restaurantId == restaurantId), du, au));
+      _attendre(
+        () =>
+            _stats(_commandes.values.where((c) => c.restaurantId == restaurantId), du, au, restaurantId: restaurantId),
+      );
 
   @override
   Future<Statistiques> lireStatistiquesGlobales({required String du, required String au}) => _attendre(() {
@@ -1178,6 +1669,9 @@ class ApiSimulee implements ApiDschang {
       commandes: s.commandes,
       chiffreAffaires: s.chiffreAffaires,
       panierMoyen: s.panierMoyen,
+      commandesParStatut: s.commandesParStatut,
+      parMode: s.parMode,
+      parJour: s.parJour,
       platsLesPlusVendus: s.platsLesPlusVendus,
       reservations: s.reservations,
       restaurantsActifs: _valides.length,
