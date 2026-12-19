@@ -15,6 +15,7 @@ import {
 } from '../src/domaine/modele.js';
 import { CLIENT_REDIS } from '../src/infra/codes.redis.js';
 import { PUBLIEUR_OUTBOX } from '../src/infra/outbox.nats.js';
+import { REPONDEUR_NATS } from '../src/nats/repondeur.nats.js';
 import { POOL_PG } from '../src/infra/pg.js';
 import {
   DepotJetonsMemoire,
@@ -39,6 +40,8 @@ export async function monterEnMemoire() {
     .overrideProvider(CLIENT_REDIS)
     .useValue({ disconnect: () => undefined })
     .overrideProvider(PUBLIEUR_OUTBOX)
+    .useValue({})
+    .overrideProvider(REPONDEUR_NATS)
     .useValue({})
     .overrideProvider(HORLOGE)
     .useValue(horloge)

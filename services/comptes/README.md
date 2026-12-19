@@ -15,6 +15,10 @@ Inscription et connexion par téléphone (code SMS) ou e-mail, rôles, jetons. C
 - Codes SMS : HMAC (`CODES_SMS_SECRET`) dans Redis. Sprint 1 : `EnvoyeurSmsConsole`, le code apparaît dans les logs du service.
 - Événement : `comptes.utilisateur.cree`, écrit dans la table `outbox` dans la transaction de création, puis publié sur le flux `COMPTES` (créé au démarrage) avec `Nats-Msg-Id` = `id` de l'enveloppe.
 - Rôles : `client` par défaut ; un restaurateur reçoit `client` et `restaurateur` (il peut commander ailleurs avec le même compte) ; `admin` uniquement par seed.
+- Requêtes internes NATS (groupe `comptes`, `src/nats`) :
+  - `comptes.utilisateur.ajouter_role` (Livraisons) : ajoute `livreur` par `utilisateurId` ou `telephone`. Par téléphone inconnu, crée le compte (`client` + `livreur`, nom « Livreur » par défaut), qui se connecte ensuite par SMS. Idempotent (`cree=false` si le rôle est déjà là). Publie `comptes.utilisateur.roles_modifies` via l'outbox ; le rôle entre dans le jeton au rafraîchissement suivant.
+  - `comptes.utilisateur.contact` (Notifications) : langue, nom, téléphone.
+  - Erreurs `{ erreur: { code } }` : `VALIDATION`, `UTILISATEUR_INTROUVABLE`, `SERVICE_INDISPONIBLE`.
 - Migrations : `src/infra/migrations`, appliquées au démarrage.
 
 ## À faire plus tard
