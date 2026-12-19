@@ -10,42 +10,6 @@ import '../tool/generer_tokens.dart' as tokens;
 /// Routes que l'app n'appelle jamais (rappel serveur à serveur de l'agrégateur).
 const horsApp = {'recevoirNotificationAgregateur'};
 
-/// Routes du sprint 2 (livraisons, notifications, avis, rapports, admin) pas encore branchées dans l'app :
-/// leurs services ne sont pas encore livrés. Retirer une route d'ici quand sa méthode arrive dans ApiDschang.
-const sprint2AVenir = {
-  'ajouterLivreurRestaurant',
-  'attribuerCourse',
-  'changerDisponibilite',
-  'changerStatutCollaboration',
-  'changerStatutCourse',
-  'deciderLivreur',
-  'demanderCollaboration',
-  'enregistrerAppareil',
-  'inscrireLivreur',
-  'lireCourseCommande',
-  'lireMesGains',
-  'lireMonProfilLivreur',
-  'lireStatistiquesGlobales',
-  'lireStatistiquesRestaurant',
-  'listerAvis',
-  'listerAvisAdmin',
-  'listerCollaborationsRestaurant',
-  'listerLivreursAdmin',
-  'listerLivreursRestaurant',
-  'listerMesCollaborations',
-  'listerMesCourses',
-  'listerMesNotifications',
-  'marquerNotificationsLues',
-  'modererAvis',
-  'oublierAppareil',
-  'publierAnnonce',
-  'publierAvis',
-  'repondreAvis',
-  'suivreCourse',
-  'telechargerRapportGlobal',
-  'telechargerRapportRestaurant',
-};
-
 void main() {
   final contrat = loadYaml(File('../../packages/contracts/openapi/api-v1.yaml').readAsStringSync()) as YamlMap;
 
@@ -61,8 +25,7 @@ void main() {
       r'^\s+(?:Future|Stream)<[^;]*?>\s+(\w+)\(',
       multiLine: true,
     ).allMatches(source).map((m) => m.group(1)!).toSet();
-    expect(ops, containsAll(sprint2AVenir), reason: 'Une route « à venir » a disparu du contrat');
-    expect(methodes, ops.difference(horsApp).difference(sprint2AVenir));
+    expect(methodes, ops.difference(horsApp));
   });
 
   test('les enums Dart suivent les enums du contrat', () {

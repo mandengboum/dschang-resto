@@ -7,7 +7,7 @@ import 'ecrans/chargement.dart';
 import 'ecrans/client/accueil.dart';
 import 'ecrans/client/coquille_client.dart';
 import 'ecrans/client/fiche_restaurant.dart';
-import 'ecrans/client/onglets_client.dart';
+import 'ecrans/client/onglets_a_venir.dart';
 import 'ecrans/client/panier.dart';
 import 'ecrans/client/recherche.dart';
 import 'ecrans/client/reservation.dart';

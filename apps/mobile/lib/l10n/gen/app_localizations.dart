@@ -1097,6 +1097,84 @@ abstract class AppLocalizations {
   /// **'Cette demande a déjà été envoyée avec d\'autres informations. Réessayez.'**
   String get erreurIdempotenceConflit;
 
+  /// No description provided for @erreurModeNonLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette commande n\'est pas en livraison.'**
+  String get erreurModeNonLivraison;
+
+  /// No description provided for @erreurCreneauNonCommence.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce créneau n\'a pas encore commencé.'**
+  String get erreurCreneauNonCommence;
+
+  /// No description provided for @erreurLivreurDejaInscrit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes déjà inscrit comme livreur.'**
+  String get erreurLivreurDejaInscrit;
+
+  /// No description provided for @erreurLivreurNonValide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre compte livreur n\'est pas encore validé.'**
+  String get erreurLivreurNonValide;
+
+  /// No description provided for @erreurLivreurIndisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce livreur n\'est pas disponible pour le moment.'**
+  String get erreurLivreurIndisponible;
+
+  /// No description provided for @erreurLivreurNonRattache.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce livreur ne livre pas pour ce restaurant.'**
+  String get erreurLivreurNonRattache;
+
+  /// No description provided for @erreurCollaborationExistante.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une demande existe déjà avec ce restaurant.'**
+  String get erreurCollaborationExistante;
+
+  /// No description provided for @erreurCodeRemiseInvalide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code de remise incorrect. Demandez-le à nouveau au client.'**
+  String get erreurCodeRemiseInvalide;
+
+  /// No description provided for @erreurTropDEssaisCode.
+  ///
+  /// In fr, this message translates to:
+  /// **'Trop de codes faux. Le restaurant doit débloquer la course.'**
+  String get erreurTropDEssaisCode;
+
+  /// No description provided for @erreurCommandeRequise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez noter ce restaurant après une commande livrée ou servie.'**
+  String get erreurCommandeRequise;
+
+  /// No description provided for @erreurPeriodeInvalide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette période n\'est pas valide.'**
+  String get erreurPeriodeInvalide;
+
+  /// No description provided for @erreurPeriodeTropLongue.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez une période plus courte.'**
+  String get erreurPeriodeTropLongue;
+
+  /// No description provided for @nombreAvis.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 avis} other{{n} avis}}'**
+  String nombreAvis(int n);
+
   /// No description provided for @commandesVide.
   ///
   /// In fr, this message translates to:
@@ -1210,60 +1288,6 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Téléphone'**
   String get profilTelephone;
-
-  /// No description provided for @erreurCreneauNonCommence.
-  ///
-  /// In fr, this message translates to:
-  /// **'Ce créneau n\'a pas encore commencé.'**
-  String get erreurCreneauNonCommence;
-
-  /// No description provided for @erreurLivreurDejaInscrit.
-  ///
-  /// In fr, this message translates to:
-  /// **'Vous êtes déjà inscrit comme livreur.'**
-  String get erreurLivreurDejaInscrit;
-
-  /// No description provided for @erreurLivreurNonValide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Ce livreur n\'est pas encore validé.'**
-  String get erreurLivreurNonValide;
-
-  /// No description provided for @erreurLivreurIndisponible.
-  ///
-  /// In fr, this message translates to:
-  /// **'Ce livreur n\'est pas disponible pour l\'instant.'**
-  String get erreurLivreurIndisponible;
-
-  /// No description provided for @erreurLivreurNonRattache.
-  ///
-  /// In fr, this message translates to:
-  /// **'Ce livreur ne travaille pas avec ce restaurant.'**
-  String get erreurLivreurNonRattache;
-
-  /// No description provided for @erreurCollaborationExistante.
-  ///
-  /// In fr, this message translates to:
-  /// **'Une demande de collaboration existe déjà.'**
-  String get erreurCollaborationExistante;
-
-  /// No description provided for @erreurCodeRemiseInvalide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Code de remise incorrect.'**
-  String get erreurCodeRemiseInvalide;
-
-  /// No description provided for @erreurAvisCommandeRequise.
-  ///
-  /// In fr, this message translates to:
-  /// **'Seuls les clients qui ont commandé ici peuvent laisser un avis.'**
-  String get erreurAvisCommandeRequise;
-
-  /// No description provided for @erreurPeriodeInvalide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Période invalide : choisissez une période plus courte et cohérente.'**
-  String get erreurPeriodeInvalide;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

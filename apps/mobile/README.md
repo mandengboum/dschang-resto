@@ -12,18 +12,15 @@ flutter run -d chrome --dart-define=API_URL=http://localhost:3000/api/v1   # pas
 
 Sans `API_URL`, l'app tourne sur `ApiSimulee` : l'écran de connexion propose un bouton par rôle.
 
+## Démo en ligne
+
+À chaque push sur `main`, le workflow `.github/workflows/pages.yml` construit la version web sans `API_URL`
+(données simulées) et la publie sur https://mandengboum.github.io/dschang-resto/. Il faut avoir choisi une fois
+Settings > Pages > Source: GitHub Actions.
+
 ## Mode démo : ce qui est simulé
 
-Sans `API_URL`, tout tourne sur le téléphone (`ApiSimulee`), rien n'est envoyé à un serveur :
-
-- **Connexion** : un bouton par rôle, pas de mot de passe ni de SMS.
-- **Restaurants et menus** : données de démo fixes (Dschang).
-- **Commande et suivi** : le restaurant simulé fait avancer le statut toutes les quelques secondes.
-- **Paiement MTN / Orange Money** : aucun argent débité ; le paiement passe « réussi » au bout de 3 s.
-- **Réservation** : confirmée automatiquement au bout de 5 s ; le créneau de 19:00 est toujours complet.
-- Les données s'effacent à la fermeture de l'app. Les espaces restaurateur, livreur et admin restent à venir.
-
-L'APK de démo et le build web sont produits par la CI (job « Flutter (APK de démo et build web) », artefacts téléchargeables). L'APK est signé avec la clé de debug : test uniquement.
+Connexion par bouton de rôle, restaurants de démo, commande qui avance toute seule, paiement Mobile Money sans débit (réussi au bout de 3 s), réservation confirmée au bout de 5 s. Les données s'effacent à la fermeture. L'APK de démo (signé clé de debug, test uniquement) est un artefact du job CI « Flutter (APK de démo et build web) ».
 
 ## Organisation
 

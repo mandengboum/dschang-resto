@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:http/http.dart' as http;
@@ -7,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'api_dschang.dart';
 import 'erreur_api.dart';
 import 'modeles.dart';
+import 'modeles_sprint2.dart';
 import 'plateforme/client_flux.dart';
 import 'sse.dart';
 
@@ -268,14 +270,15 @@ class ApiHttp implements ApiDschang {
 
   @override
   Stream<Commande> suivreCommandesRestaurant(String restaurantId) =>
-      _fluxCommandes('restaurants/$restaurantId/commandes/flux');
+      _fluxSse('restaurants/$restaurantId/commandes/flux', 'commande', Commande.fromJson);
 
   @override
-  Stream<Commande> suivreCommande(String commandeId) => _fluxCommandes('commandes/$commandeId/flux');
+  Stream<Commande> suivreCommande(String commandeId) =>
+      _fluxSse('commandes/$commandeId/flux', 'commande', Commande.fromJson);
 
-  /// Flux SSE d'événements `commande`, avec reconnexion automatique (`Last-Event-ID`).
-  Stream<Commande> _fluxCommandes(String chemin) {
-    late StreamController<Commande> sortie;
+  /// Flux SSE d'événements [evenement], avec reconnexion automatique (`Last-Event-ID`).
+  Stream<T> _fluxSse<T>(String chemin, String evenement, T Function(Json) lire) {
+    late StreamController<T> sortie;
     var actif = true;
     String? dernierId;
     http.StreamedResponse? reponse;
@@ -310,8 +313,8 @@ class ApiHttp implements ApiDschang {
           await for (final ev in decoderSse(r.stream)) {
             if (!actif) break;
             if (ev.id != null) dernierId = ev.id;
-            if (ev.evenement != 'commande') continue;
-            sortie.add(Commande.fromJson(jsonDecode(ev.donnees) as Json));
+            if (ev.evenement != evenement) continue;
+            sortie.add(lire(jsonDecode(ev.donnees) as Json));
           }
         } on ErreurApi catch (e) {
           if (!e.reessayable) {
@@ -328,7 +331,7 @@ class ApiHttp implements ApiDschang {
       if (!sortie.isClosed) await sortie.close();
     }
 
-    sortie = StreamController<Commande>(
+    sortie = StreamController<T>(
       onListen: boucle,
       onCancel: () {
         actif = false;
@@ -416,6 +419,225 @@ class ApiHttp implements ApiDschang {
       ),
       (d) => Restaurant.fromJson(d as Json),
     );
+  }
+  // ------------------------------------------------------------ livraisons
+
+  @override
+  Future<Livreur> inscrireLivreur(InscriptionLivreur saisie) =>
+      _appel(() => _dio.post('livreurs', data: saisie.toJson()), (d) => Livreur.fromJson(d as Json));
+
+  @override
+  Future<Livreur> lireMonProfilLivreur() => _appel(() => _dio.get('livreurs/moi'), (d) => Livreur.fromJson(d as Json));
+
+  @override
+  Future<Livreur> changerDisponibilite(bool disponible) => _appel(
+    () => _dio.put('livreurs/moi/disponibilite', data: {'disponible': disponible}),
+    (d) => Livreur.fromJson(d as Json),
+  );
+
+  @override
+  Future<List<Collaboration>> listerMesCollaborations() =>
+      _appel(() => _dio.get('livreurs/moi/collaborations'), (d) => _tableau(d, Collaboration.fromJson));
+
+  @override
+  Future<Collaboration> demanderCollaboration(String restaurantId, {String? message}) => _appel(
+    () => _dio.post('livreurs/moi/collaborations', data: _sansNuls({'restaurantId': restaurantId, 'message': message})),
+    (d) => Collaboration.fromJson(d as Json),
+  );
+
+  @override
+  Future<List<Course>> listerMesCourses({String? restaurantId, bool? enCours}) => _appel(
+    () => _dio.get(
+      'livreurs/moi/courses',
+      queryParameters: _sansNuls({'restaurantId': restaurantId, 'enCours': enCours}),
+    ),
+    (d) => _tableau(d, Course.fromJson),
+  );
+
+  @override
+  Future<Gains> lireMesGains({required String du, required String au}) => _appel(
+    () => _dio.get('livreurs/moi/gains', queryParameters: {'du': du, 'au': au}),
+    (d) => Gains.fromJson(d as Json),
+  );
+
+  @override
+  Future<List<Livreur>> listerLivreursRestaurant(String restaurantId) =>
+      _appel(() => _dio.get('restaurants/$restaurantId/livreurs'), (d) => _tableau(d, Livreur.fromJson));
+
+  @override
+  Future<Livreur> ajouterLivreurRestaurant(String restaurantId, {required String nom, required String telephone}) =>
+      _appel(
+        () => _dio.post('restaurants/$restaurantId/livreurs', data: {'nom': nom, 'telephone': telephone}),
+        (d) => Livreur.fromJson(d as Json),
+      );
+
+  @override
+  Future<List<Collaboration>> listerCollaborationsRestaurant(String restaurantId, {StatutCollaboration? statut}) =>
+      _appel(
+        () => _dio.get(
+          'restaurants/$restaurantId/collaborations',
+          queryParameters: _sansNuls({'statut': statut?.valeur}),
+        ),
+        (d) => _tableau(d, Collaboration.fromJson),
+      );
+
+  @override
+  Future<Collaboration> changerStatutCollaboration(
+    String collaborationId,
+    StatutCollaboration statut, {
+    String? motif,
+  }) => _appel(
+    () =>
+        _dio.post('collaborations/$collaborationId/statut', data: _sansNuls({'statut': statut.valeur, 'motif': motif})),
+    (d) => Collaboration.fromJson(d as Json),
+  );
+
+  @override
+  Future<Course> lireCourseCommande(String commandeId) =>
+      _appel(() => _dio.get('commandes/$commandeId/course'), (d) => Course.fromJson(d as Json));
+
+  @override
+  Future<Course> attribuerCourse(String courseId, String livreurId) => _appel(
+    () => _dio.post('courses/$courseId/attribution', data: {'livreurId': livreurId}),
+    (d) => Course.fromJson(d as Json),
+  );
+
+  @override
+  Future<Course> changerStatutCourse(
+    String courseId,
+    StatutCourse statut, {
+    String? codeRemise,
+    int? especesEncaissees,
+  }) => _appel(
+    () => _dio.post(
+      'courses/$courseId/statut',
+      data: _sansNuls({'statut': statut.valeur, 'codeRemise': codeRemise, 'especesEncaissees': especesEncaissees}),
+    ),
+    (d) => Course.fromJson(d as Json),
+  );
+
+  @override
+  Future<Course> reinitialiserCodeRemise(String courseId) =>
+      _appel(() => _dio.post('courses/$courseId/code/reinitialisation'), (d) => Course.fromJson(d as Json));
+
+  @override
+  Stream<Course> suivreCourse(String courseId) => _fluxSse('courses/$courseId/flux', 'course', Course.fromJson);
+
+  @override
+  Future<List<Livreur>> listerLivreursAdmin({StatutLivreur? statut}) => _appel(
+    () => _dio.get('admin/livreurs', queryParameters: _sansNuls({'statut': statut?.valeur})),
+    (d) => _tableau(d, Livreur.fromJson),
+  );
+
+  @override
+  Future<Livreur> deciderLivreur(String livreurId, StatutLivreur decision, {String? motif}) {
+    assert(decision != StatutLivreur.enAttente, 'Décision : valide, refuse ou suspendu');
+    return _appel(
+      () => _dio.post(
+        'admin/livreurs/$livreurId/decision',
+        data: _sansNuls({'decision': decision.valeur, 'motif': motif}),
+      ),
+      (d) => Livreur.fromJson(d as Json),
+    );
+  }
+
+  // --------------------------------------------------------- notifications
+
+  @override
+  Future<void> enregistrerAppareil(String jetonFcm, Plateforme plateforme) =>
+      _appel(() => _dio.post('appareils', data: {'jetonFcm': jetonFcm, 'plateforme': plateforme.valeur}), (_) {});
+
+  @override
+  Future<void> oublierAppareil(String jetonFcm) =>
+      _appel(() => _dio.delete('appareils/${Uri.encodeComponent(jetonFcm)}'), (_) {});
+
+  @override
+  Future<BoiteNotifications> listerMesNotifications({int page = 1, int taillePage = 20}) => _appel(
+    () => _dio.get('notifications', queryParameters: {'page': page, 'taillePage': taillePage}),
+    (d) => BoiteNotifications.fromJson(d as Json),
+  );
+
+  @override
+  Future<void> marquerNotificationsLues({List<String>? ids}) =>
+      _appel(() => _dio.post('notifications/lues', data: _sansNuls({'ids': ids})), (_) {});
+
+  @override
+  Future<String> publierAnnonce(CibleAnnonce cible, {required TexteBilingue titre, required TexteBilingue texte}) =>
+      _appel(
+        () => _dio.post(
+          'admin/annonces',
+          data: {'cible': cible.valeur, 'titre': titre.toJson(), 'texte': texte.toJson()},
+        ),
+        (d) => (d as Json)['id'] as String,
+      );
+
+  // ------------------------------------------------------------------ avis
+
+  @override
+  Future<PageAvis> listerAvis(String restaurantId, {int page = 1, int taillePage = 20}) => _appel(
+    () => _dio.get('restaurants/$restaurantId/avis', queryParameters: {'page': page, 'taillePage': taillePage}),
+    (d) => PageAvis.fromJson(d as Json),
+  );
+
+  @override
+  Future<Avis> publierAvis(String restaurantId, {required int note, String? commentaire}) => _appel(
+    () => _dio.post('restaurants/$restaurantId/avis', data: _sansNuls({'note': note, 'commentaire': commentaire})),
+    (d) => Avis.fromJson(d as Json),
+  );
+
+  @override
+  Future<Avis> repondreAvis(String avisId, String texte) =>
+      _appel(() => _dio.put('avis/$avisId/reponse', data: {'texte': texte}), (d) => Avis.fromJson(d as Json));
+
+  @override
+  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId}) => _appel(
+    () => _dio.get('admin/avis', queryParameters: _sansNuls({'statut': statut?.valeur, 'restaurantId': restaurantId})),
+    (d) => _tableau(d, Avis.fromJson),
+  );
+
+  @override
+  Future<Avis> modererAvis(String avisId, StatutAvis statut, {String? motif}) => _appel(
+    () => _dio.post('admin/avis/$avisId/moderation', data: _sansNuls({'statut': statut.valeur, 'motif': motif})),
+    (d) => Avis.fromJson(d as Json),
+  );
+
+  // ---------------------------------------------------------- statistiques
+
+  @override
+  Future<Statistiques> lireStatistiquesRestaurant(String restaurantId, {required String du, required String au}) =>
+      _appel(
+        () => _dio.get('restaurants/$restaurantId/statistiques', queryParameters: {'du': du, 'au': au}),
+        (d) => Statistiques.fromJson(d as Json),
+      );
+
+  @override
+  Future<Uint8List> telechargerRapportRestaurant(String restaurantId, {required String du, required String au}) =>
+      _pdf('restaurants/$restaurantId/rapport.pdf', du, au);
+
+  @override
+  Future<Statistiques> lireStatistiquesGlobales({required String du, required String au}) => _appel(
+    () => _dio.get('admin/statistiques', queryParameters: {'du': du, 'au': au}),
+    (d) => Statistiques.fromJson(d as Json),
+  );
+
+  @override
+  Future<Uint8List> telechargerRapportGlobal({required String du, required String au}) =>
+      _pdf('admin/rapport.pdf', du, au);
+
+  /// Les erreurs d'un PDF arrivent en JSON dans un corps binaire : on les relit avant de convertir.
+  Future<Uint8List> _pdf(String chemin, String du, String au) async {
+    try {
+      final r = await _dio.get<List<int>>(
+        chemin,
+        queryParameters: {'du': du, 'au': au},
+        options: Options(responseType: ResponseType.bytes, headers: {'Accept': 'application/pdf'}),
+      );
+      return Uint8List.fromList(r.data!);
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      if (d is List<int>) throw _erreurDepuisCorps(e.response!.statusCode ?? 0, utf8.decode(d, allowMalformed: true));
+      throw _convertir(e);
+    }
   }
 }
 

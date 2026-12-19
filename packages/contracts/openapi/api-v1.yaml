@@ -936,6 +936,20 @@ paths:
               schema: { $ref: '#/components/schemas/Course' }
         '409': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/code/reinitialisation:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [livraisons]
+      operationId: reinitialiserCodeRemise
+      summary: Remettre à zéro les essais du code de remise après 5 codes faux (restaurateur propriétaire ou admin). Le code ne change pas.
+      responses:
+        '200':
+          description: Essais remis à zéro
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Course' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /courses/{courseId}/flux:
     parameters: [{ $ref: '#/components/parameters/CourseId' }]
     get:
@@ -1063,7 +1077,15 @@ paths:
                 titre: { $ref: '#/components/schemas/TexteBilingue' }
                 texte: { $ref: '#/components/schemas/TexteBilingue' }
       responses:
-        '202': { description: Annonce en cours d'envoi }
+        '202':
+          description: Annonce enregistrée ; envoi en cours aux utilisateurs de la cible
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
 
   # ---------------- Sprint 2 : avis et rapports ----------------
   /restaurants/{restaurantId}/avis:
@@ -1349,6 +1371,7 @@ components:
         photoUrl: { type: string, format: uri }
         prixMoyen: { $ref: '#/components/schemas/Montant' }
         noteMoyenne: { type: number, minimum: 0, maximum: 5 }
+        nombreAvis: { type: integer, minimum: 0 }
         ouvertMaintenant: { type: boolean }
         services: { $ref: '#/components/schemas/Services' }
     RestaurantSaisie:
@@ -1573,6 +1596,13 @@ components:
         aEncaisser: { $ref: '#/components/schemas/Montant' }
         fraisLivraison: { $ref: '#/components/schemas/Montant' }
         codeRemise: { type: string, description: Présent uniquement pour le client de la commande }
+        essaisCodeRestants:
+          {
+            type: integer,
+            minimum: 0,
+            maximum: 5,
+            description: 'Essais du code de remise restants (0 : bloqué, 429)',
+          }
         historique:
           type: array
           items:

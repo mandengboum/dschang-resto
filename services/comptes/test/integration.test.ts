@@ -5,7 +5,7 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 import { connect } from '@nats-io/transport-node';
 import { jetstreamManager } from '@nats-io/jetstream';
-import { FLUX, type Evenement } from '@resto/contracts';
+import { FLUX, type Evenement, type Role } from '@resto/contracts';
 import { StockageCodesRedis } from '../src/infra/codes.redis.js';
 import { DepotJetonsPg } from '../src/infra/depot-jetons.pg.js';
 import { DepotUtilisateursPg } from '../src/infra/depot-utilisateurs.pg.js';
@@ -105,8 +105,21 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     );
     assert.equal((await depot.parEmail('e@ex.cm'))?.hashMotDePasse, 'h');
     assert.equal((await depot.parId(e1)) && 'hashMotDePasse' in (await depot.parId(e1))!, false);
-    await depot.ajouterRole(e1, 'admin');
-    await depot.ajouterRole(e1, 'admin');
+    const evt = (roles: Role[]): Evenement<'comptes.utilisateur.roles_modifies'> => ({
+      id: randomUUID(),
+      sujet: 'comptes.utilisateur.roles_modifies',
+      version: 1,
+      produitLe: new Date().toISOString(),
+      donnees: { utilisateurId: e1, roles },
+    });
+    const avantRoles = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    assert.deepEqual(await depot.ajouterRole(e1, 'admin', evt), ['client', 'admin']);
+    assert.equal(await depot.ajouterRole(e1, 'admin', evt), null, 'déjà présent : rien');
+    assert.equal(
+      (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n,
+      avantRoles + 1,
+      'un seul roles_modifies',
+    );
     assert.deepEqual((await depot.parId(e1))?.roles, ['client', 'admin']);
   });
 
@@ -158,6 +171,62 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   });
 
   test(
+    'requêtes internes par NATS (request/reply, groupe comptes)',
+    { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
+    async () => {
+      const { DepotUtilisateursPg: D } = await import('../src/infra/depot-utilisateurs.pg.js');
+      const { ComptesService } = await import('../src/domaine/comptes.service.js');
+      const { ServiceRequetesInternes } = await import('../src/nats/requetes-internes.js');
+      const { RepondeurNats } = await import('../src/nats/repondeur.nats.js');
+      const depot = new D(pool);
+      const comptes = new ComptesService(
+        depot,
+        {} as never,
+        {} as never,
+        { maintenant: () => new Date() },
+        4,
+      );
+      const repondeur = new RepondeurNats(new ServiceRequetesInternes(comptes));
+      await repondeur.onApplicationBootstrap();
+      const nc = await connect({ servers: process.env.NATS_URL });
+      try {
+        const tel = `+2376${Math.floor(Math.random() * 1e8)
+          .toString()
+          .padStart(8, '0')}`;
+        let r: { utilisateurId?: string; cree?: boolean; erreur?: unknown } = {};
+        for (let i = 0; i < 20; i++) {
+          try {
+            const msg = await nc.request(
+              'comptes.utilisateur.ajouter_role',
+              JSON.stringify({ role: 'livreur', telephone: tel, nom: 'Moussa' }),
+              { timeout: 2000 },
+            );
+            r = msg.json();
+            break;
+          } catch {
+            await new Promise((ok) => setTimeout(ok, 100)); // abonnement pas encore prêt
+          }
+        }
+        assert.equal(r.cree, true);
+        assert.deepEqual((await depot.parTelephone(tel))?.roles, ['client', 'livreur']);
+        const contact = await nc.request(
+          'comptes.utilisateur.contact',
+          JSON.stringify({ utilisateurId: r.utilisateurId }),
+          { timeout: 2000 },
+        );
+        assert.deepEqual(contact.json(), { langue: 'fr', nom: 'Moussa', telephone: tel });
+        const invalide = await nc.request('comptes.utilisateur.contact', 'pas du json', {
+          timeout: 2000,
+        });
+        assert.deepEqual(invalide.json(), { erreur: { code: 'VALIDATION' } });
+      } finally {
+        await nc.close();
+        await repondeur.onModuleDestroy();
+      }
+    },
+  );
+
+  test(
     'flux COMPTES créé au démarrage, sans attendre de publication',
     { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
     async () => {
@@ -171,7 +240,10 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       try {
         await publieur.onApplicationBootstrap();
         const info = await jsm.streams.info(FLUX.COMPTES);
-        assert.deepEqual(info.config.subjects, ['comptes.utilisateur.cree']);
+        assert.deepEqual(info.config.subjects, [
+          'comptes.utilisateur.cree',
+          'comptes.utilisateur.roles_modifies',
+        ]);
         assert.equal(info.state.messages, 0);
       } finally {
         await publieur.onModuleDestroy();
@@ -194,7 +266,10 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         const nc = await connect({ servers: process.env.NATS_URL });
         const jsm = await jetstreamManager(nc);
         const info = await jsm.streams.info(FLUX.COMPTES);
-        assert.deepEqual(info.config.subjects, ['comptes.utilisateur.cree']);
+        assert.deepEqual(info.config.subjects, [
+          'comptes.utilisateur.cree',
+          'comptes.utilisateur.roles_modifies',
+        ]);
         const publies = (await pool.query('SELECT id FROM outbox WHERE publie_le IS NOT NULL'))
           .rows;
         assert.ok(publies.length >= 3);

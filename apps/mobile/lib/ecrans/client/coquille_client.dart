@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
-import 'onglets_client.dart';
+import 'onglets_a_venir.dart';
 
 /// Coquille des onglets client : Accueil, Recherche, Commandes, Réservations, Profil.
 class CoquilleClient extends ConsumerWidget {

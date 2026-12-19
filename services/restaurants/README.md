@@ -40,6 +40,11 @@ PostgreSQL de `TEST_DATABASE_URL`, sinon `DATABASE_URL` (fourni par la CI), sino
 - **Requêtes internes** : `restaurants.carte.verifier`, `restaurants.restaurant.proprietaire`,
   `restaurants.reservation.config`, `restaurants.restaurant.resume` (groupe de file `restaurants`). Erreur :
   `{ erreur: { code } }`, par exemple `RESTAURANT_INTROUVABLE`.
+- **Notes des avis (sprint 2)** : consommateur durable `restaurants-notes` sur le flux `AVIS`
+  (`avis.avis.publie`, `avis.avis.masque`). Il réessaie tant que le flux n'existe pas. Les valeurs
+  `noteMoyenne` et `nombreAvis` de l'événement sont reprises sans recalcul. Idempotence par `id`
+  d'enveloppe (table `evenements_traites`) ; un événement émis (`produitLe`) avant le dernier
+  appliqué est ignoré. Sans avis, `noteMoyenne` est omis et `nombreAvis` vaut 0.
 - **Photos** : URL seulement au sprint 1.
 
 ## Données de démo

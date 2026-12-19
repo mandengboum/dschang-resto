@@ -131,7 +131,7 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 
 1. La course naît à la création d'une commande en livraison. Le restaurateur la propose à un livreur disponible et rattaché (le sien, ou un indépendant à collaboration `acceptee`).
 2. Le livreur accepte ou refuse ; un refus ou un abandon avant récupération la remet `a_attribuer`.
-3. `recuperee` exige la commande `prete`. Livraisons appelle alors la transition `en_route` de Commandes par la route HTTP interne `POST /commandes/{id}/statut` avec l'identité du livreur (Commandes accepte `en_route`/`livree` d'un livreur rattaché à la course, vérifié par `livraisons.course.statut_change` déjà reçu).
+3. `recuperee` exige la commande `prete` (lue par `commandes.commande.livraison`). Livraisons n'appelle pas Commandes en HTTP : Commandes écoute `livraisons.course.statut_change` et passe la commande `en_route` quand la course devient `recuperee`.
 4. `livree` exige le code de remise à 4 chiffres, que seul le client voit (5 essais, puis 429). Livraisons publie la course `livree` ; Commandes passe la commande `livree` et, en espèces, `statutPaiement` → `reussi`.
 5. Le restaurateur garde les transitions manuelles `en_route`/`livree` pour une commande sans course attribuée (livreur hors application).
 
@@ -146,3 +146,11 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 - Un avis par client et par restaurant, modifiable ; exige une commande `livree` ou `servie` (`commandes.client.a_commande`).
 - Restaurants écoute `avis.avis.publie` et `avis.avis.masque` pour tenir `noteMoyenne` et `nombreAvis`.
 - Statistiques et PDF sont calculés sur la vue de lecture du service (jamais en lisant la base Commandes). Période max : 366 jours. PDF généré côté serveur sans service payant (bibliothèque libre, ex. pdfkit).
+
+### Décisions Livraisons (17 décembre)
+
+- Requête interne `comptes.utilisateur.ajouter_role` (Livraisons → Comptes) : ajoute le rôle `livreur` à un compte désigné par `utilisateurId` ou par `telephone` (compte créé s'il n'existe pas, connexion ensuite par SMS). Comptes publie alors `comptes.utilisateur.roles_modifies` ; le rôle apparaît dans le jeton au rafraîchissement suivant.
+- Le jeton n'ayant le rôle qu'après rafraîchissement, Livraisons n'exige pas `X-Roles=livreur` : `/livreurs/moi*` et les actions du livreur sur `/courses/*` s'appuient sur le profil livreur dont l'id est `X-Utilisateur-Id`.
+- Code de remise : tiré au hasard à la création de la course, conservé seulement chiffré en AES-256-GCM (`LIVRAISONS_CLE_CODE`), déchiffré pour l'afficher au client et pour la comparaison en temps constant. Pas de hachage : 4 chiffres se forcent en 10 000 essais, la protection est la limite de 5 essais.
+- Après 5 codes faux : 429 `TROP_D_ESSAIS_CODE`. `POST /courses/{id}/code/reinitialisation` (restaurateur propriétaire ou admin) remet le compteur à zéro et publie un `livraisons.course.statut_change` sans changement de statut.
+- Flux SSE `/courses/{id}/flux` : servi par la passerelle depuis le flux `LIVRAISONS`, la course étant relue par `livraisons.course.lire` (objet `Course` sans `codeRemise` ; erreur `COURSE_INTROUVABLE`).

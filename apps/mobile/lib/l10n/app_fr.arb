@@ -326,6 +326,26 @@
   "erreurPaiementDejaReussi": "Cette commande est déjà payée.",
   "erreurCommandeNonPayable": "Cette commande ne peut pas être payée par Mobile Money.",
   "erreurIdempotenceConflit": "Cette demande a déjà été envoyée avec d'autres informations. Réessayez.",
+  "erreurModeNonLivraison": "Cette commande n'est pas en livraison.",
+  "erreurCreneauNonCommence": "Ce créneau n'a pas encore commencé.",
+  "erreurLivreurDejaInscrit": "Vous êtes déjà inscrit comme livreur.",
+  "erreurLivreurNonValide": "Votre compte livreur n'est pas encore validé.",
+  "erreurLivreurIndisponible": "Ce livreur n'est pas disponible pour le moment.",
+  "erreurLivreurNonRattache": "Ce livreur ne livre pas pour ce restaurant.",
+  "erreurCollaborationExistante": "Une demande existe déjà avec ce restaurant.",
+  "erreurCodeRemiseInvalide": "Code de remise incorrect. Demandez-le à nouveau au client.",
+  "erreurTropDEssaisCode": "Trop de codes faux. Le restaurant doit débloquer la course.",
+  "erreurCommandeRequise": "Vous pourrez noter ce restaurant après une commande livrée ou servie.",
+  "erreurPeriodeInvalide": "Cette période n'est pas valide.",
+  "erreurPeriodeTropLongue": "Choisissez une période plus courte.",
+  "nombreAvis": "{n, plural, =1{1 avis} other{{n} avis}}",
+  "@nombreAvis": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "commandesVide": "Aucune commande pour l'instant.",
   "commandesVideAide": "Choisissez un restaurant et passez votre première commande.",
   "commandesExplorer": "Trouver un restaurant",
@@ -343,6 +363,8 @@
   "reservationAnnulerConfirmer": "Annuler cette réservation ?",
   "reservationGarder": "Garder",
   "reservationLigne": "{jour} à {heure} · {personnes, plural, =1{1 personne} other{{personnes} personnes}}",
+  "profilModeDemoAide": "Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n'est envoyé à un serveur et aucun argent n'est débité. Les données s'effacent quand l'app est fermée.",
+  "profilTelephone": "Téléphone",
   "@reservationLigne": {
     "placeholders": {
       "jour": {
@@ -355,16 +377,5 @@
         "type": "int"
       }
     }
-  },
-  "profilModeDemoAide": "Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n'est envoyé à un serveur et aucun argent n'est débité. Les données s'effacent quand l'app est fermée.",
-  "profilTelephone": "Téléphone",
-  "erreurCreneauNonCommence": "Ce créneau n'a pas encore commencé.",
-  "erreurLivreurDejaInscrit": "Vous êtes déjà inscrit comme livreur.",
-  "erreurLivreurNonValide": "Ce livreur n'est pas encore validé.",
-  "erreurLivreurIndisponible": "Ce livreur n'est pas disponible pour l'instant.",
-  "erreurLivreurNonRattache": "Ce livreur ne travaille pas avec ce restaurant.",
-  "erreurCollaborationExistante": "Une demande de collaboration existe déjà.",
-  "erreurCodeRemiseInvalide": "Code de remise incorrect.",
-  "erreurAvisCommandeRequise": "Seuls les clients qui ont commandé ici peuvent laisser un avis.",
-  "erreurPeriodeInvalide": "Période invalide : choisissez une période plus courte et cohérente."
+  }
 }

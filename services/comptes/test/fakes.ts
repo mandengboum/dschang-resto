@@ -104,9 +104,16 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     if (champs.langue) u.langue = champs.langue;
     return this.sansSecret(u);
   }
-  async ajouterRole(id: string, role: Role) {
+  async ajouterRole(
+    id: string,
+    role: Role,
+    evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
+  ) {
     const u = this.utilisateurs.get(id);
-    if (u && !u.roles.includes(role)) u.roles.push(role);
+    if (!u || u.roles.includes(role)) return null;
+    u.roles.push(role);
+    this.outbox.push(evenement([...u.roles]));
+    return [...u.roles];
   }
 }
 
