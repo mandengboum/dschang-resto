@@ -680,6 +680,24 @@ class ApiSimulee implements ApiDschang {
         creeLe: DateTime.now().toUtc(),
       );
       _reservations[res.id] = res;
+      // Le restaurant « confirme » la table au bout de quelques secondes.
+      Timer(const Duration(seconds: 5), () {
+        final r = _reservations[res.id];
+        if (r != null && r.statut == StatutReservation.demandee) {
+          _reservations[res.id] = Reservation(
+            id: r.id,
+            restaurantId: r.restaurantId,
+            restaurantNom: r.restaurantNom,
+            clientId: r.clientId,
+            date: r.date,
+            heure: r.heure,
+            personnes: r.personnes,
+            note: r.note,
+            statut: StatutReservation.confirmee,
+            creeLe: r.creeLe,
+          );
+        }
+      });
       return res;
     });
   });

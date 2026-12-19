@@ -615,4 +615,70 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n avis', one: '1 avis');
     return '$_temp0';
   }
+
+  @override
+  String get commandesVide => 'Aucune commande pour l\'instant.';
+
+  @override
+  String get commandesVideAide => 'Choisissez un restaurant et passez votre première commande.';
+
+  @override
+  String get commandesExplorer => 'Trouver un restaurant';
+
+  @override
+  String get commandesEnCours => 'En cours';
+
+  @override
+  String get commandesTerminees => 'Terminées';
+
+  @override
+  String get reservationsVide => 'Aucune réservation pour l\'instant.';
+
+  @override
+  String get reservationsVideAide => 'Réservez une table depuis la fiche d\'un restaurant.';
+
+  @override
+  String get reservationStatutDemandee => 'En attente';
+
+  @override
+  String get reservationStatutConfirmee => 'Confirmée';
+
+  @override
+  String get reservationStatutRefusee => 'Refusée';
+
+  @override
+  String get reservationStatutAnnulee => 'Annulée';
+
+  @override
+  String get reservationStatutHonoree => 'Honorée';
+
+  @override
+  String get reservationStatutAbsent => 'Absent';
+
+  @override
+  String get reservationAnnuler => 'Annuler la réservation';
+
+  @override
+  String get reservationAnnulerConfirmer => 'Annuler cette réservation ?';
+
+  @override
+  String get reservationGarder => 'Garder';
+
+  @override
+  String reservationLigne(String jour, String heure, int personnes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      personnes,
+      locale: localeName,
+      other: '$personnes personnes',
+      one: '1 personne',
+    );
+    return '$jour à $heure · $_temp0';
+  }
+
+  @override
+  String get profilModeDemoAide =>
+      'Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur et aucun argent n\'est débité. Les données s\'effacent quand l\'app est fermée.';
+
+  @override
+  String get profilTelephone => 'Téléphone';
 }

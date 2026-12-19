@@ -1,4 +1,5 @@
 import 'package:dschang_saveurs/api/api_simulee.dart';
+import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/app.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
@@ -142,6 +143,40 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Demande envoyée'), findsOneWidget);
     await fermer(t);
+  });
+
+  testWidgets('onglets Commandes et Réservations vides : un bouton renvoie vers les restaurants', (t) async {
+    await lancer(t);
+    await t.tap(find.text('Commandes'));
+    for (var k = 0; k < 3; k++) {
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Aucune commande pour l\'instant.'), findsOneWidget);
+    await t.tap(find.text('Réservations'));
+    for (var k = 0; k < 3; k++) {
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Aucune réservation pour l\'instant.'), findsOneWidget);
+    await fermer(t);
+  });
+
+  test('réservation simulée : confirmée par le restaurant après 5 s, puis annulable', () async {
+    final api = ApiSimulee(latence: Duration.zero)..sessionDemo(Role.client);
+    final demain = DateTime.now().add(const Duration(days: 1));
+    final r = await api.reserver(
+      ReservationSaisie(
+        restaurantId: 'a1b2c3d4-0000-4000-8000-000000000002',
+        date: demain.toIso8601String().substring(0, 10),
+        heure: '20:00',
+        personnes: 4,
+      ),
+      cleIdempotence: 'test-reservation',
+    );
+    expect(r.statut, StatutReservation.demandee);
+    await Future<void>.delayed(const Duration(seconds: 6));
+    expect((await api.listerMesReservations()).single.statut, StatutReservation.confirmee);
+    await api.changerStatutReservation(r.id, StatutReservation.annulee);
+    expect((await api.listerMesReservations()).single.statut, StatutReservation.annulee);
   });
 
   testWidgets('la pilule FR/EN bascule toute l\'interface', (t) async {

@@ -1,22 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import 'onglets_a_venir.dart';
 
 /// Coquille des onglets client : Accueil, Recherche, Commandes, Réservations, Profil.
-class CoquilleClient extends StatelessWidget {
+class CoquilleClient extends ConsumerWidget {
   const CoquilleClient({super.key, required this.coquille});
   final StatefulNavigationShell coquille;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     backgroundColor: Couleurs.blanc,
     body: coquille,
     bottomNavigationBar: BarreOngletsClient(
       actif: coquille.currentIndex,
-      onChoisir: (i) => coquille.goBranch(i, initialLocation: i == coquille.currentIndex),
+      onChoisir: (i) {
+        // Les listes Commandes et Réservations sont relues à chaque ouverture de leur onglet.
+        if (i == 2) ref.invalidate(mesCommandesProvider);
+        if (i == 3) ref.invalidate(mesReservationsProvider);
+        coquille.goBranch(i, initialLocation: i == coquille.currentIndex);
+      },
     ),
   );
 }

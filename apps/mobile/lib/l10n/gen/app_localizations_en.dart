@@ -610,4 +610,65 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n reviews', one: '1 review');
     return '$_temp0';
   }
+
+  @override
+  String get commandesVide => 'No orders yet.';
+
+  @override
+  String get commandesVideAide => 'Pick a restaurant and place your first order.';
+
+  @override
+  String get commandesExplorer => 'Find a restaurant';
+
+  @override
+  String get commandesEnCours => 'In progress';
+
+  @override
+  String get commandesTerminees => 'Completed';
+
+  @override
+  String get reservationsVide => 'No bookings yet.';
+
+  @override
+  String get reservationsVideAide => 'Book a table from a restaurant\'s page.';
+
+  @override
+  String get reservationStatutDemandee => 'Pending';
+
+  @override
+  String get reservationStatutConfirmee => 'Confirmed';
+
+  @override
+  String get reservationStatutRefusee => 'Declined';
+
+  @override
+  String get reservationStatutAnnulee => 'Cancelled';
+
+  @override
+  String get reservationStatutHonoree => 'Honoured';
+
+  @override
+  String get reservationStatutAbsent => 'No-show';
+
+  @override
+  String get reservationAnnuler => 'Cancel booking';
+
+  @override
+  String get reservationAnnulerConfirmer => 'Cancel this booking?';
+
+  @override
+  String get reservationGarder => 'Keep';
+
+  @override
+  String reservationLigne(String jour, String heure, int personnes) {
+    String _temp0 = intl.Intl.pluralLogic(personnes, locale: localeName, other: '$personnes people', one: '1 person');
+    return '$jour at $heure · $_temp0';
+  }
+
+  @override
+  String get profilModeDemoAide =>
+      'Restaurants, orders, bookings and Mobile Money payment are simulated on this phone. Nothing is sent to a server and no money is charged. Data is cleared when the app is closed.';
+
+  @override
+  String get profilTelephone => 'Phone';
 }

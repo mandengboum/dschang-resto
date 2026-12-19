@@ -345,5 +345,37 @@
         "type": "int"
       }
     }
+  },
+  "commandesVide": "Aucune commande pour l'instant.",
+  "commandesVideAide": "Choisissez un restaurant et passez votre première commande.",
+  "commandesExplorer": "Trouver un restaurant",
+  "commandesEnCours": "En cours",
+  "commandesTerminees": "Terminées",
+  "reservationsVide": "Aucune réservation pour l'instant.",
+  "reservationsVideAide": "Réservez une table depuis la fiche d'un restaurant.",
+  "reservationStatutDemandee": "En attente",
+  "reservationStatutConfirmee": "Confirmée",
+  "reservationStatutRefusee": "Refusée",
+  "reservationStatutAnnulee": "Annulée",
+  "reservationStatutHonoree": "Honorée",
+  "reservationStatutAbsent": "Absent",
+  "reservationAnnuler": "Annuler la réservation",
+  "reservationAnnulerConfirmer": "Annuler cette réservation ?",
+  "reservationGarder": "Garder",
+  "reservationLigne": "{jour} à {heure} · {personnes, plural, =1{1 personne} other{{personnes} personnes}}",
+  "profilModeDemoAide": "Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n'est envoyé à un serveur et aucun argent n'est débité. Les données s'effacent quand l'app est fermée.",
+  "profilTelephone": "Téléphone",
+  "@reservationLigne": {
+    "placeholders": {
+      "jour": {
+        "type": "String"
+      },
+      "heure": {
+        "type": "String"
+      },
+      "personnes": {
+        "type": "int"
+      }
+    }
   }
 }

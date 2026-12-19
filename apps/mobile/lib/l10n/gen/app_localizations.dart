@@ -1174,6 +1174,120 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'{n, plural, =1{1 avis} other{{n} avis}}'**
   String nombreAvis(int n);
+
+  /// No description provided for @commandesVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune commande pour l\'instant.'**
+  String get commandesVide;
+
+  /// No description provided for @commandesVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez un restaurant et passez votre première commande.'**
+  String get commandesVideAide;
+
+  /// No description provided for @commandesExplorer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Trouver un restaurant'**
+  String get commandesExplorer;
+
+  /// No description provided for @commandesEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cours'**
+  String get commandesEnCours;
+
+  /// No description provided for @commandesTerminees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminées'**
+  String get commandesTerminees;
+
+  /// No description provided for @reservationsVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune réservation pour l\'instant.'**
+  String get reservationsVide;
+
+  /// No description provided for @reservationsVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservez une table depuis la fiche d\'un restaurant.'**
+  String get reservationsVideAide;
+
+  /// No description provided for @reservationStatutDemandee.
+  ///
+  /// In fr, this message translates to:
+  /// **'En attente'**
+  String get reservationStatutDemandee;
+
+  /// No description provided for @reservationStatutConfirmee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmée'**
+  String get reservationStatutConfirmee;
+
+  /// No description provided for @reservationStatutRefusee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refusée'**
+  String get reservationStatutRefusee;
+
+  /// No description provided for @reservationStatutAnnulee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annulée'**
+  String get reservationStatutAnnulee;
+
+  /// No description provided for @reservationStatutHonoree.
+  ///
+  /// In fr, this message translates to:
+  /// **'Honorée'**
+  String get reservationStatutHonoree;
+
+  /// No description provided for @reservationStatutAbsent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Absent'**
+  String get reservationStatutAbsent;
+
+  /// No description provided for @reservationAnnuler.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler la réservation'**
+  String get reservationAnnuler;
+
+  /// No description provided for @reservationAnnulerConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler cette réservation ?'**
+  String get reservationAnnulerConfirmer;
+
+  /// No description provided for @reservationGarder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Garder'**
+  String get reservationGarder;
+
+  /// No description provided for @reservationLigne.
+  ///
+  /// In fr, this message translates to:
+  /// **'{jour} à {heure} · {personnes, plural, =1{1 personne} other{{personnes} personnes}}'**
+  String reservationLigne(String jour, String heure, int personnes);
+
+  /// No description provided for @profilModeDemoAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur et aucun argent n\'est débité. Les données s\'effacent quand l\'app est fermée.'**
+  String get profilModeDemoAide;
+
+  /// No description provided for @profilTelephone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Téléphone'**
+  String get profilTelephone;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
