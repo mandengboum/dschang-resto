@@ -106,10 +106,14 @@ class _EtatRapportsAdmin extends ConsumerState<EcranRapportsAdmin> {
               ),
               const SizedBox(height: Espace.e12),
               FilledButton.icon(
-                onPressed: () => rapportTelecharge(context, () {
+                onPressed: () {
                   final b = _periode.bornes();
-                  return ref.read(apiProvider).telechargerRapportGlobal(du: b.du, au: b.au);
-                }),
+                  rapportTelecharge(
+                    context,
+                    nomRapport('dschang', b),
+                    () => ref.read(apiProvider).telechargerRapportGlobal(du: b.du, au: b.au),
+                  );
+                },
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 label: Text(l.proTelechargerRapport),
               ),

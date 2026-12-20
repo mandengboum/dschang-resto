@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
+import '../../etat/fichiers.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
@@ -541,16 +544,46 @@ String libelleMode(AppLocalizations l, ModeCommande m) => switch (m) {
   ModeCommande.surPlace => l.modeSurPlace,
 };
 
-/// Rapport PDF reçu : en démo, l'app indique sa taille (l'enregistrement sur le téléphone viendra avec le partage).
-Future<void> rapportTelecharge(BuildContext context, Future<List<int>> Function() telecharger) async {
+/// Télécharge un rapport PDF, l'enregistre sur l'appareil (Téléchargements sur le web) et propose de le partager.
+Future<void> rapportTelecharge(
+  BuildContext context,
+  String nomFichier,
+  Future<List<int>> Function() telecharger,
+) async {
   final l = AppLocalizations.of(context);
-  List<int>? octets;
-  final ok = await executer(context, () async => octets = await telecharger());
-  if (!ok || !context.mounted) return;
-  final ko = ((octets?.length ?? 0) / 1024).ceil();
+  final enregistreur = ProviderScope.containerOf(context, listen: false).read(enregistreurFichiersProvider);
+  String? chemin;
+  final ok = await executer(context, () async {
+    final octets = await telecharger();
+    chemin = await enregistreur.enregistrer(Uint8List.fromList(octets), nomFichier);
+  });
+  if (!ok || !context.mounted || chemin == null) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(l.proRapportPret(ko))));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(l.proRapportEnregistre(nomFichier)),
+        duration: const Duration(seconds: 6),
+        action: enregistreur.partagePossible
+            ? SnackBarAction(label: l.proPartager, onPressed: () => enregistreur.partager(chemin!))
+            : null,
+      ),
+    );
+}
+
+/// Nom de fichier d'un rapport : `rapport-SUJET-DU_AU.pdf`, sans caractère gênant.
+String nomRapport(String sujet, ({String du, String au}) b) {
+  final propre = sujet
+      .toLowerCase()
+      .replaceAll(RegExp('[àâä]'), 'a')
+      .replaceAll(RegExp('[éèêë]'), 'e')
+      .replaceAll(RegExp('[îï]'), 'i')
+      .replaceAll(RegExp('[ôö]'), 'o')
+      .replaceAll(RegExp('[ùûü]'), 'u')
+      .replaceAll('ç', 'c')
+      .replaceAll(RegExp('[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return 'rapport-${propre.isEmpty ? 'dschang' : propre}-${b.du}_${b.au}.pdf';
 }
 
 /// Profil commun des pros : nom, téléphone, mode démo, langue, déconnexion, et des lignes propres au rôle.

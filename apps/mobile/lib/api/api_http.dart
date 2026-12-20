@@ -410,6 +410,60 @@ class ApiHttp implements ApiDschang {
   );
 
   @override
+  Future<PageResultat<UtilisateurAdmin>> listerUtilisateursAdmin({
+    Role? role,
+    StatutCompte? statut,
+    String? q,
+    int page = 1,
+    int taillePage = 20,
+  }) => _appel(
+    () => _dio.get(
+      'admin/utilisateurs',
+      queryParameters: _sansNuls({
+        'role': role?.valeur,
+        'statut': statut?.valeur,
+        'q': (q == null || q.trim().isEmpty) ? null : q.trim(),
+        'page': page,
+        'taillePage': taillePage,
+      }),
+    ),
+    (d) => PageResultat.fromJson(d as Json, UtilisateurAdmin.fromJson),
+  );
+
+  @override
+  Future<UtilisateurAdmin> changerStatutUtilisateur(String utilisateurId, StatutCompte statut, {String? motif}) =>
+      _appel(
+        () => _dio.post(
+          'admin/utilisateurs/$utilisateurId/statut',
+          data: _sansNuls({'statut': statut.valeur, 'motif': motif}),
+        ),
+        (d) => UtilisateurAdmin.fromJson(d as Json),
+      );
+
+  @override
+  Future<PageResultat<Commande>> listerCommandesAdmin({
+    List<StatutCommande>? statuts,
+    String? restaurantId,
+    String? du,
+    String? au,
+    int page = 1,
+    int taillePage = 20,
+  }) => _appel(
+    () => _dio.get(
+      'admin/commandes',
+      queryParameters: _sansNuls({
+        'statut': (statuts == null || statuts.isEmpty) ? null : statuts.map((s) => s.valeur).join(','),
+        'restaurantId': restaurantId,
+        'du': du,
+        'au': au,
+        'page': page,
+        'taillePage': taillePage,
+      }),
+    ),
+    (d) => PageResultat.fromJson(d as Json, Commande.fromJson),
+  );
+
+  @override
   Future<Restaurant> deciderRestaurant(String restaurantId, StatutRestaurant decision, {String? motif}) {
     assert(decision != StatutRestaurant.enAttente, 'Décision : valide, refuse ou suspendu');
     return _appel(

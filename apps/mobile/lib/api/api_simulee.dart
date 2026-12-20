@@ -886,6 +886,126 @@ class ApiSimulee implements ApiDschang {
         return _restaurants[r.id] = _copieResto(r, statut: decision);
       });
 
+  // ------------------------------------------- comptes et commandes (admin)
+
+  /// Comptes de démo : les 4 comptes de rôle, les clients des commandes et des avis, les livreurs.
+  late final Map<String, UtilisateurAdmin> _comptes = _amorcerComptes();
+
+  Map<String, UtilisateurAdmin> _amorcerComptes() {
+    final maintenant = DateTime.now().toUtc();
+    final m = <String, UtilisateurAdmin>{};
+    var n = 0;
+    void ajouter(
+      String id,
+      String nom,
+      Role role, {
+      String? tel,
+      String? email,
+      int jours = 30,
+      bool suspendu = false,
+    }) {
+      n++;
+      m[id] = UtilisateurAdmin(
+        utilisateur: Utilisateur(
+          id: id,
+          nom: nom,
+          roles: [role],
+          langue: n.isEven ? Langue.en : Langue.fr,
+          telephone: tel ?? '+2376901234${(n + 20).toString().padLeft(2, '0')}',
+          email: email,
+        ),
+        statut: suspendu ? StatutCompte.suspendu : StatutCompte.actif,
+        creeLe: maintenant.subtract(Duration(days: jours, hours: n * 3)),
+      );
+    }
+
+    final courant = _utilisateur;
+    for (final r in Role.values) {
+      final s = sessionDemo(r).utilisateur;
+      ajouter(s.id, s.nom, r, tel: s.telephone, email: s.email, jours: 60 - r.index * 5);
+    }
+    _utilisateur = courant; // sessionDemo ouvre une session : on remet celle en cours.
+    const clients = ['Brice K.', 'Carine T.', 'Dieudonné F.', 'Estelle N.', 'Fabrice M.'];
+    for (var i = 0; i < clients.length; i++) {
+      ajouter('c0000000-0000-4000-8000-0000000000${10 + i}', clients[i], Role.client, jours: 2 + i * 6);
+    }
+    for (final a in _avis.values) {
+      if (a.clientNom != null && !m.containsKey(a.clientId)) {
+        ajouter(a.clientId, a.clientNom!, Role.client, jours: 12, suspendu: a.note <= 1);
+      }
+    }
+    for (final lv in _livreurs.values) {
+      if (!m.containsKey(lv.id)) {
+        ajouter(
+          lv.id,
+          lv.nom,
+          Role.livreur,
+          tel: lv.telephone,
+          jours: 20,
+          suspendu: lv.statut == StatutLivreur.suspendu,
+        );
+      }
+    }
+    ajouter('c0000000-0000-4000-8000-000000000050', 'Gaëlle S.', Role.client, jours: 1, suspendu: true);
+    return m;
+  }
+
+  @override
+  Future<PageResultat<UtilisateurAdmin>> listerUtilisateursAdmin({
+    Role? role,
+    StatutCompte? statut,
+    String? q,
+    int page = 1,
+    int taillePage = 20,
+  }) => _attendre(() {
+    final recherche = q?.trim().toLowerCase() ?? '';
+    bool trouve(Utilisateur u) =>
+        recherche.isEmpty ||
+        u.nom.toLowerCase().contains(recherche) ||
+        (u.telephone ?? '').contains(recherche) ||
+        (u.email ?? '').toLowerCase().contains(recherche);
+    final l =
+        _comptes.values
+            .where(
+              (c) =>
+                  (role == null || c.utilisateur.roles.contains(role)) &&
+                  (statut == null || c.statut == statut) &&
+                  trouve(c.utilisateur),
+            )
+            .toList()
+          ..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+    return _paginer(l, page, taillePage);
+  });
+
+  @override
+  Future<UtilisateurAdmin> changerStatutUtilisateur(String utilisateurId, StatutCompte statut, {String? motif}) =>
+      _attendre(() {
+        final c = _comptes[utilisateurId] ?? (throw const ErreurApi('UTILISATEUR_INTROUVABLE', statutHttp: 404));
+        if (statut == StatutCompte.suspendu && (motif == null || motif.trim().isEmpty)) {
+          throw const ErreurApi('MOTIF_REQUIS', statutHttp: 400);
+        }
+        return _comptes[utilisateurId] = c.avec(statut: statut);
+      });
+
+  @override
+  Future<PageResultat<Commande>> listerCommandesAdmin({
+    List<StatutCommande>? statuts,
+    String? restaurantId,
+    String? du,
+    String? au,
+    int page = 1,
+    int taillePage = 20,
+  }) => _attendre(() {
+    final l = _commandes.values.where((c) {
+      final j = jourDe(c.creeLe);
+      return (statuts == null || statuts.isEmpty || statuts.contains(c.statut)) &&
+          (restaurantId == null || c.restaurantId == restaurantId) &&
+          (du == null || j.compareTo(du) >= 0) &&
+          (au == null || j.compareTo(au) <= 0);
+    }).toList()..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+    return _paginer(l, page, taillePage);
+  });
+
   // ------------------------------------------------- livraisons (sprint 2)
 
   final _livreurs = <String, Livreur>{};

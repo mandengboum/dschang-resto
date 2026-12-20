@@ -1268,7 +1268,7 @@ abstract class AppLocalizations {
   /// No description provided for @profilModeDemoAide.
   ///
   /// In fr, this message translates to:
-  /// **'Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur et aucun argent n\'est débité. Les données s\'effacent quand l\'app est fermée.'**
+  /// **'Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur et aucun argent n\'est débité. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.'**
   String get profilModeDemoAide;
 
   /// No description provided for @profilTelephone.
@@ -1433,16 +1433,10 @@ abstract class AppLocalizations {
   /// **'Télécharger le rapport PDF'**
   String get proTelechargerRapport;
 
-  /// No description provided for @proRapportPret.
-  ///
-  /// In fr, this message translates to:
-  /// **'Rapport PDF prêt ({ko} Ko).'**
-  String proRapportPret(int ko);
-
   /// No description provided for @proModeDemoAide.
   ///
   /// In fr, this message translates to:
-  /// **'Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur. Les données s\'effacent quand l\'app est fermée.'**
+  /// **'Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.'**
   String get proModeDemoAide;
 
   /// No description provided for @restoEspace.
@@ -2482,6 +2476,234 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Réservations'**
   String get adminReservations;
+
+  /// No description provided for @adminUtilisateurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Utilisateurs'**
+  String get adminUtilisateurs;
+
+  /// No description provided for @adminRechercherCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rechercher un compte'**
+  String get adminRechercherCompte;
+
+  /// No description provided for @adminRechercherCompteAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom, téléphone ou e-mail'**
+  String get adminRechercherCompteAide;
+
+  /// No description provided for @adminTousRoles.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tous'**
+  String get adminTousRoles;
+
+  /// No description provided for @adminSuspendreCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suspendre le compte de {nom}'**
+  String adminSuspendreCompte(String nom);
+
+  /// No description provided for @adminMotifImpayes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commandes non payées'**
+  String get adminMotifImpayes;
+
+  /// No description provided for @adminMotifComportement.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comportement abusif'**
+  String get adminMotifComportement;
+
+  /// No description provided for @adminMotifFauxCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Faux compte'**
+  String get adminMotifFauxCompte;
+
+  /// No description provided for @adminComptesVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun compte trouvé'**
+  String get adminComptesVide;
+
+  /// No description provided for @adminComptesVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changez le rôle ou la recherche.'**
+  String get adminComptesVideAide;
+
+  /// No description provided for @adminNombreComptes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 compte} other{{n} comptes}}'**
+  String adminNombreComptes(int n);
+
+  /// No description provided for @adminVoirPlus.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir plus'**
+  String get adminVoirPlus;
+
+  /// No description provided for @adminVous.
+  ///
+  /// In fr, this message translates to:
+  /// **'vous'**
+  String get adminVous;
+
+  /// No description provided for @adminCompteSuspendu.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suspendu'**
+  String get adminCompteSuspendu;
+
+  /// No description provided for @adminInscritLe.
+  ///
+  /// In fr, this message translates to:
+  /// **'Inscrit le {date}'**
+  String adminInscritLe(String date);
+
+  /// No description provided for @adminFiltreToutes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes'**
+  String get adminFiltreToutes;
+
+  /// No description provided for @adminFiltreEchouees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refusées ou annulées'**
+  String get adminFiltreEchouees;
+
+  /// No description provided for @adminCommandesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes les commandes'**
+  String get adminCommandesTitre;
+
+  /// No description provided for @adminVoirCommandes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir tout'**
+  String get adminVoirCommandes;
+
+  /// No description provided for @adminRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurant'**
+  String get adminRestaurant;
+
+  /// No description provided for @adminTousRestaurants.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tous les restaurants'**
+  String get adminTousRestaurants;
+
+  /// No description provided for @adminCommandesVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune commande sur cette période'**
+  String get adminCommandesVide;
+
+  /// No description provided for @adminCommandesVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez une autre période, un autre statut ou un autre restaurant.'**
+  String get adminCommandesVideAide;
+
+  /// No description provided for @adminHistorique.
+  ///
+  /// In fr, this message translates to:
+  /// **'Historique'**
+  String get adminHistorique;
+
+  /// No description provided for @adminPaiementMomo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mobile Money'**
+  String get adminPaiementMomo;
+
+  /// No description provided for @adminPaiementEspeces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espèces'**
+  String get adminPaiementEspeces;
+
+  /// No description provided for @adminPaiementEnAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'en attente'**
+  String get adminPaiementEnAttente;
+
+  /// No description provided for @adminPaiementReussi.
+  ///
+  /// In fr, this message translates to:
+  /// **'payé'**
+  String get adminPaiementReussi;
+
+  /// No description provided for @adminPaiementEchoue.
+  ///
+  /// In fr, this message translates to:
+  /// **'échoué'**
+  String get adminPaiementEchoue;
+
+  /// No description provided for @adminPaiementRembourse.
+  ///
+  /// In fr, this message translates to:
+  /// **'remboursé'**
+  String get adminPaiementRembourse;
+
+  /// No description provided for @adminPaiementAEncaisser.
+  ///
+  /// In fr, this message translates to:
+  /// **'à encaisser'**
+  String get adminPaiementAEncaisser;
+
+  /// No description provided for @livreurToutesCourses.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes mes courses'**
+  String get livreurToutesCourses;
+
+  /// No description provided for @livreurToutesCoursesVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les courses que vous acceptez, livrez ou qui sont annulées apparaissent ici.'**
+  String get livreurToutesCoursesVideAide;
+
+  /// No description provided for @livreurFiltreLivrees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livrées'**
+  String get livreurFiltreLivrees;
+
+  /// No description provided for @livreurFiltreAnnulees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annulées'**
+  String get livreurFiltreAnnulees;
+
+  /// No description provided for @proRapportEnregistre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rapport enregistré : {nom}'**
+  String proRapportEnregistre(String nom);
+
+  /// No description provided for @proPartager.
+  ///
+  /// In fr, this message translates to:
+  /// **'Partager'**
+  String get proPartager;
+
+  /// No description provided for @erreurCompteSuspendu.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce compte est suspendu. Contactez l\'équipe Dschang Saveurs.'**
+  String get erreurCompteSuspendu;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

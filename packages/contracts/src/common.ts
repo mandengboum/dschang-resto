@@ -89,6 +89,8 @@ export const CODES_ERREUR_METIER = {
     EMAIL_DEJA_UTILISE: 409,
     TELEPHONE_DEJA_UTILISE: 409,
     UTILISATEUR_INTROUVABLE: 404,
+    /** Compte suspendu par un admin : connexion et renouvellement du jeton refusés. */
+    COMPTE_SUSPENDU: 403,
   },
   restaurants: {
     RESTAURANT_INTROUVABLE: 404,

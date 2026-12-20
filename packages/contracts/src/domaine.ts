@@ -2,6 +2,9 @@
 
 export type StatutRestaurant = 'en_attente' | 'valide' | 'suspendu' | 'refuse';
 
+/** Statut d'un compte utilisateur (suspension par un admin). */
+export type StatutCompte = 'actif' | 'suspendu';
+
 export type ModeCommande = 'sur_place' | 'emporter' | 'livraison';
 export type ModePaiement = 'especes' | 'mobile_money';
 export type Operateur = 'mtn' | 'orange';

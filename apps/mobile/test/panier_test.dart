@@ -1,5 +1,6 @@
 import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/etat/panier.dart';
+import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,7 +26,7 @@ const soya = Plat(id: 'p3', restaurantId: 'r2', nom: 'Soya', prix: 1500, disponi
 
 void main() {
   late ProviderContainer c;
-  setUp(() => c = ProviderContainer());
+  setUp(() => c = ProviderContainer(overrides: [preferencesProvider.overrideWithValue(PreferencesMemoire())]));
   tearDown(() => c.dispose());
 
   Panier p() => c.read(panierProvider);

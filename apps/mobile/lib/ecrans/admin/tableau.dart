@@ -12,6 +12,7 @@ import '../client/onglets_a_venir.dart' show couleursStatutCommande;
 import '../connexion.dart';
 import '../pro/commun_pro.dart';
 import '../restaurateur/ventes.dart' show BarresJours;
+import 'gestion.dart' show SegmentComptes, segmentComptesProvider;
 
 final statsGlobalesProvider = FutureProvider.autoDispose.family<Statistiques, Periode>((ref, p) {
   final b = p.bornes();
@@ -124,10 +125,19 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
                           _Raccourci(
                             icone: Icons.two_wheeler_outlined,
                             libelle: l.adminLivreursAValider(livreursAttente),
-                            onTap: () => context.go('/admin/comptes'),
+                            onTap: () {
+                              ref.read(segmentComptesProvider.notifier).choisir(SegmentComptes.livreurs);
+                              context.go('/admin/comptes');
+                            },
                           ),
                       ],
-                      titreSection(l.adminCommandesParStatut),
+                      titreSection(
+                        l.adminCommandesParStatut,
+                        action: TextButton(
+                          onPressed: () => context.push('/admin/commandes'),
+                          child: Text(l.adminVoirCommandes),
+                        ),
+                      ),
                       if (parStatut.isEmpty)
                         Text(l.proAucuneVente, style: texte(14, couleur: Couleurs.gris))
                       else
