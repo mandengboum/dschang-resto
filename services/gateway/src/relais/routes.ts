@@ -68,7 +68,10 @@ export const FLUX_SSE = [
 ];
 
 // Routes du contrat pas encore servies : 404 ROUTE_INCONNUE au lieu d'un relais.
-export const PAS_ENCORE_SERVIES: RegExp[] = [];
+export const PAS_ENCORE_SERVIES: RegExp[] = [
+  /^\/admin\/utilisateurs(\/|$)/,
+  /^\/admin\/commandes(\/|$)/,
+];
 
 export function trouverService(chemin: string): NomService | undefined {
   return REGLES.find((r) => r.motif.test(chemin))?.service;
