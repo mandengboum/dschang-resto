@@ -10,13 +10,13 @@ import { estPublique } from '../src/relais/routes.js';
 test('CORS : toute origine par défaut, liste restreinte avec CORS_ORIGINES', () => {
   assert.equal(optionsCors({}).origin, true);
   assert.equal(optionsCors({ CORS_ORIGINES: '*' }).origin, true);
-  assert.deepEqual(optionsCors({ CORS_ORIGINES: 'https://a.example/, http://localhost:8080' }).origin, [
-    'https://a.example',
-    'http://localhost:8080',
-  ]);
+  assert.deepEqual(
+    optionsCors({ CORS_ORIGINES: 'https://a.example/, http://localhost:8080' }).origin,
+    ['https://a.example', 'http://localhost:8080'],
+  );
 });
 
-test('CORS : la prévérification de l\'app web reçoit les en-têtes autorisés', async () => {
+test("CORS : la prévérification de l'app web reçoit les en-têtes autorisés", async () => {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication({ bodyParser: false });
   app.enableCors(optionsCors({ CORS_ORIGINES: 'http://localhost:8080' }));
@@ -30,7 +30,9 @@ test('CORS : la prévérification de l\'app web reçoit les en-têtes autorisés
     assert.equal(res.status, 204);
     assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:8080');
     assert.match(String(res.headers['access-control-allow-headers']), /Idempotency-Key/);
-    const autre = await request(app.getHttpServer()).get('/health').set('Origin', 'https://pirate.example');
+    const autre = await request(app.getHttpServer())
+      .get('/health')
+      .set('Origin', 'https://pirate.example');
     assert.equal(autre.headers['access-control-allow-origin'], undefined);
   } finally {
     await app.close();

@@ -66,15 +66,23 @@ Docker Desktop doit être démarré.
 
 ```bash
 # à la racine du dépôt
-cp .env.example .env                      # Windows (PowerShell) : Copy-Item .env.example .env
 corepack enable
 pnpm install
-pnpm --filter @resto/comptes build && pnpm --filter @resto/comptes cles:jwt >> .env   # clés de connexion (une fois)
-docker compose -f infra/docker-compose.yml up -d --build
+pnpm env:preparer        # crée .env et génère les secrets (clés JWT, HMAC…) ; ne touche jamais une valeur saisie
+pnpm infra:up            # construit et lance les 9 services + PostgreSQL, Redis et NATS (2 à 5 min la première fois)
 curl http://localhost:3000/health         # {"status":"ok",...}
 ```
 
-Ouvrez ensuite `.env` et vérifiez que `JWT_CLE_PRIVEE` et `JWT_CLE_PUBLIQUE` ne sont présentes qu'une fois (supprimez les lignes vides du haut du fichier si elles sont en double).
+Au premier démarrage, avec `SEED_DEMO=true` (valeur par défaut), le backend crée 5 restaurants de démo et trois comptes :
+
+| Rôle         | E-mail                                 | Mot de passe             |
+| ------------ | -------------------------------------- | ------------------------ |
+| Client       | `client.demo@dschang-resto.test`       | `demo-client-2026`       |
+| Restaurateur | `restaurateur.demo@dschang-resto.test` | `demo-restaurateur-2026` |
+| Admin        | `admin.demo@dschang-resto.test`        | `demo-admin-2026`        |
+
+Pour votre propre compte administrateur, remplissez `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE` (12 caractères minimum) dans `.env`, puis relancez `pnpm infra:up`.
+La connexion par SMS marche aussi : le code s'affiche dans `pnpm infra:logs` (ligne `SMS`) tant que `SMS_FOURNISSEUR=console`.
 
 | Outil                  | Adresse locale                         |
 | ---------------------- | -------------------------------------- |
@@ -87,10 +95,10 @@ Ouvrez ensuite `.env` et vérifiez que `JWT_CLE_PRIVEE` et `JWT_CLE_PUBLIQUE` ne
 Commandes utiles :
 
 ```bash
-docker compose -f infra/docker-compose.yml ps          # état des conteneurs
-docker compose -f infra/docker-compose.yml logs -f gateway comptes   # journaux
-docker compose -f infra/docker-compose.yml down        # tout arrêter (les données restent)
-docker compose -f infra/docker-compose.yml down -v     # tout arrêter et effacer les bases
+pnpm infra:logs                                                       # journaux de tous les services
+docker compose --env-file .env -f infra/docker-compose.yml ps         # état des conteneurs
+pnpm infra:down                                                       # tout arrêter (les données restent)
+docker compose --env-file .env -f infra/docker-compose.yml down -v    # tout arrêter et effacer les bases
 ```
 
 ### 5. Brancher l'application sur le backend local
@@ -111,7 +119,7 @@ La version web lancée dans Chrome doit être autorisée par la passerelle (CORS
 ### 6. Clés d'API (paiement, SMS, notifications)
 
 Sans clé, chaque service externe tourne en mode simulé : le paiement Mobile Money réussit sans débit, les SMS et les notifications s'écrivent dans les journaux.
-Pour passer en réel, remplissez les variables de `.env` puis relancez `docker compose -f infra/docker-compose.yml up -d`.
+Pour passer en réel, remplissez les variables de `.env` puis relancez `pnpm infra:up` (seuls les services concernés redémarrent).
 La liste des clés, où les obtenir et ce que fait le mode simulé sont dans [docs/configuration.md](docs/configuration.md) et commentés dans [.env.example](.env.example).
 
 ### 7. Tester
@@ -150,7 +158,9 @@ La démo web en ligne est publiée à chaque fusion sur `main` : https://mandeng
 | `flutter` ou `pnpm` introuvable                    | Ajouter Flutter au `PATH`, lancer `corepack enable`, rouvrir le terminal                           |
 | `port is already allocated` au lancement de Docker | Un autre programme utilise le port : changer `GATEWAY_PORT`, `POSTGRES_PORT`… dans `.env`          |
 | L'app affiche « Pas de connexion » avec le backend | Vérifier `curl http://localhost:3000/health` ; sur émulateur, utiliser `10.0.2.2`, pas `localhost` |
-| Toute route répond 401                             | `JWT_CLE_PUBLIQUE` est vide dans `.env` : refaire l'étape des clés puis relancer Docker            |
+| Toute route répond 401                             | `JWT_CLE_PUBLIQUE` est vide dans `.env` : lancer `pnpm env:preparer` puis `pnpm infra:up`          |
+| `comptes` redémarre en boucle                      | `JWT_CLE_PRIVEE` vide ou abîmée : la vider avec `JWT_CLE_PUBLIQUE`, puis `pnpm env:preparer`       |
+| Le paiement CamPay reste « en attente » en local   | Normal sans tunnel : CamPay ne joint pas `localhost` ; le statut est relu toutes les 30 s          |
 | Un test Flutter échoue sur `tokens.g.dart`         | `dart run tool/generer_tokens.dart` dans `apps/mobile`                                             |
 | Textes FR/EN modifiés sans effet                   | `flutter gen-l10n` dans `apps/mobile`                                                              |
 

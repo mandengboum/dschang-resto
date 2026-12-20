@@ -16,8 +16,11 @@ export function creerEnvoyeurSms(env = process.env): EnvoyeurSms {
       expediteur: env.TWILIO_EXPEDITEUR ?? '',
     });
   }
-  if (fournisseur !== 'console') throw new Error(`SMS_FOURNISSEUR inconnu : ${fournisseur} (console, twilio)`);
+  if (fournisseur !== 'console')
+    throw new Error(`SMS_FOURNISSEUR inconnu : ${fournisseur} (console, twilio)`);
   if (env.NODE_ENV === 'production')
-    new Logger('SMS').warn('SMS_FOURNISSEUR=console : les codes de connexion sont écrits dans le journal.');
+    new Logger('SMS').warn(
+      'SMS_FOURNISSEUR=console : les codes de connexion sont écrits dans le journal.',
+    );
   return new EnvoyeurSmsConsole();
 }

@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
-import type { Evenement, Langue, Role } from '@resto/contracts';
+import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import type {
   DepotUtilisateurs,
+  FiltresComptes,
   NouvelUtilisateur,
   Utilisateur,
+  UtilisateurAdmin,
   UtilisateurAvecSecret,
 } from '../domaine/modele.js';
 import { POOL_PG } from './pg.js';
@@ -33,6 +35,18 @@ function versUtilisateur(l: Ligne): UtilisateurAvecSecret {
     ...(l.hash_mot_de_passe && { hashMotDePasse: l.hash_mot_de_passe }),
   };
 }
+
+interface LigneAdmin extends Ligne {
+  statut: StatutCompte;
+  cree_le: Date;
+}
+
+function versAdmin(l: LigneAdmin): UtilisateurAdmin {
+  const { hashMotDePasse: _, ...u } = versUtilisateur(l);
+  return { ...u, statut: l.statut, creeLe: l.cree_le.toISOString() };
+}
+
+const COLONNES_ADMIN = `${COLONNES}, statut, cree_le`;
 
 function sansSecret(u: UtilisateurAvecSecret | null): Utilisateur | null {
   if (!u) return null;
@@ -111,6 +125,59 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
         [id, champs.nom ?? null, champs.langue ?? null],
       ),
     );
+  }
+
+  async statut(id: string) {
+    const { rows } = await this.pool.query<{ statut: StatutCompte }>(
+      'SELECT statut FROM utilisateurs WHERE id = $1',
+      [id],
+    );
+    return rows[0]?.statut ?? null;
+  }
+
+  async lister(filtres: FiltresComptes, page: number, taillePage: number) {
+    const conditions: string[] = [];
+    const valeurs: unknown[] = [];
+    if (filtres.role) {
+      valeurs.push(filtres.role);
+      conditions.push(`$${valeurs.length} = ANY (roles)`);
+    }
+    if (filtres.statut) {
+      valeurs.push(filtres.statut);
+      conditions.push(`statut = $${valeurs.length}`);
+    }
+    if (filtres.q) {
+      // Les jokers saisis sont neutralisés : la recherche est littérale.
+      valeurs.push(`%${filtres.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+      const n = valeurs.length;
+      conditions.push(
+        `(nom ILIKE $${n} OR coalesce(email, '') ILIKE $${n} OR coalesce(telephone, '') ILIKE $${n})`,
+      );
+    }
+    const ou = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const [{ rows }, compte] = await Promise.all([
+      this.pool.query<LigneAdmin>(
+        `SELECT ${COLONNES_ADMIN} FROM utilisateurs ${ou}
+         ORDER BY cree_le DESC, id LIMIT $${valeurs.length + 1} OFFSET $${valeurs.length + 2}`,
+        [...valeurs, taillePage, (page - 1) * taillePage],
+      ),
+      this.pool.query<{ total: string }>(
+        `SELECT count(*) AS total FROM utilisateurs ${ou}`,
+        valeurs,
+      ),
+    ]);
+    return { elements: rows.map(versAdmin), total: Number(compte.rows[0]!.total) };
+  }
+
+  async changerStatut(id: string, statut: StatutCompte, motif?: string) {
+    const { rows } = await this.pool.query<LigneAdmin>(
+      `UPDATE utilisateurs
+          SET statut = $2, motif_suspension = $3, statut_modifie_le = now(), modifie_le = now()
+        WHERE id = $1
+    RETURNING ${COLONNES_ADMIN}`,
+      [id, statut, statut === 'suspendu' ? (motif ?? null) : null],
+    );
+    return rows[0] ? versAdmin(rows[0]) : null;
   }
 
   async ajouterRole(

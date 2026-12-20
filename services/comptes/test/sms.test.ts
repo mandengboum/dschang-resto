@@ -24,10 +24,12 @@ test('Twilio : requête authentifiée, expéditeur ou service de messagerie', as
     appels.push({ url, init });
     return new Response('{}', { status: 201 });
   }) as unknown as typeof fetch;
-  await new EnvoyeurSmsTwilio({ compte: 'AC1', jeton: 'secret', expediteur: 'DschangResto', envoyer: faux }).envoyer(
-    '+237690000001',
-    'Code 123456',
-  );
+  await new EnvoyeurSmsTwilio({
+    compte: 'AC1',
+    jeton: 'secret',
+    expediteur: 'DschangResto',
+    envoyer: faux,
+  }).envoyer('+237690000001', 'Code 123456');
   assert.equal(appels[0]!.url, 'https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json');
   assert.equal(
     (appels[0]!.init.headers as Record<string, string>).authorization,
@@ -37,12 +39,21 @@ test('Twilio : requête authentifiée, expéditeur ou service de messagerie', as
   assert.equal(corps.get('To'), '+237690000001');
   assert.equal(corps.get('From'), 'DschangResto');
 
-  await new EnvoyeurSmsTwilio({ compte: 'AC1', jeton: 's', expediteur: 'MG123', envoyer: faux }).envoyer('+237690000001', 'x');
-  assert.equal(new URLSearchParams(String(appels[1]!.init.body)).get('MessagingServiceSid'), 'MG123');
+  await new EnvoyeurSmsTwilio({
+    compte: 'AC1',
+    jeton: 's',
+    expediteur: 'MG123',
+    envoyer: faux,
+  }).envoyer('+237690000001', 'x');
+  assert.equal(
+    new URLSearchParams(String(appels[1]!.init.body)).get('MessagingServiceSid'),
+    'MG123',
+  );
 });
 
 test('Twilio : refus → erreur (la demande de code répond 503 au lieu de faire croire à un envoi)', async () => {
-  const faux = (async () => new Response('{"message":"bad"}', { status: 400 })) as unknown as typeof fetch;
+  const faux = (async () =>
+    new Response('{"message":"bad"}', { status: 400 })) as unknown as typeof fetch;
   const e = new EnvoyeurSmsTwilio({ compte: 'AC1', jeton: 's', expediteur: 'X', envoyer: faux });
   await assert.rejects(e.envoyer('+237690000001', 'x'), /Twilio 400/);
 });

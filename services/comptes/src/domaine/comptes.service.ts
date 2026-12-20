@@ -1,12 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import type { Evenement, Langue, Role } from '@resto/contracts';
+import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import { HORLOGE, type Horloge } from '../commun/horloge.js';
 import { CodesSmsService } from './codes-sms.service.js';
 import { JetonsService, type Session } from './jetons.service.js';
-import { DEPOT_UTILISATEURS, type DepotUtilisateurs, type Utilisateur } from './modele.js';
+import {
+  DEPOT_JETONS,
+  DEPOT_UTILISATEURS,
+  type DepotJetons,
+  type DepotUtilisateurs,
+  type FiltresComptes,
+  type Utilisateur,
+  type UtilisateurAdmin,
+} from './modele.js';
 
 export const COUT_BCRYPT = Symbol('COUT_BCRYPT');
 
@@ -26,6 +34,7 @@ export class ComptesService {
     private readonly jetons: JetonsService,
     @Inject(HORLOGE) private readonly horloge: Horloge,
     @Inject(COUT_BCRYPT) private readonly coutBcrypt: number,
+    @Inject(DEPOT_JETONS) private readonly depotJetons: DepotJetons,
   ) {
     this.hashFactice = bcrypt.hashSync('mot-de-passe-factice', coutBcrypt);
   }
@@ -49,6 +58,7 @@ export class ComptesService {
         ctx,
       );
     }
+    await this.refuserSiSuspendu(utilisateur.id);
     await this.codes.consommer(entree.telephone);
     return this.jetons.ouvrir(utilisateur);
   }
@@ -81,6 +91,8 @@ export class ComptesService {
     const u = await this.utilisateurs.parEmail(email);
     const ok = await bcrypt.compare(motDePasse, u?.hashMotDePasse ?? this.hashFactice);
     if (!u || !u.hashMotDePasse || !ok) throw new ErreurMetier('IDENTIFIANTS_INVALIDES');
+    // Après la vérification du mot de passe : on ne révèle pas qu'un compte suspendu existe.
+    await this.refuserSiSuspendu(u.id);
     const { hashMotDePasse: _, ...utilisateur } = u;
     return this.jetons.ouvrir(utilisateur);
   }
@@ -151,6 +163,40 @@ export class ComptesService {
       }));
     }
     return { utilisateurId: u.id, cree: false };
+  }
+
+  /** GET /admin/utilisateurs. */
+  async listerAdmin(roles: Role[], filtres: FiltresComptes, page: number, taillePage: number) {
+    if (!roles.includes('admin')) throw new ErreurMetier('ROLE_REQUIS', { roles: ['admin'] });
+    const { elements, total } = await this.utilisateurs.lister(filtres, page, taillePage);
+    return { elements, page, taillePage, total };
+  }
+
+  /**
+   * POST /admin/utilisateurs/{id}/statut : suspendre (motif requis) ou réactiver.
+   * La suspension révoque les jetons de rafraîchissement : le compte est déconnecté au plus
+   * tard à l'expiration de son jeton d'accès (15 min).
+   */
+  async changerStatutAdmin(
+    admin: { utilisateurId: string; roles: Role[] },
+    cible: string,
+    statut: StatutCompte,
+    motif?: string,
+  ): Promise<UtilisateurAdmin> {
+    if (!admin.roles.includes('admin')) throw new ErreurMetier('ROLE_REQUIS', { roles: ['admin'] });
+    if (statut === 'suspendu' && !motif) throw new ErreurMetier('MOTIF_REQUIS');
+    if (statut === 'suspendu' && cible === admin.utilisateurId)
+      throw new ErreurMetier('VALIDATION', { champ: 'utilisateurId', raison: 'auto-suspension' });
+    const u = await this.utilisateurs.changerStatut(cible, statut, motif);
+    if (!u) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    if (statut === 'suspendu')
+      await this.depotJetons.revoquerUtilisateur(cible, this.horloge.maintenant());
+    return u;
+  }
+
+  private async refuserSiSuspendu(id: string) {
+    if ((await this.utilisateurs.statut(id)) === 'suspendu')
+      throw new ErreurMetier('COMPTE_SUSPENDU');
   }
 
   /** Requête interne `comptes.utilisateur.contact` (Notifications). */

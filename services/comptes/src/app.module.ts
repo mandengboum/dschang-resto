@@ -2,6 +2,7 @@ import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import type pg from 'pg';
+import { AdminController } from './admin/admin.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { FiltreErreurs } from './commun/erreurs.js';
 import { HORLOGE, horlogeSysteme } from './commun/horloge.js';
@@ -34,7 +35,7 @@ function requis(nom: string): string {
 }
 
 @Module({
-  controllers: [HealthController, AuthController, MoiController],
+  controllers: [HealthController, AuthController, MoiController, AdminController],
   providers: [
     { provide: APP_FILTER, useClass: FiltreErreurs },
     { provide: HORLOGE, useValue: horlogeSysteme },

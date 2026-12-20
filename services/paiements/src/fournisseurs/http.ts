@@ -16,9 +16,7 @@ export async function appelJson(
   const r = await http(url, {
     method: init.method,
     headers: { accept: 'application/json', ...init.headers },
-    ...(init.body !== undefined
-      ? { body: JSON.stringify(init.body) }
-      : {}),
+    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
   });
   const texte = await r.text();
   let corps: unknown = {};
@@ -28,7 +26,9 @@ export async function appelJson(
     corps = { brut: texte.slice(0, 200) };
   }
   if (r.status < 200 || r.status >= 300) {
-    throw new Error(`${init.method} ${new URL(url).pathname} → ${r.status} ${JSON.stringify(corps).slice(0, 300)}`);
+    throw new Error(
+      `${init.method} ${new URL(url).pathname} → ${r.status} ${JSON.stringify(corps).slice(0, 300)}`,
+    );
   }
   return typeof corps === 'object' && corps !== null ? (corps as Record<string, unknown>) : {};
 }

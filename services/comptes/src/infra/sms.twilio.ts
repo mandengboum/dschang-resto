@@ -23,7 +23,10 @@ export class EnvoyeurSmsTwilio implements EnvoyeurSms {
 
   async envoyer(telephone: string, texte: string) {
     const corps = new URLSearchParams({ To: telephone, Body: texte });
-    corps.set(this.o.expediteur.startsWith('MG') ? 'MessagingServiceSid' : 'From', this.o.expediteur);
+    corps.set(
+      this.o.expediteur.startsWith('MG') ? 'MessagingServiceSid' : 'From',
+      this.o.expediteur,
+    );
     const r = await this.envoyerHttp(
       `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(this.o.compte)}/Messages.json`,
       {

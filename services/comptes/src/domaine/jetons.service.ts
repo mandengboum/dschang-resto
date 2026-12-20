@@ -75,6 +75,10 @@ export class JetonsService {
     // Relire l'utilisateur : ses rôles ont pu changer depuis la connexion.
     const utilisateur = await this.utilisateurs.parId(j.utilisateurId);
     if (!utilisateur) throw new ErreurMetier('JETON_INVALIDE');
+    if ((await this.utilisateurs.statut(utilisateur.id)) === 'suspendu') {
+      await this.jetons.revoquerFamille(j.familleId, maintenant);
+      throw new ErreurMetier('COMPTE_SUSPENDU');
+    }
     return this.ouvrir(utilisateur, j.familleId);
   }
 

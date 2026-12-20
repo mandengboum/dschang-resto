@@ -16,7 +16,11 @@ async function principal() {
   }
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   try {
-    await creerAdmin(app, { email, motDePasse, ...(process.env.ADMIN_NOM ? { nom: process.env.ADMIN_NOM } : {}) });
+    await creerAdmin(app, {
+      email,
+      motDePasse,
+      ...(process.env.ADMIN_NOM ? { nom: process.env.ADMIN_NOM } : {}),
+    });
   } finally {
     await app.close();
   }

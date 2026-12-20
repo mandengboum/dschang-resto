@@ -21,8 +21,10 @@ const jwt = () => {
 };
 
 const GENERATEURS = {
-  JWT_CLE_PRIVEE: () => `"${uneLigne(jwt().privateKey.export({ type: 'pkcs8', format: 'pem' }).toString())}"`,
-  JWT_CLE_PUBLIQUE: () => `"${uneLigne(jwt().publicKey.export({ type: 'spki', format: 'pem' }).toString())}"`,
+  JWT_CLE_PRIVEE: () =>
+    `"${uneLigne(jwt().privateKey.export({ type: 'pkcs8', format: 'pem' }).toString())}"`,
+  JWT_CLE_PUBLIQUE: () =>
+    `"${uneLigne(jwt().publicKey.export({ type: 'spki', format: 'pem' }).toString())}"`,
   CODES_SMS_SECRET: () => randomBytes(32).toString('hex'),
   PAIEMENTS_SIMULATEUR_SECRET: () => randomBytes(32).toString('hex'),
   LIVRAISONS_CLE_CODE: () => randomBytes(32).toString('base64'),
@@ -62,7 +64,12 @@ const sortie = exemple.split('\n').map((ligne) => {
 // Clés présentes dans .env mais absentes de l'exemple : conservées à la fin.
 const connues = new Set(lire(exemple).keys());
 const enPlus = [...existant].filter(([cle]) => !connues.has(cle));
-if (enPlus.length) sortie.push('', '# --- Autres clés (absentes de .env.example) ---', ...enPlus.map(([c, v]) => `${c}=${v}`));
+if (enPlus.length)
+  sortie.push(
+    '',
+    '# --- Autres clés (absentes de .env.example) ---',
+    ...enPlus.map(([c, v]) => `${c}=${v}`),
+  );
 
 writeFileSync(cheminEnv, sortie.join('\n'), { mode: 0o600 });
 console.log(`${existant.size ? 'Mis à jour' : 'Créé'} : ${cheminEnv}`);

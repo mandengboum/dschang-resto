@@ -67,9 +67,7 @@ export class NotchPay implements FournisseurPaiement {
     const c = lireCorps(corpsBrut);
     const data = (c?.data ?? {}) as Record<string, unknown>;
     const type = chaine(c?.event) ?? chaine(c?.type) ?? '';
-    const statut = type
-      ? statutEvenement(type)
-      : statutNotch(chaine(data.status));
+    const statut = type ? statutEvenement(type) : statutNotch(chaine(data.status));
     const paiementId = chaine(data.merchant_reference) ?? chaine(data.trxref);
     const reference = chaine(data.reference) ?? chaine(data.id);
     if (!paiementId || !reference || statut === 'en_attente') return null;
@@ -78,16 +76,22 @@ export class NotchPay implements FournisseurPaiement {
       paiementId,
       referenceAgregateur: reference,
       statut,
-      ...(statut === 'echoue' ? { raison: type ? type.toUpperCase().replace('.', '_') : 'ECHEC' } : {}),
+      ...(statut === 'echoue'
+        ? { raison: type ? type.toUpperCase().replace('.', '_') : 'ECHEC' }
+        : {}),
       ...(montant !== undefined ? { montant } : {}),
     };
   }
 
   async lireStatut(referenceAgregateur: string): Promise<StatutFournisseur> {
     const c = await this.appel('GET', `/payments/${encodeURIComponent(referenceAgregateur)}`);
-    const t = (c.transaction ?? (c.data as Record<string, unknown> | undefined)?.transaction ?? {}) as Record<string, unknown>;
+    const t = (c.transaction ??
+      (c.data as Record<string, unknown> | undefined)?.transaction ??
+      {}) as Record<string, unknown>;
     const statut = statutNotch(chaine(t.status));
-    return statut === 'echoue' ? { statut, raison: `NOTCHPAY_${String(t.status).toUpperCase()}` } : { statut };
+    return statut === 'echoue'
+      ? { statut, raison: `NOTCHPAY_${String(t.status).toUpperCase()}` }
+      : { statut };
   }
 
   private appel(methode: string, chemin: string, corps?: unknown) {
@@ -108,7 +112,8 @@ const canal = (operateur: string) => (operateur === 'orange' ? 'cm.orange' : 'cm
 /** La référence Notch Pay est dans `transaction.reference` (ou `data.payment.reference` selon la version). */
 function referenceDe(c: Record<string, unknown>): string | undefined {
   const t = c.transaction as Record<string, unknown> | undefined;
-  const d = (c.data as Record<string, unknown> | undefined)?.payment as Record<string, unknown> | undefined;
+  const d = (c.data as Record<string, unknown> | undefined)?.payment as
+    Record<string, unknown> | undefined;
   return chaine(t?.reference) ?? chaine(d?.reference) ?? chaine(c.reference);
 }
 

@@ -68,7 +68,8 @@ export class Campay implements FournisseurPaiement {
     const statut = statutCampay(chaine(c.status));
     if (!reference || !paiementId || statut === 'en_attente') return null;
     const montant = montantEntier(c.amount);
-    const raison = statut === 'echoue' ? (chaine(c.reason) ?? chaine(c.code) ?? 'REFUS_OPERATEUR') : undefined;
+    const raison =
+      statut === 'echoue' ? (chaine(c.reason) ?? chaine(c.code) ?? 'REFUS_OPERATEUR') : undefined;
     return {
       paiementId,
       referenceAgregateur: reference,
@@ -79,7 +80,10 @@ export class Campay implements FournisseurPaiement {
   }
 
   async lireStatut(referenceAgregateur: string): Promise<StatutFournisseur> {
-    const c = await this.appel('GET', `/api/transaction/${encodeURIComponent(referenceAgregateur)}/`);
+    const c = await this.appel(
+      'GET',
+      `/api/transaction/${encodeURIComponent(referenceAgregateur)}/`,
+    );
     const statut = statutCampay(chaine(c.status));
     return statut === 'echoue'
       ? { statut, raison: chaine(c.reason) ?? 'REFUS_OPERATEUR' }

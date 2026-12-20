@@ -68,7 +68,9 @@ function campay(reponses: Parameters<typeof fauxHttp>[0] = {}) {
 
 test('CamPay : jeton puis collect, référence externe = paiementId, numéro sans +', async () => {
   const { c, appels } = campay({
-    'POST /api/collect/': () => ({ corps: { reference: 'CP-123', ussd_code: '*126#', operator: 'MTN' } }),
+    'POST /api/collect/': () => ({
+      corps: { reference: 'CP-123', ussd_code: '*126#', operator: 'MTN' },
+    }),
   });
   const d = demande();
   assert.deepEqual(await c.initier(d), { referenceAgregateur: 'CP-123' });
@@ -78,7 +80,13 @@ test('CamPay : jeton puis collect, référence externe = paiementId, numéro san
   assert.equal(collect.headers.authorization, 'Token jeton-1');
   assert.deepEqual(
     { ...(collect.body as object), description: undefined },
-    { amount: '3500', currency: 'XAF', from: '237690120123', external_reference: d.paiementId, description: undefined },
+    {
+      amount: '3500',
+      currency: 'XAF',
+      from: '237690120123',
+      external_reference: d.paiementId,
+      description: undefined,
+    },
   );
   // Le jeton est réutilisé tant qu'il est valide.
   await c.initier(demande());
@@ -88,7 +96,8 @@ test('CamPay : jeton puis collect, référence externe = paiementId, numéro san
 test('CamPay : jeton refusé (401) → un nouveau jeton, un seul réessai', async () => {
   let n = 0;
   const { c, appels } = campay({
-    'GET /api/transaction/CP-1/': () => (++n === 1 ? { status: 401, corps: {} } : { corps: { status: 'SUCCESSFUL' } }),
+    'GET /api/transaction/CP-1/': () =>
+      ++n === 1 ? { status: 401, corps: {} } : { corps: { status: 'SUCCESSFUL' } },
   });
   assert.deepEqual(await c.lireStatut('CP-1'), { statut: 'reussi' });
   assert.equal(appels.filter((a) => a.url.endsWith('/token/')).length, 2);
@@ -98,7 +107,10 @@ test('CamPay : statuts PENDING, SUCCESSFUL, FAILED', async () => {
   const statuts: Record<string, string> = { A: 'PENDING', B: 'SUCCESSFUL', C: 'FAILED' };
   const { c } = campay(
     Object.fromEntries(
-      Object.entries(statuts).map(([r, s]) => [`GET /api/transaction/${r}/`, () => ({ corps: { status: s } })]),
+      Object.entries(statuts).map(([r, s]) => [
+        `GET /api/transaction/${r}/`,
+        () => ({ corps: { status: s } }),
+      ]),
     ),
   );
   assert.deepEqual(await c.lireStatut('A'), { statut: 'en_attente' });
@@ -111,7 +123,15 @@ test('CamPay : rappel GET signé (JWT HS256) accepté, signature fausse ou expir
   const id = randomUUID();
   const params = (signature: string, status = 'SUCCESSFUL') =>
     Buffer.from(
-      new URLSearchParams({ status, reference: 'CP-9', amount: '3500', currency: 'XAF', operator: 'MTN', external_reference: id, signature }).toString(),
+      new URLSearchParams({
+        status,
+        reference: 'CP-9',
+        amount: '3500',
+        currency: 'XAF',
+        operator: 'MTN',
+        external_reference: id,
+        signature,
+      }).toString(),
     );
   assert.deepEqual(c.verifierNotification(params(signerJwtHs256({ ok: 1 }, CLE_WEBHOOK)), {}), {
     paiementId: id,
@@ -125,7 +145,14 @@ test('CamPay : rappel GET signé (JWT HS256) accepté, signature fausse ou expir
   assert.equal(c.verifierNotification(params(signerJwtHs256({ exp: 1 }, CLE_WEBHOOK)), {}), null);
   assert.equal(c.verifierNotification(params('pas.un.jwt'), {}), null);
   // Même rappel en JSON (POST).
-  const json = Buffer.from(JSON.stringify({ status: 'SUCCESSFUL', reference: 'CP-9', external_reference: id, signature: signerJwtHs256({}, CLE_WEBHOOK) }));
+  const json = Buffer.from(
+    JSON.stringify({
+      status: 'SUCCESSFUL',
+      reference: 'CP-9',
+      external_reference: id,
+      signature: signerJwtHs256({}, CLE_WEBHOOK),
+    }),
+  );
   assert.equal(c.verifierNotification(json, {})?.statut, 'reussi');
 });
 
@@ -138,12 +165,17 @@ test('JWT HS256 : alg none refusé', () => {
 
 const HASH = 'hash-webhook-test';
 
-test('Notch Pay : initialisation puis débit sur le canal de l\'opérateur', async () => {
+test("Notch Pay : initialisation puis débit sur le canal de l'opérateur", async () => {
   const f = fauxHttp({
     'POST /payments': () => ({ status: 201, corps: { transaction: { reference: 'trx.abc' } } }),
     'POST /payments/trx.abc': () => ({ status: 202, corps: { status: 'Accepted' } }),
   });
-  const n = new NotchPay({ clePublique: 'pk_test_x', clePrivee: 'sk_test_y', hashWebhook: HASH, http: f.http });
+  const n = new NotchPay({
+    clePublique: 'pk_test_x',
+    clePrivee: 'sk_test_y',
+    hashWebhook: HASH,
+    http: f.http,
+  });
   const d = demande('orange');
   assert.deepEqual(await n.initier(d), { referenceAgregateur: 'trx.abc' });
   assert.equal(f.appels[0]!.headers.authorization, 'pk_test_x');
@@ -152,8 +184,10 @@ test('Notch Pay : initialisation puis débit sur le canal de l\'opérateur', asy
   assert.deepEqual(f.appels[1]!.body, { channel: 'cm.orange', data: { phone: '+237690120123' } });
 });
 
-test('Notch Pay : erreur HTTP de l\'agrégateur → exception (le service marque le paiement échoué)', async () => {
-  const f = fauxHttp({ 'POST /payments': () => ({ status: 422, corps: { message: 'invalid phone' } }) });
+test("Notch Pay : erreur HTTP de l'agrégateur → exception (le service marque le paiement échoué)", async () => {
+  const f = fauxHttp({
+    'POST /payments': () => ({ status: 422, corps: { message: 'invalid phone' } }),
+  });
   const n = new NotchPay({ clePublique: 'pk', hashWebhook: HASH, http: f.http });
   await assert.rejects(n.initier(demande()), /422/);
 });
@@ -162,7 +196,10 @@ test('Notch Pay : webhook signé HMAC-SHA256 du corps brut', () => {
   const n = new NotchPay({ clePublique: 'pk', hashWebhook: HASH, http: fauxHttp({}).http });
   const id = randomUUID();
   const corps = Buffer.from(
-    JSON.stringify({ event: 'payment.complete', data: { reference: 'trx.abc', merchant_reference: id, amount: 3500, status: 'complete' } }),
+    JSON.stringify({
+      event: 'payment.complete',
+      data: { reference: 'trx.abc', merchant_reference: id, amount: 3500, status: 'complete' },
+    }),
   );
   const sig = createHmac('sha256', HASH).update(corps).digest('hex');
   assert.deepEqual(n.verifierNotification(corps, { 'x-notch-signature': sig }), {
@@ -173,13 +210,22 @@ test('Notch Pay : webhook signé HMAC-SHA256 du corps brut', () => {
   });
   assert.equal(n.verifierNotification(corps, { 'x-notch-signature': '0'.repeat(64) }), null);
   assert.equal(n.verifierNotification(corps, {}), null);
-  const echec = Buffer.from(JSON.stringify({ event: 'payment.failed', data: { reference: 'trx.abc', merchant_reference: id } }));
-  const r = n.verifierNotification(echec, { 'x-notch-signature': createHmac('sha256', HASH).update(echec).digest('hex') });
+  const echec = Buffer.from(
+    JSON.stringify({
+      event: 'payment.failed',
+      data: { reference: 'trx.abc', merchant_reference: id },
+    }),
+  );
+  const r = n.verifierNotification(echec, {
+    'x-notch-signature': createHmac('sha256', HASH).update(echec).digest('hex'),
+  });
   assert.equal(r?.statut, 'echoue');
 });
 
 test('Notch Pay : lecture du statut', async () => {
-  const f = fauxHttp({ 'GET /payments/trx.1': () => ({ corps: { transaction: { status: 'complete' } } }) });
+  const f = fauxHttp({
+    'GET /payments/trx.1': () => ({ corps: { transaction: { status: 'complete' } } }),
+  });
   const n = new NotchPay({ clePublique: 'pk', hashWebhook: HASH, http: f.http });
   assert.deepEqual(await n.lireStatut('trx.1'), { statut: 'reussi' });
 });
@@ -220,7 +266,10 @@ test('HTTP : paiement CamPay puis rappel GET → paiement réussi', async (t) =>
 
   const client = randomUUID();
   const commandeId = randomUUID();
-  commandes.commandes.set(commandeId, { clientId: client, reponse: { total: 3500, modePaiement: 'mobile_money', statut: 'recue' } });
+  commandes.commandes.set(commandeId, {
+    clientId: client,
+    reponse: { total: 3500, modePaiement: 'mobile_money', statut: 'recue' },
+  });
   const entetes = { 'x-utilisateur-id': client, 'x-roles': 'client' };
   const cree = await request(app.getHttpServer())
     .post('/paiements')
