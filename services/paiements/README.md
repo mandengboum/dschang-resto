@@ -24,9 +24,14 @@ Un numéro finissant par 0 échoue (`REFUS_OPERATEUR`), sinon réussite après 5
 
 Limite connue, acceptable en mode test : l'état du simulateur est en mémoire. Si le service redémarre pendant les 5 s d'attente, la notification est perdue et le rattrapage fait échouer le paiement (`REFERENCE_INCONNUE`). Le client relance alors un paiement : après un échec, un nouvel essai est toujours possible.
 
-## Brancher un agrégateur réel (sprint 3)
+## Agrégateurs réels
 
-Implémenter `FournisseurPaiement` (`src/fournisseurs/fournisseur-paiement.ts`) : `initier`, `verifierNotification`, `lireStatut`. L'enregistrer dans `src/main.ts` et le choisir par `PAIEMENTS_FOURNISSEUR`. Rien d'autre ne change.
+`PAIEMENTS_FOURNISSEUR` choisit l'agrégateur des nouveaux paiements ; tout agrégateur dont les clés sont présentes traite ses rappels (`src/fournisseurs/registre.ts`). Clés et mise en place : [docs/configuration.md](../../docs/configuration.md).
+
+- **CamPay** (`campay.ts`) : jeton `POST /api/token/`, débit `POST /api/collect/` (`external_reference` = id du paiement, numéro sans `+`), statut `GET /api/transaction/{reference}/`. Rappel en GET ou POST, champ `signature` = JWT HS256 signé avec `CAMPAY_CLE_WEBHOOK`. La passerelle relaie `GET /paiements/notifications/{agregateur}` sans jeton.
+- **Notch Pay** (`notchpay.ts`) : `POST /payments` (référence marchande = id du paiement) puis `POST /payments/{reference}` avec `cm.mtn` ou `cm.orange`. Webhook signé `X-Notch-Signature` (HMAC-SHA256 du corps brut, `NOTCHPAY_HASH_WEBHOOK`).
+
+Un nouvel agrégateur : implémenter `FournisseurPaiement` (`initier`, `verifierNotification`, `lireStatut`), l'ajouter au registre et à `FOURNISSEURS` (`config.ts`). Rien d'autre ne change.
 
 ## Variables
 
@@ -36,8 +41,9 @@ Implémenter `FournisseurPaiement` (`src/fournisseurs/fournisseur-paiement.ts`) 
 | `DATABASE_URL`                | `postgres://resto:resto_dev@localhost:5432/paiements`             |
 | `REDIS_URL`                   | `redis://localhost:6379`                                          |
 | `NATS_URL`                    | `nats://localhost:4222`                                           |
-| `PAIEMENTS_FOURNISSEUR`       | `simulateur`                                                      |
-| `PAIEMENTS_SIMULATEUR_SECRET` | requis                                                            |
+| `PAIEMENTS_FOURNISSEUR`       | `simulateur` (`campay`, `notchpay`)                               |
+| `PAIEMENTS_SIMULATEUR_SECRET` | requis avec le simulateur                                         |
+| `CAMPAY_*`, `NOTCHPAY_*`      | voir docs/configuration.md                                        |
 | `PAIEMENTS_URL_PUBLIQUE`      | `http://localhost:3005` (adresse où le service se joint lui-même) |
 
 ## Tests

@@ -11,8 +11,10 @@
     "test": "pnpm -r --if-present test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
-    "infra:down": "docker compose -f infra/docker-compose.yml down"
+    "env:preparer": "node infra/outils/preparer-env.mjs",
+    "infra:up": "node infra/outils/preparer-env.mjs && docker compose --env-file .env -f infra/docker-compose.yml up -d --build",
+    "infra:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f",
+    "infra:down": "docker compose --env-file .env -f infra/docker-compose.yml down"
   },
   "devDependencies": {
     "prettier": "^3"

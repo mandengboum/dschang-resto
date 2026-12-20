@@ -10,9 +10,13 @@ Inscription et connexion par téléphone (code SMS) ou e-mail, rôles, jetons. C
 | `POST /auth/rafraichir`                | Jeton de 30 jours à usage unique ; une réutilisation révoque toute la famille                        |
 | `POST /auth/deconnexion`               | Révoque la famille du jeton                                                                          |
 | `GET` / `PATCH /moi`                   | Profil (nom, langue), d'après `X-Utilisateur-Id` posé par la passerelle                              |
+| `GET /admin/utilisateurs`              | Admin : comptes, plus récents d'abord ; filtres `role`, `statut`, `q` (nom, téléphone, e-mail)       |
+| `POST /admin/utilisateurs/{id}/statut` | Admin : `suspendu` (motif requis) ou `actif` ; la suspension révoque les jetons de rafraîchissement  |
 
 - Jeton d'accès : JWT EdDSA (Ed25519) de 15 min, claims `sub`, `roles`, `iss=dschang-resto/comptes`, `aud=dschang-resto`. Comptes signe avec `JWT_CLE_PRIVEE` ; la passerelle vérifie avec `JWT_CLE_PUBLIQUE` (`gateway/src/auth/verificateur-jwt.ts`).
-- Codes SMS : HMAC (`CODES_SMS_SECRET`) dans Redis. Sprint 1 : `EnvoyeurSmsConsole`, le code apparaît dans les logs du service.
+- Codes SMS : HMAC (`CODES_SMS_SECRET`) dans Redis. Envoi par `SMS_FOURNISSEUR` : `console` (défaut, le code apparaît dans les logs) ou `twilio` (`TWILIO_*`). Une panne du fournisseur renvoie 503.
+- Compte suspendu : connexion (e-mail ou SMS) et rafraîchissement refusés avec 403 `COMPTE_SUSPENDU` ; le jeton d'accès en cours reste valable au plus 15 min.
+- Au démarrage : comptes de démo si `SEED_DEMO=true`, compte admin si `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE` (`src/outils/amorcage.ts`).
 - Événement : `comptes.utilisateur.cree`, écrit dans la table `outbox` dans la transaction de création, puis publié sur le flux `COMPTES` (créé au démarrage) avec `Nats-Msg-Id` = `id` de l'enveloppe.
 - Rôles : `client` par défaut ; un restaurateur reçoit `client` et `restaurateur` (il peut commander ailleurs avec le même compte) ; `admin` uniquement par seed.
 - Requêtes internes NATS (groupe `comptes`, `src/nats`) :
@@ -20,10 +24,6 @@ Inscription et connexion par téléphone (code SMS) ou e-mail, rôles, jetons. C
   - `comptes.utilisateur.contact` (Notifications) : langue, nom, téléphone.
   - Erreurs `{ erreur: { code } }` : `VALIDATION`, `UTILISATEUR_INTROUVABLE`, `SERVICE_INDISPONIBLE`.
 - Migrations : `src/infra/migrations`, appliquées au démarrage.
-
-## À faire plus tard
-
-- Sprint 3, gestion des comptes par l'admin : refuser le rafraîchissement (et la connexion) d'un compte bloqué.
 
 ## Commandes
 

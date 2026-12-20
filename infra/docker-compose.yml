@@ -49,11 +49,25 @@ services:
       COMMANDES_URL: http://commandes:3003
       RESERVATIONS_URL: http://reservations:3004
       PAIEMENTS_URL: http://paiements:3005
+      LIVRAISONS_URL: http://livraisons:3006
+      NOTIFICATIONS_URL: http://notifications:3007
+      AVIS_RAPPORTS_URL: http://avis-rapports:3008
       JWT_CLE_PUBLIQUE: ${JWT_CLE_PUBLIQUE:-}
+      CORS_ORIGINES: ${CORS_ORIGINES:-}
+      # Accès direct depuis votre machine : aucun proxy devant la passerelle.
+      TRUST_PROXY: 0
     ports: ['${GATEWAY_PORT:-3000}:3000']
     depends_on:
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
+      comptes: { condition: service_started }
+      restaurants: { condition: service_started }
+      commandes: { condition: service_started }
+      reservations: { condition: service_started }
+      paiements: { condition: service_started }
+      livraisons: { condition: service_started }
+      notifications: { condition: service_started }
+      avis-rapports: { condition: service_started }
 
   restaurants:
     image: dschang-resto-restaurants
@@ -83,6 +97,15 @@ services:
       # Générées par `pnpm --filter @resto/comptes cles:jwt` (voir .env.example).
       JWT_CLE_PRIVEE: ${JWT_CLE_PRIVEE:-}
       CODES_SMS_SECRET: ${CODES_SMS_SECRET:-dev-uniquement-a-changer}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
+      ADMIN_NOM: ${ADMIN_NOM:-Administrateur}
+      # SMS : console (code dans `docker compose logs comptes`) ou twilio.
+      SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-console}
+      TWILIO_COMPTE_SID: ${TWILIO_COMPTE_SID:-}
+      TWILIO_JETON: ${TWILIO_JETON:-}
+      TWILIO_EXPEDITEUR: ${TWILIO_EXPEDITEUR:-}
     ports: ['${COMPTES_PORT:-3001}:3001']
     depends_on:
       postgres: { condition: service_healthy }
@@ -131,9 +154,17 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/paiements
       REDIS_URL: redis://redis:6379
       NATS_URL: nats://nats:4222
-      PAIEMENTS_FOURNISSEUR: simulateur
+      # simulateur (aucun débit) | campay | notchpay — voir docs/configuration.md.
+      PAIEMENTS_FOURNISSEUR: ${PAIEMENTS_FOURNISSEUR:-simulateur}
       PAIEMENTS_SIMULATEUR_SECRET: ${PAIEMENTS_SIMULATEUR_SECRET:-simulateur_dev}
       PAIEMENTS_URL_PUBLIQUE: http://paiements:3005
+      CAMPAY_UTILISATEUR: ${CAMPAY_UTILISATEUR:-}
+      CAMPAY_MOT_DE_PASSE: ${CAMPAY_MOT_DE_PASSE:-}
+      CAMPAY_CLE_WEBHOOK: ${CAMPAY_CLE_WEBHOOK:-}
+      CAMPAY_URL: ${CAMPAY_URL:-https://demo.campay.net}
+      NOTCHPAY_CLE_PUBLIQUE: ${NOTCHPAY_CLE_PUBLIQUE:-}
+      NOTCHPAY_CLE_PRIVEE: ${NOTCHPAY_CLE_PRIVEE:-}
+      NOTCHPAY_HASH_WEBHOOK: ${NOTCHPAY_HASH_WEBHOOK:-}
     ports: ['${PAIEMENTS_PORT:-3005}:3005']
     depends_on:
       postgres: { condition: service_healthy }

@@ -78,6 +78,15 @@ export function lireCommandeSaisie(corps: Record<string, unknown>): DemandeComma
   };
 }
 
+/** `style: form, explode: false` : `?statut=recue,acceptee` ; on accepte aussi le paramètre répété. */
+function lireStatuts(v: Verificateur, statut: unknown): StatutCommande[] | undefined {
+  if (statut === undefined) return undefined;
+  const valeurs = (Array.isArray(statut) ? statut : [statut]).flatMap((s) => String(s).split(','));
+  const statuts = valeurs.map((s) => s.trim()).filter(Boolean) as StatutCommande[];
+  if (!statuts.every(estStatut)) v.invalide('statut', 'statuts de commande attendus');
+  return statuts;
+}
+
 @Controller()
 export class CommandesController {
   constructor(
@@ -144,6 +153,39 @@ export class CommandesController {
     return this.service.changerStatut(identite, commandeId, statut, motif, correlation(req));
   }
 
+  @Get('admin/commandes')
+  commandesAdmin(
+    @Req() req: Request,
+    @Query('statut') statut: unknown,
+    @Query('restaurantId') restaurantId: unknown,
+    @Query('du') du: unknown,
+    @Query('au') au: unknown,
+    @Query('page') page: unknown,
+    @Query('taillePage') taille: unknown,
+  ) {
+    const identite = exigerIdentite(req);
+    const v = new Verificateur();
+    const statuts = lireStatuts(v, statut);
+    const r = restaurantId === undefined ? undefined : v.uuid('restaurantId', restaurantId);
+    const d = du === undefined ? undefined : v.date('du', du);
+    const a = au === undefined ? undefined : v.date('au', au);
+    if (d && a && d > a) v.invalide('au', 'doit suivre du');
+    const p = page === undefined ? 1 : v.entier('page', page, 1, 100_000);
+    const t = taille === undefined ? 20 : v.entier('taillePage', taille, 1, 100);
+    v.verifier();
+    return this.service.listerCommandesAdmin(
+      identite,
+      {
+        ...(statuts?.length ? { statuts } : {}),
+        ...(r ? { restaurantId: r } : {}),
+        ...(d ? { du: d } : {}),
+        ...(a ? { au: a } : {}),
+      },
+      p,
+      t,
+    );
+  }
+
   @Get('restaurants/:restaurantId/commandes')
   commandesDuRestaurant(
     @Req() req: Request,
@@ -154,15 +196,7 @@ export class CommandesController {
     const identite = exigerIdentite(req);
     idOuIntrouvable(restaurantId, 'RESTAURANT_INTROUVABLE');
     const v = new Verificateur();
-    let statuts: StatutCommande[] | undefined;
-    if (statut !== undefined) {
-      // `style: form, explode: false` : `?statut=recue,acceptee` ; on accepte aussi le paramètre répété.
-      const valeurs = (Array.isArray(statut) ? statut : [statut]).flatMap((s) =>
-        String(s).split(','),
-      );
-      statuts = valeurs.map((s) => s.trim()).filter(Boolean) as StatutCommande[];
-      if (!statuts.every(estStatut)) v.invalide('statut', 'statuts de commande attendus');
-    }
+    const statuts = lireStatuts(v, statut);
     const d = date === undefined ? undefined : v.date('date', date);
     v.verifier();
     return this.service.listerCommandesRestaurant(identite, restaurantId, {

@@ -147,6 +147,28 @@ export class CommandesService {
     return commandes.map(versApi);
   }
 
+  /** GET /admin/commandes : toutes les commandes, plus récentes d'abord (admin seulement). */
+  async listerCommandesAdmin(
+    identite: Identite,
+    filtres: { statuts?: StatutCommande[]; restaurantId?: string; du?: string; au?: string },
+    page: number,
+    taillePage: number,
+  ) {
+    exigerRole(identite, 'admin');
+    const { elements, total } = await this.depot.listerAdmin(
+      {
+        ...(filtres.statuts?.length ? { statuts: filtres.statuts } : {}),
+        ...(filtres.restaurantId ? { restaurantId: filtres.restaurantId } : {}),
+        // Bornes en heure de Dschang : de `du` 00:00 inclus au lendemain de `au` 00:00 exclu.
+        ...(filtres.du ? { debut: bornesJourLocal(filtres.du).debut } : {}),
+        ...(filtres.au ? { fin: bornesJourLocal(filtres.au).fin } : {}),
+      },
+      page,
+      taillePage,
+    );
+    return { elements: elements.map(versApi), page, taillePage, total };
+  }
+
   async changerStatut(
     identite: Identite,
     commandeId: string,

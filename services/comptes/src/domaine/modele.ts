@@ -1,4 +1,4 @@
-import type { Evenement, Langue, Role } from '@resto/contracts';
+import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 
 export interface Utilisateur {
   id: string;
@@ -15,6 +15,19 @@ export interface UtilisateurAvecSecret extends Utilisateur {
 
 export interface NouvelUtilisateur extends Utilisateur {
   hashMotDePasse?: string;
+}
+
+/** Vue admin d'un compte (`UtilisateurAdmin` du contrat). */
+export interface UtilisateurAdmin extends Utilisateur {
+  statut: StatutCompte;
+  creeLe: string;
+}
+
+export interface FiltresComptes {
+  role?: Role;
+  statut?: StatutCompte;
+  /** Recherche dans le nom, le téléphone ou l'e-mail (insensible à la casse). */
+  q?: string;
 }
 
 /** Données utilisateur, seul `comptes` y accède (règle 1). */
@@ -37,6 +50,16 @@ export interface DepotUtilisateurs {
     role: Role,
     evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
   ): Promise<Role[] | null>;
+  /** Statut du compte, ou `null` si l'utilisateur est inconnu. */
+  statut(id: string): Promise<StatutCompte | null>;
+  /** Comptes, plus récents d'abord. */
+  lister(
+    filtres: FiltresComptes,
+    page: number,
+    taillePage: number,
+  ): Promise<{ elements: UtilisateurAdmin[]; total: number }>;
+  /** Change le statut ; `null` si l'utilisateur est inconnu. */
+  changerStatut(id: string, statut: StatutCompte, motif?: string): Promise<UtilisateurAdmin | null>;
 }
 export const DEPOT_UTILISATEURS = Symbol('DEPOT_UTILISATEURS');
 
@@ -56,6 +79,8 @@ export interface DepotJetons {
   /** Marque le jeton consommé ; `false` s'il l'était déjà (course entre deux rafraîchissements). */
   consommer(id: string, le: Date): Promise<boolean>;
   revoquerFamille(familleId: string, le: Date): Promise<void>;
+  /** Révoque tous les jetons d'un utilisateur (suspension du compte). */
+  revoquerUtilisateur(utilisateurId: string, le: Date): Promise<void>;
 }
 export const DEPOT_JETONS = Symbol('DEPOT_JETONS');
 
@@ -77,7 +102,7 @@ export interface StockageCodes {
 }
 export const STOCKAGE_CODES = Symbol('STOCKAGE_CODES');
 
-/** Envoi des SMS. Sprint 1 : console uniquement, aucun fournisseur payant. */
+/** Envoi des SMS : console (développement) ou Twilio (voir infra/sms.ts). */
 export interface EnvoyeurSms {
   envoyer(telephone: string, texte: string): Promise<void>;
 }

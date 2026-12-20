@@ -50,6 +50,13 @@ export class DepotJetonsPg implements DepotJetons {
     return r.rowCount === 1;
   }
 
+  async revoquerUtilisateur(utilisateurId: string, le: Date) {
+    await this.pool.query(
+      'UPDATE jetons_rafraichissement SET revoque_le = $2 WHERE utilisateur_id = $1 AND revoque_le IS NULL',
+      [utilisateurId, le],
+    );
+  }
+
   async revoquerFamille(familleId: string, le: Date) {
     await this.pool.query(
       'UPDATE jetons_rafraichissement SET revoque_le = $2 WHERE famille_id = $1 AND revoque_le IS NULL',

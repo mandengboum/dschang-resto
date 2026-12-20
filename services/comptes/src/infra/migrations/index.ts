@@ -40,4 +40,14 @@ export const MIGRATIONS: ReadonlyArray<{ version: string; sql: string }> = [
       CREATE INDEX outbox_a_publier_idx ON outbox (cree_le) WHERE publie_le IS NULL;
     `,
   },
+  {
+    version: '002_statut_compte',
+    sql: `
+      ALTER TABLE utilisateurs
+        ADD COLUMN statut text NOT NULL DEFAULT 'actif' CHECK (statut IN ('actif', 'suspendu')),
+        ADD COLUMN motif_suspension text,
+        ADD COLUMN statut_modifie_le timestamptz;
+      CREATE INDEX utilisateurs_cree_le_idx ON utilisateurs (cree_le DESC, id);
+    `,
+  },
 ];

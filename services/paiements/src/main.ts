@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import pg from 'pg';
 import { AppModule } from './app.module.js';
 import { lireConfig } from './config.js';
-import { Simulateur } from './fournisseurs/simulateur.js';
+import { creerFournisseurs } from './fournisseurs/registre.js';
 import { DepotPostgres } from './infra/depot-postgres.js';
 import { creerClientRedis, IdempotenceRedis } from './infra/idempotence-redis.js';
 import { migrer } from './infra/migrations.js';
@@ -41,14 +41,11 @@ async function bootstrap() {
   };
   const depot = new DepotPostgres(pool, () => void viderOutbox());
 
-  const simulateur = new Simulateur({
-    secret: config.secretSimulateur,
-    urlNotification: `${config.urlPublique}/paiements/notifications/simulateur`,
-  });
+  const { fournisseurs, simulateur } = creerFournisseurs(config);
   const service = new PaiementsService(
     depot,
     new SourceCommandesNats(nc),
-    new Map([[simulateur.nom, simulateur]]),
+    fournisseurs,
     config.fournisseur,
   );
   const redis = creerClientRedis(config.redisUrl);
@@ -65,7 +62,7 @@ async function bootstrap() {
   ];
   process.once('SIGTERM', async () => {
     minuteurs.forEach(clearInterval);
-    simulateur.arreter();
+    simulateur?.arreter();
     await app.close();
     await nc.drain();
     redis.disconnect();

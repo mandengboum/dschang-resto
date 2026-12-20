@@ -489,4 +489,57 @@ describe('API Commandes', () => {
       assert.equal((await lister('', ADMIN, 'admin')).status, 200);
     });
   });
+
+  describe('admin : toutes les commandes', () => {
+    const admin = (q = '') => http().get(`/admin/commandes${q}`).set(en(ADMIN, 'admin'));
+
+    test("liste paginée, plus récentes d'abord, filtres statut, restaurant et dates", async () => {
+      ctx.restaurants.cartes.set(AUTRE_RESTAURANT, carte());
+      const a = (await commander()).body;
+      const b = (await commander({ restaurantId: AUTRE_RESTAURANT }, randomUUID(), AUTRE_CLIENT))
+        .body;
+      const c = (await commander()).body;
+      await statut(c.id, { statut: 'acceptee' });
+
+      const tout = await admin();
+      assert.equal(tout.status, 200, JSON.stringify(tout.body));
+      assert.equal(tout.body.total, 3);
+      assert.deepEqual(
+        tout.body.elements.map((x: { id: string }) => x.id),
+        [c.id, b.id, a.id],
+      );
+      assert.ok(tout.body.elements[0].lignes.length > 0, 'commandes complètes');
+
+      const page2 = await admin('?taillePage=2&page=2');
+      assert.deepEqual(
+        page2.body.elements.map((x: { id: string }) => x.id),
+        [a.id],
+      );
+      assert.equal(page2.body.total, 3);
+
+      const acceptees = await admin('?statut=acceptee,prete');
+      assert.deepEqual(
+        acceptees.body.elements.map((x: { id: string }) => x.id),
+        [c.id],
+      );
+      const autre = await admin(`?restaurantId=${AUTRE_RESTAURANT}`);
+      assert.deepEqual(
+        autre.body.elements.map((x: { id: string }) => x.id),
+        [b.id],
+      );
+
+      const aujourdhui = new Date(Date.now() + 3600_000).toISOString().slice(0, 10);
+      assert.equal((await admin(`?du=${aujourdhui}&au=${aujourdhui}`)).body.total, 3);
+      assert.equal((await admin('?du=2020-01-01&au=2020-01-31')).body.total, 0);
+    });
+
+    test("réservé à l'admin ; paramètres invalides → 400", async () => {
+      const res = await http().get('/admin/commandes').set(en(PROPRIETAIRE, 'restaurateur'));
+      assert.equal(res.status, 403);
+      assert.equal(res.body.code, 'ROLE_REQUIS');
+      assert.equal((await admin('?statut=inconnu')).status, 400);
+      assert.equal((await admin('?du=2026-12-31&au=2026-12-01')).status, 400);
+      assert.equal((await admin('?restaurantId=pas-un-uuid')).status, 400);
+    });
+  });
 });

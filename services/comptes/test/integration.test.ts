@@ -58,7 +58,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   }
 
   test('migrations appliquées une seule fois', async () => {
-    assert.deepEqual(await migrer(pool), ['001_initial']);
+    assert.deepEqual(await migrer(pool), ['001_initial', '002_statut_compte']);
     assert.deepEqual(await migrer(pool), []);
   });
 
@@ -123,6 +123,35 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     assert.deepEqual((await depot.parId(e1))?.roles, ['client', 'admin']);
   });
 
+  test('admin : liste filtrée, recherche littérale, suspension', async () => {
+    const depot = new DepotUtilisateursPg(pool);
+    const marque = `Zz${Date.now()}`;
+    const ids = [randomUUID(), randomUUID()];
+    for (const [i, id] of ids.entries()) {
+      await depot.creer(
+        {
+          id,
+          nom: `${marque} ${i}`,
+          email: `${marque.toLowerCase()}${i}@exemple.cm`,
+          roles: i ? ['client', 'restaurateur'] : ['client'],
+          langue: 'fr',
+        },
+        evenement(id),
+      );
+    }
+    const r = await depot.lister({ q: marque }, 1, 10);
+    assert.equal(r.total, 2);
+    assert.equal(r.elements[0]!.statut, 'actif');
+    assert.ok(r.elements[0]!.creeLe);
+    assert.equal((await depot.lister({ q: marque, role: 'restaurateur' }, 1, 10)).total, 1);
+    assert.equal((await depot.lister({ q: '%' + marque }, 1, 10)).total, 0, '% littéral');
+    const s = await depot.changerStatut(ids[0]!, 'suspendu', 'motif');
+    assert.equal(s?.statut, 'suspendu');
+    assert.equal(await depot.statut(ids[0]!), 'suspendu');
+    assert.equal((await depot.lister({ q: marque, statut: 'suspendu' }, 1, 10)).total, 1);
+    assert.equal(await depot.changerStatut(randomUUID(), 'actif'), null);
+  });
+
   test('un jeton de rafraîchissement ne se consomme qu’une fois, même en parallèle', async () => {
     const u = randomUUID();
     await new DepotUtilisateursPg(pool).creer(
@@ -185,6 +214,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         {} as never,
         { maintenant: () => new Date() },
         4,
+        {} as never,
       );
       const repondeur = new RepondeurNats(new ServiceRequetesInternes(comptes));
       await repondeur.onApplicationBootstrap();

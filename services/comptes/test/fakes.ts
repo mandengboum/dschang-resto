@@ -1,10 +1,11 @@
-import type { Evenement, Langue, Role } from '@resto/contracts';
+import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../src/commun/erreurs.js';
 import type { Horloge } from '../src/commun/horloge.js';
 import type {
   DepotJetons,
   DepotUtilisateurs,
   EnvoyeurSms,
+  FiltresComptes,
   JetonRafraichissement,
   NouvelUtilisateur,
   ResultatEssai,
@@ -70,6 +71,9 @@ export class StockageCodesMemoire implements StockageCodes {
 
 export class DepotUtilisateursMemoire implements DepotUtilisateurs {
   utilisateurs = new Map<string, UtilisateurAvecSecret>();
+  statuts = new Map<string, StatutCompte>();
+  creation = new Map<string, string>();
+  private n = 0;
   outbox: Evenement[] = [];
   private sansSecret(u?: UtilisateurAvecSecret) {
     if (!u) return null;
@@ -95,6 +99,7 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     }
     const { hashMotDePasse, ...reste } = u;
     this.utilisateurs.set(u.id, { ...reste, ...(hashMotDePasse && { hashMotDePasse }) });
+    this.creation.set(u.id, new Date(Date.UTC(2026, 11, 1) + ++this.n * 1000).toISOString());
     this.outbox.push(e);
   }
   async modifier(id: string, champs: { nom?: string; langue?: Langue }) {
@@ -103,6 +108,34 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     if (champs.nom) u.nom = champs.nom;
     if (champs.langue) u.langue = champs.langue;
     return this.sansSecret(u);
+  }
+  async statut(id: string) {
+    return this.utilisateurs.has(id) ? (this.statuts.get(id) ?? 'actif') : null;
+  }
+  private admin(id: string) {
+    return {
+      ...this.sansSecret(this.utilisateurs.get(id))!,
+      statut: this.statuts.get(id) ?? ('actif' as StatutCompte),
+      creeLe: this.creation.get(id) ?? '2026-12-01T00:00:00.000Z',
+    };
+  }
+  async lister(f: FiltresComptes, page: number, taillePage: number) {
+    const q = f.q?.toLowerCase();
+    const tous = [...this.utilisateurs.keys()]
+      .map((id) => this.admin(id))
+      .filter((u) => !f.role || u.roles.includes(f.role))
+      .filter((u) => !f.statut || u.statut === f.statut)
+      .filter(
+        (u) =>
+          !q || [u.nom, u.email ?? '', u.telephone ?? ''].some((x) => x.toLowerCase().includes(q)),
+      )
+      .sort((a, b) => b.creeLe.localeCompare(a.creeLe));
+    return { elements: tous.slice((page - 1) * taillePage, page * taillePage), total: tous.length };
+  }
+  async changerStatut(id: string, statut: StatutCompte) {
+    if (!this.utilisateurs.has(id)) return null;
+    this.statuts.set(id, statut);
+    return this.admin(id);
   }
   async ajouterRole(
     id: string,
@@ -131,6 +164,10 @@ export class DepotJetonsMemoire implements DepotJetons {
     if (!j || j.utiliseLe) return false;
     j.utiliseLe = le;
     return true;
+  }
+  async revoquerUtilisateur(utilisateurId: string, le: Date) {
+    for (const j of this.jetons.values())
+      if (j.utilisateurId === utilisateurId && !j.revoqueLe) j.revoqueLe = le;
   }
   async revoquerFamille(familleId: string, le: Date) {
     for (const j of this.jetons.values())

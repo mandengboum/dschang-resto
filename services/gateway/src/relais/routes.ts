@@ -56,6 +56,8 @@ const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
   ['GET', new RegExp(`^/restaurants/${SEG}/creneaux$`)],
   ['GET', new RegExp(`^/restaurants/${SEG}/avis$`)],
   ['POST', new RegExp(`^/paiements/notifications/${SEG}$`)],
+  // CamPay envoie son rappel en GET (paramètres d'URL signés) : même route, sans jeton.
+  ['GET', new RegExp(`^/paiements/notifications/${SEG}$`)],
 ];
 
 // Flux temps réel servis par la passerelle elle-même (NATS → SSE), pas relayés.
@@ -66,10 +68,7 @@ export const FLUX_SSE = [
 ];
 
 // Routes du contrat pas encore servies : 404 ROUTE_INCONNUE au lieu d'un relais.
-export const PAS_ENCORE_SERVIES: RegExp[] = [
-  /^\/admin\/utilisateurs(\/|$)/,
-  /^\/admin\/commandes(\/|$)/,
-];
+export const PAS_ENCORE_SERVIES: RegExp[] = [];
 
 export function trouverService(chemin: string): NomService | undefined {
   return REGLES.find((r) => r.motif.test(chemin))?.service;

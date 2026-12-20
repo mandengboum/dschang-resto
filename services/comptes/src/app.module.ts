@@ -2,6 +2,7 @@ import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import type pg from 'pg';
+import { AdminController } from './admin/admin.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { FiltreErreurs } from './commun/erreurs.js';
 import { HORLOGE, horlogeSysteme } from './commun/horloge.js';
@@ -22,7 +23,7 @@ import { DepotJetonsPg } from './infra/depot-jetons.pg.js';
 import { DepotUtilisateursPg } from './infra/depot-utilisateurs.pg.js';
 import { PUBLIEUR_OUTBOX, PublieurOutboxNats } from './infra/outbox.nats.js';
 import { creerPool, migrer, POOL_PG } from './infra/pg.js';
-import { EnvoyeurSmsConsole } from './infra/sms.console.js';
+import { creerEnvoyeurSms } from './infra/sms.js';
 import { MoiController } from './moi/moi.controller.js';
 import { REPONDEUR_NATS, RepondeurNats } from './nats/repondeur.nats.js';
 import { ServiceRequetesInternes } from './nats/requetes-internes.js';
@@ -34,7 +35,7 @@ function requis(nom: string): string {
 }
 
 @Module({
-  controllers: [HealthController, AuthController, MoiController],
+  controllers: [HealthController, AuthController, MoiController, AdminController],
   providers: [
     { provide: APP_FILTER, useClass: FiltreErreurs },
     { provide: HORLOGE, useValue: horlogeSysteme },
@@ -56,7 +57,7 @@ function requis(nom: string): string {
     { provide: DEPOT_UTILISATEURS, useClass: DepotUtilisateursPg },
     { provide: DEPOT_JETONS, useClass: DepotJetonsPg },
     { provide: STOCKAGE_CODES, useClass: StockageCodesRedis },
-    { provide: ENVOYEUR_SMS, useClass: EnvoyeurSmsConsole },
+    { provide: ENVOYEUR_SMS, useFactory: () => creerEnvoyeurSms() },
     { provide: PUBLIEUR_OUTBOX, useClass: PublieurOutboxNats },
     { provide: REPONDEUR_NATS, useClass: RepondeurNats },
     ServiceRequetesInternes,

@@ -33,7 +33,12 @@ export class CodesSmsService {
       langue === 'en'
         ? `Dschang Resto: your code is ${code}. Valid for 5 minutes.`
         : `Dschang Resto : votre code est ${code}. Valable 5 minutes.`;
-    await this.envoyeur.envoyer(telephone, texte);
+    try {
+      await this.envoyeur.envoyer(telephone, texte);
+    } catch {
+      // Fournisseur SMS en panne : le code n'est pas parti, on le dit (503) plutôt que 500.
+      throw new ErreurMetier('SERVICE_INDISPONIBLE');
+    }
   }
 
   /** Vérifie le code sans le consommer : l'appelant appelle `consommer` une fois le compte ouvert. */

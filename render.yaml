@@ -33,6 +33,37 @@ services:
         sync: false # facultatif : JSON du compte de service Firebase (brut ou base64)
       - key: SEED_DEMO
         value: 'true'
+      # Clés facultatives (docs/configuration.md) : vides = mode simulé.
+      - key: CORS_ORIGINES
+        value: https://mandengboum.github.io
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_MOT_DE_PASSE
+        sync: false
+      - key: SMS_FOURNISSEUR
+        value: console # twilio une fois les clés saisies
+      - key: TWILIO_COMPTE_SID
+        sync: false
+      - key: TWILIO_JETON
+        sync: false
+      - key: TWILIO_EXPEDITEUR
+        sync: false
+      - key: PAIEMENTS_FOURNISSEUR
+        value: simulateur # campay ou notchpay une fois les clés saisies
+      - key: CAMPAY_UTILISATEUR
+        sync: false
+      - key: CAMPAY_MOT_DE_PASSE
+        sync: false
+      - key: CAMPAY_CLE_WEBHOOK
+        sync: false
+      - key: CAMPAY_URL
+        value: https://demo.campay.net
+      - key: NOTCHPAY_CLE_PUBLIQUE
+        sync: false
+      - key: NOTCHPAY_CLE_PRIVEE
+        sync: false
+      - key: NOTCHPAY_HASH_WEBHOOK
+        sync: false
 
   - type: keyvalue
     name: dschang-resto-cache

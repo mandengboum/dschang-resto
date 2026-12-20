@@ -87,6 +87,15 @@ export class PaiementsController {
     await this.service.notifier(agregateur, brut, req.headers);
     return { recu: true };
   }
+
+  /** Même rappel en GET (CamPay envoie ses paramètres dans l'URL ; la signature est dans `signature`). */
+  @Get('notifications/:agregateur')
+  @HttpCode(200)
+  async notificationGet(@Param('agregateur') agregateur: string, @Req() req: Request) {
+    const requete = req.originalUrl.split('?')[1] ?? '';
+    await this.service.notifier(agregateur, Buffer.from(requete, 'utf8'), req.headers);
+    return { recu: true };
+  }
 }
 
 function requestId(req: Request): string | undefined {
