@@ -77,7 +77,7 @@ export interface StockageCodes {
 }
 export const STOCKAGE_CODES = Symbol('STOCKAGE_CODES');
 
-/** Envoi des SMS. Sprint 1 : console uniquement, aucun fournisseur payant. */
+/** Envoi des SMS : console (développement) ou Twilio (voir infra/sms.ts). */
 export interface EnvoyeurSms {
   envoyer(telephone: string, texte: string): Promise<void>;
 }

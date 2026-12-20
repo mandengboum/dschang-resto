@@ -56,6 +56,8 @@ const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
   ['GET', new RegExp(`^/restaurants/${SEG}/creneaux$`)],
   ['GET', new RegExp(`^/restaurants/${SEG}/avis$`)],
   ['POST', new RegExp(`^/paiements/notifications/${SEG}$`)],
+  // CamPay envoie son rappel en GET (paramètres d'URL signés) : même route, sans jeton.
+  ['GET', new RegExp(`^/paiements/notifications/${SEG}$`)],
 ];
 
 // Flux temps réel servis par la passerelle elle-même (NATS → SSE), pas relayés.

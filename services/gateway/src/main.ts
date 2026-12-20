@@ -1,9 +1,11 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { optionsCors } from './cors.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
+  app.enableCors(optionsCors());
   app.setGlobalPrefix('api/v1', { exclude: ['health'] });
   // Derrière le proxy de l'hébergeur : l'IP du client (limite de débit) vient de X-Forwarded-For.
   // TRUST_PROXY = nombre de proxys de confiance devant la passerelle (0 en accès direct).
