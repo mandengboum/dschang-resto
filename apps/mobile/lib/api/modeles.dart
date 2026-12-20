@@ -192,6 +192,17 @@ class Services {
       delaiPreparationMinutes: j['delaiPreparationMinutes'] as int? ?? 20,
     );
   }
+
+  Json toJson() => _sansNuls({
+    'livraison': livraison,
+    'emporter': emporter,
+    'reservation': reservation,
+    'fraisLivraison': fraisLivraison,
+    'zoneLivraison': zoneLivraison,
+    'placesParCreneau': placesParCreneau,
+    'dureeCreneauMinutes': dureeCreneauMinutes,
+    'delaiPreparationMinutes': delaiPreparationMinutes,
+  });
 }
 
 class Horaire {
@@ -253,6 +264,20 @@ class RestaurantResume {
     noteMoyenne: _opt(j['noteMoyenne'], (v) => (v as num).toDouble()),
     nombreAvis: j['nombreAvis'] as int?,
   );
+
+  /// Champs du résumé seulement (pour garder le panier sur l'appareil).
+  Json toJsonResume() => _sansNuls({
+    'id': id,
+    'nom': nom,
+    'quartier': quartier,
+    'cuisines': cuisines,
+    'services': services.toJson(),
+    'ouvertMaintenant': ouvertMaintenant,
+    'photoUrl': photoUrl,
+    'prixMoyen': prixMoyen,
+    'noteMoyenne': noteMoyenne,
+    'nombreAvis': nombreAvis,
+  });
 }
 
 /// Fiche complète ; [carte] est rempli par `lireRestaurant`.
@@ -343,6 +368,17 @@ class Plat {
     categorie: j['categorie'] as String?,
     photoUrl: j['photoUrl'] as String?,
   );
+
+  Json toJson() => _sansNuls({
+    'id': id,
+    'restaurantId': restaurantId,
+    'nom': nom,
+    'prix': prix,
+    'disponible': disponible,
+    'description': description,
+    'categorie': categorie,
+    'photoUrl': photoUrl,
+  });
 }
 
 class ResultatPlat {
@@ -709,4 +745,34 @@ class Paiement {
     raison: j['raison'] as String?,
     telephoneMasque: j['telephoneMasque'] as String?,
   );
+}
+
+enum StatutCompte with ValeurApi {
+  actif('actif'),
+  suspendu('suspendu');
+
+  const StatutCompte(this.valeur);
+  @override
+  final String valeur;
+  static StatutCompte depuis(Object? v) => _enum(values, v);
+}
+
+/// Compte vu par l'admin : le profil, plus son statut et sa date de création.
+class UtilisateurAdmin {
+  const UtilisateurAdmin({required this.utilisateur, required this.statut, required this.creeLe});
+
+  final Utilisateur utilisateur;
+  final StatutCompte statut;
+  final DateTime creeLe;
+
+  String get id => utilisateur.id;
+
+  factory UtilisateurAdmin.fromJson(Json j) => UtilisateurAdmin(
+    utilisateur: Utilisateur.fromJson(j),
+    statut: StatutCompte.depuis(j['statut']),
+    creeLe: DateTime.parse(j['creeLe'] as String),
+  );
+
+  UtilisateurAdmin avec({StatutCompte? statut}) =>
+      UtilisateurAdmin(utilisateur: utilisateur, statut: statut ?? this.statut, creeLe: creeLe);
 }

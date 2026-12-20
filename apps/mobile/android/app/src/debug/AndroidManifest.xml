@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Débogage seulement : autorise http:// vers la passerelle locale (10.0.2.2 ou l'IP du PC).
+         Le build release garde le refus du trafic non chiffré. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

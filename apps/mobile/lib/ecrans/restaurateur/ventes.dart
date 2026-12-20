@@ -51,11 +51,17 @@ class _EtatVentesResto extends ConsumerState<EcranVentesResto> {
               ),
               const SizedBox(height: Espace.e16),
               FilledButton.icon(
-                onPressed: () => rapportTelecharge(context, () async {
-                  final r = await ref.read(monRestaurantProvider.future);
+                onPressed: () {
                   final b = _periode.bornes();
-                  return ref.read(apiProvider).telechargerRapportRestaurant(r.id, du: b.du, au: b.au);
-                }),
+                  rapportTelecharge(
+                    context,
+                    nomRapport(ref.read(monRestaurantProvider).value?.nom ?? 'restaurant', b),
+                    () async {
+                      final r = await ref.read(monRestaurantProvider.future);
+                      return ref.read(apiProvider).telechargerRapportRestaurant(r.id, du: b.du, au: b.au);
+                    },
+                  );
+                },
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 label: Text(l.proTelechargerRapport),
               ),

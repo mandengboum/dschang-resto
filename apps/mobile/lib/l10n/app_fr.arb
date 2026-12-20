@@ -354,7 +354,7 @@
   "reservationAnnulerConfirmer": "Annuler cette réservation ?",
   "reservationGarder": "Garder",
   "reservationLigne": "{jour} à {heure} · {personnes, plural, =1{1 personne} other{{personnes} personnes}}",
-  "profilModeDemoAide": "Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n'est envoyé à un serveur et aucun argent n'est débité. Les données s'effacent quand l'app est fermée.",
+  "profilModeDemoAide": "Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n'est envoyé à un serveur et aucun argent n'est débité. La langue, le panier et l'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.",
   "profilTelephone": "Téléphone",
   "@reservationLigne": {
     "placeholders": {
@@ -443,15 +443,7 @@
   },
   "proGraphiqueVentes": "Chiffre d'affaires par jour",
   "proTelechargerRapport": "Télécharger le rapport PDF",
-  "proRapportPret": "Rapport PDF prêt ({ko} Ko).",
-  "@proRapportPret": {
-    "placeholders": {
-      "ko": {
-        "type": "int"
-      }
-    }
-  },
-  "proModeDemoAide": "Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n'est envoyé à un serveur. Les données s'effacent quand l'app est fermée.",
+  "proModeDemoAide": "Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n'est envoyé à un serveur. La langue, le panier et l'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.",
   "restoEspace": "Espace restaurateur",
   "restoOngletCommandes": "Commandes",
   "restoOngletCarte": "Carte",
@@ -778,5 +770,71 @@
   "adminStatutEnRoute": "En route",
   "adminStatutServie": "Servie",
   "adminStatutRefusee": "Refusée",
-  "adminReservations": "Réservations"
+  "adminReservations": "Réservations",
+  "adminUtilisateurs": "Utilisateurs",
+  "adminRechercherCompte": "Rechercher un compte",
+  "adminRechercherCompteAide": "Nom, téléphone ou e-mail",
+  "adminTousRoles": "Tous",
+  "adminSuspendreCompte": "Suspendre le compte de {nom}",
+  "@adminSuspendreCompte": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMotifImpayes": "Commandes non payées",
+  "adminMotifComportement": "Comportement abusif",
+  "adminMotifFauxCompte": "Faux compte",
+  "adminComptesVide": "Aucun compte trouvé",
+  "adminComptesVideAide": "Changez le rôle ou la recherche.",
+  "adminNombreComptes": "{n, plural, =1{1 compte} other{{n} comptes}}",
+  "@adminNombreComptes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "adminVoirPlus": "Voir plus",
+  "adminVous": "vous",
+  "adminCompteSuspendu": "Suspendu",
+  "adminInscritLe": "Inscrit le {date}",
+  "@adminInscritLe": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "adminFiltreToutes": "Toutes",
+  "adminFiltreEchouees": "Refusées ou annulées",
+  "adminCommandesTitre": "Toutes les commandes",
+  "adminVoirCommandes": "Voir tout",
+  "adminRestaurant": "Restaurant",
+  "adminTousRestaurants": "Tous les restaurants",
+  "adminCommandesVide": "Aucune commande sur cette période",
+  "adminCommandesVideAide": "Choisissez une autre période, un autre statut ou un autre restaurant.",
+  "adminHistorique": "Historique",
+  "adminPaiementMomo": "Mobile Money",
+  "adminPaiementEspeces": "Espèces",
+  "adminPaiementEnAttente": "en attente",
+  "adminPaiementReussi": "payé",
+  "adminPaiementEchoue": "échoué",
+  "adminPaiementRembourse": "remboursé",
+  "adminPaiementAEncaisser": "à encaisser",
+  "livreurToutesCourses": "Toutes mes courses",
+  "livreurToutesCoursesVideAide": "Les courses que vous acceptez, livrez ou qui sont annulées apparaissent ici.",
+  "livreurFiltreLivrees": "Livrées",
+  "livreurFiltreAnnulees": "Annulées",
+  "proRapportEnregistre": "Rapport enregistré : {nom}",
+  "@proRapportEnregistre": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "proPartager": "Partager",
+  "erreurCompteSuspendu": "Ce compte est suspendu. Contactez l'équipe Dschang Saveurs."
 }

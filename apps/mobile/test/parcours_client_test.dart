@@ -2,6 +2,7 @@ import 'package:dschang_saveurs/api/api_simulee.dart';
 import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/app.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
+import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
 import 'package:dschang_saveurs/ui/composants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,7 @@ void main() {
         overrides: [
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
+          preferencesProvider.overrideWithValue(PreferencesMemoire()),
         ],
         child: const AppDschang(),
       ),

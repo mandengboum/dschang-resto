@@ -12,6 +12,7 @@ import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
 import '../restaurateur/livreurs.dart' show LigneLivreur;
 import 'tableau.dart';
+import 'utilisateurs.dart';
 
 String libelleStatutRestaurant(AppLocalizations l, StatutRestaurant s) => switch (s) {
   StatutRestaurant.enAttente => l.adminEnAttente,
@@ -178,7 +179,18 @@ class _EtatRestaurantsAdmin extends ConsumerState<EcranRestaurantsAdmin> {
   }
 }
 
-/// 32 · Comptes : livreurs à valider et avis à modérer.
+/// 32 · Comptes : utilisateurs (recherche, suspension), livreurs à valider et avis à modérer.
+enum SegmentComptes { utilisateurs, livreurs, avis }
+
+/// Segment ouvert dans Comptes ; le tableau de bord l'oriente vers les livreurs à valider.
+class ControleurSegmentComptes extends Notifier<SegmentComptes> {
+  @override
+  SegmentComptes build() => SegmentComptes.utilisateurs;
+  void choisir(SegmentComptes s) => state = s;
+}
+
+final segmentComptesProvider = NotifierProvider<ControleurSegmentComptes, SegmentComptes>(ControleurSegmentComptes.new);
+
 class EcranComptesAdmin extends ConsumerStatefulWidget {
   const EcranComptesAdmin({super.key});
 
@@ -187,7 +199,6 @@ class EcranComptesAdmin extends ConsumerStatefulWidget {
 }
 
 class _EtatComptesAdmin extends ConsumerState<EcranComptesAdmin> {
-  bool _avis = false;
   StatutLivreur _statut = StatutLivreur.enAttente;
 
   Future<void> _decider(Livreur lv, StatutLivreur d) async {
@@ -210,24 +221,32 @@ class _EtatComptesAdmin extends ConsumerState<EcranComptesAdmin> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final segment = ref.watch(segmentComptesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TitreEcranPro(intitule: l.adminComptesTitre),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Espace.e16),
-          child: SegmentedButton<bool>(
+          child: SegmentedButton<SegmentComptes>(
             showSelectedIcon: false,
             segments: [
-              ButtonSegment(value: false, label: Text(l.adminLivreurs)),
-              ButtonSegment(value: true, label: Text(l.adminAvis)),
+              ButtonSegment(value: SegmentComptes.utilisateurs, label: Text(l.adminUtilisateurs)),
+              ButtonSegment(value: SegmentComptes.livreurs, label: Text(l.adminLivreurs)),
+              ButtonSegment(value: SegmentComptes.avis, label: Text(l.adminAvis)),
             ],
-            selected: {_avis},
-            onSelectionChanged: (s) => setState(() => _avis = s.first),
+            selected: {segment},
+            onSelectionChanged: (s) => ref.read(segmentComptesProvider.notifier).choisir(s.first),
           ),
         ),
         const SizedBox(height: Espace.e12),
-        Expanded(child: _avis ? _listeAvis(l) : _listeLivreurs(l)),
+        Expanded(
+          child: switch (segment) {
+            SegmentComptes.utilisateurs => const ListeUtilisateursAdmin(),
+            SegmentComptes.livreurs => _listeLivreurs(l),
+            SegmentComptes.avis => _listeAvis(l),
+          },
+        ),
       ],
     );
   }

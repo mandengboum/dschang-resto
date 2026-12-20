@@ -86,6 +86,26 @@ abstract interface class ApiDschang {
   // Admin
   Future<List<Restaurant>> listerRestaurantsAdmin({StatutRestaurant? statut});
   Future<Restaurant> deciderRestaurant(String restaurantId, StatutRestaurant decision, {String? motif});
+  Future<PageResultat<UtilisateurAdmin>> listerUtilisateursAdmin({
+    Role? role,
+    StatutCompte? statut,
+    String? q,
+    int page = 1,
+    int taillePage = 20,
+  });
+
+  /// [motif] est requis pour une suspension.
+  Future<UtilisateurAdmin> changerStatutUtilisateur(String utilisateurId, StatutCompte statut, {String? motif});
+
+  /// Dates AAAA-MM-JJ incluses, heure de Dschang.
+  Future<PageResultat<Commande>> listerCommandesAdmin({
+    List<StatutCommande>? statuts,
+    String? restaurantId,
+    String? du,
+    String? au,
+    int page = 1,
+    int taillePage = 20,
+  });
 
   // Livraisons (sprint 2) : livreurs, collaborations, courses
   Future<Livreur> inscrireLivreur(InscriptionLivreur saisie);

@@ -7,6 +7,7 @@ import '../api/api_dschang.dart';
 import '../api/api_http.dart';
 import '../api/api_simulee.dart';
 import '../api/modeles.dart';
+import 'preferences.dart';
 import 'push.dart';
 import 'stockage_session.dart';
 
@@ -17,12 +18,28 @@ const urlApi = String.fromEnvironment('API_URL');
 final stockageSessionProvider = Provider<StockageSession>((ref) => StockageSessionSecurise());
 
 /// Langue de l'interface (fr par défaut, en).
+/// Le choix est gardé sur l'appareil.
 class ControleurLangue extends Notifier<Locale> {
-  @override
-  Locale build() => const Locale('fr');
+  var _choisie = false;
 
-  void choisir(String code) => state = Locale(code);
-  void basculer() => state = Locale(state.languageCode == 'fr' ? 'en' : 'fr');
+  @override
+  Locale build() {
+    unawaited(_restaurer());
+    return const Locale('fr');
+  }
+
+  Future<void> _restaurer() async {
+    final code = await ref.read(preferencesProvider).lire(ClesPreferences.langue);
+    if (!_choisie && ref.mounted && (code == 'fr' || code == 'en')) state = Locale(code!);
+  }
+
+  void choisir(String code) {
+    _choisie = true;
+    state = Locale(code);
+    unawaited(ref.read(preferencesProvider).ecrire(ClesPreferences.langue, code));
+  }
+
+  void basculer() => choisir(state.languageCode == 'fr' ? 'en' : 'fr');
 }
 
 final langueProvider = NotifierProvider<ControleurLangue, Locale>(ControleurLangue.new);
@@ -63,15 +80,28 @@ class ControleurSession extends Notifier<EtatSession> {
   Future<void> _restaurer() async {
     // Laisse build() renvoyer son état initial avant de le remplacer.
     await Future<void>.value();
-    final s = modeDemo ? null : await _stockage.lire();
+    final s = modeDemo ? await _sessionDemoGardee() : await _stockage.lire();
+    if (!ref.mounted) return;
     state = EtatSession(session: s, chargee: true);
     if (s != null) unawaited(ref.read(enregistreurAppareilProvider).enregistrer(_api));
+  }
+
+  /// Mode démo : le rôle choisi est gardé, l'app rouvre le même espace au lancement suivant.
+  Future<Session?> _sessionDemoGardee() async {
+    final api = _api;
+    final r = await ref.read(preferencesProvider).lire(ClesPreferences.roleDemo);
+    final role = Role.values.where((x) => x.valeur == r).firstOrNull;
+    return role == null || api is! ApiSimulee ? null : api.sessionDemo(role);
   }
 
   Future<void> _ouvrir(Session s) async {
     state = EtatSession(session: s, chargee: true);
     ref.read(langueProvider.notifier).choisir(s.utilisateur.langue.valeur);
-    if (!modeDemo) await _stockage.ecrire(s);
+    if (modeDemo) {
+      await ref.read(preferencesProvider).ecrire(ClesPreferences.roleDemo, s.utilisateur.rolePrincipal.valeur);
+    } else {
+      await _stockage.ecrire(s);
+    }
     unawaited(ref.read(enregistreurAppareilProvider).enregistrer(_api));
   }
 
@@ -114,7 +144,11 @@ class ControleurSession extends Notifier<EtatSession> {
 
   Future<void> _fermer() async {
     state = const EtatSession(chargee: true);
-    if (!modeDemo) await _stockage.ecrire(null);
+    if (modeDemo) {
+      await ref.read(preferencesProvider).ecrire(ClesPreferences.roleDemo, null);
+    } else {
+      await _stockage.ecrire(null);
+    }
   }
 }
 

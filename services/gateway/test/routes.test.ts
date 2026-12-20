@@ -35,6 +35,9 @@ test('chaque route du contrat va au bon service', () => {
     '/admin/avis/a1/moderation': 'avis-rapports',
     '/admin/statistiques': 'avis-rapports',
     '/admin/rapport.pdf': 'avis-rapports',
+    '/admin/utilisateurs': 'comptes',
+    '/admin/utilisateurs/u1/statut': 'comptes',
+    '/admin/commandes': 'commandes',
   };
   for (const [chemin, service] of Object.entries(attendu)) {
     assert.equal(trouverService(chemin), service, chemin);
