@@ -55,6 +55,10 @@ _Environment_ (Render les demande à la création du Blueprint). Le lanceur tran
 | `FCM_COMPTE_SERVICE`          | Notifications | facultatif : JSON du compte de service Firebase (Firebase Cloud Messaging est gratuit), brut ou en base64. Sans lui, les push sont écrits dans le journal au lieu d'être envoyés |
 | `REDIS_URL`                   | tous          | rempli automatiquement par le Blueprint (Key Value)                                                                                                                              |
 
+Clés facultatives (paiement CamPay ou Notch Pay, SMS Twilio, compte admin, CORS) : voir [configuration.md](configuration.md).
+Vides, la plateforme reste en mode simulé. Avec `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE`, le compte admin est créé au
+démarrage (plus besoin de la commande `seed:admin` ci-dessous).
+
 Génération des clés JWT, sur votre ordinateur (Node 22 et le dépôt installé) :
 
 ```bash

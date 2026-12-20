@@ -7,6 +7,7 @@ import '../api/api_dschang.dart';
 import '../api/api_http.dart';
 import '../api/api_simulee.dart';
 import '../api/modeles.dart';
+import 'push.dart';
 import 'stockage_session.dart';
 
 /// Adresse de la passerelle, fournie au build : `--dart-define=API_URL=https://.../api/v1`.
@@ -33,6 +34,12 @@ final apiProvider = Provider<ApiDschang>((ref) {
 
 bool get modeDemo => urlApi.isEmpty;
 
+/// Notifications push : actives seulement avec une vraie passerelle et la configuration Firebase.
+final enregistreurAppareilProvider = Provider<EnregistreurAppareil>((ref) {
+  const config = ConfigFirebase();
+  return EnregistreurAppareil(!modeDemo && config.complete ? SourcePushFirebase(config) : null);
+});
+
 /// Session courante ; `null` = déconnecté. [chargee] passe à vrai après la lecture du stockage.
 class EtatSession {
   const EtatSession({this.session, this.chargee = false});
@@ -58,12 +65,14 @@ class ControleurSession extends Notifier<EtatSession> {
     await Future<void>.value();
     final s = modeDemo ? null : await _stockage.lire();
     state = EtatSession(session: s, chargee: true);
+    if (s != null) unawaited(ref.read(enregistreurAppareilProvider).enregistrer(_api));
   }
 
   Future<void> _ouvrir(Session s) async {
     state = EtatSession(session: s, chargee: true);
     ref.read(langueProvider.notifier).choisir(s.utilisateur.langue.valeur);
     if (!modeDemo) await _stockage.ecrire(s);
+    unawaited(ref.read(enregistreurAppareilProvider).enregistrer(_api));
   }
 
   Future<void> connecter(String email, String motDePasse) async => _ouvrir(await _api.connecter(email, motDePasse));
@@ -93,6 +102,7 @@ class ControleurSession extends Notifier<EtatSession> {
   Future<void> deconnecter() async {
     final s = state.session;
     if (s != null) {
+      await ref.read(enregistreurAppareilProvider).oublier(_api);
       try {
         await _api.deconnecter(s.jetonRafraichissement);
       } catch (_) {
