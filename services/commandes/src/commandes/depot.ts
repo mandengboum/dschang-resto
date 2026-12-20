@@ -250,6 +250,45 @@ export class DepotCommandes {
     return this.completer(rows);
   }
 
+  /** Toutes les commandes (admin), plus récentes d'abord, avec filtres et pagination. */
+  async listerAdmin(
+    filtres: { statuts?: StatutCommande[]; restaurantId?: string; debut?: Date; fin?: Date },
+    page: number,
+    taillePage: number,
+  ) {
+    const conditions: string[] = [];
+    const valeurs: unknown[] = [];
+    if (filtres.statuts?.length) {
+      valeurs.push(filtres.statuts);
+      conditions.push(`statut = ANY($${valeurs.length})`);
+    }
+    if (filtres.restaurantId) {
+      valeurs.push(filtres.restaurantId);
+      conditions.push(`restaurant_id = $${valeurs.length}`);
+    }
+    if (filtres.debut) {
+      valeurs.push(filtres.debut);
+      conditions.push(`cree_le >= $${valeurs.length}`);
+    }
+    if (filtres.fin) {
+      valeurs.push(filtres.fin);
+      conditions.push(`cree_le < $${valeurs.length}`);
+    }
+    const ou = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const [{ rows }, compte] = await Promise.all([
+      this.base.pool.query<LigneSql>(
+        `SELECT * FROM commandes ${ou}
+         ORDER BY cree_le DESC, id LIMIT $${valeurs.length + 1} OFFSET $${valeurs.length + 2}`,
+        [...valeurs, taillePage, (page - 1) * taillePage],
+      ),
+      this.base.pool.query<{ total: string }>(
+        `SELECT count(*) AS total FROM commandes ${ou}`,
+        valeurs,
+      ),
+    ]);
+    return { elements: await this.completer(rows), total: Number(compte.rows[0]!.total) };
+  }
+
   /** Ajoute lignes et historique à des commandes lues, en deux requêtes. */
   private async completer(rows: LigneSql[], e: Executeur = this.base.pool) {
     if (rows.length === 0) return [];
