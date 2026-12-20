@@ -104,7 +104,13 @@ class EcranCoursesLivreur extends ConsumerWidget {
                         enfant: _ResumeCourse(course: k, fin: l.livreurOuvrir),
                       ),
                   ],
-                  titreSection(l.livreurCoursesProposees),
+                  titreSection(
+                    l.livreurCoursesProposees,
+                    action: TextButton(
+                      onPressed: () => context.push('/livreur/toutes'),
+                      child: Text(l.livreurToutesCourses),
+                    ),
+                  ),
                   if (proposees.isEmpty)
                     VidePro(
                       icone: Icons.two_wheeler_outlined,

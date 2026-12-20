@@ -7,6 +7,7 @@ import 'package:dschang_saveurs/api/api_simulee.dart';
 import 'package:dschang_saveurs/app.dart';
 import 'package:dschang_saveurs/ecrans/chargement.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
+import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
 import 'package:dschang_saveurs/ui/composants.dart';
 import 'package:flutter/rendering.dart';
@@ -50,6 +51,7 @@ Future<void> demarrer(WidgetTester t) async {
         overrides: [
           apiProvider.overrideWithValue(ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1))),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
+          preferencesProvider.overrideWithValue(PreferencesMemoire()),
         ],
         child: const AppDschang(),
       ),
@@ -182,6 +184,10 @@ void main() {
     await t.pumpAndSettle();
     await onglet(t, 'Historique');
     await capturer(t, '22-livreur-historique');
+    await onglet(t, 'Courses');
+    await t.tap(find.text('Toutes mes courses'));
+    await t.pumpAndSettle();
+    await capturer(t, '23-livreur-toutes-courses');
     await t.pumpWidget(const SizedBox());
   });
 
@@ -194,8 +200,15 @@ void main() {
     await capturer(t, '31-admin-restaurants');
     await onglet(t, 'Comptes');
     await capturer(t, '32-admin-comptes');
+    await t.tap(find.text('Livreurs'));
+    await t.pumpAndSettle();
+    await capturer(t, '32b-admin-livreurs');
     await onglet(t, 'Rapports');
     await capturer(t, '33-admin-rapports');
+    await onglet(t, 'Tableau');
+    await t.tap(find.text('Voir tout'));
+    await t.pumpAndSettle();
+    await capturer(t, '34-admin-commandes');
     await t.pumpWidget(const SizedBox());
   });
 }

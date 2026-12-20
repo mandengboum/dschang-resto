@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../api/modeles.dart';
+import 'preferences.dart';
 
 class LignePanier {
   const LignePanier(this.plat, this.quantite);
@@ -39,9 +43,56 @@ class Panier {
 const _uuid = Uuid();
 const quantiteMax = 50;
 
+/// Panier → JSON pour l'appareil (la clé d'idempotence est gardée : un renvoi après relance reste le même).
+String panierVersJson(Panier p) => jsonEncode({
+  'restaurant': p.restaurant?.toJsonResume(),
+  'lignes': [
+    for (final l in p.lignes) {'plat': l.plat.toJson(), 'quantite': l.quantite},
+  ],
+  'mode': p.mode.valeur,
+  'cle': p.cleIdempotence,
+});
+
+Panier? panierDepuisJson(String texte) {
+  try {
+    final j = jsonDecode(texte) as Map<String, dynamic>;
+    final lignes = [
+      for (final l in (j['lignes'] as List).cast<Map<String, dynamic>>())
+        LignePanier(Plat.fromJson(l['plat'] as Map<String, dynamic>), l['quantite'] as int),
+    ];
+    final r = j['restaurant'] as Map<String, dynamic>?;
+    return Panier(
+      restaurant: r == null || lignes.isEmpty ? null : RestaurantResume.fromJson(r),
+      lignes: r == null ? const [] : lignes,
+      mode: ModeCommande.depuis(j['mode']),
+      cleIdempotence: j['cle'] as String? ?? _uuid.v4(),
+    );
+  } catch (_) {
+    return null; // Format ancien ou abîmé : on repart d'un panier vide.
+  }
+}
+
 class ControleurPanier extends Notifier<Panier> {
   @override
-  Panier build() => Panier(cleIdempotence: _uuid.v4());
+  Panier build() {
+    unawaited(_restaurer());
+    return Panier(cleIdempotence: _uuid.v4());
+  }
+
+  PreferencesLocales get _prefs => ref.read(preferencesProvider);
+
+  Future<void> _restaurer() async {
+    final texte = await _prefs.lire(ClesPreferences.panier);
+    final p = texte == null ? null : panierDepuisJson(texte);
+    // Si l'utilisateur a déjà rempli le panier pendant la lecture, on garde le sien.
+    if (p != null && state.vide && ref.mounted) state = p;
+  }
+
+  @override
+  set state(Panier valeur) {
+    super.state = valeur;
+    unawaited(_prefs.ecrire(ClesPreferences.panier, valeur.vide ? null : panierVersJson(valeur)));
+  }
 
   Panier _modifie({RestaurantResume? restaurant, List<LignePanier>? lignes, ModeCommande? mode}) {
     final l = lignes ?? state.lignes;

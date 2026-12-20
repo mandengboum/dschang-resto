@@ -4,6 +4,8 @@ Une seule app pour Android, iOS et le web : client, restaurateur, livreur et adm
 
 ## Lancer
 
+Pas à pas complet (installation, backend, clés, APK) : [README racine](../../README.md).
+
 ```bash
 flutter pub get
 flutter run -d chrome                                             # données simulées (mode démo)
@@ -20,17 +22,17 @@ Settings > Pages > Source: GitHub Actions.
 
 ## Mode démo : ce qui est simulé
 
-Connexion par bouton de rôle, restaurants de démo, commandes du jour chez Mama Ngo (restaurateur), course proposée à Paul (livreur), restaurants et livreurs en attente de validation (admin), commande qui avance toute seule, paiement Mobile Money sans débit (réussi au bout de 3 s), réservation confirmée au bout de 5 s. Les données s'effacent à la fermeture. L'APK de démo (signé clé de debug, test uniquement) est un artefact du job CI « Flutter (APK de démo et build web) ».
+Connexion par bouton de rôle, restaurants de démo, commandes du jour chez Mama Ngo (restaurateur), course proposée à Paul (livreur), restaurants et livreurs en attente de validation, comptes et commandes de la plateforme (admin), commande qui avance toute seule, paiement Mobile Money sans débit (réussi au bout de 3 s), réservation confirmée au bout de 5 s. La langue, le panier et l'espace choisi sont gardés sur l'appareil (`shared_preferences`) ; les données de démo repartent de zéro à chaque lancement. L'APK de démo (signé clé de debug, test uniquement) est un artefact du job CI « Flutter (APK de démo et build web) ».
 
 ## Organisation
 
 | Dossier | Contenu |
 | --- | --- |
 | `lib/api/` | Contrat `ApiDschang` (une méthode par `operationId` de `packages/contracts/openapi/api-v1.yaml`), `ApiHttp` (Dio, Idempotency-Key, SSE avec reconnexion `Last-Event-ID`, renouvellement du jeton sur 401), `ApiSimulee` (démo), erreurs `{code, message}` |
-| `lib/etat/` | Riverpod : session, langue, panier, données client |
+| `lib/etat/` | Riverpod : session, langue, panier, données client ; `preferences.dart` (langue, panier et rôle de démo gardés sur l'appareil), `fichiers.dart` (rapport PDF enregistré puis partagé) |
 | `lib/theme/` | `tokens.g.dart` **généré** depuis `design/tokens-charte.json`, `app_theme.dart` |
 | `lib/l10n/` | Textes FR (`app_fr.arb`, modèle) et EN (`app_en.arb`) |
-| `lib/ecrans/` | Écrans ; `client/` = maquettes 01 à 06 validées ; `restaurateur/` (10 à 14), `livreur/` (20 à 22), `admin/` (30 à 33) et `pro/` (coquilles et composants communs) = maquettes v0.3, conçues le 19/12 sans validation préalable à la demande de MB |
+| `lib/ecrans/` | Écrans ; `client/` = maquettes 01 à 06 validées ; `restaurateur/` (10 à 14), `livreur/` (20 à 23), `admin/` (30 à 34) et `pro/` (coquilles et composants communs) = maquettes v0.3, conçues le 19/12 sans validation préalable à la demande de MB |
 | `lib/routeur.dart` | go_router, redirection selon le rôle |
 
 ## Règles
@@ -49,3 +51,9 @@ flutter analyze
 flutter test                         # contrat, API, SSE, panier, navigation, parcours client et pros
 flutter test tool/captures_test.dart # captures PNG des écrans dans build/captures/
 ```
+
+## Rapports PDF
+
+Le rapport des ventes (restaurateur) et le rapport global (admin) sont enregistrés sur l'appareil puis proposés au partage :
+Android dans `Android/data/<appli>/files` (visible dans l'app Fichiers), iOS dans Documents (app Fichiers), web dans le dossier Téléchargements.
+Le bouton « Partager » de la barre de confirmation ouvre la feuille de partage du système (WhatsApp, Drive, e-mail).

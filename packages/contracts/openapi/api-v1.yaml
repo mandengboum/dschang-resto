@@ -676,6 +676,88 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Restaurant' }
 
+  /admin/utilisateurs:
+    get:
+      operationId: listerUtilisateursAdmin
+      tags: [admin]
+      summary: Comptes de la plateforme (admin), plus récents d'abord
+      parameters:
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutCompte' } }
+        - name: q
+          in: query
+          description: Recherche dans le nom, le téléphone ou l'e-mail
+          schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Page de comptes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements:
+                        { type: array, items: { $ref: '#/components/schemas/UtilisateurAdmin' } }
+  /admin/utilisateurs/{utilisateurId}/statut:
+    parameters:
+      - { name: utilisateurId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: changerStatutUtilisateur
+      tags: [admin]
+      summary: Suspendre ou réactiver un compte (un compte suspendu ne peut plus se connecter)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { $ref: '#/components/schemas/StatutCompte' }
+                motif: { type: string, description: Requis pour suspendu }
+      responses:
+        '200':
+          description: Compte mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UtilisateurAdmin' }
+        '404': { $ref: '#/components/responses/Erreur' }
+  /admin/commandes:
+    get:
+      operationId: listerCommandesAdmin
+      tags: [admin]
+      summary: Toutes les commandes (admin), plus récentes d'abord
+      parameters:
+        - name: statut
+          in: query
+          schema: { type: array, items: { $ref: '#/components/schemas/StatutCommande' } }
+          style: form
+          explode: false
+        - { name: restaurantId, in: query, schema: { type: string, format: uuid } }
+        - name: du
+          in: query
+          description: Premier jour inclus (heure de Dschang)
+          schema: { type: string, format: date }
+        - name: au
+          in: query
+          description: Dernier jour inclus (heure de Dschang)
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Page de commandes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements: { type: array, items: { $ref: '#/components/schemas/Commande' } }
+
   # ---------------- Sprint 2 : livraisons ----------------
   /livreurs:
     post:
@@ -1335,6 +1417,15 @@ components:
         email: { type: string, format: email }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
         langue: { $ref: '#/components/schemas/Langue' }
+    StatutCompte: { type: string, enum: [actif, suspendu] }
+    UtilisateurAdmin:
+      allOf:
+        - $ref: '#/components/schemas/Utilisateur'
+        - type: object
+          required: [statut, creeLe]
+          properties:
+            statut: { $ref: '#/components/schemas/StatutCompte' }
+            creeLe: { type: string, format: date-time }
     StatutRestaurant: { type: string, enum: [en_attente, valide, suspendu, refuse] }
     Horaire:
       type: object

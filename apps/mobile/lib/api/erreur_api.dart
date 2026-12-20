@@ -28,6 +28,7 @@ String messageErreur(AppLocalizations l, Object erreur) {
     ErreurApi.reseau => l.erreurReseau,
     'NON_AUTHENTIFIE' || 'JETON_INVALIDE' || 'SIGNATURE_INVALIDE' => l.erreurSessionExpiree,
     'IDENTIFIANTS_INVALIDES' => l.erreurIdentifiants,
+    'COMPTE_SUSPENDU' => l.erreurCompteSuspendu,
     'CODE_INVALIDE' || 'CODE_EXPIRE' => l.erreurCodeInvalide,
     'NOM_REQUIS' => l.erreurNomRequis,
     'EMAIL_DEJA_UTILISE' => l.erreurEmailDejaUtilise,

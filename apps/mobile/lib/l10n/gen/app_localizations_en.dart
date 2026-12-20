@@ -659,7 +659,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profilModeDemoAide =>
-      'Restaurants, orders, bookings and Mobile Money payment are simulated on this phone. Nothing is sent to a server and no money is charged. Data is cleared when the app is closed.';
+      'Restaurants, orders, bookings and Mobile Money payment are simulated on this phone. Nothing is sent to a server and no money is taken. Your language, cart and chosen space are kept; demo data starts fresh at each launch.';
 
   @override
   String get profilTelephone => 'Phone';
@@ -762,13 +762,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get proTelechargerRapport => 'Download the PDF report';
 
   @override
-  String proRapportPret(int ko) {
-    return 'PDF report ready ($ko KB).';
-  }
-
-  @override
   String get proModeDemoAide =>
-      'Orders, deliveries and accounts in this area are simulated on this phone. Nothing is sent to a server. Data is cleared when the app is closed.';
+      'Orders, deliveries and accounts in this space are simulated on this phone. Nothing is sent to a server. Your language, cart and chosen space are kept; demo data starts fresh at each launch.';
 
   @override
   String get restoEspace => 'Restaurant area';
@@ -1360,4 +1355,127 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminReservations => 'Bookings';
+
+  @override
+  String get adminUtilisateurs => 'Users';
+
+  @override
+  String get adminRechercherCompte => 'Search accounts';
+
+  @override
+  String get adminRechercherCompteAide => 'Name, phone or email';
+
+  @override
+  String get adminTousRoles => 'All';
+
+  @override
+  String adminSuspendreCompte(String nom) {
+    return 'Suspend $nom\'s account';
+  }
+
+  @override
+  String get adminMotifImpayes => 'Unpaid orders';
+
+  @override
+  String get adminMotifComportement => 'Abusive behaviour';
+
+  @override
+  String get adminMotifFauxCompte => 'Fake account';
+
+  @override
+  String get adminComptesVide => 'No accounts found';
+
+  @override
+  String get adminComptesVideAide => 'Change the role or the search.';
+
+  @override
+  String adminNombreComptes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n accounts', one: '1 account');
+    return '$_temp0';
+  }
+
+  @override
+  String get adminVoirPlus => 'Show more';
+
+  @override
+  String get adminVous => 'you';
+
+  @override
+  String get adminCompteSuspendu => 'Suspended';
+
+  @override
+  String adminInscritLe(String date) {
+    return 'Joined $date';
+  }
+
+  @override
+  String get adminFiltreToutes => 'All';
+
+  @override
+  String get adminFiltreEchouees => 'Refused or cancelled';
+
+  @override
+  String get adminCommandesTitre => 'All orders';
+
+  @override
+  String get adminVoirCommandes => 'See all';
+
+  @override
+  String get adminRestaurant => 'Restaurant';
+
+  @override
+  String get adminTousRestaurants => 'All restaurants';
+
+  @override
+  String get adminCommandesVide => 'No orders in this period';
+
+  @override
+  String get adminCommandesVideAide => 'Pick another period, status or restaurant.';
+
+  @override
+  String get adminHistorique => 'History';
+
+  @override
+  String get adminPaiementMomo => 'Mobile Money';
+
+  @override
+  String get adminPaiementEspeces => 'Cash';
+
+  @override
+  String get adminPaiementEnAttente => 'pending';
+
+  @override
+  String get adminPaiementReussi => 'paid';
+
+  @override
+  String get adminPaiementEchoue => 'failed';
+
+  @override
+  String get adminPaiementRembourse => 'refunded';
+
+  @override
+  String get adminPaiementAEncaisser => 'to collect';
+
+  @override
+  String get livreurToutesCourses => 'All my deliveries';
+
+  @override
+  String get livreurToutesCoursesVideAide => 'Deliveries you accept, complete or that get cancelled show up here.';
+
+  @override
+  String get livreurFiltreLivrees => 'Delivered';
+
+  @override
+  String get livreurFiltreAnnulees => 'Cancelled';
+
+  @override
+  String proRapportEnregistre(String nom) {
+    return 'Report saved: $nom';
+  }
+
+  @override
+  String get proPartager => 'Share';
+
+  @override
+  String get erreurCompteSuspendu => 'This account is suspended. Please contact the Dschang Saveurs team.';
 }

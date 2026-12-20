@@ -21,14 +21,14 @@ const SEG = '[^/]+';
 const sousRestaurant = (fin: string) => new RegExp(`^/restaurants/${SEG}/(${fin})(/|$)`);
 
 export const REGLES: readonly Regle[] = [
-  { service: 'comptes', motif: /^\/(auth|moi)(\/|$)/ },
+  { service: 'comptes', motif: /^\/(auth|moi|admin\/utilisateurs)(\/|$)/ },
   // Sous-ressources d'un restaurant possédées par d'autres services (avant la règle générale).
   { service: 'commandes', motif: sousRestaurant('commandes') },
   { service: 'reservations', motif: sousRestaurant('creneaux|reservations') },
   { service: 'livraisons', motif: sousRestaurant('livreurs|collaborations') },
   { service: 'avis-rapports', motif: sousRestaurant('avis|statistiques|rapport\\.pdf') },
   { service: 'livraisons', motif: new RegExp(`^/commandes/${SEG}/course$`) },
-  { service: 'commandes', motif: /^\/commandes(\/|$)/ },
+  { service: 'commandes', motif: /^\/(commandes|admin\/commandes)(\/|$)/ },
   { service: 'reservations', motif: /^\/reservations(\/|$)/ },
   { service: 'paiements', motif: /^\/paiements(\/|$)/ },
   { service: 'livraisons', motif: /^\/(livreurs|collaborations|courses|admin\/livreurs)(\/|$)/ },
@@ -66,7 +66,10 @@ export const FLUX_SSE = [
 ];
 
 // Routes du contrat pas encore servies : 404 ROUTE_INCONNUE au lieu d'un relais.
-export const PAS_ENCORE_SERVIES: RegExp[] = [];
+export const PAS_ENCORE_SERVIES: RegExp[] = [
+  /^\/admin\/utilisateurs(\/|$)/,
+  /^\/admin\/commandes(\/|$)/,
+];
 
 export function trouverService(chemin: string): NomService | undefined {
   return REGLES.find((r) => r.motif.test(chemin))?.service;

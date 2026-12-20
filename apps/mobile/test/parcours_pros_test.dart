@@ -5,7 +5,9 @@ import 'package:dschang_saveurs/api/erreur_api.dart';
 import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/api/modeles_sprint2.dart';
 import 'package:dschang_saveurs/app.dart';
+import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
+import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,17 +29,21 @@ void main() {
   });
 
   late ApiSimulee api;
+  late EnregistreurMemoire fichiers;
 
   Future<void> lancer(WidgetTester t, String role) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1));
+    fichiers = EnregistreurMemoire();
     await t.pumpWidget(
       ProviderScope(
         overrides: [
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
+          preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          enregistreurFichiersProvider.overrideWithValue(fichiers),
         ],
         child: const AppDschang(),
       ),
@@ -146,7 +152,11 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Télécharger le rapport PDF'));
       await t.pumpAndSettle();
-      expect(find.textContaining('Rapport PDF prêt'), findsOneWidget);
+      expect(find.textContaining('Rapport enregistré : rapport-chez-mama-ngo-'), findsOneWidget);
+      expect(fichiers.fichiers.keys.single, endsWith('.pdf'));
+      await t.tap(find.text('Partager'));
+      await t.pumpAndSettle();
+      expect(fichiers.partages.single, startsWith('/memoire/rapport-chez-mama-ngo-'));
       await fermer(t);
     });
 
@@ -229,6 +239,8 @@ void main() {
     testWidgets('valide un livreur, masque un avis, publie une annonce', (t) async {
       await lancer(t, 'Administrateur');
       await onglet(t, 'Comptes');
+      await t.tap(find.text('Livreurs'));
+      await t.pumpAndSettle();
       expect(find.text('Sandrine N.'), findsOneWidget);
       await t.tap(find.text('Valider').first);
       await t.pumpAndSettle();
@@ -258,6 +270,109 @@ void main() {
       await t.tap(find.text("Publier l'annonce"));
       await t.pumpAndSettle();
       expect(find.text('Annonce publiée.'), findsOneWidget);
+      await fermer(t);
+    });
+  });
+
+  group('admin : comptes et commandes', () {
+    testWidgets('cherche un client et suspend son compte avec un motif', (t) async {
+      await lancer(t, 'Administrateur');
+      await onglet(t, 'Comptes');
+      expect(find.text('Utilisateurs'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\d+ comptes$')), findsOneWidget);
+
+      await t.tap(find.text('Client').first);
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextField, 'Rechercher un compte'), 'brice k');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(find.text('Brice K.'), findsOneWidget);
+      expect(find.text('1 compte'), findsOneWidget);
+
+      await t.tap(find.text('Suspendre'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Commandes non payées'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Confirmer'));
+      await t.pumpAndSettle();
+      expect(find.text('Suspendu'), findsOneWidget);
+      final p = await appel(t, () => api.listerUtilisateursAdmin(q: 'Brice K'));
+      expect(p.elements.single.statut, StatutCompte.suspendu);
+
+      await t.tap(find.text('Réactiver'));
+      await t.pumpAndSettle();
+      expect(find.text('Suspendu'), findsNothing);
+      await fermer(t);
+    });
+
+    testWidgets('ouvre toutes les commandes depuis le tableau, filtre et lit le détail', (t) async {
+      await lancer(t, 'Administrateur');
+      await t.tap(find.text('Voir tout'));
+      await t.pumpAndSettle();
+      expect(find.text('Toutes les commandes'), findsOneWidget);
+      expect(find.textContaining('DR-'), findsWidgets);
+
+      await t.tap(find.text('Refusées ou annulées'));
+      await t.pumpAndSettle();
+      final echouees = await appel(
+        t,
+        () => api.listerCommandesAdmin(statuts: [StatutCommande.refusee, StatutCommande.annulee]),
+      );
+      if (echouees.total == 0) {
+        expect(find.text('Aucune commande sur cette période'), findsOneWidget);
+      }
+
+      await t.tap(find.text('Toutes'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('DR-').first);
+      await t.pumpAndSettle();
+      expect(find.text('Sous-total'), findsOneWidget);
+      expect(find.text('Historique'), findsOneWidget);
+      await fermer(t);
+    });
+
+    test('liste admin : filtres, pagination et suspension sans motif refusée', () async {
+      final api = ApiSimulee(latence: Duration.zero)..sessionDemo(Role.admin);
+      final tous = await api.listerUtilisateursAdmin(taillePage: 5);
+      expect(tous.elements, hasLength(5));
+      expect(tous.total, greaterThan(5));
+      expect(tous.aSuite, isTrue);
+      final livreurs = await api.listerUtilisateursAdmin(role: Role.livreur, taillePage: 100);
+      expect(livreurs.elements.every((u) => u.utilisateur.roles.contains(Role.livreur)), isTrue);
+      final suspendus = await api.listerUtilisateursAdmin(statut: StatutCompte.suspendu);
+      expect(suspendus.elements, isNotEmpty);
+      await expectLater(
+        api.changerStatutUtilisateur(tous.elements.first.id, StatutCompte.suspendu),
+        throwsA(isA<ErreurApi>().having((e) => e.code, 'code', 'MOTIF_REQUIS')),
+      );
+      await expectLater(
+        api.changerStatutUtilisateur('inconnu', StatutCompte.actif),
+        throwsA(isA<ErreurApi>().having((e) => e.code, 'code', 'UTILISATEUR_INTROUVABLE')),
+      );
+      // La session de l'admin reste ouverte après la création des comptes de démo.
+      expect((await api.lireProfil()).roles, [Role.admin]);
+
+      final auj = DateTime.now().toIso8601String().substring(0, 10);
+      final cmd = await api.listerCommandesAdmin(du: auj, au: auj, taillePage: 100);
+      expect(cmd.elements.every((c) => ApiSimulee.jourDe(c.creeLe) == auj), isTrue);
+      final dates = cmd.elements.map((c) => c.creeLe).toList();
+      expect(dates, [...dates]..sort((a, b) => b.compareTo(a)));
+    });
+  });
+
+  group('livreur : toutes ses courses', () {
+    testWidgets('voit la course proposée et les courses livrées, filtre par statut', (t) async {
+      await lancer(t, 'Livreur');
+      await t.tap(find.text('Toutes mes courses'));
+      await t.pumpAndSettle();
+      expect(find.text('Toutes mes courses'), findsOneWidget);
+      expect(find.text('Proposée'), findsWidgets);
+      expect(find.text('Livrée'), findsWidgets);
+
+      await t.tap(find.text('Livrées'));
+      await t.pumpAndSettle();
+      expect(find.text('Proposée'), findsNothing);
+      expect(find.text('Livrée'), findsWidgets);
       await fermer(t);
     });
   });
