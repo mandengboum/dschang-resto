@@ -7,6 +7,7 @@ import '../api/api_dschang.dart';
 import '../api/api_http.dart';
 import '../api/api_simulee.dart';
 import '../api/modeles.dart';
+import '../api/modeles_sprint2.dart';
 import 'preferences.dart';
 import 'push.dart';
 import 'stockage_session.dart';
@@ -77,6 +78,13 @@ class ControleurSession extends Notifier<EtatSession> {
   StockageSession get _stockage => ref.read(stockageSessionProvider);
   ApiDschang get _api => ref.read(apiProvider);
 
+  /// Session déjà ouverte côté serveur mais pas encore montrée à l'app (inscription en plusieurs appels) :
+  /// les requêtes l'utilisent, le routeur ne bouge qu'à la fin.
+  Session? _enPreparation;
+
+  /// Jeton d'accès à joindre aux requêtes.
+  String? get jetonAcces => _enPreparation?.jetonAcces ?? state.session?.jetonAcces;
+
   Future<void> _restaurer() async {
     // Laisse build() renvoyer son état initial avant de le remplacer.
     await Future<void>.value();
@@ -107,6 +115,66 @@ class ControleurSession extends Notifier<EtatSession> {
 
   Future<void> connecter(String email, String motDePasse) async => _ouvrir(await _api.connecter(email, motDePasse));
 
+  /// Connexion par SMS ; au premier passage le serveur exige [nom] (erreur NOM_REQUIS) et crée un compte client.
+  Future<void> connecterSms(String telephone, String code, {String? nom}) async =>
+      _ouvrir(await _api.verifierCodeSms(telephone, code, nom: nom));
+
+  /// Crée un compte client, restaurateur ou livreur (jamais admin) et ouvre la session.
+  /// Livreur : compte client + profil livreur (en attente de validation), puis session renouvelée
+  /// pour que le jeton porte le rôle livreur.
+  Future<void> inscrire({
+    required Role role,
+    required String nom,
+    required String email,
+    required String motDePasse,
+    String? telephone,
+    MoyenLivreur? moyen,
+  }) async {
+    if (role == Role.admin) throw ArgumentError('Un compte admin ne se crée pas depuis l\'app');
+    final s = await _api.inscrire(
+      email: email,
+      motDePasse: motDePasse,
+      nom: nom,
+      telephone: telephone,
+      role: role == Role.restaurateur ? Role.restaurateur : Role.client,
+    );
+    if (role != Role.livreur) return _ouvrir(s);
+    _enPreparation = s;
+    try {
+      await _api.inscrireLivreur(InscriptionLivreur(nom: nom, telephone: telephone!, moyen: moyen));
+      await _ouvrir(await _api.rafraichirSession(s.jetonRafraichissement));
+    } catch (_) {
+      // Le compte existe : on l'ouvre quand même, le profil livreur se complète depuis le profil.
+      await _ouvrir(s);
+      rethrow;
+    } finally {
+      _enPreparation = null;
+    }
+  }
+
+  /// Le compte devient aussi restaurateur ; la session renvoyée porte déjà le rôle.
+  Future<void> devenirRestaurateur() async => _ouvrir(await _api.ajouterMonRole(Role.restaurateur));
+
+  /// Le compte devient aussi livreur (profil en attente de validation), puis la session est renouvelée.
+  Future<void> devenirLivreur(InscriptionLivreur saisie) async {
+    await _api.inscrireLivreur(saisie);
+    await rafraichir();
+  }
+
+  /// Après un changement de nom ou de langue : relit l'utilisateur dans la session.
+  Future<void> majUtilisateur(Utilisateur u) async {
+    final s = state.session;
+    if (s == null) return;
+    final n = Session(
+      jetonAcces: s.jetonAcces,
+      jetonRafraichissement: s.jetonRafraichissement,
+      expireDans: s.expireDans,
+      utilisateur: u,
+    );
+    state = EtatSession(session: n, chargee: true);
+    if (!modeDemo) await _stockage.ecrire(n);
+  }
+
   /// Mode démo : session simulée pour le rôle choisi.
   Future<void> connecterDemo(Role role) async {
     final api = _api;
@@ -121,7 +189,7 @@ class ControleurSession extends Notifier<EtatSession> {
     try {
       final n = await _api.rafraichirSession(s.jetonRafraichissement);
       state = EtatSession(session: n, chargee: true);
-      await _stockage.ecrire(n);
+      if (!modeDemo) await _stockage.ecrire(n);
       return n.jetonAcces;
     } catch (_) {
       await _fermer();
@@ -160,7 +228,7 @@ class _JetonsSession implements FournisseurJetons {
   Future<String?>? _enCours;
 
   @override
-  String? get jetonAcces => ref.read(sessionProvider).session?.jetonAcces;
+  String? get jetonAcces => ref.read(sessionProvider.notifier).jetonAcces;
 
   /// Plusieurs requêtes en 401 en même temps partagent un seul renouvellement.
   @override

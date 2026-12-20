@@ -117,6 +117,23 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
     }, succes: l.adminDecisionEnregistree);
   }
 
+  Future<void> _changerRoles(UtilisateurAdmin c, {required bool estMoi}) async {
+    final l = AppLocalizations.of(context);
+    final roles = await showDialog<List<Role>>(
+      context: context,
+      builder: (_) => _DialogueRoles(compte: c, estMoi: estMoi),
+    );
+    if (roles == null || !mounted) return;
+    await executer(context, () async {
+      final n = await ref.read(apiProvider).changerRolesUtilisateur(c.id, roles);
+      if (!mounted) return;
+      setState(() {
+        final i = _comptes.indexWhere((x) => x.id == n.id);
+        if (i >= 0) _comptes[i] = n;
+      });
+    }, succes: l.adminRolesEnregistres);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -182,7 +199,13 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
         children: [
           Text(l.adminNombreComptes(_total), style: texte(13, couleur: Couleurs.gris)),
           const SizedBox(height: Espace.e8),
-          for (final c in _comptes) _CarteCompte(compte: c, estMoi: c.id == moi, onStatut: () => _changerStatut(c)),
+          for (final c in _comptes)
+            _CarteCompte(
+              compte: c,
+              estMoi: c.id == moi,
+              onStatut: () => _changerStatut(c),
+              onRoles: () => _changerRoles(c, estMoi: c.id == moi),
+            ),
           if (_comptes.length < _total)
             Center(
               child: _charge
@@ -196,10 +219,11 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
 }
 
 class _CarteCompte extends StatelessWidget {
-  const _CarteCompte({required this.compte, required this.estMoi, required this.onStatut});
+  const _CarteCompte({required this.compte, required this.estMoi, required this.onStatut, required this.onRoles});
   final UtilisateurAdmin compte;
   final bool estMoi;
   final VoidCallback onStatut;
+  final VoidCallback onRoles;
 
   @override
   Widget build(BuildContext context) {
@@ -245,14 +269,86 @@ class _CarteCompte extends StatelessWidget {
               ],
             ),
           ),
-          if (!estMoi)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: suspendu ? Couleurs.indigo : Couleurs.pimentTexte),
-              onPressed: onStatut,
-              child: Text(suspendu ? l.adminReactiver : l.adminSuspendre),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: onRoles,
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                label: Text(l.adminModifierRoles),
+              ),
+              if (!estMoi)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: suspendu ? Couleurs.indigo : Couleurs.pimentTexte),
+                  onPressed: onStatut,
+                  child: Text(suspendu ? l.adminReactiver : l.adminSuspendre),
+                ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Cases à cocher des rôles d'un compte. Un admin ne peut pas se retirer son propre rôle admin.
+class _DialogueRoles extends StatefulWidget {
+  const _DialogueRoles({required this.compte, required this.estMoi});
+  final UtilisateurAdmin compte;
+  final bool estMoi;
+
+  @override
+  State<_DialogueRoles> createState() => _EtatDialogueRoles();
+}
+
+class _EtatDialogueRoles extends State<_DialogueRoles> {
+  late final Set<Role> _roles = {...widget.compte.utilisateur.roles};
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final aides = {
+      Role.client: l.adminRoleAideClient,
+      Role.restaurateur: l.adminRoleAideRestaurateur,
+      Role.livreur: l.adminRoleAideLivreur,
+      Role.admin: l.adminRoleAideAdmin,
+    };
+    return AlertDialog(
+      title: Text(l.adminRolesDe(widget.compte.utilisateur.nom)),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final r in Role.values)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _roles.contains(r),
+                title: Text(libelleRole(l, r), style: texte(15, graisse: 600)),
+                subtitle: Text(
+                  widget.estMoi && r == Role.admin ? l.adminRoleAdminSoiMeme : aides[r]!,
+                  style: texte(13, couleur: Couleurs.gris),
+                ),
+                onChanged: widget.estMoi && r == Role.admin
+                    ? null
+                    : (v) => setState(() => v == true ? _roles.add(r) : _roles.remove(r)),
+              ),
+            if (_roles.isEmpty) Text(l.adminRolesAuMoinsUn, style: texte(13, couleur: Couleurs.pimentTexte)),
+            const SizedBox(height: Espace.e8),
+            Text(l.adminRolesEffet, style: texte(12, couleur: Couleurs.gris)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.actionAnnuler)),
+        FilledButton(
+          onPressed: _roles.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(Role.values.where(_roles.contains).toList()),
+          child: Text(l.actionEnregistrer),
+        ),
+      ],
     );
   }
 }

@@ -11,6 +11,7 @@ import '../../etat/fournisseurs.dart';
 import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
 import 'commun_client.dart';
 
@@ -301,15 +302,18 @@ class _EtatRecherche extends ConsumerState<EcranRecherche> {
       if (s.hasError) return BlocErreur(message: messageErreur(l, s.error!), onReessayer: _lancer);
       if (!s.hasData) return const Center(child: CircularProgressIndicator());
       final res = s.data!.where(_noteOk).toList();
-      return LayoutBuilder(
-        builder: (context, c) => ListView.separated(
-          padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e16),
-          itemCount: res.isEmpty ? 1 : res.length,
-          separatorBuilder: (_, _) => const SizedBox(height: Espace.e20),
-          itemBuilder: (_, i) => res.isEmpty
-              ? Text(l.rechercheAucunResultat, style: texte(15, couleur: Couleurs.gris))
-              : CarteRestaurant(restaurant: res[i], largeur: c.maxWidth - Espace.e32),
-        ),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e16),
+        children: [
+          if (res.isEmpty)
+            Text(l.rechercheAucunResultat, style: texte(15, couleur: Couleurs.gris))
+          else
+            // Une colonne sur téléphone, une grille de cartes sur grand écran.
+            GrilleAdaptative(
+              nombre: res.length,
+              construire: (i, largeur) => CarteRestaurant(restaurant: res[i], largeur: largeur),
+            ),
+        ],
       );
     },
   );

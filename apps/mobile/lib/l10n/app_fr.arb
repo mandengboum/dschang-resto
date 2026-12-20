@@ -836,5 +836,127 @@
     }
   },
   "proPartager": "Partager",
-  "erreurCompteSuspendu": "Ce compte est suspendu. Contactez l'équipe Dschang Saveurs."
+  "erreurCompteSuspendu": "Ce compte est suspendu. Contactez l'équipe Dschang Saveurs.",
+  "actionAfficher": "Afficher le mot de passe",
+  "actionMasquer": "Masquer le mot de passe",
+  "actionChangerNumero": "Changer de numéro",
+  "actionCreerMonCompte": "Créer mon compte",
+  "actionCreerUnCompte": "Créer un compte",
+  "actionRecevoirCode": "Recevoir le code par SMS",
+  "adminModifierRoles": "Rôles",
+  "adminRoleAdminSoiMeme": "Vous ne pouvez pas retirer votre propre rôle administrateur.",
+  "adminRoleAideAdmin": "Gère les comptes, les restaurants et les rapports.",
+  "adminRoleAideClient": "Commande et réserve.",
+  "adminRoleAideLivreur": "Livre les commandes (profil livreur à compléter).",
+  "adminRoleAideRestaurateur": "Gère un restaurant (à inscrire puis valider).",
+  "adminRolesAuMoinsUn": "Gardez au moins un rôle.",
+  "adminRolesDe": "Rôles de {nom}",
+  "@adminRolesDe": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "adminRolesEffet": "Le compte voit ses nouveaux rôles dans les 15 minutes, ou à sa prochaine connexion.",
+  "adminRolesEnregistres": "Rôles mis à jour.",
+  "aideMotDePasse": "8 caractères minimum",
+  "authAccroche": "Les saveurs de Dschang, à portée de main.",
+  "authAtoutCommander": "Commandez dans les restaurants de votre quartier, livrés ou à emporter.",
+  "authAtoutReserver": "Réservez votre table en quelques secondes.",
+  "authAtoutPayer": "Payez par MTN MoMo, Orange Money ou en espèces.",
+  "champCodeSms": "Code reçu par SMS (6 chiffres)",
+  "champNom": "Nom complet",
+  "champRequis": "Champ requis",
+  "champTelephoneFacultatif": "Téléphone (facultatif)",
+  "compteActionInscrireRestaurant": "Inscrire mon restaurant",
+  "compteDevenirRestaurateur": "Devenir restaurateur",
+  "compteDevenirRestaurateurTexte": "Vous gardez votre compte client et ouvrez un espace restaurateur. Votre restaurant sera visible des clients une fois validé par l'équipe.",
+  "compteModifierNom": "Modifier mon nom",
+  "compteRejoindre": "Rejoindre Dschang Saveurs",
+  "connexionAide": "Avec votre e-mail ou par SMS.",
+  "connexionCodeDemo": "Mode démo : le code est 123456.",
+  "connexionCodeEnvoye": "Code envoyé au {telephone}. Il est valable 5 minutes.",
+  "@connexionCodeEnvoye": {
+    "placeholders": {
+      "telephone": {
+        "type": "String"
+      }
+    }
+  },
+  "connexionParSms": "Par SMS",
+  "connexionPasDeCompte": "Pas encore de compte ?",
+  "connexionPremiereFois": "Première connexion avec ce numéro : indiquez votre nom pour créer votre compte client.",
+  "erreurEmailFormat": "Saisissez une adresse e-mail valide, par exemple nom@exemple.cm.",
+  "erreurIdentifiantsVides": "Saisissez votre e-mail et votre mot de passe.",
+  "erreurMotDePasseCourt": "Le mot de passe doit faire au moins 8 caractères.",
+  "erreurTelephoneFormat": "Saisissez les 9 chiffres du numéro, par exemple 690 12 34 56.",
+  "erreurTelephoneRequis": "Le téléphone est requis pour les livreurs.",
+  "espaceAller": "Aller à l'espace {espace}",
+  "@espaceAller": {
+    "placeholders": {
+      "espace": {
+        "type": "String"
+      }
+    }
+  },
+  "espaceRetourClient": "Retour à l'espace client",
+  "espacesAide": "Votre compte a plusieurs rôles : passez d'un espace à l'autre.",
+  "espacesTitre": "Mes espaces",
+  "inscriptionClientAide": "Commander et réserver",
+  "inscriptionClientSuite": "Vous pourrez aussi devenir restaurateur ou livreur plus tard, depuis votre profil.",
+  "inscriptionDejaUnCompte": "Déjà un compte ?",
+  "inscriptionJeSuis": "Choisissez le type de compte.",
+  "inscriptionLivreurAide": "Livrer les commandes",
+  "inscriptionLivreurSuite": "Votre profil livreur sera vérifié par l'équipe avant vos premières courses.",
+  "inscriptionRestaurateurAide": "Gérer mon restaurant",
+  "inscriptionRestaurateurSuite": "Juste après, vous inscrirez votre restaurant. Il apparaîtra aux clients une fois validé par l'équipe.",
+  "inscriptionTitre": "Créer un compte",
+  "livreurActionEnvoyer": "Envoyer ma demande",
+  "livreurBandeauEnAttente": "Votre profil livreur est en attente de validation par l'équipe. Vous recevrez des courses dès qu'il sera validé.",
+  "livreurBandeauRefuse": "Votre demande de livreur a été refusée. Contactez l'équipe Dschang Saveurs pour en savoir plus.",
+  "livreurBandeauSuspendu": "Votre profil livreur est suspendu. Contactez l'équipe Dschang Saveurs.",
+  "livreurDevenirAide": "Livrez les commandes des restaurants de Dschang. L'équipe vérifie chaque profil avant les premières courses.",
+  "livreurDevenirTitre": "Devenir livreur",
+  "restoActionSoumettre": "Envoyer pour validation",
+  "restoBandeauEnAttente": "{nom} est en attente de validation par l'équipe. Préparez déjà votre carte : elle sera visible dès la validation.",
+  "@restoBandeauEnAttente": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "restoBandeauRefuse": "{nom} n'a pas été validé. Corrigez sa fiche depuis le profil puis contactez l'équipe.",
+  "@restoBandeauRefuse": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "restoBandeauSuspendu": "{nom} est suspendu et n'apparaît plus aux clients. Contactez l'équipe Dschang Saveurs.",
+  "@restoBandeauSuspendu": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  },
+  "restoChampAdresse": "Adresse",
+  "restoChampAdresseExemple": "Ex. : Marché A, face à la pharmacie",
+  "restoChampCuisines": "Cuisines",
+  "restoChampFraisLivraison": "Frais de livraison",
+  "restoChampHoraires": "Horaires (tous les jours)",
+  "restoChampNom": "Nom du restaurant",
+  "restoChampQuartier": "Quartier",
+  "restoChampServices": "Services proposés",
+  "restoEnregistre": "Fiche du restaurant enregistrée.",
+  "restoFermeture": "Fermeture",
+  "restoFormulaireIncomplet": "Complétez les champs requis (nom, adresse, quartier, cuisines, téléphone) et vérifiez les horaires.",
+  "restoInscrireAide": "Présentez votre restaurant. L'équipe le vérifie puis le rend visible aux clients de Dschang.",
+  "restoInscrireTitre": "Inscrire mon restaurant",
+  "restoMonRestaurant": "Mon restaurant",
+  "restoMonRestaurantAide": "Nom, adresse, horaires et services",
+  "restoOuverture": "Ouverture"
 }

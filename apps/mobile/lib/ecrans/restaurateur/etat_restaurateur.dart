@@ -1,15 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
 import '../../api/modeles_sprint2.dart';
 import '../../etat/fournisseurs.dart';
 import '../pro/commun_pro.dart';
 
-/// Restaurant géré (le premier de la liste ; un restaurateur n'en a qu'un au lancement).
+/// Restaurants du compte, quel que soit leur statut (vide : le restaurateur doit en inscrire un).
+final mesRestaurantsProvider = FutureProvider<List<Restaurant>>((ref) => ref.watch(apiProvider).listerMesRestaurants());
+
+/// Le restaurant géré : le premier validé, sinon le premier inscrit.
+Restaurant restaurantPrincipal(List<Restaurant> mes) =>
+    mes.where((r) => r.statut == StatutRestaurant.valide).firstOrNull ?? mes.first;
+
+/// Restaurant géré, avec sa carte (un restaurateur n'en a qu'un au lancement).
 final monRestaurantProvider = FutureProvider<Restaurant>((ref) async {
-  final api = ref.watch(apiProvider);
-  final mes = await api.listerMesRestaurants();
-  return api.lireRestaurant(mes.first.id);
+  final mes = await ref.watch(mesRestaurantsProvider.future);
+  if (mes.isEmpty) throw const ErreurApi('RESTAURANT_INTROUVABLE', statutHttp: 404);
+  return ref.watch(apiProvider).lireRestaurant(restaurantPrincipal(mes).id);
 });
 
 /// Commandes du restaurant, tenues à jour par le flux temps réel.

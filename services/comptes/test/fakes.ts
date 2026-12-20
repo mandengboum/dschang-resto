@@ -148,6 +148,18 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     this.outbox.push(evenement([...u.roles]));
     return [...u.roles];
   }
+  async definirRoles(
+    id: string,
+    roles: Role[],
+    evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
+  ) {
+    const u = this.utilisateurs.get(id);
+    if (!u) return null;
+    const memes = u.roles.length === roles.length && roles.every((r) => u.roles.includes(r));
+    u.roles = [...roles];
+    if (!memes) this.outbox.push(evenement([...roles]));
+    return this.admin(id);
+  }
 }
 
 export class DepotJetonsMemoire implements DepotJetons {

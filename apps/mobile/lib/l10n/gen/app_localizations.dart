@@ -2704,6 +2704,486 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Ce compte est suspendu. Contactez l\'équipe Dschang Saveurs.'**
   String get erreurCompteSuspendu;
+
+  /// No description provided for @actionAfficher.
+  ///
+  /// In fr, this message translates to:
+  /// **'Afficher le mot de passe'**
+  String get actionAfficher;
+
+  /// No description provided for @actionMasquer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Masquer le mot de passe'**
+  String get actionMasquer;
+
+  /// No description provided for @actionChangerNumero.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer de numéro'**
+  String get actionChangerNumero;
+
+  /// No description provided for @actionCreerMonCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer mon compte'**
+  String get actionCreerMonCompte;
+
+  /// No description provided for @actionCreerUnCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer un compte'**
+  String get actionCreerUnCompte;
+
+  /// No description provided for @actionRecevoirCode.
+  ///
+  /// In fr, this message translates to:
+  /// **'Recevoir le code par SMS'**
+  String get actionRecevoirCode;
+
+  /// No description provided for @adminModifierRoles.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rôles'**
+  String get adminModifierRoles;
+
+  /// No description provided for @adminRoleAdminSoiMeme.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous ne pouvez pas retirer votre propre rôle administrateur.'**
+  String get adminRoleAdminSoiMeme;
+
+  /// No description provided for @adminRoleAideAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gère les comptes, les restaurants et les rapports.'**
+  String get adminRoleAideAdmin;
+
+  /// No description provided for @adminRoleAideClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commande et réserve.'**
+  String get adminRoleAideClient;
+
+  /// No description provided for @adminRoleAideLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livre les commandes (profil livreur à compléter).'**
+  String get adminRoleAideLivreur;
+
+  /// No description provided for @adminRoleAideRestaurateur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gère un restaurant (à inscrire puis valider).'**
+  String get adminRoleAideRestaurateur;
+
+  /// No description provided for @adminRolesAuMoinsUn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gardez au moins un rôle.'**
+  String get adminRolesAuMoinsUn;
+
+  /// No description provided for @adminRolesDe.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rôles de {nom}'**
+  String adminRolesDe(String nom);
+
+  /// No description provided for @adminRolesEffet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le compte voit ses nouveaux rôles dans les 15 minutes, ou à sa prochaine connexion.'**
+  String get adminRolesEffet;
+
+  /// No description provided for @adminRolesEnregistres.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rôles mis à jour.'**
+  String get adminRolesEnregistres;
+
+  /// No description provided for @aideMotDePasse.
+  ///
+  /// In fr, this message translates to:
+  /// **'8 caractères minimum'**
+  String get aideMotDePasse;
+
+  /// No description provided for @authAccroche.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les saveurs de Dschang, à portée de main.'**
+  String get authAccroche;
+
+  /// No description provided for @authAtoutCommander.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commandez dans les restaurants de votre quartier, livrés ou à emporter.'**
+  String get authAtoutCommander;
+
+  /// No description provided for @authAtoutReserver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservez votre table en quelques secondes.'**
+  String get authAtoutReserver;
+
+  /// No description provided for @authAtoutPayer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Payez par MTN MoMo, Orange Money ou en espèces.'**
+  String get authAtoutPayer;
+
+  /// No description provided for @champCodeSms.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code reçu par SMS (6 chiffres)'**
+  String get champCodeSms;
+
+  /// No description provided for @champNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom complet'**
+  String get champNom;
+
+  /// No description provided for @champRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Champ requis'**
+  String get champRequis;
+
+  /// No description provided for @champTelephoneFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Téléphone (facultatif)'**
+  String get champTelephoneFacultatif;
+
+  /// No description provided for @compteActionInscrireRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Inscrire mon restaurant'**
+  String get compteActionInscrireRestaurant;
+
+  /// No description provided for @compteDevenirRestaurateur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Devenir restaurateur'**
+  String get compteDevenirRestaurateur;
+
+  /// No description provided for @compteDevenirRestaurateurTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous gardez votre compte client et ouvrez un espace restaurateur. Votre restaurant sera visible des clients une fois validé par l\'équipe.'**
+  String get compteDevenirRestaurateurTexte;
+
+  /// No description provided for @compteModifierNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier mon nom'**
+  String get compteModifierNom;
+
+  /// No description provided for @compteRejoindre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rejoindre Dschang Saveurs'**
+  String get compteRejoindre;
+
+  /// No description provided for @connexionAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Avec votre e-mail ou par SMS.'**
+  String get connexionAide;
+
+  /// No description provided for @connexionCodeDemo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mode démo : le code est 123456.'**
+  String get connexionCodeDemo;
+
+  /// No description provided for @connexionCodeEnvoye.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code envoyé au {telephone}. Il est valable 5 minutes.'**
+  String connexionCodeEnvoye(String telephone);
+
+  /// No description provided for @connexionParSms.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par SMS'**
+  String get connexionParSms;
+
+  /// No description provided for @connexionPasDeCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas encore de compte ?'**
+  String get connexionPasDeCompte;
+
+  /// No description provided for @connexionPremiereFois.
+  ///
+  /// In fr, this message translates to:
+  /// **'Première connexion avec ce numéro : indiquez votre nom pour créer votre compte client.'**
+  String get connexionPremiereFois;
+
+  /// No description provided for @erreurEmailFormat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Saisissez une adresse e-mail valide, par exemple nom@exemple.cm.'**
+  String get erreurEmailFormat;
+
+  /// No description provided for @erreurIdentifiantsVides.
+  ///
+  /// In fr, this message translates to:
+  /// **'Saisissez votre e-mail et votre mot de passe.'**
+  String get erreurIdentifiantsVides;
+
+  /// No description provided for @erreurMotDePasseCourt.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le mot de passe doit faire au moins 8 caractères.'**
+  String get erreurMotDePasseCourt;
+
+  /// No description provided for @erreurTelephoneFormat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Saisissez les 9 chiffres du numéro, par exemple 690 12 34 56.'**
+  String get erreurTelephoneFormat;
+
+  /// No description provided for @erreurTelephoneRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le téléphone est requis pour les livreurs.'**
+  String get erreurTelephoneRequis;
+
+  /// No description provided for @espaceAller.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aller à l\'espace {espace}'**
+  String espaceAller(String espace);
+
+  /// No description provided for @espaceRetourClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retour à l\'espace client'**
+  String get espaceRetourClient;
+
+  /// No description provided for @espacesAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre compte a plusieurs rôles : passez d\'un espace à l\'autre.'**
+  String get espacesAide;
+
+  /// No description provided for @espacesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes espaces'**
+  String get espacesTitre;
+
+  /// No description provided for @inscriptionClientAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commander et réserver'**
+  String get inscriptionClientAide;
+
+  /// No description provided for @inscriptionClientSuite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez aussi devenir restaurateur ou livreur plus tard, depuis votre profil.'**
+  String get inscriptionClientSuite;
+
+  /// No description provided for @inscriptionDejaUnCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Déjà un compte ?'**
+  String get inscriptionDejaUnCompte;
+
+  /// No description provided for @inscriptionJeSuis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez le type de compte.'**
+  String get inscriptionJeSuis;
+
+  /// No description provided for @inscriptionLivreurAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livrer les commandes'**
+  String get inscriptionLivreurAide;
+
+  /// No description provided for @inscriptionLivreurSuite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre profil livreur sera vérifié par l\'équipe avant vos premières courses.'**
+  String get inscriptionLivreurSuite;
+
+  /// No description provided for @inscriptionRestaurateurAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gérer mon restaurant'**
+  String get inscriptionRestaurateurAide;
+
+  /// No description provided for @inscriptionRestaurateurSuite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Juste après, vous inscrirez votre restaurant. Il apparaîtra aux clients une fois validé par l\'équipe.'**
+  String get inscriptionRestaurateurSuite;
+
+  /// No description provided for @inscriptionTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer un compte'**
+  String get inscriptionTitre;
+
+  /// No description provided for @livreurActionEnvoyer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyer ma demande'**
+  String get livreurActionEnvoyer;
+
+  /// No description provided for @livreurBandeauEnAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre profil livreur est en attente de validation par l\'équipe. Vous recevrez des courses dès qu\'il sera validé.'**
+  String get livreurBandeauEnAttente;
+
+  /// No description provided for @livreurBandeauRefuse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre demande de livreur a été refusée. Contactez l\'équipe Dschang Saveurs pour en savoir plus.'**
+  String get livreurBandeauRefuse;
+
+  /// No description provided for @livreurBandeauSuspendu.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre profil livreur est suspendu. Contactez l\'équipe Dschang Saveurs.'**
+  String get livreurBandeauSuspendu;
+
+  /// No description provided for @livreurDevenirAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livrez les commandes des restaurants de Dschang. L\'équipe vérifie chaque profil avant les premières courses.'**
+  String get livreurDevenirAide;
+
+  /// No description provided for @livreurDevenirTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Devenir livreur'**
+  String get livreurDevenirTitre;
+
+  /// No description provided for @restoActionSoumettre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyer pour validation'**
+  String get restoActionSoumettre;
+
+  /// No description provided for @restoBandeauEnAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'{nom} est en attente de validation par l\'équipe. Préparez déjà votre carte : elle sera visible dès la validation.'**
+  String restoBandeauEnAttente(String nom);
+
+  /// No description provided for @restoBandeauRefuse.
+  ///
+  /// In fr, this message translates to:
+  /// **'{nom} n\'a pas été validé. Corrigez sa fiche depuis le profil puis contactez l\'équipe.'**
+  String restoBandeauRefuse(String nom);
+
+  /// No description provided for @restoBandeauSuspendu.
+  ///
+  /// In fr, this message translates to:
+  /// **'{nom} est suspendu et n\'apparaît plus aux clients. Contactez l\'équipe Dschang Saveurs.'**
+  String restoBandeauSuspendu(String nom);
+
+  /// No description provided for @restoChampAdresse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Adresse'**
+  String get restoChampAdresse;
+
+  /// No description provided for @restoChampAdresseExemple.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ex. : Marché A, face à la pharmacie'**
+  String get restoChampAdresseExemple;
+
+  /// No description provided for @restoChampCuisines.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cuisines'**
+  String get restoChampCuisines;
+
+  /// No description provided for @restoChampFraisLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'Frais de livraison'**
+  String get restoChampFraisLivraison;
+
+  /// No description provided for @restoChampHoraires.
+  ///
+  /// In fr, this message translates to:
+  /// **'Horaires (tous les jours)'**
+  String get restoChampHoraires;
+
+  /// No description provided for @restoChampNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du restaurant'**
+  String get restoChampNom;
+
+  /// No description provided for @restoChampQuartier.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quartier'**
+  String get restoChampQuartier;
+
+  /// No description provided for @restoChampServices.
+  ///
+  /// In fr, this message translates to:
+  /// **'Services proposés'**
+  String get restoChampServices;
+
+  /// No description provided for @restoEnregistre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fiche du restaurant enregistrée.'**
+  String get restoEnregistre;
+
+  /// No description provided for @restoFermeture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fermeture'**
+  String get restoFermeture;
+
+  /// No description provided for @restoFormulaireIncomplet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Complétez les champs requis (nom, adresse, quartier, cuisines, téléphone) et vérifiez les horaires.'**
+  String get restoFormulaireIncomplet;
+
+  /// No description provided for @restoInscrireAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Présentez votre restaurant. L\'équipe le vérifie puis le rend visible aux clients de Dschang.'**
+  String get restoInscrireAide;
+
+  /// No description provided for @restoInscrireTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Inscrire mon restaurant'**
+  String get restoInscrireTitre;
+
+  /// No description provided for @restoMonRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mon restaurant'**
+  String get restoMonRestaurant;
+
+  /// No description provided for @restoMonRestaurantAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom, adresse, horaires et services'**
+  String get restoMonRestaurantAide;
+
+  /// No description provided for @restoOuverture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouverture'**
+  String get restoOuverture;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -484,10 +484,10 @@ class Statistiques {
 
 /// Saisies simples, pour garder les signatures lisibles.
 class InscriptionLivreur {
-  const InscriptionLivreur({required this.nom, required this.telephone, required this.pieceIdentiteUrl, this.moyen});
+  const InscriptionLivreur({required this.nom, required this.telephone, this.pieceIdentiteUrl, this.moyen});
   final String nom;
   final String telephone;
-  final String pieceIdentiteUrl;
+  final String? pieceIdentiteUrl;
   final MoyenLivreur? moyen;
   Json toJson() =>
       _sansNuls({'nom': nom, 'telephone': telephone, 'pieceIdentiteUrl': pieceIdentiteUrl, 'moyen': moyen?.valeur});

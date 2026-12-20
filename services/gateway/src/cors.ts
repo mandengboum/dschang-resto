@@ -19,6 +19,7 @@ export function optionsCors(env = process.env): CorsOptions {
       'Content-Type',
       'Accept',
       'Accept-Language',
+      'Cache-Control',
       'Idempotency-Key',
       'Last-Event-ID',
       'X-Request-Id',

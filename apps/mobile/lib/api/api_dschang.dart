@@ -29,6 +29,10 @@ abstract interface class ApiDschang {
   Future<Utilisateur> lireProfil();
   Future<Utilisateur> modifierProfil({String? nom, Langue? langue});
 
+  /// Devenir aussi restaurateur (ou client). Renvoie une session neuve qui porte le rôle.
+  /// Livreur passe par [inscrireLivreur] ; admin ne s'obtient jamais soi-même.
+  Future<Session> ajouterMonRole(Role role);
+
   // Restaurants
   Future<Categories> listerCategories();
   Future<PageResultat<RestaurantResume>> listerRestaurants({
@@ -96,6 +100,9 @@ abstract interface class ApiDschang {
 
   /// [motif] est requis pour une suspension.
   Future<UtilisateurAdmin> changerStatutUtilisateur(String utilisateurId, StatutCompte statut, {String? motif});
+
+  /// Remplace les rôles d'un compte. Un admin ne peut pas se retirer son propre rôle admin.
+  Future<UtilisateurAdmin> changerRolesUtilisateur(String utilisateurId, List<Role> roles);
 
   /// Dates AAAA-MM-JJ incluses, heure de Dschang.
   Future<PageResultat<Commande>> listerCommandesAdmin({

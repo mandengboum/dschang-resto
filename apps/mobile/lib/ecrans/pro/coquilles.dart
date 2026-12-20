@@ -7,7 +7,9 @@ import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../admin/tableau.dart';
 import '../livreur/courses.dart';
+import '../livreur/inscription_livreur.dart';
 import '../restaurateur/etat_restaurateur.dart';
+import '../restaurateur/inscription_restaurant.dart';
 import 'commun_pro.dart';
 
 /// Restaurateur : Commandes · Carte · Réservations · Livreurs · Stats.
@@ -18,19 +20,22 @@ class CoquilleRestaurateur extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    return CoquillePro(
-      coquille: coquille,
-      onglets: [
-        (icone: Icons.receipt_long_outlined, libelle: l.restoOngletCommandes),
-        (icone: Icons.menu_book_outlined, libelle: l.restoOngletCarte),
-        (icone: Icons.calendar_today_outlined, libelle: l.ongletReservations),
-        (icone: Icons.two_wheeler_outlined, libelle: l.restoOngletLivreurs),
-        (icone: Icons.bar_chart_rounded, libelle: l.restoOngletStats),
-      ],
-      onChoisir: (i) {
-        if (i == 2) ref.invalidate(reservationsAVenirProvider);
-        if (i == 3) ref.invalidate(livreursRestoProvider);
-      },
+    return PorteRestaurateur(
+      construire: (bandeau) => CoquillePro(
+        coquille: coquille,
+        bandeau: bandeau,
+        onglets: [
+          (icone: Icons.receipt_long_outlined, libelle: l.restoOngletCommandes),
+          (icone: Icons.menu_book_outlined, libelle: l.restoOngletCarte),
+          (icone: Icons.calendar_today_outlined, libelle: l.ongletReservations),
+          (icone: Icons.two_wheeler_outlined, libelle: l.restoOngletLivreurs),
+          (icone: Icons.bar_chart_rounded, libelle: l.restoOngletStats),
+        ],
+        onChoisir: (i) {
+          if (i == 2) ref.invalidate(reservationsAVenirProvider);
+          if (i == 3) ref.invalidate(livreursRestoProvider);
+        },
+      ),
     );
   }
 }
@@ -43,16 +48,19 @@ class CoquilleLivreur extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    return CoquillePro(
-      coquille: coquille,
-      onglets: [
-        (icone: Icons.two_wheeler_outlined, libelle: l.livreurOngletCourses),
-        (icone: Icons.history_rounded, libelle: l.livreurHistorique),
-        (icone: Icons.person_outline_rounded, libelle: l.ongletProfil),
-      ],
-      onChoisir: (i) {
-        if (i == 0) ref.invalidate(coursesActivesProvider);
-      },
+    return PorteLivreur(
+      construire: (bandeau) => CoquillePro(
+        coquille: coquille,
+        bandeau: bandeau,
+        onglets: [
+          (icone: Icons.two_wheeler_outlined, libelle: l.livreurOngletCourses),
+          (icone: Icons.history_rounded, libelle: l.livreurHistorique),
+          (icone: Icons.person_outline_rounded, libelle: l.ongletProfil),
+        ],
+        onChoisir: (i) {
+          if (i == 0) ref.invalidate(coursesActivesProvider);
+        },
+      ),
     );
   }
 }
@@ -92,7 +100,27 @@ class EcranProfilSimple extends StatelessWidget {
     body: Column(
       children: [
         EnTeteSimple(intitule: AppLocalizations.of(context).ongletProfil),
-        const Expanded(child: ProfilPro(sansTitre: true)),
+        Expanded(
+          child: ProfilPro(
+            sansTitre: true,
+            lignes: [
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Couleurs.ligne),
+                  borderRadius: BorderRadius.circular(Rayons.carte),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.storefront_outlined, color: Couleurs.indigo),
+                  title: Text(AppLocalizations.of(context).restoMonRestaurant),
+                  subtitle: Text(AppLocalizations.of(context).restoMonRestaurantAide),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/restaurateur/mon-restaurant'),
+                ),
+              ),
+              const SizedBox(height: Espace.e24),
+            ],
+          ),
+        ),
       ],
     ),
   );

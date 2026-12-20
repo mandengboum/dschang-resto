@@ -212,4 +212,47 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
       client.release();
     }
   }
+
+  async definirRoles(
+    id: string,
+    roles: Role[],
+    evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
+  ) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const avant = await client.query<{ roles: Role[] }>(
+        'SELECT roles FROM utilisateurs WHERE id = $1 FOR UPDATE',
+        [id],
+      );
+      if (!avant.rows[0]) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      const memes =
+        avant.rows[0].roles.length === roles.length &&
+        roles.every((r) => avant.rows[0]!.roles.includes(r));
+      const { rows } = await client.query<LigneAdmin>(
+        `UPDATE utilisateurs SET roles = $2, modifie_le = now()
+          WHERE id = $1
+      RETURNING ${COLONNES_ADMIN}`,
+        [id, roles],
+      );
+      if (!memes) {
+        const e = evenement(roles);
+        await client.query('INSERT INTO outbox (id, sujet, enveloppe) VALUES ($1, $2, $3)', [
+          e.id,
+          e.sujet,
+          e,
+        ]);
+      }
+      await client.query('COMMIT');
+      return versAdmin(rows[0]!);
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
 }

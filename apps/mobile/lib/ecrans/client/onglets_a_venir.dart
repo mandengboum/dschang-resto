@@ -7,6 +7,7 @@ import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../compte.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../connexion.dart';
@@ -340,11 +341,7 @@ class OngletProfil extends ConsumerWidget {
       enfant: ListView(
         padding: const EdgeInsets.all(Espace.e16),
         children: [
-          if (u?.telephone != null) ...[
-            Text(l.profilTelephone, style: texte(13, couleur: Couleurs.gris)),
-            Text(u!.telephone!, style: texte(15, graisse: 600)),
-            const SizedBox(height: Espace.e16),
-          ],
+          const SectionCompte(espace: Role.client),
           if (modeDemo) ...[
             Container(
               padding: const EdgeInsets.all(Espace.e14),
