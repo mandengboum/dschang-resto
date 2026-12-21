@@ -56,6 +56,7 @@ describe('livreurs et collaborations', () => {
         statut: 'en_attente',
         disponible: false,
         moyen: 'moto',
+        pieceIdentiteUrl: 'https://exemple.cm/cni.jpg',
         restaurants: [],
       });
       assert.deepEqual(ctx.sources.rolesAjoutes, [{ utilisateurId: INDEPENDANT }]);
@@ -101,7 +102,7 @@ describe('livreurs et collaborations', () => {
   });
 
   describe('décision de l’admin', () => {
-    test('valider : livreur valide, pièce visible par l’admin seulement', async () => {
+    test('valider : livreur valide, pièce visible par l’admin et le livreur lui-même', async () => {
       await inscrire().expect(201);
       const liste = await ctx
         .http()
@@ -112,7 +113,7 @@ describe('livreurs et collaborations', () => {
       const res = await decider(INDEPENDANT, { decision: 'valide' }).expect(200);
       assert.equal(res.body.statut, 'valide');
       const moi = await ctx.http().get('/livreurs/moi').set(en(INDEPENDANT, 'livreur')).expect(200);
-      assert.equal(moi.body.pieceIdentiteUrl, undefined);
+      assert.equal(moi.body.pieceIdentiteUrl, INSCRIPTION.pieceIdentiteUrl);
       const evts = await ctx.evenements();
       assert.deepEqual(evts.at(-1)!.donnees, {
         livreurId: INDEPENDANT,

@@ -38,6 +38,47 @@ export class AuthController {
     );
   }
 
+  @Post('email/demande')
+  @HttpCode(204)
+  async demanderCodeEmail(@Body() corps: unknown, @Headers('accept-language') al?: string) {
+    const c = v.corpsObjet(corps);
+    await this.comptes.demanderCodeEmail(v.email(c), contexte(al));
+  }
+
+  @Post('email/verification')
+  @HttpCode(200)
+  verifierCodeEmail(
+    @Body() corps: unknown,
+    @Headers('accept-language') al?: string,
+    @Headers('x-request-id') rid?: string,
+  ) {
+    const c = v.corpsObjet(corps);
+    return this.comptes.verifierCodeEmail(
+      {
+        email: v.email(c),
+        code: v.codeSms(c),
+        nom: v.texteFacultatif(c, 'nom', 100),
+        telephone: v.telephoneFacultatif(c),
+        role: v.roleInscription(c),
+      },
+      contexte(al, rid),
+    );
+  }
+
+  @Post('google')
+  @HttpCode(200)
+  connecterGoogle(
+    @Body() corps: unknown,
+    @Headers('accept-language') al?: string,
+    @Headers('x-request-id') rid?: string,
+  ) {
+    const c = v.corpsObjet(corps);
+    return this.comptes.connecterGoogle(
+      { idToken: v.texte(c, 'idToken', 4096), role: v.roleInscription(c) },
+      contexte(al, rid),
+    );
+  }
+
   @Post('inscription')
   @HttpCode(201)
   inscrire(

@@ -58,7 +58,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   }
 
   test('migrations appliquées une seule fois', async () => {
-    assert.deepEqual(await migrer(pool), ['001_initial', '002_statut_compte']);
+    assert.deepEqual(await migrer(pool), ['001_initial', '002_statut_compte', '003_profil_google']);
     assert.deepEqual(await migrer(pool), []);
   });
 
@@ -135,6 +135,50 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       'inchangé : pas de second événement',
     );
     assert.equal(await depot.definirRoles(randomUUID(), ['client'], evt), null);
+  });
+
+  test('profil : photo, quartier, adresse, téléphone ; identifiant Google', async () => {
+    const depot = new DepotUtilisateursPg(pool);
+    const id = randomUUID();
+    const g = randomUUID();
+    await depot.creer(
+      {
+        id,
+        nom: 'Gina',
+        email: `${id}@ex.cm`,
+        roles: ['client'],
+        langue: 'fr',
+        googleSub: g,
+        photoUrl: 'https://ex.cm/p.jpg',
+      },
+      evenement(id),
+    );
+    assert.equal((await depot.parGoogle(g))?.id, id);
+    assert.equal((await depot.parId(id))?.photoUrl, 'https://ex.cm/p.jpg');
+    const tel = `+2376${Math.floor(Math.random() * 1e8)
+      .toString()
+      .padStart(8, '0')}`;
+    const u = await depot.modifier(id, {
+      quartier: 'foto',
+      adresse: 'Face pharmacie',
+      telephone: tel,
+      photoUrl: null,
+    });
+    assert.equal(u?.quartier, 'foto');
+    assert.equal(u?.adresse, 'Face pharmacie');
+    assert.equal(u?.telephone, tel);
+    assert.equal(u?.photoUrl, undefined);
+    const autre = randomUUID();
+    await depot.creer(
+      { id: autre, nom: 'B', email: `${autre}@ex.cm`, roles: ['client'], langue: 'fr' },
+      evenement(autre),
+    );
+    await assert.rejects(depot.modifier(autre, { telephone: tel }), {
+      code: 'TELEPHONE_DEJA_UTILISE',
+    });
+    const sub2 = randomUUID();
+    await depot.lierGoogle(autre, sub2);
+    assert.equal((await depot.parGoogle(sub2))?.id, autre);
   });
 
   test('admin : liste filtrée, recherche littérale, suspension', async () => {
@@ -228,6 +272,8 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         {} as never,
         { maintenant: () => new Date() },
         4,
+        {} as never,
+        {} as never,
         {} as never,
       );
       const repondeur = new RepondeurNats(new ServiceRequetesInternes(comptes));

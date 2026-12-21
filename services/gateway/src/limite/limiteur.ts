@@ -11,9 +11,9 @@ export const LIMITEUR = Symbol('LIMITEUR');
 /** Limites par adresse IP sur /auth (règle 2 de docs/architecture.md). */
 export const LIMITES_AUTH: ReadonlyArray<{ motif: RegExp; max: number; fenetreSecondes: number }> =
   [
-    // Chaque demande envoie un SMS : limite stricte (Comptes limite aussi par numéro).
+    // Chaque demande envoie un SMS ou un e-mail : limite stricte (Comptes limite aussi par numéro).
     {
-      motif: /^\/auth\/otp\/demande$/,
+      motif: /^\/auth\/(otp|email)\/demande$/,
       max: Number(process.env.LIMITE_OTP ?? 5),
       fenetreSecondes: 600,
     },

@@ -10,8 +10,10 @@ import { CLE_PRIVEE_JWT } from '../src/domaine/jetons.service.js';
 import {
   DEPOT_JETONS,
   DEPOT_UTILISATEURS,
+  ENVOYEUR_EMAIL,
   ENVOYEUR_SMS,
   STOCKAGE_CODES,
+  VERIFICATEUR_GOOGLE,
 } from '../src/domaine/modele.js';
 import { CLIENT_REDIS } from '../src/infra/codes.redis.js';
 import { PUBLIEUR_OUTBOX } from '../src/infra/outbox.nats.js';
@@ -20,9 +22,11 @@ import { POOL_PG } from '../src/infra/pg.js';
 import {
   DepotJetonsMemoire,
   DepotUtilisateursMemoire,
+  EnvoyeurEmailMemoire,
   EnvoyeurSmsMemoire,
   HorlogeFixe,
   StockageCodesMemoire,
+  VerificateurGoogleFactice,
 } from './fakes.js';
 
 export const CLES = generateKeyPairSync('ed25519');
@@ -31,6 +35,7 @@ export const CLES = generateKeyPairSync('ed25519');
 export async function monterEnMemoire() {
   const horloge = new HorlogeFixe();
   const sms = new EnvoyeurSmsMemoire();
+  const emails = new EnvoyeurEmailMemoire();
   const utilisateurs = new DepotUtilisateursMemoire();
   const jetons = new DepotJetonsMemoire();
   const codes = new StockageCodesMemoire(horloge);
@@ -47,6 +52,10 @@ export async function monterEnMemoire() {
     .useValue(horloge)
     .overrideProvider(ENVOYEUR_SMS)
     .useValue(sms)
+    .overrideProvider(ENVOYEUR_EMAIL)
+    .useValue(emails)
+    .overrideProvider(VERIFICATEUR_GOOGLE)
+    .useValue(new VerificateurGoogleFactice())
     .overrideProvider(DEPOT_UTILISATEURS)
     .useValue(utilisateurs)
     .overrideProvider(DEPOT_JETONS)
@@ -62,5 +71,5 @@ export async function monterEnMemoire() {
     .compile();
   const app: INestApplication = moduleRef.createNestApplication({ logger: false });
   await app.init();
-  return { app, horloge, sms, utilisateurs, jetons };
+  return { app, horloge, sms, emails, utilisateurs, jetons };
 }

@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { StatutCollaboration, StatutLivreur } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
-import { Depot, type Collaboration, type Livreur } from '../depot.js';
+import { Depot, type Collaboration, type DossierLivreur, type Livreur } from '../depot.js';
 import { collaborationPermise, decisionLivreurPermise } from '../domaine/statuts.js';
 import { bornesPeriodeLocale } from '../domaine/temps.js';
 import { ajouterEvenement } from '../evenements/outbox.js';
@@ -17,15 +17,28 @@ export interface InscriptionIndependant {
   /** Facultative : l'admin peut la demander avant de valider. */
   pieceIdentiteUrl?: string;
   moyen?: string;
+  photoUrl?: string;
+  zones?: string[];
+  dossier?: DossierLivreur;
 }
 
-/** Livreur tel que l'OpenAPI le décrit (sans pièce d'identité, sauf pour l'admin). */
-export type LivreurApi = Omit<Livreur, 'restaurantId' | 'motif' | 'creeLe' | 'pieceIdentiteUrl'> & {
+export type ProfilLivreur = Parameters<Depot['modifierProfilLivreur']>[1];
+
+/**
+ * Livreur tel que l'OpenAPI le décrit. La pièce d'identité et le dossier (CNI, permis,
+ * Mobile Money…) ne sont montrés qu'au livreur lui-même et aux admins (`prive`).
+ */
+export type LivreurApi = Omit<
+  Livreur,
+  'restaurantId' | 'motif' | 'creeLe' | 'pieceIdentiteUrl' | 'dossier'
+> & {
   pieceIdentiteUrl?: string;
+  dossier?: DossierLivreur;
   restaurants?: { restaurantId: string; restaurantNom?: string }[];
 };
 
-function versApi(l: Livreur, options: { admin?: boolean } = {}): LivreurApi {
+function versApi(l: Livreur, options: { admin?: boolean; prive?: boolean } = {}): LivreurApi {
+  const prive = options.admin || options.prive;
   return {
     id: l.id,
     nom: l.nom,
@@ -34,7 +47,10 @@ function versApi(l: Livreur, options: { admin?: boolean } = {}): LivreurApi {
     statut: l.statut,
     disponible: l.disponible,
     ...(l.moyen ? { moyen: l.moyen } : {}),
-    ...(options.admin && l.pieceIdentiteUrl ? { pieceIdentiteUrl: l.pieceIdentiteUrl } : {}),
+    ...(l.photoUrl ? { photoUrl: l.photoUrl } : {}),
+    ...(l.zones?.length ? { zones: l.zones } : {}),
+    ...(prive && l.pieceIdentiteUrl ? { pieceIdentiteUrl: l.pieceIdentiteUrl } : {}),
+    ...(prive && l.dossier ? { dossier: l.dossier } : {}),
   };
 }
 
@@ -63,8 +79,12 @@ export class LivreursService {
     return l;
   }
 
+  /** Vue du livreur lui-même : avec son dossier privé et ses restaurants. */
   async avecRestaurants(l: Livreur): Promise<LivreurApi> {
-    return { ...versApi(l), restaurants: await this.depot.restaurantsDuLivreur(l) };
+    return {
+      ...versApi(l, { prive: true }),
+      restaurants: await this.depot.restaurantsDuLivreur(l),
+    };
   }
 
   // ---- Inscription ----
@@ -89,6 +109,9 @@ export class LivreursService {
         statut: 'en_attente',
         ...(d.pieceIdentiteUrl ? { pieceIdentiteUrl: d.pieceIdentiteUrl } : {}),
         ...(d.moyen ? { moyen: d.moyen } : {}),
+        ...(d.photoUrl ? { photoUrl: d.photoUrl } : {}),
+        ...(d.zones?.length ? { zones: d.zones } : {}),
+        ...(d.dossier ? { dossier: d.dossier } : {}),
       });
       await ajouterEvenement(
         c,
@@ -141,6 +164,14 @@ export class LivreursService {
 
   async moi(identite: Identite) {
     return this.avecRestaurants(await this.exigerLivreur(identite));
+  }
+
+  /** PATCH /livreurs/moi : le livreur complète ou corrige son profil et son dossier. */
+  async modifierMonProfil(identite: Identite, champs: ProfilLivreur) {
+    await this.exigerLivreur(identite);
+    const l = await this.depot.modifierProfilLivreur(identite.utilisateurId, champs);
+    if (!l) throw new ErreurMetier('LIVREUR_INTROUVABLE');
+    return this.avecRestaurants(l);
   }
 
   async changerDisponibilite(identite: Identite, disponible: boolean) {

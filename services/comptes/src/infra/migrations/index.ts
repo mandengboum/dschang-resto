@@ -50,4 +50,14 @@ export const MIGRATIONS: ReadonlyArray<{ version: string; sql: string }> = [
       CREATE INDEX utilisateurs_cree_le_idx ON utilisateurs (cree_le DESC, id);
     `,
   },
+  {
+    version: '003_profil_google',
+    sql: `
+      ALTER TABLE utilisateurs
+        ADD COLUMN google_sub text UNIQUE,
+        ADD COLUMN photo_url text,
+        ADD COLUMN quartier text,
+        ADD COLUMN adresse text;
+    `,
+  },
 ];

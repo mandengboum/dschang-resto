@@ -21,6 +21,7 @@
     "@resto/contracts": "workspace:*",
     "bcryptjs": "^3.0.3",
     "ioredis": "^6.2.0",
+    "nodemailer": "^10.6.8",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
@@ -29,6 +30,7 @@
     "@nestjs/testing": "^12.6.3",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.2",

@@ -37,9 +37,9 @@ services:
       - key: CORS_ORIGINES
         value: https://mandengboum.github.io
       - key: ADMIN_EMAIL
-        sync: false
+        value: admin@gmail.com
       - key: ADMIN_MOT_DE_PASSE
-        sync: false
+        sync: false # 12 caractères minimum ; sans valeur, le compte admin n'est pas créé
       - key: SMS_FOURNISSEUR
         value: console # twilio une fois les clés saisies
       - key: TWILIO_COMPTE_SID
@@ -48,6 +48,24 @@ services:
         sync: false
       - key: TWILIO_EXPEDITEUR
         sync: false
+      - key: EMAIL_FOURNISSEUR
+        value: console # brevo, resend ou smtp une fois les clés saisies
+      - key: EMAIL_EXPEDITEUR
+        sync: false
+      - key: BREVO_CLE_API
+        sync: false
+      - key: RESEND_CLE_API
+        sync: false
+      - key: SMTP_HOTE
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_UTILISATEUR
+        sync: false
+      - key: SMTP_MOT_DE_PASSE
+        sync: false
+      - key: GOOGLE_CLIENT_IDS
+        sync: false # identifiants clients OAuth Google (web, Android, iOS), séparés par des virgules
       - key: PAIEMENTS_FOURNISSEUR
         value: simulateur # campay ou notchpay une fois les clés saisies
       - key: CAMPAY_UTILISATEUR

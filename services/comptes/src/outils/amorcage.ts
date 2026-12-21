@@ -62,13 +62,32 @@ export async function creerAdmin(
   journal(`Compte admin ${email} créé.`);
 }
 
-/** Au démarrage : comptes de démo si SEED_DEMO=true, admin si ADMIN_EMAIL et ADMIN_MOT_DE_PASSE. */
-export async function amorcer(app: INestApplicationContext, env = process.env) {
-  if (env.SEED_DEMO === 'true') await creerComptesDemo(app);
-  if (env.ADMIN_EMAIL && env.ADMIN_MOT_DE_PASSE)
-    await creerAdmin(app, {
-      email: env.ADMIN_EMAIL,
+/** Adresse du compte administrateur par défaut, si ADMIN_EMAIL n'est pas renseignée. */
+export const ADMIN_EMAIL_DEFAUT = 'admin@gmail.com';
+
+/**
+ * Au démarrage : comptes de démo si SEED_DEMO=true ; compte administrateur ADMIN_EMAIL
+ * (admin@gmail.com par défaut) dès que ADMIN_MOT_DE_PASSE est renseigné. Le mot de passe
+ * n'est jamais écrit dans le code : il vient de .env (`pnpm env:preparer` en génère un).
+ */
+export async function amorcer(
+  app: INestApplicationContext,
+  env = process.env,
+  journal: (m: string) => void = console.log,
+) {
+  if (env.SEED_DEMO === 'true') await creerComptesDemo(app, journal);
+  const email = env.ADMIN_EMAIL?.trim() || ADMIN_EMAIL_DEFAUT;
+  if (!env.ADMIN_MOT_DE_PASSE) {
+    journal(`ADMIN_MOT_DE_PASSE vide : le compte administrateur ${email} n'est pas créé.`);
+    return;
+  }
+  await creerAdmin(
+    app,
+    {
+      email,
       motDePasse: env.ADMIN_MOT_DE_PASSE,
       ...(env.ADMIN_NOM ? { nom: env.ADMIN_NOM } : {}),
-    });
+    },
+    journal,
+  );
 }

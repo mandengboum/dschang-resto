@@ -91,10 +91,15 @@ export const CODES_ERREUR_METIER = {
     UTILISATEUR_INTROUVABLE: 404,
     /** Compte suspendu par un admin : connexion et renouvellement du jeton refusés. */
     COMPTE_SUSPENDU: 403,
+    /** Jeton Google refusé (signature, audience, expiration ou e-mail non vérifié). */
+    GOOGLE_JETON_INVALIDE: 401,
+    /** Compte administrateur : connexion par mot de passe seulement (ni code e-mail, ni Google). */
+    MOT_DE_PASSE_REQUIS: 403,
   },
   restaurants: {
     RESTAURANT_INTROUVABLE: 404,
     PLAT_INTROUVABLE: 404,
+    IMAGE_INTROUVABLE: 404,
   },
   commandes: {
     COMMANDE_INTROUVABLE: 404,

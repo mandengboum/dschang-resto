@@ -4,16 +4,21 @@ import bcrypt from 'bcryptjs';
 import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import { HORLOGE, type Horloge } from '../commun/horloge.js';
+import { CodesEmailService } from './codes-email.service.js';
 import { CodesSmsService } from './codes-sms.service.js';
 import { JetonsService, type Session } from './jetons.service.js';
 import {
   DEPOT_JETONS,
   DEPOT_UTILISATEURS,
+  VERIFICATEUR_GOOGLE,
+  type ChampsProfil,
   type DepotJetons,
   type DepotUtilisateurs,
   type FiltresComptes,
   type Utilisateur,
   type UtilisateurAdmin,
+  type UtilisateurAvecSecret,
+  type VerificateurGoogle,
 } from './modele.js';
 
 export const COUT_BCRYPT = Symbol('COUT_BCRYPT');
@@ -35,6 +40,8 @@ export class ComptesService {
     @Inject(HORLOGE) private readonly horloge: Horloge,
     @Inject(COUT_BCRYPT) private readonly coutBcrypt: number,
     @Inject(DEPOT_JETONS) private readonly depotJetons: DepotJetons,
+    private readonly codesEmail: CodesEmailService,
+    @Inject(VERIFICATEUR_GOOGLE) private readonly google: VerificateurGoogle,
   ) {
     this.hashFactice = bcrypt.hashSync('mot-de-passe-factice', coutBcrypt);
   }
@@ -61,6 +68,91 @@ export class ComptesService {
     await this.refuserSiSuspendu(utilisateur.id);
     await this.codes.consommer(entree.telephone);
     return this.jetons.ouvrir(utilisateur);
+  }
+
+  /**
+   * Envoie un code à 6 chiffres par e-mail. Un compte administrateur ne reçoit rien (connexion par
+   * mot de passe seulement) ; la réponse reste la même pour ne pas révéler qu'il existe.
+   */
+  async demanderCodeEmail(email: string, ctx: Contexte): Promise<void> {
+    const u = await this.utilisateurs.parEmail(email);
+    if (u?.roles.includes('admin')) return;
+    await this.codesEmail.demander(email, ctx.langue);
+  }
+
+  /**
+   * Vérifie le code reçu par e-mail ; crée le compte au premier passage (nom requis, rôle et
+   * téléphone facultatifs). Ensuite, c'est une connexion.
+   */
+  async verifierCodeEmail(
+    entree: {
+      email: string;
+      code: string;
+      nom?: string;
+      telephone?: string;
+      role: 'client' | 'restaurateur';
+    },
+    ctx: Contexte,
+  ): Promise<Session> {
+    await this.codesEmail.verifier(entree.email, entree.code);
+    const existant = await this.utilisateurs.parEmail(entree.email);
+    if (existant) this.refuserSiAdmin(existant);
+    let utilisateur: Utilisateur | null = existant ? sansSecret(existant) : null;
+    if (!utilisateur) {
+      if (!entree.nom) throw new ErreurMetier('NOM_REQUIS');
+      utilisateur = await this.creer(
+        {
+          nom: entree.nom,
+          email: entree.email,
+          telephone: entree.telephone,
+          roles: rolesInitiaux(entree.role),
+        },
+        ctx,
+      );
+    }
+    await this.refuserSiSuspendu(utilisateur.id);
+    await this.codesEmail.consommer(entree.email);
+    return this.jetons.ouvrir(utilisateur);
+  }
+
+  /**
+   * « Continuer avec Google » : vérifie le jeton d'identité, retrouve le compte par identifiant
+   * Google puis par e-mail (vérifié par Google, le compte est alors lié), sinon le crée.
+   */
+  async connecterGoogle(
+    entree: { idToken: string; role: 'client' | 'restaurateur' },
+    ctx: Contexte,
+  ): Promise<Session> {
+    const g = await this.google.verifier(entree.idToken);
+    let utilisateur = await this.utilisateurs.parGoogle(g.sub);
+    if (!utilisateur) {
+      const parEmail = await this.utilisateurs.parEmail(g.email);
+      if (parEmail) {
+        this.refuserSiAdmin(parEmail);
+        await this.utilisateurs.lierGoogle(parEmail.id, g.sub);
+        utilisateur = sansSecret(parEmail);
+      }
+    }
+    if (utilisateur?.roles.includes('admin')) throw new ErreurMetier('MOT_DE_PASSE_REQUIS');
+    if (!utilisateur) {
+      utilisateur = await this.creer(
+        {
+          nom: g.nom ?? g.email.split('@')[0]!,
+          email: g.email,
+          roles: rolesInitiaux(entree.role),
+          googleSub: g.sub,
+          ...(g.photoUrl && { photoUrl: g.photoUrl }),
+        },
+        ctx,
+      );
+    }
+    await this.refuserSiSuspendu(utilisateur.id);
+    return this.jetons.ouvrir(utilisateur);
+  }
+
+  /** Les administrateurs se connectent par mot de passe seulement (adresse e-mail parfois partagée). */
+  private refuserSiAdmin(u: Utilisateur) {
+    if (u.roles.includes('admin')) throw new ErreurMetier('MOT_DE_PASSE_REQUIS');
   }
 
   async inscrire(
@@ -111,10 +203,7 @@ export class ComptesService {
     return u;
   }
 
-  async modifierProfil(
-    utilisateurId: string,
-    champs: { nom?: string; langue?: Langue },
-  ): Promise<Utilisateur> {
+  async modifierProfil(utilisateurId: string, champs: ChampsProfil): Promise<Utilisateur> {
     const u = await this.utilisateurs.modifier(utilisateurId, champs);
     if (!u) throw new ErreurMetier('JETON_INVALIDE');
     return u;
@@ -256,6 +345,8 @@ export class ComptesService {
       email?: string;
       roles: Role[];
       hashMotDePasse?: string;
+      googleSub?: string;
+      photoUrl?: string;
     },
     ctx: Contexte,
   ): Promise<Utilisateur> {
@@ -266,6 +357,7 @@ export class ComptesService {
       langue: ctx.langue,
       ...(donnees.telephone && { telephone: donnees.telephone }),
       ...(donnees.email && { email: donnees.email }),
+      ...(donnees.photoUrl && { photoUrl: donnees.photoUrl }),
     };
     const evenement: Evenement<'comptes.utilisateur.cree'> = {
       id: randomUUID(),
@@ -282,11 +374,20 @@ export class ComptesService {
       },
     };
     await this.utilisateurs.creer(
-      { ...utilisateur, hashMotDePasse: donnees.hashMotDePasse },
+      {
+        ...utilisateur,
+        hashMotDePasse: donnees.hashMotDePasse,
+        ...(donnees.googleSub && { googleSub: donnees.googleSub }),
+      },
       evenement,
     );
     return utilisateur;
   }
+}
+
+function sansSecret(u: UtilisateurAvecSecret): Utilisateur {
+  const { hashMotDePasse: _, ...reste } = u;
+  return reste;
 }
 
 /** Un compte créé pour un rôle de service (livreur) est aussi client, comme un restaurateur. */

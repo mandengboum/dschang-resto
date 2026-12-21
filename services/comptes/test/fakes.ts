@@ -2,7 +2,11 @@ import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../src/commun/erreurs.js';
 import type { Horloge } from '../src/commun/horloge.js';
 import type {
+  ChampsProfil,
   DepotJetons,
+  EnvoyeurEmail,
+  IdentiteGoogle,
+  VerificateurGoogle,
   DepotUtilisateurs,
   EnvoyeurSms,
   FiltresComptes,
@@ -90,6 +94,14 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     const u = [...this.utilisateurs.values()].find((x) => x.email === email);
     return u ? structuredClone(u) : null;
   }
+  google = new Map<string, string>();
+  async parGoogle(sub: string) {
+    const id = this.google.get(sub);
+    return id ? this.sansSecret(this.utilisateurs.get(id)) : null;
+  }
+  async lierGoogle(id: string, sub: string) {
+    this.google.set(sub, id);
+  }
   async creer(u: NouvelUtilisateur, e: Evenement<'comptes.utilisateur.cree'>) {
     const tous = [...this.utilisateurs.values()];
     if (u.email && tous.some((x) => x.email === u.email))
@@ -97,17 +109,28 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     if (u.telephone && tous.some((x) => x.telephone === u.telephone)) {
       throw new ErreurMetier('TELEPHONE_DEJA_UTILISE');
     }
-    const { hashMotDePasse, ...reste } = u;
+    const { hashMotDePasse, googleSub, ...reste } = u;
+    if (googleSub) this.google.set(googleSub, u.id);
     this.utilisateurs.set(u.id, { ...reste, ...(hashMotDePasse && { hashMotDePasse }) });
     this.creation.set(u.id, new Date(Date.UTC(2026, 11, 1) + ++this.n * 1000).toISOString());
     this.outbox.push(e);
   }
-  async modifier(id: string, champs: { nom?: string; langue?: Langue }) {
+  async modifier(id: string, champs: ChampsProfil) {
     const u = this.utilisateurs.get(id);
     if (!u) return null;
-    if (champs.nom) u.nom = champs.nom;
-    if (champs.langue) u.langue = champs.langue;
-    return this.sansSecret(u);
+    if (
+      champs.telephone &&
+      [...this.utilisateurs.values()].some((x) => x.id !== id && x.telephone === champs.telephone)
+    )
+      throw new ErreurMetier('TELEPHONE_DEJA_UTILISE');
+    const copie: Record<string, unknown> = { ...u };
+    for (const [k, val] of Object.entries(champs)) {
+      if (val === undefined) continue;
+      copie[k] = val ?? undefined;
+    }
+    const nouveau = JSON.parse(JSON.stringify(copie)) as UtilisateurAvecSecret;
+    this.utilisateurs.set(id, nouveau);
+    return this.sansSecret(nouveau);
   }
   async statut(id: string) {
     return this.utilisateurs.has(id) ? (this.statuts.get(id) ?? 'actif') : null;
@@ -184,5 +207,26 @@ export class DepotJetonsMemoire implements DepotJetons {
   async revoquerFamille(familleId: string, le: Date) {
     for (const j of this.jetons.values())
       if (j.familleId === familleId && !j.revoqueLe) j.revoqueLe = le;
+  }
+}
+
+export class EnvoyeurEmailMemoire implements EnvoyeurEmail {
+  envois: Array<{ a: string; sujet: string; texte: string }> = [];
+  async envoyer(m: { a: string; sujet: string; texte: string }) {
+    this.envois.push({ a: m.a, sujet: m.sujet, texte: m.texte });
+  }
+  dernierCode(a: string): string {
+    const e = [...this.envois].reverse().find((x) => x.a === a);
+    return /\b(\d{6})\b/.exec(e?.texte ?? '')?.[1] ?? '';
+  }
+}
+
+/** Jetons Google de test : `google:<sub>:<email>[:<nom>]` est valide, tout le reste est refusé. */
+export class VerificateurGoogleFactice implements VerificateurGoogle {
+  configure = true;
+  async verifier(idToken: string): Promise<IdentiteGoogle> {
+    const [prefixe, sub, email, nom] = idToken.split(':');
+    if (prefixe !== 'google' || !sub || !email) throw new ErreurMetier('GOOGLE_JETON_INVALIDE');
+    return { sub, email, ...(nom && { nom }) };
   }
 }
