@@ -24,10 +24,30 @@ abstract interface class ApiDschang {
     Role? role,
   });
   Future<Session> connecter(String email, String motDePasse);
+
+  /// Code de connexion à 6 chiffres envoyé par e-mail (moyen principal, sauf pour l'admin).
+  Future<void> demanderCodeEmail(String email);
+
+  /// Vérifie le code ; crée le compte au premier passage (erreur NOM_REQUIS tant que [nom] manque).
+  Future<Session> verifierCodeEmail(String email, String code, {String? nom, String? telephone, Role? role});
+
+  /// « Continuer avec Google » : [idToken] est le jeton d'identité renvoyé par Google.
+  Future<Session> connecterGoogle(String idToken, {Role? role});
   Future<Session> rafraichirSession(String jetonRafraichissement);
   Future<void> deconnecter(String jetonRafraichissement);
   Future<Utilisateur> lireProfil();
-  Future<Utilisateur> modifierProfil({String? nom, Langue? langue});
+  Future<Utilisateur> modifierProfil({
+    String? nom,
+    Langue? langue,
+    String? telephone,
+    String? photoUrl,
+    String? quartier,
+    String? adresse,
+  });
+
+  /// Envoie une photo (JPEG, PNG ou WebP, 2 Mo max) ; renvoie l'adresse à mettre dans `photos`,
+  /// `logoUrl` ou `photoUrl`. [privee] : pièce d'identité, visible du propriétaire et de l'admin.
+  Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false});
 
   /// Devenir aussi restaurateur (ou client). Renvoie une session neuve qui porte le rôle.
   /// Livreur passe par [inscrireLivreur] ; admin ne s'obtient jamais soi-même.
@@ -117,6 +137,9 @@ abstract interface class ApiDschang {
   // Livraisons (sprint 2) : livreurs, collaborations, courses
   Future<Livreur> inscrireLivreur(InscriptionLivreur saisie);
   Future<Livreur> lireMonProfilLivreur();
+
+  /// Compléter son profil de livreur (photo, quartiers, dossier). [champs] suit le contrat.
+  Future<Livreur> modifierMonProfilLivreur(Json champs);
   Future<Livreur> changerDisponibilite(bool disponible);
   Future<List<Collaboration>> listerMesCollaborations();
   Future<Collaboration> demanderCollaboration(String restaurantId, {String? message});

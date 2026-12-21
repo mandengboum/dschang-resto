@@ -119,32 +119,41 @@ class ControleurSession extends Notifier<EtatSession> {
   Future<void> connecterSms(String telephone, String code, {String? nom}) async =>
       _ouvrir(await _api.verifierCodeSms(telephone, code, nom: nom));
 
-  /// Crée un compte client, restaurateur ou livreur (jamais admin) et ouvre la session.
-  /// Livreur : compte client + profil livreur (en attente de validation), puis session renouvelée
-  /// pour que le jeton porte le rôle livreur.
-  Future<void> inscrire({
+  /// Code de connexion envoyé par e-mail (moyen principal de connexion).
+  Future<void> demanderCodeEmail(String email) => _api.demanderCodeEmail(email);
+
+  /// Connexion avec le code reçu par e-mail ; au premier passage le serveur exige [nom] (NOM_REQUIS).
+  Future<void> connecterCodeEmail(String email, String code, {String? nom}) async =>
+      _ouvrir(await _api.verifierCodeEmail(email, code, nom: nom));
+
+  /// « Continuer avec Google » depuis l'écran de connexion (compte client créé au premier passage).
+  Future<void> connecterGoogle(String idToken) async => _ouvrir(await _api.connecterGoogle(idToken));
+
+  /// Crée un compte client, restaurateur ou livreur (jamais admin), par code e-mail ([email] et
+  /// [code]) ou par Google ([jetonGoogle]), puis lance [completer] avec la session déjà ouverte côté
+  /// serveur (photos à envoyer, profil livreur, quartier du client…). La session est ensuite
+  /// renouvelée pour porter les nouveaux rôles et le profil à jour.
+  Future<void> creerCompte({
     required Role role,
-    required String nom,
-    required String email,
-    required String motDePasse,
+    String? email,
+    String? code,
+    String? jetonGoogle,
+    String? nom,
     String? telephone,
-    MoyenLivreur? moyen,
+    Future<void> Function(ApiDschang api)? completer,
   }) async {
     if (role == Role.admin) throw ArgumentError('Un compte admin ne se crée pas depuis l\'app');
-    final s = await _api.inscrire(
-      email: email,
-      motDePasse: motDePasse,
-      nom: nom,
-      telephone: telephone,
-      role: role == Role.restaurateur ? Role.restaurateur : Role.client,
-    );
-    if (role != Role.livreur) return _ouvrir(s);
+    final base = role == Role.restaurateur ? Role.restaurateur : Role.client;
+    final s = jetonGoogle != null
+        ? await _api.connecterGoogle(jetonGoogle, role: base)
+        : await _api.verifierCodeEmail(email!, code!, nom: nom, telephone: telephone, role: base);
+    if (completer == null) return _ouvrir(s);
     _enPreparation = s;
     try {
-      await _api.inscrireLivreur(InscriptionLivreur(nom: nom, telephone: telephone!, moyen: moyen));
+      await completer(_api);
       await _ouvrir(await _api.rafraichirSession(s.jetonRafraichissement));
     } catch (_) {
-      // Le compte existe : on l'ouvre quand même, le profil livreur se complète depuis le profil.
+      // Le compte existe : on l'ouvre quand même, le reste se complète depuis le profil.
       await _ouvrir(s);
       rethrow;
     } finally {

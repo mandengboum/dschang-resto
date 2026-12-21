@@ -5,6 +5,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.g.dart';
 import 'adaptatif.dart';
+import 'photos.dart';
 
 /// Couleur de l'étoile des notes (maquette : #E09B00).
 const couleurEtoile = Color(0xFFE09B00);
@@ -309,7 +310,7 @@ class Visuel extends StatelessWidget {
       child: SizedBox(
         width: largeur,
         height: hauteur,
-        child: url == null ? repli : Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => repli),
+        child: url == null ? repli : imageDepuis(url!, repli: repli),
       ),
     );
   }

@@ -11,7 +11,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../auth/cadre_auth.dart' show MessageErreurFormulaire, normaliserTelephone;
 import '../restaurateur/inscription_restaurant.dart' show BandeauStatut;
-import '../restaurateur/livreurs.dart' show libelleMoyen;
+import 'champs_livreur.dart';
 import 'courses.dart' show monProfilLivreurProvider;
 
 /// Porte de l'espace livreur : sans profil livreur, on le complète d'abord ; sinon l'espace s'ouvre,
@@ -59,7 +59,7 @@ class _EtatDevenirLivreur extends ConsumerState<EcranDevenirLivreur> {
   late final _tel = TextEditingController(
     text: ref.read(sessionProvider).utilisateur?.telephone?.replaceFirst('+237', ''),
   );
-  var _moyen = MoyenLivreur.moto;
+  final _dossier = DonneesLivreur();
   bool _enCours = false;
   bool _tente = false;
   String? _erreur;
@@ -68,6 +68,7 @@ class _EtatDevenirLivreur extends ConsumerState<EcranDevenirLivreur> {
   void dispose() {
     _nom.dispose();
     _tel.dispose();
+    _dossier.dispose();
     super.dispose();
   }
 
@@ -75,13 +76,13 @@ class _EtatDevenirLivreur extends ConsumerState<EcranDevenirLivreur> {
     final l = AppLocalizations.of(context);
     setState(() => _tente = true);
     final tel = normaliserTelephone(_tel.text);
-    if (_nom.text.trim().length < 2 || tel == null) return;
+    if (_nom.text.trim().length < 2 || tel == null || !_dossier.valide(l)) return;
     setState(() {
       _enCours = true;
       _erreur = null;
     });
-    final saisie = InscriptionLivreur(nom: _nom.text.trim(), telephone: tel, moyen: _moyen);
     try {
+      final saisie = await _dossier.construire(ref.read(apiProvider), nom: _nom.text.trim(), telephone: tel);
       if (widget.dansEspace) {
         await ref.read(apiProvider).inscrireLivreur(saisie);
         ref.invalidate(monProfilLivreurProvider);
@@ -146,20 +147,7 @@ class _EtatDevenirLivreur extends ConsumerState<EcranDevenirLivreur> {
                         ),
                       ),
                       const SizedBox(height: Espace.e16),
-                      Text(l.livreurMoyen, style: texte(14, graisse: 600)),
-                      const SizedBox(height: Espace.e8),
-                      Wrap(
-                        spacing: Espace.e8,
-                        runSpacing: Espace.e8,
-                        children: [
-                          for (final m in MoyenLivreur.values)
-                            Puce(
-                              libelle: libelleMoyen(l, m.valeur),
-                              active: m == _moyen,
-                              onTap: () => setState(() => _moyen = m),
-                            ),
-                        ],
-                      ),
+                      ChampsLivreur(donnees: _dossier, tente: _tente),
                       const SizedBox(height: Espace.e20),
                       if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
                       FilledButton(onPressed: _enCours ? null : _valider, child: Text(l.livreurActionEnvoyer)),

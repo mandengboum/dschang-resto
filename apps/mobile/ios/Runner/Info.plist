@@ -71,5 +71,10 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<!-- Photos du profil, du restaurant et des plats (image_picker). -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choisir une photo pour votre profil, votre restaurant ou vos plats.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Prendre une photo pour votre profil, votre restaurant ou vos plats.</string>
 </dict>
 </plist>

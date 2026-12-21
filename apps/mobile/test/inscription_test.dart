@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dschang_saveurs/api/api_simulee.dart';
@@ -10,11 +11,22 @@ import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
 import 'package:dschang_saveurs/ui/adaptatif.dart';
+import 'package:dschang_saveurs/ui/photos.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Image PNG de 1 × 1 pixel, renvoyée par le faux sélecteur de photos.
+final pngTest = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
+
+class SelecteurPhotoFactice implements SelecteurPhoto {
+  @override
+  Future<PhotoChoisie?> choisir({bool camera = false}) async => PhotoChoisie(pngTest, 'image/png');
+}
 
 Future<void> chargerPolice(String famille, String fichier) async {
   final l = FontLoader(famille)..addFont(Future.value(ByteData.sublistView(File(fichier).readAsBytesSync())));
@@ -42,6 +54,7 @@ void main() {
         stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
         preferencesProvider.overrideWithValue(PreferencesMemoire()),
         enregistreurFichiersProvider.overrideWithValue(EnregistreurMemoire()),
+        selecteurPhotoProvider.overrideWithValue(SelecteurPhotoFactice()),
       ],
     );
     addTearDown(conteneur.dispose);
@@ -61,6 +74,9 @@ void main() {
   }
 
   Future<void> toucher(WidgetTester t, Finder f) async {
+    // Le champ qui a le focus ramènerait la page vers lui pendant le défilement.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
     await t.ensureVisible(f);
     await t.pumpAndSettle();
     await t.tap(f);
@@ -75,55 +91,105 @@ void main() {
   Future<void> remplirCompte(WidgetTester t, {String? telephone}) async {
     await saisir(t, 'Nom complet', 'Awa Tchoumi');
     await saisir(t, 'E-mail', 'awa@exemple.cm');
-    await saisir(t, 'Mot de passe', 'motdepasse-1');
     if (telephone != null) {
       await saisir(t, 'Téléphone', telephone);
     }
   }
 
+  /// Demande le code (démo : 123456), le saisit et crée le compte.
+  Future<void> validerParCode(WidgetTester t) async {
+    await toucher(t, find.text('Recevoir mon code'));
+    expect(find.text('Mode démo : le code est 123456.'), findsOneWidget);
+    await saisir(t, 'Code reçu par e-mail', '123456');
+    await toucher(t, find.text('Créer mon compte'));
+  }
+
+  /// Touche la case photo [libelle], puis « Choisir dans la galerie » (faux sélecteur).
+  Future<void> ajouterPhoto(WidgetTester t, String libelle) async {
+    final c = find.ancestor(of: find.text(libelle), matching: find.byType(CasePhoto));
+    await toucher(t, find.descendant(of: c, matching: find.byType(InkWell)).first);
+    await toucher(t, find.text('Choisir dans la galerie'));
+  }
+
+  /// Champs obligatoires du dossier livreur : CNI et au moins un quartier.
+  Future<void> remplirDossierLivreur(WidgetTester t) async {
+    await saisir(t, "N° de carte d'identité (CNI)", '123456789');
+    await toucher(t, find.widgetWithText(FilterChip, 'Foréké'));
+  }
+
   Utilisateur? moi() => conteneur.read(sessionProvider).utilisateur;
 
-  testWidgets('créer un compte client mène à l’accueil client', (t) async {
+  testWidgets('créer un compte client avec un code reçu par e-mail', (t) async {
     await lancer(t);
     await ouvrirInscription(t);
-    // Champs vides : les erreurs s'affichent sous les champs, rien n'est envoyé.
-    await toucher(t, find.text('Créer mon compte'));
-    expect(find.text('Le mot de passe doit faire au moins 8 caractères.'), findsOneWidget);
-    expect(moi(), isNull);
+    // Champs vides : les erreurs s'affichent sous les champs, aucun code n'est envoyé.
+    await toucher(t, find.text('Recevoir mon code'));
+    expect(find.text('Complétez les champs obligatoires avant de continuer.'), findsOneWidget);
+    expect(find.text('Mode démo : le code est 123456.'), findsNothing);
 
     await remplirCompte(t);
+    await saisir(t, 'Adresse ou repère (facultatif)', 'Derrière la poste');
+    await toucher(t, find.text('Recevoir mon code'));
+    await saisir(t, 'Code reçu par e-mail', '000000');
+    await toucher(t, find.text('Créer mon compte'));
+    expect(find.text('Code incorrect ou expiré.'), findsOneWidget);
+    expect(moi(), isNull);
+
+    await saisir(t, 'Code reçu par e-mail', '123456');
     await toucher(t, find.text('Créer mon compte'));
     expect(moi()?.roles, [Role.client]);
+    expect(moi()?.email, 'awa@exemple.cm');
+    expect(moi()?.adresse, 'Derrière la poste');
     expect(find.byType(BarreOngletsClient), findsOneWidget);
     await fermer(t);
   });
 
-  testWidgets('créer un compte livreur : profil en attente, espace livreur avec bandeau', (t) async {
+  testWidgets('créer un compte livreur : dossier complet, profil en attente, espace livreur avec bandeau', (t) async {
     await lancer(t);
     await ouvrirInscription(t);
     await toucher(t, find.text('Livreur'));
     await remplirCompte(t);
-    await toucher(t, find.text('Créer mon compte'));
+    await toucher(t, find.text('Recevoir mon code'));
+    expect(find.text('Complétez les champs obligatoires avant de continuer.'), findsOneWidget);
+    await t.ensureVisible(find.widgetWithText(TextField, 'Téléphone'));
+    await t.pumpAndSettle();
     expect(find.text('Le téléphone est requis pour les livreurs.'), findsOneWidget);
+    expect(find.text("Indiquez le numéro de votre carte d'identité."), findsOneWidget);
+    expect(find.text('Choisissez au moins un quartier.'), findsOneWidget);
 
     await saisir(t, 'Téléphone', '6 90 11 22 33');
+    await remplirDossierLivreur(t);
     await toucher(t, find.text('Vélo'));
-    await toucher(t, find.text('Créer mon compte'));
+    await ajouterPhoto(t, 'Photo de vous');
+    await ajouterPhoto(t, 'Photo de la CNI');
+    await toucher(t, find.text('Orange Money'));
+    await saisir(t, "Nom d'un proche à prévenir", 'Paul Tchoumi');
+    await validerParCode(t);
+
     expect(moi()?.roles, containsAll([Role.client, Role.livreur]));
     expect(find.textContaining('en attente de validation'), findsOneWidget);
     final profil = await t.runAsync(() => api.lireMonProfilLivreur());
     expect(profil!.statut, StatutLivreur.enAttente);
     expect(profil.telephone, '+237690112233');
     expect(profil.moyen, 'velo');
+    expect(profil.zones, ['foreke']);
+    expect(profil.photoUrl, startsWith('data:image/png'));
+    expect(profil.pieceIdentiteUrl, startsWith('data:image/png'));
+    expect(profil.dossier.numeroCni, '123456789');
+    expect(profil.dossier.mobileMoney?.operateur, OperateurMobileMoney.orange);
+    expect(profil.dossier.mobileMoney?.numero, '+237690112233');
+    expect(profil.dossier.contactUrgenceNom, 'Paul Tchoumi');
+    // Un vélo n'a ni permis ni immatriculation.
+    expect(profil.dossier.numeroPermis, isNull);
     await fermer(t);
   });
 
-  testWidgets('créer un compte restaurateur puis inscrire son restaurant', (t) async {
+  testWidgets('créer un compte restaurateur puis inscrire son restaurant avec photos et papiers', (t) async {
     await lancer(t);
     await ouvrirInscription(t);
     await toucher(t, find.text('Restaurateur'));
     await remplirCompte(t);
-    await toucher(t, find.text('Créer mon compte'));
+    await validerParCode(t);
     expect(moi()?.roles, [Role.client, Role.restaurateur]);
     expect(find.text('Inscrire mon restaurant'), findsOneWidget);
 
@@ -134,13 +200,67 @@ void main() {
     await t.pumpAndSettle();
     await toucher(t, find.text('Grillades'));
     await saisir(t, 'Téléphone', '677001122');
+    await ajouterPhoto(t, 'Logo');
+    await ajouterPhoto(t, 'Ajouter une photo');
+    await saisir(t, 'WhatsApp (facultatif)', '699887766');
+    await saisir(t, 'E-mail du restaurant (facultatif)', 'pas-un-email');
+    await toucher(t, find.text('Envoyer pour validation'));
+    expect(find.text("Vérifiez le format du WhatsApp, de l'e-mail ou du numéro Mobile Money."), findsOneWidget);
+
+    await saisir(t, 'E-mail du restaurant (facultatif)', 'contact@chezawa.cm');
+    await saisir(t, 'Nom du responsable', 'Awa Tchoumi');
+    await saisir(t, "NIU (numéro d'identifiant unique)", 'M012345678901A');
+    await saisir(t, 'Numéro Mobile Money', '677001122');
     await toucher(t, find.text('Envoyer pour validation'));
 
     expect(find.textContaining('Chez Awa est en attente de validation'), findsOneWidget);
     final mes = await t.runAsync(() => api.listerMesRestaurants());
-    expect(mes!.single.nom, 'Chez Awa');
-    expect(mes.single.statut, StatutRestaurant.enAttente);
-    expect(mes.single.horaires, hasLength(7));
+    final r = mes!.single;
+    expect(r.nom, 'Chez Awa');
+    expect(r.statut, StatutRestaurant.enAttente);
+    expect(r.horaires, hasLength(7));
+    expect(r.logoUrl, startsWith('data:image/png'));
+    expect(r.photos, hasLength(1));
+    expect(r.whatsapp, '+237699887766');
+    expect(r.email, 'contact@chezawa.cm');
+    expect(r.responsable.nom, 'Awa Tchoumi');
+    expect(r.niu, 'M012345678901A');
+    expect(r.encaissement?.numero, '+237677001122');
+    await fermer(t);
+  });
+
+  testWidgets('connexion par code e-mail : un nouvel e-mail crée un compte client', (t) async {
+    await lancer(t);
+    await saisir(t, 'E-mail', 'nouveau@exemple.cm');
+    await toucher(t, find.text('Recevoir mon code'));
+    expect(find.text('Mode démo : le code est 123456.'), findsOneWidget);
+    await saisir(t, 'Code reçu par e-mail', '123456');
+    await toucher(t, find.text('Se connecter'));
+    // Compte inconnu : le nom est demandé avant de le créer.
+    expect(find.textContaining('Pas encore de compte avec cet e-mail'), findsOneWidget);
+    await saisir(t, 'Nom complet', 'Nouveau Client');
+    await toucher(t, find.text('Créer mon compte'));
+    expect(moi()?.nom, 'Nouveau Client');
+    expect(moi()?.roles, [Role.client]);
+    await fermer(t);
+  });
+
+  testWidgets('admin@gmail.com : pas de code par e-mail, mot de passe obligatoire', (t) async {
+    await lancer(t);
+    await saisir(t, 'E-mail', 'admin@gmail.com');
+    await toucher(t, find.text('Recevoir mon code'));
+    await saisir(t, 'Code reçu par e-mail', '123456');
+    await toucher(t, find.text('Se connecter'));
+    expect(find.text('Ce compte se connecte uniquement avec son mot de passe.'), findsOneWidget);
+    expect(moi(), isNull);
+    await fermer(t);
+  });
+
+  testWidgets('connexion Google en mode démo', (t) async {
+    await lancer(t);
+    await toucher(t, find.text('Continuer avec Google'));
+    expect(moi(), isNotNull);
+    expect(moi()?.roles, contains(Role.client));
     await fermer(t);
   });
 
@@ -166,6 +286,10 @@ void main() {
     await toucher(t, find.text('Devenir livreur'));
     expect(find.text('Envoyer ma demande'), findsOneWidget);
     await saisir(t, 'Téléphone', '690000001');
+    await toucher(t, find.text('Envoyer ma demande'));
+    // Sans CNI ni quartier, la demande n'est pas envoyée.
+    expect(moi()?.roles, [Role.client]);
+    await remplirDossierLivreur(t);
     await toucher(t, find.text('Envoyer ma demande'));
     expect(moi()?.roles, containsAll([Role.client, Role.livreur]));
     expect(find.textContaining('en attente de validation'), findsOneWidget);

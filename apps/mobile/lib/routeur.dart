@@ -23,6 +23,7 @@ import 'ecrans/livreur/courses.dart';
 import 'ecrans/livreur/historique.dart';
 import 'ecrans/livreur/inscription_livreur.dart';
 import 'ecrans/livreur/toutes_courses.dart';
+import 'ecrans/livreur/travailler_restaurant.dart';
 import 'ecrans/pro/coquilles.dart';
 import 'ecrans/pro/commun_pro.dart';
 import 'ecrans/restaurateur/carte.dart';
@@ -150,6 +151,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: '/admin/commandes', builder: (_, _) => const EcranCommandesAdmin()),
           GoRoute(path: '/livreur/toutes', builder: (_, _) => const EcranToutesCourses()),
+          GoRoute(path: '/livreur/restaurants', builder: (_, _) => const EcranTravaillerRestaurant()),
           StatefulShellRoute.indexedStack(
             builder: (_, _, coquille) => CoquilleAdmin(coquille: coquille),
             branches: [

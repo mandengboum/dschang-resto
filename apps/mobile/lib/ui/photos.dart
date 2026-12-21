@@ -1,0 +1,190 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../etat/fournisseurs.dart' show urlApi;
+import '../l10n/gen/app_localizations.dart';
+import '../theme/tokens.g.dart';
+import 'composants.dart';
+
+/// Photo choisie dans la galerie ou prise avec l'appareil, pas encore envoyée.
+class PhotoChoisie {
+  const PhotoChoisie(this.octets, this.type);
+  final Uint8List octets;
+
+  /// `image/jpeg`, `image/png` ou `image/webp`.
+  final String type;
+}
+
+/// Choix d'une photo ; remplacé dans les tests.
+abstract interface class SelecteurPhoto {
+  /// `null` si la personne annule.
+  Future<PhotoChoisie?> choisir({bool camera = false});
+}
+
+/// Galerie ou appareil photo du téléphone (ou sélecteur de fichier sur le web). La photo est
+/// réduite à 1600 px et recompressée avant l'envoi : elle reste bien en dessous de 2 Mo.
+class SelecteurPhotoAppareil implements SelecteurPhoto {
+  final _picker = ImagePicker();
+
+  @override
+  Future<PhotoChoisie?> choisir({bool camera = false}) async {
+    final f = await _picker.pickImage(
+      source: camera ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 80,
+    );
+    if (f == null) return null;
+    final octets = await f.readAsBytes();
+    return PhotoChoisie(octets, typeImage(octets) ?? 'image/jpeg');
+  }
+}
+
+final selecteurPhotoProvider = Provider<SelecteurPhoto>((ref) => SelecteurPhotoAppareil());
+
+/// Type d'une image d'après ses premiers octets.
+String? typeImage(Uint8List o) {
+  if (o.length > 3 && o[0] == 0xff && o[1] == 0xd8 && o[2] == 0xff) return 'image/jpeg';
+  if (o.length > 8 && o[0] == 0x89 && o[1] == 0x50 && o[2] == 0x4e && o[3] == 0x47) return 'image/png';
+  if (o.length > 12 && ascii.decode(o.sublist(0, 4), allowInvalid: true) == 'RIFF') return 'image/webp';
+  return null;
+}
+
+/// Adresse affichable d'une image : les images envoyées sur la plateforme ont une adresse relative
+/// (`/api/v1/images/<id>`), complétée ici avec l'adresse du serveur.
+String adresseImage(String url, {String base = urlApi}) {
+  if (!url.startsWith('/')) return url;
+  final u = Uri.tryParse(base);
+  if (u == null || !u.hasScheme) return url;
+  return '${u.scheme}://${u.authority}$url';
+}
+
+/// Image depuis une adresse https, une image de la plateforme ou une adresse `data:` (mode démo).
+Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli}) {
+  if (url.startsWith('data:')) {
+    final virgule = url.indexOf(',');
+    try {
+      return Image.memory(base64Decode(url.substring(virgule + 1)), fit: fit, errorBuilder: (_, _, _) => repli);
+    } catch (_) {
+      return repli;
+    }
+  }
+  return Image.network(adresseImage(url), fit: fit, errorBuilder: (_, _, _) => repli);
+}
+
+/// Ouvre le choix galerie / appareil photo, puis renvoie la photo choisie.
+Future<PhotoChoisie?> demanderPhoto(BuildContext context, WidgetRef ref) async {
+  final l = AppLocalizations.of(context);
+  final selecteur = ref.read(selecteurPhotoProvider);
+  final camera = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(l.photoGalerie),
+            onTap: () => Navigator.of(c).pop(false),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(l.photoAppareil),
+            onTap: () => Navigator.of(c).pop(true),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (camera == null) return null;
+  return selecteur.choisir(camera: camera);
+}
+
+/// Case d'une photo : aperçu (adresse ou photo locale) et bouton pour l'ajouter ou la changer.
+class CasePhoto extends StatelessWidget {
+  const CasePhoto({
+    super.key,
+    required this.libelle,
+    this.url,
+    this.locale,
+    required this.onChoisir,
+    this.onRetirer,
+    this.taille = 96,
+    this.rond = false,
+    this.enCours = false,
+  });
+
+  final String libelle;
+  final String? url;
+  final PhotoChoisie? locale;
+  final VoidCallback? onChoisir;
+  final VoidCallback? onRetirer;
+  final double taille;
+  final bool rond;
+  final bool enCours;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final vide = Container(
+      color: Couleurs.brume,
+      child: const Center(child: Icon(Icons.add_a_photo_outlined, color: Couleurs.gris)),
+    );
+    final Widget apercu = locale != null
+        ? Image.memory(locale!.octets, fit: BoxFit.cover)
+        : url != null
+        ? imageDepuis(url!, repli: vide)
+        : vide;
+    final aUnePhoto = locale != null || url != null;
+    return SizedBox(
+      width: taille + 8,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            label: aUnePhoto ? l.photoChanger(libelle) : l.photoAjouter(libelle),
+            child: InkWell(
+              onTap: enCours ? null : onChoisir,
+              borderRadius: BorderRadius.circular(rond ? taille : 12),
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(rond ? taille : 12),
+                    child: SizedBox(width: taille, height: taille, child: apercu),
+                  ),
+                  if (enCours) const Positioned.fill(child: Center(child: CircularProgressIndicator(strokeWidth: 2.4))),
+                  if (aUnePhoto && onRetirer != null && !enCours)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IconButton(
+                        tooltip: l.photoRetirer,
+                        visualDensity: VisualDensity.compact,
+                        style: IconButton.styleFrom(backgroundColor: Couleurs.blanc.withValues(alpha: 0.9)),
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: onRetirer,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: Espace.e4),
+          Text(
+            libelle,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: texte(12, couleur: Couleurs.gris),
+          ),
+        ],
+      ),
+    );
+  }
+}

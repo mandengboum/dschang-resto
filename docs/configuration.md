@@ -15,14 +15,16 @@ Sans aucune clé externe, **tout fonctionne en mode simulé** : paiement Mobile 
 le journal, notifications push écrites dans le journal. On ajoute les vraies clés au fur et à mesure, puis on relance
 avec `pnpm infra:up` (seuls les services modifiés redémarrent).
 
-| Groupe                        | Sans clé (mode simulé)                | Avec les clés                        | Qui fournit la clé        |
-| ----------------------------- | ------------------------------------- | ------------------------------------ | ------------------------- |
-| Jetons, HMAC, codes de remise | générés par `pnpm env:preparer`       | —                                    | automatique               |
-| Paiement Mobile Money         | simulateur : réussi au bout de 5 s    | CamPay ou Notch Pay (test ou réel)   | compte marchand           |
-| SMS des codes de connexion    | code écrit dans `docker compose logs` | Twilio                               | compte Twilio             |
-| Notifications push (serveur)  | push écrits dans le journal           | Firebase Cloud Messaging             | projet Firebase (gratuit) |
-| Notifications push (app)      | aucune demande d'autorisation         | `--dart-define=FIREBASE_*` au build  | même projet Firebase      |
-| Compte administrateur         | compte de démo `admin.demo@…` si démo | `ADMIN_EMAIL` + `ADMIN_MOT_DE_PASSE` | vous                      |
+| Groupe                        | Sans clé (mode simulé)                 | Avec les clés                        | Qui fournit la clé        |
+| ----------------------------- | -------------------------------------- | ------------------------------------ | ------------------------- |
+| Jetons, HMAC, codes de remise | générés par `pnpm env:preparer`        | —                                    | automatique               |
+| Paiement Mobile Money         | simulateur : réussi au bout de 5 s     | CamPay ou Notch Pay (test ou réel)   | compte marchand           |
+| Codes de connexion par e-mail | code écrit dans `docker compose logs`  | Brevo, Resend ou SMTP (Gmail…)       | compte d'envoi d'e-mails  |
+| Connexion Google              | bouton Google refusé par le serveur    | `GOOGLE_CLIENT_IDS` + build de l'app | Google Cloud (gratuit)    |
+| SMS des codes de connexion    | code écrit dans `docker compose logs`  | Twilio                               | compte Twilio             |
+| Notifications push (serveur)  | push écrits dans le journal            | Firebase Cloud Messaging             | projet Firebase (gratuit) |
+| Notifications push (app)      | aucune demande d'autorisation          | `--dart-define=FIREBASE_*` au build  | même projet Firebase      |
+| Compte administrateur         | `admin@gmail.com`, mot de passe généré | `ADMIN_EMAIL` + `ADMIN_MOT_DE_PASSE` | vous                      |
 
 `pnpm env:preparer` ne remplace jamais une valeur déjà saisie. Relancez-le après une mise à jour du dépôt : il ajoute
 les nouvelles clés de `.env.example` à votre `.env`.
@@ -46,13 +48,78 @@ Changez un port s'il est déjà pris sur votre machine (par exemple un PostgreSQ
 
 ## Comptes : jetons et administrateur
 
-| Clé                                              | Rôle                                                                                                                               | Valeur                           |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `JWT_CLE_PRIVEE`, `JWT_CLE_PUBLIQUE`             | paire Ed25519 : Comptes signe les jetons, la passerelle les vérifie                                                                | générées par `pnpm env:preparer` |
-| `CODES_SMS_SECRET`                               | secret du HMAC des codes SMS (seul le HMAC est stocké)                                                                             | généré                           |
-| `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `ADMIN_NOM` | compte administrateur créé au démarrage de Comptes, ou rôle admin ajouté si l'e-mail existe. Mot de passe de 12 caractères minimum | à choisir                        |
+| Clé                                              | Rôle                                                                                                                               | Valeur                                                          |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `JWT_CLE_PRIVEE`, `JWT_CLE_PUBLIQUE`             | paire Ed25519 : Comptes signe les jetons, la passerelle les vérifie                                                                | générées par `pnpm env:preparer`                                |
+| `CODES_SMS_SECRET`                               | secret du HMAC des codes SMS (seul le HMAC est stocké)                                                                             | généré                                                          |
+| `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `ADMIN_NOM` | compte administrateur créé au démarrage de Comptes, ou rôle admin ajouté si l'e-mail existe. Mot de passe de 12 caractères minimum | `admin@gmail.com` ; mot de passe généré par `pnpm env:preparer` |
 
-Aucune route publique ne donne le rôle admin : c'est le seul moyen de créer un administrateur.
+Aucune route publique ne donne le rôle admin : c'est le seul moyen de créer un administrateur. Sans
+`ADMIN_MOT_DE_PASSE`, aucun administrateur n'est créé (le service l'écrit dans son journal).
+
+**L'administrateur se connecte uniquement par e-mail + mot de passe** (onglet « Mot de passe » de l'écran de
+connexion). Le code par e-mail et Google lui sont refusés (erreur `MOT_DE_PASSE_REQUIS`) : l'adresse par défaut
+`admin@gmail.com` est une vraie boîte Gmail qui n'appartient pas au projet, et son propriétaire ne doit pas pouvoir
+ouvrir l'administration avec un code reçu dans sa boîte. Une demande de code pour un compte admin ne déclenche
+d'ailleurs aucun envoi. Pour plus de confort, remplacez `ADMIN_EMAIL` par une adresse à vous et gardez le mot de
+passe dans un gestionnaire de mots de passe.
+
+## Codes de connexion par e-mail
+
+Les clients, restaurateurs et livreurs se connectent avec un code à 6 chiffres reçu par e-mail (valable 10 minutes,
+5 essais). Le premier code pour une adresse inconnue crée le compte. Seul le HMAC du code est stocké (même secret que
+les codes SMS, `CODES_SMS_SECRET`).
+
+| Clé                                                               | Rôle                                                                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `EMAIL_FOURNISSEUR`                                               | `console` (défaut) : le code s'affiche dans `docker compose logs comptes`. `brevo`, `resend` ou `smtp` : envoi réel |
+| `EMAIL_EXPEDITEUR`                                                | adresse d'expédition, ex. `Dschang Saveurs <no-reply@votre-domaine.cm>`                                             |
+| `BREVO_CLE_API`                                                   | clé API Brevo (`xkeysib-…`)                                                                                         |
+| `RESEND_CLE_API`                                                  | clé API Resend (`re_…`)                                                                                             |
+| `SMTP_HOTE`, `SMTP_PORT`, `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE` | serveur SMTP (port 587 STARTTLS ou 465 TLS)                                                                         |
+
+Trois façons d'obtenir l'envoi réel, de la plus simple à la plus solide :
+
+- **Gmail (SMTP), pour démarrer** : activer la validation en deux étapes du compte Google, puis créer un « mot de
+  passe d'application » sur <https://myaccount.google.com/apppasswords>. Mettre `EMAIL_FOURNISSEUR=smtp`,
+  `SMTP_HOTE=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_UTILISATEUR=votre.adresse@gmail.com`, `SMTP_MOT_DE_PASSE=` les 16
+  lettres. Limite d'environ 500 e-mails par jour.
+- **Brevo** (300 e-mails/jour gratuits) : créer un compte sur <https://www.brevo.com>, déclarer l'adresse
+  d'expédition dans _Senders, Domains & Dedicated IPs_, puis créer une clé dans _SMTP & API > API keys_.
+  `EMAIL_FOURNISSEUR=brevo`, `BREVO_CLE_API=…`, `EMAIL_EXPEDITEUR=` l'adresse déclarée.
+- **Resend** (3 000 e-mails/mois gratuits) : créer un compte sur <https://resend.com>, vérifier votre nom de domaine
+  (enregistrements DNS fournis), puis _API Keys > Create_. `EMAIL_FOURNISSEUR=resend`, `RESEND_CLE_API=re_…`.
+
+Avec Brevo ou Resend, vérifier un nom de domaine (SPF, DKIM) évite que les codes arrivent dans les spams. Si l'envoi
+échoue, l'app reçoit une erreur 503 et peut redemander un code.
+
+## Connexion Google
+
+| Variable               | Où                              | Rôle                                                                                                                      |
+| ---------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_IDS`    | `.env` (serveur)                | identifiants clients OAuth acceptés, séparés par des virgules. Vide : Google refusé                                       |
+| `GOOGLE_CLIENT_ID`     | build de l'app (web et Android) | identifiant du client **Web** (`…apps.googleusercontent.com`). Absent : le bouton explique que Google n'est pas configuré |
+| `GOOGLE_CLIENT_ID_IOS` | build de l'app (iOS)            | identifiant du client iOS                                                                                                 |
+
+Le serveur vérifie lui-même le jeton Google (signature, émetteur, audience, expiration, e-mail vérifié) : aucune clé
+secrète Google n'est nécessaire. Le compte est retrouvé par son identifiant Google, sinon par son e-mail.
+
+Obtenir les identifiants (gratuit) :
+
+1. Sur <https://console.cloud.google.com>, créer un projet, puis _API et services > Écran de consentement OAuth_ :
+   type « Externe », nom de l'app, e-mail d'assistance, logo facultatif. Publier l'app pour sortir du mode test.
+2. _API et services > Identifiants > Créer des identifiants > ID client OAuth_ :
+   - **Application Web** (obligatoire, sert aussi à Android) : ajouter dans « Origines JavaScript autorisées »
+     l'adresse du site (`https://mandengboum.github.io`) et `http://localhost:8080` pour les essais.
+   - **Android** : nom du paquet de l'app et empreinte SHA-1 de la clé de signature (`cd apps/mobile/android &&
+./gradlew signingReport`). Rien à copier dans l'app : Google reconnaît l'app à son empreinte.
+   - **iOS** (si l'app iOS est publiée) : identifiant de bundle. Ajouter aussi le « schéma d'URL inversé » du client
+     iOS dans `apps/mobile/ios/Runner/Info.plist` (`CFBundleURLTypes`).
+3. Mettre tous les identifiants dans `GOOGLE_CLIENT_IDS` (Web en premier), puis construire l'app avec
+   `--dart-define=GOOGLE_CLIENT_ID=<client Web>` (et `GOOGLE_CLIENT_ID_IOS=<client iOS>` pour iOS), ou les mettre
+   dans `apps/mobile/config.json` (voir `config.example.json`).
+
+Comme pour le code par e-mail, Google refuse l'accès aux comptes administrateurs.
 
 ## SMS des codes de connexion
 
@@ -145,9 +212,12 @@ Pour ne pas tout retaper, les mettre dans un fichier `apps/mobile/config.json` (
 
 ## App Flutter : réel ou démo
 
-| Variable (`--dart-define`) | Rôle                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`                  | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur) |
+| Variable (`--dart-define`) | Rôle                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                  | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)   |
+| `GOOGLE_CLIENT_ID`         | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif |
+
+En mode démo, le code e-mail est toujours `123456` ; `admin@gmail.com` demande le mot de passe, comme en vrai.
 
 Sur un téléphone Android branché, `localhost` désigne le téléphone : utiliser l'adresse IP de votre ordinateur sur le
 réseau local (`http://192.168.1.20:3000/api/v1`) ; sur l'émulateur Android, `http://10.0.2.2:3000/api/v1`.

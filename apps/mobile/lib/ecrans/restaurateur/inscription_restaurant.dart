@@ -9,7 +9,9 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
-import '../auth/cadre_auth.dart' show MessageErreurFormulaire, normaliserTelephone;
+import '../../ui/photos.dart';
+import '../auth/cadre_auth.dart' show MessageErreurFormulaire, emailPlausible, normaliserTelephone;
+import '../livreur/champs_livreur.dart' show ChoixOperateur;
 import '../pro/commun_pro.dart';
 import 'etat_restaurateur.dart';
 
@@ -156,6 +158,24 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   late bool _reservation = widget.existant?.services.reservation ?? false;
   late int _ouverture = _heure(widget.existant?.horaires.firstOrNull?.ouverture, 8);
   late int _fermeture = _heure(widget.existant?.horaires.firstOrNull?.fermeture, 22);
+  // Photos : la première de la galerie sert de couverture.
+  late final List<String> _photos = [...?widget.existant?.photos];
+  late String? _logo = widget.existant?.logoUrl;
+  bool _envoiPhoto = false;
+  // Contact public.
+  late final _whatsapp = TextEditingController(text: widget.existant?.whatsapp?.replaceFirst('+237', ''));
+  late final _emailResto = TextEditingController(text: widget.existant?.email);
+  // Responsable, papiers et encaissement : visibles seulement du restaurateur et de l'équipe.
+  late final _respNom = TextEditingController(
+    text: widget.existant?.responsable.nom ?? ref.read(sessionProvider).utilisateur?.nom,
+  );
+  late String _fonction = widget.existant?.responsable.fonction ?? 'proprietaire';
+  late final _respCni = TextEditingController(text: widget.existant?.responsable.numeroCni);
+  late final _niu = TextEditingController(text: widget.existant?.niu);
+  late final _rccm = TextEditingController(text: widget.existant?.rccm);
+  late OperateurMobileMoney _operateur = widget.existant?.encaissement?.operateur ?? OperateurMobileMoney.mtn;
+  late final _momo = TextEditingController(text: widget.existant?.encaissement?.numero.replaceFirst('+237', ''));
+  late final _titulaire = TextEditingController(text: widget.existant?.encaissement?.titulaire);
   bool _tente = false;
   bool _enCours = false;
   String? _erreur;
@@ -164,7 +184,21 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
 
   @override
   void dispose() {
-    for (final c in [_nom, _adresse, _description, _tel, _frais]) {
+    for (final c in [
+      _nom,
+      _adresse,
+      _description,
+      _tel,
+      _frais,
+      _whatsapp,
+      _emailResto,
+      _respNom,
+      _respCni,
+      _niu,
+      _rccm,
+      _momo,
+      _titulaire,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -183,6 +217,12 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
       setState(() => _erreur = l.restoFormulaireIncomplet);
       return;
     }
+    if (_erreurWhatsapp(l) != null || _erreurEmailResto(l) != null || _erreurMomo(l) != null) {
+      setState(() => _erreur = l.restoFormulaireFormats);
+      return;
+    }
+    String? t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    final momo = normaliserTelephone(_momo.text);
     String h(int x) => '${x.toString().padLeft(2, '0')}:00';
     final saisie = <String, Object?>{
       'nom': _nom.text.trim(),
@@ -202,7 +242,22 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
         if (_livraison) 'zoneLivraison': [_quartier],
         if (_reservation) 'placesParCreneau': widget.existant?.services.placesParCreneau ?? 20,
       },
+      'photos': _photos,
+      'logoUrl': _logo,
+      'whatsapp': normaliserTelephone(_whatsapp.text),
+      'email': t(_emailResto),
+      'responsable': {'nom': t(_respNom), 'fonction': _fonction, 'numeroCni': t(_respCni)},
+      'infosLegales': {'niu': t(_niu), 'rccm': t(_rccm)},
+      'encaissement': momo == null
+          ? null
+          : {
+              'operateur': _operateur.valeur,
+              'numero': momo,
+              'titulaire': t(_titulaire) ?? t(_respNom) ?? _nom.text.trim(),
+            },
     };
+    // À la création, un champ vide est simplement omis (rien à effacer).
+    if (widget.existant == null) saisie.removeWhere((_, v) => v == null);
     setState(() {
       _enCours = true;
       _erreur = null;
@@ -220,12 +275,44 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
     }
   }
 
+  String? _erreurWhatsapp(AppLocalizations l) =>
+      _whatsapp.text.trim().isEmpty || normaliserTelephone(_whatsapp.text) != null ? null : l.erreurTelephoneFormat;
+  String? _erreurEmailResto(AppLocalizations l) =>
+      _emailResto.text.trim().isEmpty || emailPlausible(_emailResto.text) ? null : l.erreurEmailFormat;
+  String? _erreurMomo(AppLocalizations l) =>
+      _momo.text.trim().isEmpty || normaliserTelephone(_momo.text) != null ? null : l.erreurTelephoneFormat;
+
+  /// Choisit une photo puis l'envoie tout de suite ; [placer] reçoit son adresse.
+  Future<void> _ajouterPhoto(void Function(String url) placer) async {
+    final p = await demanderPhoto(context, ref);
+    if (p == null || !mounted) return;
+    setState(() => _envoiPhoto = true);
+    final ok = await executer(context, () async {
+      final url = await ref.read(apiProvider).envoyerImage(p.octets, type: p.type);
+      if (mounted) setState(() => placer(url));
+    });
+    if (mounted) setState(() => _envoiPhoto = false);
+    if (!ok) return;
+  }
+
+  Widget _section(String t, {String? aide}) => Padding(
+    padding: const EdgeInsets.only(top: Espace.e20, bottom: Espace.e8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(t, style: texte(15, graisse: 700)),
+        if (aide != null) ...[const SizedBox(height: 2), Text(aide, style: texte(12, couleur: Couleurs.gris))],
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cat = ref.watch(categoriesProvider);
     final langue = l.localeName;
     String? requis(bool ok) => _tente && !ok ? l.champRequis : null;
+    void maj(String _) => _tente ? setState(() {}) : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -345,10 +432,112 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
           value: _reservation,
           onChanged: (v) => setState(() => _reservation = v),
         ),
+        _section(l.restoSectionPhotos, aide: l.restoPhotosAide),
+        Wrap(
+          spacing: Espace.e12,
+          runSpacing: Espace.e12,
+          children: [
+            CasePhoto(
+              libelle: l.restoLogo,
+              url: _logo,
+              rond: true,
+              enCours: _envoiPhoto,
+              onChoisir: () => _ajouterPhoto((u) => _logo = u),
+              onRetirer: () => setState(() => _logo = null),
+            ),
+            for (var i = 0; i < _photos.length; i++)
+              CasePhoto(
+                key: ValueKey(_photos[i]),
+                libelle: i == 0 ? l.restoPhotoCouverture : l.restoPhotoNumero(i + 1),
+                url: _photos[i],
+                onChoisir: () => _ajouterPhoto((u) => _photos[i] = u),
+                onRetirer: () => setState(() => _photos.removeAt(i)),
+              ),
+            if (_photos.length < 10)
+              CasePhoto(
+                libelle: l.restoAjouterPhoto,
+                enCours: _envoiPhoto,
+                onChoisir: () => _ajouterPhoto(_photos.add),
+              ),
+          ],
+        ),
+        _section(l.restoSectionContact),
+        TextField(
+          controller: _whatsapp,
+          keyboardType: TextInputType.phone,
+          onChanged: maj,
+          decoration: InputDecoration(
+            labelText: l.restoChampWhatsapp,
+            prefixText: '+237 ',
+            errorText: _tente ? _erreurWhatsapp(l) : null,
+          ),
+        ),
+        const SizedBox(height: Espace.e12),
+        TextField(
+          controller: _emailResto,
+          keyboardType: TextInputType.emailAddress,
+          onChanged: maj,
+          decoration: InputDecoration(labelText: l.restoChampEmail, errorText: _tente ? _erreurEmailResto(l) : null),
+        ),
+        _section(l.restoSectionResponsable, aide: l.restoPriveAide),
+        TextField(
+          controller: _respNom,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(labelText: l.restoChampResponsable),
+        ),
+        const SizedBox(height: Espace.e12),
+        Wrap(
+          spacing: Espace.e8,
+          children: [
+            for (final f in const ['proprietaire', 'gerant'])
+              Puce(
+                libelle: f == 'proprietaire' ? l.restoFonctionProprietaire : l.restoFonctionGerant,
+                active: _fonction == f,
+                onTap: () => setState(() => _fonction = f),
+              ),
+          ],
+        ),
+        const SizedBox(height: Espace.e12),
+        TextField(
+          controller: _respCni,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(labelText: l.livreurChampCni),
+        ),
+        _section(l.restoSectionPapiers, aide: l.restoPapiersAide),
+        TextField(
+          controller: _niu,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(labelText: l.restoChampNiu, hintText: 'M012345678901A'),
+        ),
+        const SizedBox(height: Espace.e12),
+        TextField(
+          controller: _rccm,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(labelText: l.restoChampRccm, hintText: 'RC/DSC/2026/A/123'),
+        ),
+        _section(l.restoSectionEncaissement, aide: l.restoEncaissementAide),
+        ChoixOperateur(valeur: _operateur, onChanged: (o) => setState(() => _operateur = o)),
+        const SizedBox(height: Espace.e12),
+        TextField(
+          controller: _momo,
+          keyboardType: TextInputType.phone,
+          onChanged: maj,
+          decoration: InputDecoration(
+            labelText: l.champNumeroMobileMoney,
+            prefixText: '+237 ',
+            errorText: _tente ? _erreurMomo(l) : null,
+          ),
+        ),
+        const SizedBox(height: Espace.e12),
+        TextField(
+          controller: _titulaire,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(labelText: l.restoChampTitulaire),
+        ),
         const SizedBox(height: Espace.e16),
         if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
         FilledButton(
-          onPressed: _enCours ? null : _enregistrer,
+          onPressed: _enCours || _envoiPhoto ? null : _enregistrer,
           child: Text(widget.existant == null ? l.restoActionSoumettre : l.actionEnregistrer),
         ),
       ],
