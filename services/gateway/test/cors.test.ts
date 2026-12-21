@@ -30,6 +30,8 @@ test("CORS : la prévérification de l'app web reçoit les en-têtes autorisés"
     assert.equal(res.status, 204);
     assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:8080');
     assert.match(String(res.headers['access-control-allow-headers']), /Idempotency-Key/);
+    // Flux temps réel (SSE) : l'app envoie Cache-Control et Last-Event-ID.
+    assert.match(String(res.headers['access-control-allow-headers']), /Cache-Control/);
     const autre = await request(app.getHttpServer())
       .get('/health')
       .set('Origin', 'https://pirate.example');

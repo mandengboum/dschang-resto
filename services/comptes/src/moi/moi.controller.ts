@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Patch, Post } from '@nestjs/common';
 import { ErreurMetier } from '../commun/erreurs.js';
 import * as v from '../commun/validation.js';
 import { ComptesService } from '../domaine/comptes.service.js';
@@ -28,5 +28,16 @@ export class MoiController {
       nom: v.texteFacultatif(c, 'nom', 100),
       langue: v.langueFacultative(c),
     });
+  }
+
+  /** Devenir aussi restaurateur (ou client) ; renvoie une session avec le nouveau rôle. */
+  @Post('roles')
+  @HttpCode(200)
+  ajouterRole(@Body() corps: unknown, @Headers('x-utilisateur-id') id?: string) {
+    const uid = utilisateurId(id);
+    const c = v.corpsObjet(corps ?? {});
+    if (c.role !== 'restaurateur' && c.role !== 'client')
+      throw new ErreurMetier('VALIDATION', { champ: 'role' });
+    return this.comptes.ajouterMonRole(uid.toLowerCase(), c.role);
   }
 }

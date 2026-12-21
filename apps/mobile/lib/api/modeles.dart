@@ -773,6 +773,18 @@ class UtilisateurAdmin {
     creeLe: DateTime.parse(j['creeLe'] as String),
   );
 
-  UtilisateurAdmin avec({StatutCompte? statut}) =>
-      UtilisateurAdmin(utilisateur: utilisateur, statut: statut ?? this.statut, creeLe: creeLe);
+  UtilisateurAdmin avec({StatutCompte? statut, List<Role>? roles}) => UtilisateurAdmin(
+    utilisateur: roles == null
+        ? utilisateur
+        : Utilisateur(
+            id: utilisateur.id,
+            nom: utilisateur.nom,
+            roles: roles,
+            langue: utilisateur.langue,
+            telephone: utilisateur.telephone,
+            email: utilisateur.email,
+          ),
+    statut: statut ?? this.statut,
+    creeLe: creeLe,
+  );
 }

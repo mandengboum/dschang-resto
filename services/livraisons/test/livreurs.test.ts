@@ -83,6 +83,12 @@ describe('livreurs et collaborations', () => {
       assert.equal((await ctx.http().post('/livreurs').send(INSCRIPTION)).status, 401);
     });
 
+    test('pièce d’identité facultative à l’inscription', async () => {
+      const r = await inscrire(AUTRE_INDEPENDANT, { nom: 'Bob', telephone: '+237670000088' });
+      assert.equal(r.status, 201, JSON.stringify(r.body));
+      assert.equal(r.body.statut, 'en_attente');
+    });
+
     test('message en anglais selon Accept-Language', async () => {
       const r = await ctx
         .http()

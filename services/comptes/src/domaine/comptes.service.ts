@@ -194,6 +194,44 @@ export class ComptesService {
     return u;
   }
 
+  /**
+   * POST /admin/utilisateurs/{id}/roles : remplace les rôles d'un compte. Un admin ne peut pas
+   * se retirer son propre rôle admin (la plateforme garderait sinon zéro admin par accident).
+   * Le jeton du compte prend les nouveaux rôles à son prochain rafraîchissement (15 min au plus).
+   */
+  async changerRolesAdmin(
+    admin: { utilisateurId: string; roles: Role[] },
+    cible: string,
+    roles: Role[],
+  ): Promise<UtilisateurAdmin> {
+    if (!admin.roles.includes('admin')) throw new ErreurMetier('ROLE_REQUIS', { roles: ['admin'] });
+    if (roles.length === 0) throw new ErreurMetier('VALIDATION', { champ: 'roles' });
+    if (cible === admin.utilisateurId && !roles.includes('admin'))
+      throw new ErreurMetier('VALIDATION', { champ: 'roles', raison: 'auto-retrait-admin' });
+    const u = await this.utilisateurs.definirRoles(cible, roles, (r) => ({
+      id: randomUUID(),
+      sujet: 'comptes.utilisateur.roles_modifies',
+      version: 1,
+      produitLe: this.horloge.maintenant().toISOString(),
+      donnees: { utilisateurId: cible, roles: r },
+    }));
+    if (!u) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    return u;
+  }
+
+  /**
+   * POST /moi/roles : un compte devient aussi restaurateur (ou client). Le restaurant qu'il
+   * inscrit ensuite reste `en_attente` jusqu'à validation admin ; livreur passe par POST /livreurs.
+   * Renvoie une session neuve pour que le nouveau rôle soit tout de suite dans le jeton.
+   */
+  async ajouterMonRole(utilisateurId: string, role: 'client' | 'restaurateur'): Promise<Session> {
+    await this.refuserSiSuspendu(utilisateurId);
+    await this.ajouterRole({ utilisateurId, role });
+    const u = await this.utilisateurs.parId(utilisateurId);
+    if (!u) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    return this.jetons.ouvrir(u);
+  }
+
   private async refuserSiSuspendu(id: string) {
     if ((await this.utilisateurs.statut(id)) === 'suspendu')
       throw new ErreurMetier('COMPTE_SUSPENDU');

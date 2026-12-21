@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.g.dart';
+import 'adaptatif.dart';
 
 /// Couleur de l'étoile des notes (maquette : #E09B00).
 const couleurEtoile = Color(0xFFE09B00);
@@ -360,7 +361,7 @@ class EnTeteSimple extends StatelessWidget {
             icone: Icons.arrow_back_ios_new_rounded,
             libelle: AppLocalizations.of(context).actionRetour,
             fond: Couleurs.brume,
-            onPressed: onRetour ?? () => Navigator.of(context).maybePop(),
+            onPressed: onRetour ?? () => retourOuAccueil(context),
           ),
           const SizedBox(width: Espace.e12),
           Expanded(

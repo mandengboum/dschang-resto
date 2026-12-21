@@ -346,7 +346,17 @@ class ApiSimulee implements ApiDschang {
     String? telephone,
     Role? role,
   }) => _attendre(
-    () => _ouvrir(Utilisateur(id: _uuid.v4(), nom: nom, roles: [role ?? Role.client], langue: Langue.fr, email: email)),
+    () => _ouvrir(
+      Utilisateur(
+        id: _uuid.v4(),
+        nom: nom,
+        // Comme le serveur : un restaurateur garde aussi l'espace client.
+        roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
+        langue: Langue.fr,
+        email: email,
+        telephone: telephone,
+      ),
+    ),
   );
 
   @override
@@ -380,6 +390,22 @@ class ApiSimulee implements ApiDschang {
       langue: langue ?? u.langue,
       telephone: u.telephone,
       email: u.email,
+    );
+  });
+
+  @override
+  Future<Session> ajouterMonRole(Role role) => _attendre(() {
+    if (role != Role.client && role != Role.restaurateur) throw const ErreurApi('VALIDATION', statutHttp: 400);
+    final u = _moi;
+    return _ouvrir(
+      Utilisateur(
+        id: u.id,
+        nom: u.nom,
+        roles: [...u.roles, if (!u.roles.contains(role)) role],
+        langue: u.langue,
+        telephone: u.telephone,
+        email: u.email,
+      ),
     );
   });
 
@@ -422,13 +448,30 @@ class ApiSimulee implements ApiDschang {
   });
 
   @override
-  Future<Restaurant> inscrireRestaurant(Json saisie) => throw UnimplementedError('Hors périmètre de la démo');
+  Future<Restaurant> inscrireRestaurant(Json saisie) => _attendre(() {
+    final u = _moi;
+    final id = _uuid.v4();
+    return _restaurants[id] = Restaurant.fromJson({
+      ...saisie,
+      'id': id,
+      'ouvertMaintenant': false,
+      'statut': StatutRestaurant.enAttente.valeur,
+      'proprietaireId': u.id,
+    });
+  });
 
   /// Identifiant du restaurant de la session restaurateur de démo (Chez Mama Ngo).
   static const restaurantDemo = 'a1b2c3d4-0000-4000-8000-000000000001';
 
   @override
-  Future<List<Restaurant>> listerMesRestaurants() => _attendre(() => [_restaurants[restaurantDemo]!]);
+  Future<List<Restaurant>> listerMesRestaurants() => _attendre(() {
+    final u = _moi;
+    // La session restaurateur de démo gère « Chez Mama Ngo » ; un compte créé dans la démo, les siens.
+    if (u.id == 'c0000000-0000-4000-8000-00000000000${Role.restaurateur.index + 1}') {
+      return [_restaurants[restaurantDemo]!];
+    }
+    return _restaurants.values.where((r) => r.proprietaireId == u.id).toList();
+  });
 
   @override
   Future<Restaurant> lireRestaurant(String restaurantId) => _attendre(() => _resto(restaurantId));
@@ -988,6 +1031,17 @@ class ApiSimulee implements ApiDschang {
       });
 
   @override
+  Future<UtilisateurAdmin> changerRolesUtilisateur(String utilisateurId, List<Role> roles) => _attendre(() {
+    final c = _comptes[utilisateurId] ?? (throw const ErreurApi('UTILISATEUR_INTROUVABLE', statutHttp: 404));
+    if (roles.isEmpty) throw const ErreurApi('VALIDATION', statutHttp: 400);
+    if (utilisateurId == _utilisateur?.id && !roles.contains(Role.admin)) {
+      throw const ErreurApi('VALIDATION', statutHttp: 400);
+    }
+    final ordonnes = Role.values.where(roles.contains).toList();
+    return _comptes[utilisateurId] = c.avec(roles: ordonnes);
+  });
+
+  @override
   Future<PageResultat<Commande>> listerCommandesAdmin({
     List<StatutCommande>? statuts,
     String? restaurantId,
@@ -1020,6 +1074,16 @@ class ApiSimulee implements ApiDschang {
   Future<Livreur> inscrireLivreur(InscriptionLivreur saisie) => _attendre(() {
     final u = _moi;
     if (_livreurs.containsKey(u.id)) throw const ErreurApi('LIVREUR_DEJA_INSCRIT', statutHttp: 409);
+    if (!u.roles.contains(Role.livreur)) {
+      _utilisateur = Utilisateur(
+        id: u.id,
+        nom: u.nom,
+        roles: [...u.roles, Role.livreur],
+        langue: u.langue,
+        telephone: u.telephone,
+        email: u.email,
+      );
+    }
     return _livreurs[u.id] = Livreur(
       id: u.id,
       nom: saisie.nom,

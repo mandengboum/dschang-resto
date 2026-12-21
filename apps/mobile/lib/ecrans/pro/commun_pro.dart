@@ -11,33 +11,50 @@ import '../../etat/fichiers.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../compte.dart';
 import '../connexion.dart';
 
 /// Onglet d'un espace pro : icône, libellé et chemin.
 typedef OngletPro = ({IconData icone, String libelle});
 
-/// Coquille commune des espaces restaurateur, livreur et admin : contenu + barre d'onglets.
+/// Coquille commune des espaces restaurateur, livreur et admin : contenu + barre d'onglets
+/// (en bas sur téléphone ; sur grand écran la barre du haut du cadre web la remplace).
 class CoquillePro extends StatelessWidget {
-  const CoquillePro({super.key, required this.coquille, required this.onglets, this.onChoisir});
+  const CoquillePro({super.key, required this.coquille, required this.onglets, this.onChoisir, this.bandeau});
   final StatefulNavigationShell coquille;
   final List<OngletPro> onglets;
 
   /// Appelé avant le changement d'onglet (pour relire une liste, par exemple).
   final ValueChanged<int>? onChoisir;
 
+  /// Bandeau d'information au-dessus du contenu (restaurant en attente de validation, par exemple).
+  final Widget? bandeau;
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Couleurs.blanc,
-    body: coquille,
-    bottomNavigationBar: BarreOnglets(
-      onglets: onglets,
-      actif: coquille.currentIndex,
-      onChoisir: (i) {
-        onChoisir?.call(i);
-        coquille.goBranch(i, initialLocation: i == coquille.currentIndex);
-      },
-    ),
+    body: bandeau == null
+        ? coquille
+        : Column(
+            children: [
+              bandeau!,
+              Expanded(
+                child: MediaQuery.removePadding(context: context, removeTop: true, child: coquille),
+              ),
+            ],
+          ),
+    bottomNavigationBar: estLarge(context)
+        ? null
+        : BarreOnglets(
+            onglets: onglets,
+            actif: coquille.currentIndex,
+            onChoisir: (i) {
+              onChoisir?.call(i);
+              coquille.goBranch(i, initialLocation: i == coquille.currentIndex);
+            },
+          ),
   );
 }
 
@@ -604,11 +621,7 @@ class ProfilPro extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(Espace.e16),
             children: [
-              if (u?.telephone != null) ...[
-                Text(l.profilTelephone, style: texte(13, couleur: Couleurs.gris)),
-                Text(u!.telephone!, style: texte(15, graisse: 600)),
-                const SizedBox(height: Espace.e16),
-              ],
+              SectionCompte(espace: espaceCourant(context, u)),
               ...lignes,
               if (modeDemo) ...[
                 Container(

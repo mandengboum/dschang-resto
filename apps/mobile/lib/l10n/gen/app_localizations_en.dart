@@ -1478,4 +1478,264 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get erreurCompteSuspendu => 'This account is suspended. Please contact the Dschang Saveurs team.';
+
+  @override
+  String get actionAfficher => 'Show password';
+
+  @override
+  String get actionMasquer => 'Hide password';
+
+  @override
+  String get actionChangerNumero => 'Use another number';
+
+  @override
+  String get actionCreerMonCompte => 'Create my account';
+
+  @override
+  String get actionCreerUnCompte => 'Create an account';
+
+  @override
+  String get actionRecevoirCode => 'Get the code by SMS';
+
+  @override
+  String get adminModifierRoles => 'Roles';
+
+  @override
+  String get adminRoleAdminSoiMeme => 'You can\'t remove your own administrator role.';
+
+  @override
+  String get adminRoleAideAdmin => 'Manages accounts, restaurants and reports.';
+
+  @override
+  String get adminRoleAideClient => 'Orders and books.';
+
+  @override
+  String get adminRoleAideLivreur => 'Delivers orders (courier profile to complete).';
+
+  @override
+  String get adminRoleAideRestaurateur => 'Runs a restaurant (to register, then approve).';
+
+  @override
+  String get adminRolesAuMoinsUn => 'Keep at least one role.';
+
+  @override
+  String adminRolesDe(String nom) {
+    return 'Roles of $nom';
+  }
+
+  @override
+  String get adminRolesEffet => 'The account sees its new roles within 15 minutes, or at its next sign-in.';
+
+  @override
+  String get adminRolesEnregistres => 'Roles updated.';
+
+  @override
+  String get aideMotDePasse => 'At least 8 characters';
+
+  @override
+  String get authAccroche => 'The flavours of Dschang, at your fingertips.';
+
+  @override
+  String get authAtoutCommander => 'Order from restaurants in your neighbourhood, delivered or to take away.';
+
+  @override
+  String get authAtoutReserver => 'Book your table in seconds.';
+
+  @override
+  String get authAtoutPayer => 'Pay with MTN MoMo, Orange Money or cash.';
+
+  @override
+  String get champCodeSms => 'Code received by SMS (6 digits)';
+
+  @override
+  String get champNom => 'Full name';
+
+  @override
+  String get champRequis => 'Required';
+
+  @override
+  String get champTelephoneFacultatif => 'Phone (optional)';
+
+  @override
+  String get compteActionInscrireRestaurant => 'Register my restaurant';
+
+  @override
+  String get compteDevenirRestaurateur => 'Become a restaurant owner';
+
+  @override
+  String get compteDevenirRestaurateurTexte =>
+      'You keep your customer account and open a restaurant space. Your restaurant becomes visible to customers once the team approves it.';
+
+  @override
+  String get compteModifierNom => 'Edit my name';
+
+  @override
+  String get compteRejoindre => 'Join Dschang Saveurs';
+
+  @override
+  String get connexionAide => 'With your email or by SMS.';
+
+  @override
+  String get connexionCodeDemo => 'Demo mode: the code is 123456.';
+
+  @override
+  String connexionCodeEnvoye(String telephone) {
+    return 'Code sent to $telephone. It is valid for 5 minutes.';
+  }
+
+  @override
+  String get connexionParSms => 'By SMS';
+
+  @override
+  String get connexionPasDeCompte => 'No account yet?';
+
+  @override
+  String get connexionPremiereFois =>
+      'First sign-in with this number: enter your name to create your customer account.';
+
+  @override
+  String get erreurEmailFormat => 'Enter a valid email address, for example name@example.cm.';
+
+  @override
+  String get erreurIdentifiantsVides => 'Enter your email and password.';
+
+  @override
+  String get erreurMotDePasseCourt => 'The password must be at least 8 characters.';
+
+  @override
+  String get erreurTelephoneFormat => 'Enter the 9 digits of the number, for example 690 12 34 56.';
+
+  @override
+  String get erreurTelephoneRequis => 'A phone number is required for couriers.';
+
+  @override
+  String espaceAller(String espace) {
+    return 'Go to the $espace space';
+  }
+
+  @override
+  String get espaceRetourClient => 'Back to customer space';
+
+  @override
+  String get espacesAide => 'Your account has several roles: switch from one space to another.';
+
+  @override
+  String get espacesTitre => 'My spaces';
+
+  @override
+  String get inscriptionClientAide => 'Order and book';
+
+  @override
+  String get inscriptionClientSuite => 'You can also become a restaurant owner or courier later, from your profile.';
+
+  @override
+  String get inscriptionDejaUnCompte => 'Already have an account?';
+
+  @override
+  String get inscriptionJeSuis => 'Choose the type of account.';
+
+  @override
+  String get inscriptionLivreurAide => 'Deliver orders';
+
+  @override
+  String get inscriptionLivreurSuite => 'The team checks your courier profile before your first deliveries.';
+
+  @override
+  String get inscriptionRestaurateurAide => 'Run my restaurant';
+
+  @override
+  String get inscriptionRestaurateurSuite =>
+      'Right after, you\'ll register your restaurant. Customers will see it once the team approves it.';
+
+  @override
+  String get inscriptionTitre => 'Create an account';
+
+  @override
+  String get livreurActionEnvoyer => 'Send my request';
+
+  @override
+  String get livreurBandeauEnAttente =>
+      'Your courier profile is awaiting approval by the team. You\'ll get deliveries as soon as it\'s approved.';
+
+  @override
+  String get livreurBandeauRefuse =>
+      'Your courier request was declined. Contact the Dschang Saveurs team to learn more.';
+
+  @override
+  String get livreurBandeauSuspendu => 'Your courier profile is suspended. Contact the Dschang Saveurs team.';
+
+  @override
+  String get livreurDevenirAide =>
+      'Deliver orders for Dschang restaurants. The team checks each profile before the first deliveries.';
+
+  @override
+  String get livreurDevenirTitre => 'Become a courier';
+
+  @override
+  String get restoActionSoumettre => 'Send for approval';
+
+  @override
+  String restoBandeauEnAttente(String nom) {
+    return '$nom is awaiting approval by the team. Prepare your menu now: it goes live once approved.';
+  }
+
+  @override
+  String restoBandeauRefuse(String nom) {
+    return '$nom was not approved. Fix its details from your profile, then contact the team.';
+  }
+
+  @override
+  String restoBandeauSuspendu(String nom) {
+    return '$nom is suspended and hidden from customers. Contact the Dschang Saveurs team.';
+  }
+
+  @override
+  String get restoChampAdresse => 'Address';
+
+  @override
+  String get restoChampAdresseExemple => 'E.g. Marché A, opposite the pharmacy';
+
+  @override
+  String get restoChampCuisines => 'Cuisines';
+
+  @override
+  String get restoChampFraisLivraison => 'Delivery fee';
+
+  @override
+  String get restoChampHoraires => 'Opening hours (every day)';
+
+  @override
+  String get restoChampNom => 'Restaurant name';
+
+  @override
+  String get restoChampQuartier => 'Neighbourhood';
+
+  @override
+  String get restoChampServices => 'Services offered';
+
+  @override
+  String get restoEnregistre => 'Restaurant details saved.';
+
+  @override
+  String get restoFermeture => 'Closing';
+
+  @override
+  String get restoFormulaireIncomplet =>
+      'Fill in the required fields (name, address, neighbourhood, cuisines, phone) and check the opening hours.';
+
+  @override
+  String get restoInscrireAide =>
+      'Introduce your restaurant. The team checks it, then makes it visible to Dschang customers.';
+
+  @override
+  String get restoInscrireTitre => 'Register my restaurant';
+
+  @override
+  String get restoMonRestaurant => 'My restaurant';
+
+  @override
+  String get restoMonRestaurantAide => 'Name, address, hours and services';
+
+  @override
+  String get restoOuverture => 'Opening';
 }

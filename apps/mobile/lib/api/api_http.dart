@@ -144,6 +144,10 @@ class ApiHttp implements ApiDschang {
     (d) => Utilisateur.fromJson(d as Json),
   );
 
+  @override
+  Future<Session> ajouterMonRole(Role role) =>
+      _appel(() => _dio.post('moi/roles', data: {'role': role.valeur}), (d) => Session.fromJson(d as Json));
+
   // ----------------------------------------------------------- restaurants
 
   @override
@@ -439,6 +443,12 @@ class ApiHttp implements ApiDschang {
         ),
         (d) => UtilisateurAdmin.fromJson(d as Json),
       );
+
+  @override
+  Future<UtilisateurAdmin> changerRolesUtilisateur(String utilisateurId, List<Role> roles) => _appel(
+    () => _dio.post('admin/utilisateurs/$utilisateurId/roles', data: {'roles': roles.map((r) => r.valeur).toList()}),
+    (d) => UtilisateurAdmin.fromJson(d as Json),
+  );
 
   @override
   Future<PageResultat<Commande>> listerCommandesAdmin({

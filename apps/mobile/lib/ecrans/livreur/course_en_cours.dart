@@ -8,6 +8,7 @@ import '../../etat/donnees_client.dart' show categoriesProvider;
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
@@ -153,7 +154,7 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
                     BoutonIcone(
                       icone: Icons.arrow_back_ios_new_rounded,
                       libelle: l.actionRetour,
-                      onPressed: () => Navigator.of(context).maybePop(),
+                      onPressed: () => retourOuAccueil(context),
                     ),
                     const SizedBox(width: Espace.e8),
                     Expanded(

@@ -121,6 +121,20 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       'un seul roles_modifies',
     );
     assert.deepEqual((await depot.parId(e1))?.roles, ['client', 'admin']);
+    const n0 = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    const defini = await depot.definirRoles(e1, ['client', 'livreur'], evt);
+    assert.deepEqual(defini?.roles, ['client', 'livreur']);
+    assert.equal(defini?.statut, 'actif');
+    assert.deepEqual((await depot.definirRoles(e1, ['client', 'livreur'], evt))?.roles, [
+      'client',
+      'livreur',
+    ]);
+    assert.equal(
+      (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n,
+      n0 + 1,
+      'inchangé : pas de second événement',
+    );
+    assert.equal(await depot.definirRoles(randomUUID(), ['client'], evt), null);
   });
 
   test('admin : liste filtrée, recherche littérale, suspension', async () => {

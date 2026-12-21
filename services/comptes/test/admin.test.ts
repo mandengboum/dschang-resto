@@ -144,3 +144,68 @@ describe('admin : comptes', () => {
     assert.equal(moi.status, 400);
   });
 });
+
+describe('admin : rôles', () => {
+  test('remplace les rôles, publie roles_modifies, visible au rafraîchissement', async () => {
+    const a = await inscrire('awa@exemple.cm', 'Awa');
+    const id = a.utilisateur.id;
+    const roles = (corps: object, qui = commeAdmin) =>
+      http().post(`/admin/utilisateurs/${id}/roles`).set(qui).send(corps);
+
+    const r = await roles({ roles: ['livreur', 'client', 'livreur'] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.roles, ['client', 'livreur']);
+    assert.equal(r.body.statut, 'actif');
+    const evt = m.utilisateurs.outbox.at(-1)!;
+    assert.equal(evt.sujet, 'comptes.utilisateur.roles_modifies');
+    assert.deepEqual((evt.donnees as { roles: string[] }).roles, ['client', 'livreur']);
+
+    const avant = m.utilisateurs.outbox.length;
+    await roles({ roles: ['client', 'livreur'] });
+    assert.equal(m.utilisateurs.outbox.length, avant, 'inchangé : rien publié');
+
+    const s = await http()
+      .post('/auth/rafraichir')
+      .send({ jetonRafraichissement: a.jetonRafraichissement });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.deepEqual(s.body.utilisateur.roles, ['client', 'livreur']);
+
+    assert.equal((await roles({ roles: [] })).status, 400);
+    assert.equal((await roles({ roles: ['chef'] })).status, 400);
+    assert.equal((await roles({})).status, 400);
+    const client = await roles(
+      { roles: ['admin'] },
+      { 'x-utilisateur-id': randomUUID(), 'x-roles': 'client' },
+    );
+    assert.equal(client.status, 403);
+  });
+
+  test('compte inconnu : 404 ; un admin ne se retire pas son rôle admin', async () => {
+    const inconnu = await http()
+      .post(`/admin/utilisateurs/${randomUUID()}/roles`)
+      .set(commeAdmin)
+      .send({ roles: ['client'] });
+    assert.equal(inconnu.status, 404);
+    const moi = await http()
+      .post(`/admin/utilisateurs/${ADMIN}/roles`)
+      .set(commeAdmin)
+      .send({ roles: ['client'] });
+    assert.equal(moi.status, 400);
+  });
+});
+
+describe('moi : devenir restaurateur', () => {
+  test('ajoute le rôle et renvoie une session qui le porte ; livreur et admin refusés', async () => {
+    const a = await inscrire('awa@exemple.cm', 'Awa');
+    const qui = { 'x-utilisateur-id': a.utilisateur.id };
+    const r = await http().post('/moi/roles').set(qui).send({ role: 'restaurateur' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.utilisateur.roles, ['client', 'restaurateur']);
+    assert.ok(r.body.jetonAcces);
+    const encore = await http().post('/moi/roles').set(qui).send({ role: 'restaurateur' });
+    assert.deepEqual(encore.body.utilisateur.roles, ['client', 'restaurateur'], 'idempotent');
+    for (const role of ['admin', 'livreur', undefined])
+      assert.equal((await http().post('/moi/roles').set(qui).send({ role })).status, 400);
+    assert.equal((await http().post('/moi/roles').send({ role: 'client' })).status, 401);
+  });
+});

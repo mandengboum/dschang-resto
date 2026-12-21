@@ -14,7 +14,8 @@ import { remettreAAttribuer } from './courses.service.js';
 export interface InscriptionIndependant {
   nom: string;
   telephone: string;
-  pieceIdentiteUrl: string;
+  /** Facultative : l'admin peut la demander avant de valider. */
+  pieceIdentiteUrl?: string;
   moyen?: string;
 }
 
@@ -86,7 +87,7 @@ export class LivreursService {
         telephone: d.telephone,
         type: 'independant',
         statut: 'en_attente',
-        pieceIdentiteUrl: d.pieceIdentiteUrl,
+        ...(d.pieceIdentiteUrl ? { pieceIdentiteUrl: d.pieceIdentiteUrl } : {}),
         ...(d.moyen ? { moyen: d.moyen } : {}),
       });
       await ajouterEvenement(

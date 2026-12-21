@@ -50,6 +50,15 @@ export interface DepotUtilisateurs {
     role: Role,
     evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
   ): Promise<Role[] | null>;
+  /**
+   * Remplace les rôles (admin) et écrit `comptes.utilisateur.roles_modifies` dans l'outbox si
+   * l'ensemble change, dans la même transaction. `null` si l'utilisateur est inconnu.
+   */
+  definirRoles(
+    id: string,
+    roles: Role[],
+    evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
+  ): Promise<UtilisateurAdmin | null>;
   /** Statut du compte, ou `null` si l'utilisateur est inconnu. */
   statut(id: string): Promise<StatutCompte | null>;
   /** Comptes, plus récents d'abord. */

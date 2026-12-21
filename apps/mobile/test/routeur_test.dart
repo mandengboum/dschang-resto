@@ -37,4 +37,15 @@ void main() {
     expect(redirection(avec([Role.livreur]), '/livreur'), '/livreur/courses');
     expect(redirection(avec([Role.client]), '/client/restaurants/abc'), isNull);
   });
+
+  test('la création de compte est publique ; une fois connecté, elle renvoie à l\'espace', () {
+    expect(redirection(const EtatSession(chargee: true), '/inscription'), isNull);
+    expect(redirection(const EtatSession(chargee: true), '/devenir-livreur'), '/connexion');
+    expect(redirection(avec([Role.client]), '/inscription'), '/client/accueil');
+  });
+
+  test('« devenir livreur » est ouvert au client, inutile pour un livreur', () {
+    expect(redirection(avec([Role.client]), '/devenir-livreur'), isNull);
+    expect(redirection(avec([Role.client, Role.livreur]), '/devenir-livreur'), '/livreur/courses');
+  });
 }

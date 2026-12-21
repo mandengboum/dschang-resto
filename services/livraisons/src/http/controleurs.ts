@@ -47,7 +47,9 @@ export class LivreursController {
     const v = new Verificateur();
     const nom = v.texte('nom', corps?.nom, 100);
     const telephone = v.telephone('telephone', corps?.telephone);
-    if (!estUrl(corps?.pieceIdentiteUrl)) v.invalide('pieceIdentiteUrl', 'URL http(s) attendue');
+    const piece = corps?.pieceIdentiteUrl;
+    if (piece !== undefined && piece !== '' && !estUrl(piece))
+      v.invalide('pieceIdentiteUrl', 'URL http(s) attendue');
     const moyen = corps?.moyen === undefined ? undefined : v.parmi('moyen', corps.moyen, MOYENS);
     v.verifier();
     return this.livreurs.inscrire(
@@ -55,7 +57,7 @@ export class LivreursController {
       {
         nom,
         telephone,
-        pieceIdentiteUrl: corps!.pieceIdentiteUrl as string,
+        ...(typeof piece === 'string' && piece ? { pieceIdentiteUrl: piece } : {}),
         ...(moyen ? { moyen } : {}),
       },
       correlation(req),

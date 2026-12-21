@@ -77,4 +77,24 @@ export class AdminController {
       typeof c.motif === 'string' && c.motif.trim() ? c.motif.trim().slice(0, 300) : undefined;
     return this.comptes.changerStatutAdmin(qui, cible.toLowerCase(), statut, motif);
   }
+
+  @Post(':utilisateurId/roles')
+  @HttpCode(200)
+  changerRoles(
+    @Headers('x-utilisateur-id') id: string | undefined,
+    @Headers('x-roles') roles: string | undefined,
+    @Param('utilisateurId') cible: string,
+    @Body() corps: unknown,
+  ) {
+    const qui = identite(id, roles);
+    if (!UUID.test(cible)) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    const c = v.corpsObjet(corps);
+    if (!Array.isArray(c.roles) || c.roles.length === 0 || c.roles.length > ROLES.length)
+      throw new ErreurMetier('VALIDATION', { champ: 'roles' });
+    const choisis = [...new Set(c.roles.map((r) => parmi('roles', r, ROLES)))];
+    if (choisis.some((r) => !r)) throw new ErreurMetier('VALIDATION', { champ: 'roles' });
+    // Ordre stable, celui de la liste des rôles.
+    const ordonnes = ROLES.filter((r) => choisis.includes(r));
+    return this.comptes.changerRolesAdmin(qui, cible.toLowerCase(), ordonnes);
+  }
 }

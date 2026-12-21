@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'api/modeles.dart';
+import 'ecrans/auth/inscription.dart';
 import 'ecrans/chargement.dart';
 import 'ecrans/client/accueil.dart';
 import 'ecrans/client/coquille_client.dart';
@@ -20,44 +21,43 @@ import 'ecrans/connexion.dart';
 import 'ecrans/livreur/course_en_cours.dart';
 import 'ecrans/livreur/courses.dart';
 import 'ecrans/livreur/historique.dart';
+import 'ecrans/livreur/inscription_livreur.dart';
 import 'ecrans/livreur/toutes_courses.dart';
 import 'ecrans/pro/coquilles.dart';
 import 'ecrans/pro/commun_pro.dart';
 import 'ecrans/restaurateur/carte.dart';
 import 'ecrans/restaurateur/commandes.dart';
+import 'ecrans/restaurateur/inscription_restaurant.dart';
 import 'ecrans/restaurateur/livreurs.dart';
 import 'ecrans/restaurateur/reservations.dart';
 import 'ecrans/restaurateur/ventes.dart';
 import 'etat/fournisseurs.dart';
+import 'ui/adaptatif.dart';
 
-/// Chemin d'accueil de chaque rôle.
-String accueilDuRole(Role r) => switch (r) {
-  Role.client => '/client/accueil',
-  Role.restaurateur => '/restaurateur/commandes',
-  Role.livreur => '/livreur/courses',
-  Role.admin => '/admin/tableau',
-};
+export 'ui/adaptatif.dart' show accueilDuRole;
 
-/// Rôle requis pour un chemin, ou `null` pour les pages publiques.
-Role? roleDuChemin(String chemin) {
-  for (final r in Role.values) {
-    if (chemin == '/${r.valeur}' || chemin.startsWith('/${r.valeur}/')) return r;
-  }
-  return null;
-}
+/// Rôle requis pour un chemin, ou `null` pour les pages hors espace.
+Role? roleDuChemin(String chemin) => espaceDuChemin(chemin);
+
+/// Pages ouvertes sans être connecté.
+const pagesPubliques = {'/connexion', '/inscription'};
 
 /// Décide où envoyer l'utilisateur selon sa session et son rôle.
 String? redirection(EtatSession etat, String chemin) {
   if (!etat.chargee) return chemin == '/chargement' ? null : '/chargement';
   final u = etat.utilisateur;
-  if (u == null) return chemin == '/connexion' ? null : '/connexion';
-  if (chemin == '/connexion' || chemin == '/chargement' || chemin == '/') return accueilDuRole(u.rolePrincipal);
+  if (u == null) return pagesPubliques.contains(chemin) ? null : '/connexion';
+  if (pagesPubliques.contains(chemin) || chemin == '/chargement' || chemin == '/') {
+    return accueilDuRole(u.rolePrincipal);
+  }
   // « /livreur » seul mène à l'onglet d'accueil de l'espace.
   for (final r in u.roles) {
     if (chemin == '/${r.valeur}') return accueilDuRole(r);
   }
   final requis = roleDuChemin(chemin);
   if (requis != null && !u.roles.contains(requis)) return accueilDuRole(u.rolePrincipal);
+  // Déjà livreur : le formulaire « devenir livreur » n'a plus lieu d'être.
+  if (chemin == '/devenir-livreur' && u.roles.contains(Role.livreur)) return accueilDuRole(Role.livreur);
   return null;
 }
 
@@ -73,82 +73,93 @@ final routeurProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/chargement', builder: (_, _) => const EcranChargement()),
       GoRoute(path: '/connexion', builder: (_, _) => const EcranConnexion()),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, coquille) => CoquilleClient(coquille: coquille),
-        branches: [
-          StatefulShellBranch(
-            routes: [GoRoute(path: '/client/accueil', builder: (_, _) => const EcranAccueil())],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/client/recherche',
-                builder: (_, s) => EcranRecherche(
-                  requeteInitiale: s.uri.queryParameters['q'],
-                  cuisine: s.uri.queryParameters['cuisine'],
-                ),
+      GoRoute(
+        path: '/inscription',
+        builder: (_, s) => EcranInscription(roleInitial: roleDepuisParametre(s.uri.queryParameters['role'])),
+      ),
+      ShellRoute(
+        builder: (_, s, enfant) => CadreEspace(chemin: s.uri.path, child: enfant),
+        routes: [
+          GoRoute(path: '/devenir-livreur', builder: (_, _) => const EcranDevenirLivreur()),
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, coquille) => CoquilleClient(coquille: coquille),
+            branches: [
+              StatefulShellBranch(
+                routes: [GoRoute(path: '/client/accueil', builder: (_, _) => const EcranAccueil())],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/client/recherche',
+                    builder: (_, s) => EcranRecherche(
+                      requeteInitiale: s.uri.queryParameters['q'],
+                      cuisine: s.uri.queryParameters['cuisine'],
+                    ),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [GoRoute(path: '/client/commandes', builder: (_, _) => const OngletCommandes())],
+              ),
+              StatefulShellBranch(
+                routes: [GoRoute(path: '/client/reservations', builder: (_, _) => const OngletReservations())],
+              ),
+              StatefulShellBranch(
+                routes: [GoRoute(path: '/client/profil', builder: (_, _) => const OngletProfil())],
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [GoRoute(path: '/client/commandes', builder: (_, _) => const OngletCommandes())],
-          ),
-          StatefulShellBranch(
-            routes: [GoRoute(path: '/client/reservations', builder: (_, _) => const OngletReservations())],
-          ),
-          StatefulShellBranch(
-            routes: [GoRoute(path: '/client/profil', builder: (_, _) => const OngletProfil())],
-          ),
-        ],
-      ),
-      GoRoute(
-        path: '/client/restaurants/:id',
-        builder: (_, s) => EcranFicheRestaurant(restaurantId: s.pathParameters['id']!),
-        routes: [
           GoRoute(
-            path: 'reserver',
-            builder: (_, s) => EcranReservation(restaurantId: s.pathParameters['id']!),
+            path: '/client/restaurants/:id',
+            builder: (_, s) => EcranFicheRestaurant(restaurantId: s.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'reserver',
+                builder: (_, s) => EcranReservation(restaurantId: s.pathParameters['id']!),
+              ),
+            ],
           ),
-        ],
-      ),
-      GoRoute(path: '/client/panier', builder: (_, _) => const EcranPanier()),
-      GoRoute(
-        path: '/client/commandes/:id/suivi',
-        builder: (_, s) => EcranSuiviCommande(commandeId: s.pathParameters['id']!),
-      ),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, coquille) => CoquilleRestaurateur(coquille: coquille),
-        branches: [
-          _branche('/restaurateur/commandes', const EcranCommandesResto()),
-          _branche('/restaurateur/carte', const EcranCarteResto()),
-          _branche('/restaurateur/reservations', const EcranReservationsResto()),
-          _branche('/restaurateur/livreurs', const EcranLivreursResto()),
-          _branche('/restaurateur/stats', const EcranVentesResto()),
-        ],
-      ),
-      GoRoute(path: '/restaurateur/profil', builder: (_, _) => const EcranProfilSimple()),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, coquille) => CoquilleLivreur(coquille: coquille),
-        branches: [
-          _branche('/livreur/courses', const EcranCoursesLivreur()),
-          _branche('/livreur/historique', const EcranHistoriqueLivreur()),
-          _branche('/livreur/profil', const EcranProfilLivreur()),
-        ],
-      ),
-      GoRoute(
-        path: '/livreur/courses/:id',
-        builder: (_, s) => EcranCourseEnCours(courseId: s.pathParameters['id']!),
-      ),
-      GoRoute(path: '/admin/commandes', builder: (_, _) => const EcranCommandesAdmin()),
-      GoRoute(path: '/livreur/toutes', builder: (_, _) => const EcranToutesCourses()),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, coquille) => CoquilleAdmin(coquille: coquille),
-        branches: [
-          _branche('/admin/tableau', const EcranTableauAdmin()),
-          _branche('/admin/restaurants', const EcranRestaurantsAdmin()),
-          _branche('/admin/comptes', const EcranComptesAdmin()),
-          _branche('/admin/rapports', const EcranRapportsAdmin()),
-          _branche('/admin/profil', const ProfilPro()),
+          GoRoute(path: '/client/panier', builder: (_, _) => const EcranPanier()),
+          GoRoute(
+            path: '/client/commandes/:id/suivi',
+            builder: (_, s) => EcranSuiviCommande(commandeId: s.pathParameters['id']!),
+          ),
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, coquille) => CoquilleRestaurateur(coquille: coquille),
+            branches: [
+              _branche('/restaurateur/commandes', const EcranCommandesResto()),
+              _branche('/restaurateur/carte', const EcranCarteResto()),
+              _branche('/restaurateur/reservations', const EcranReservationsResto()),
+              _branche('/restaurateur/livreurs', const EcranLivreursResto()),
+              _branche('/restaurateur/stats', const EcranVentesResto()),
+            ],
+          ),
+          GoRoute(path: '/restaurateur/profil', builder: (_, _) => const EcranProfilSimple()),
+          GoRoute(path: '/restaurateur/mon-restaurant', builder: (_, _) => const EcranMonRestaurant()),
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, coquille) => CoquilleLivreur(coquille: coquille),
+            branches: [
+              _branche('/livreur/courses', const EcranCoursesLivreur()),
+              _branche('/livreur/historique', const EcranHistoriqueLivreur()),
+              _branche('/livreur/profil', const EcranProfilLivreur()),
+            ],
+          ),
+          GoRoute(
+            path: '/livreur/courses/:id',
+            builder: (_, s) => EcranCourseEnCours(courseId: s.pathParameters['id']!),
+          ),
+          GoRoute(path: '/admin/commandes', builder: (_, _) => const EcranCommandesAdmin()),
+          GoRoute(path: '/livreur/toutes', builder: (_, _) => const EcranToutesCourses()),
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, coquille) => CoquilleAdmin(coquille: coquille),
+            branches: [
+              _branche('/admin/tableau', const EcranTableauAdmin()),
+              _branche('/admin/restaurants', const EcranRestaurantsAdmin()),
+              _branche('/admin/comptes', const EcranComptesAdmin()),
+              _branche('/admin/rapports', const EcranRapportsAdmin()),
+              _branche('/admin/profil', const ProfilPro()),
+            ],
+          ),
         ],
       ),
     ],

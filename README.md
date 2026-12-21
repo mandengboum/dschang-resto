@@ -84,6 +84,15 @@ Au premier démarrage, avec `SEED_DEMO=true` (valeur par défaut), le backend cr
 Pour votre propre compte administrateur, remplissez `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE` (12 caractères minimum) dans `.env`, puis relancez `pnpm infra:up`.
 La connexion par SMS marche aussi : le code s'affiche dans `pnpm infra:logs` (ligne `SMS`) tant que `SMS_FOURNISSEUR=console`.
 
+Créer d'autres comptes se fait depuis l'app, écran de connexion, lien **Créer un compte** :
+
+- **Client** : e-mail et mot de passe (8 caractères minimum), ou simplement par SMS (onglet « Par SMS ») ; le premier code reçu crée le compte.
+- **Restaurateur** : l'app demande ensuite la fiche du restaurant ; il reste « en attente » jusqu'à validation par un admin (Admin, onglet Restaurants), mais la carte peut déjà être préparée.
+- **Livreur** : téléphone obligatoire ; le profil reste « en attente » jusqu'à validation par un admin (Admin, Comptes, Livreurs).
+- **Admin** : jamais depuis l'app. Le compte de `ADMIN_EMAIL`, ou un admin existant qui coche « Administrateur » dans Admin, Comptes, bouton **Rôles**.
+
+Un client peut aussi devenir restaurateur ou livreur plus tard depuis son profil ; un compte qui a plusieurs rôles passe d'un espace à l'autre depuis son profil (ou le menu « Espace » en haut, sur grand écran).
+
 | Outil                  | Adresse locale                         |
 | ---------------------- | -------------------------------------- |
 | Passerelle API         | http://localhost:3000/api/v1           |
