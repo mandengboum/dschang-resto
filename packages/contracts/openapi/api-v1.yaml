@@ -67,6 +67,80 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Session' }
         '401': { $ref: '#/components/responses/Erreur' }
+  /auth/email/demande:
+    post:
+      operationId: demanderCodeEmail
+      tags: [comptes]
+      summary: Envoie un code à 6 chiffres par e-mail (valable 10 min, 3 envois max par 15 min)
+      description: |
+        Moyen de connexion principal des clients, restaurateurs et livreurs. Un compte administrateur
+        ne reçoit rien (il se connecte par mot de passe) ; la réponse est la même pour ne rien révéler.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '204': { description: Code envoyé }
+        '429': { $ref: '#/components/responses/Erreur' }
+  /auth/email/verification:
+    post:
+      operationId: verifierCodeEmail
+      tags: [comptes]
+      summary: Vérifie le code reçu par e-mail ; crée le compte au premier passage (NOM_REQUIS sinon)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                nom: { type: string, description: Requis à la création du compte }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                role:
+                  type: string
+                  enum: [client, restaurateur]
+                  default: client
+                  description: Pris en compte seulement à la création du compte
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+  /auth/google:
+    post:
+      operationId: connecterGoogle
+      tags: [comptes]
+      summary: Connexion avec Google (jeton d'identité) ; crée ou lie le compte d'après l'e-mail vérifié
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken:
+                  { type: string, description: Jeton d'identité (ID token) renvoyé par Google }
+                role:
+                  type: string
+                  enum: [client, restaurateur]
+                  default: client
+                  description: Pris en compte seulement à la création du compte
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '503': { $ref: '#/components/responses/Erreur' }
   /auth/inscription:
     post:
       operationId: inscrire
@@ -159,7 +233,7 @@ paths:
               schema: { $ref: '#/components/schemas/Utilisateur' }
     patch:
       operationId: modifierProfil
-      summary: Modifier son nom ou sa langue
+      summary: Modifier son profil (nom, langue, téléphone, photo, quartier, adresse) ; null efface
       tags: [comptes]
       requestBody:
         content:
@@ -169,6 +243,10 @@ paths:
               properties:
                 nom: { type: string }
                 langue: { $ref: '#/components/schemas/Langue' }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                photoUrl: { $ref: '#/components/schemas/Photo' }
+                quartier: { type: string }
+                adresse: { type: string, maxLength: 200 }
       responses:
         '200':
           description: Utilisateur mis à jour
@@ -195,6 +273,57 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
+
+  /images:
+    post:
+      operationId: envoyerImage
+      tags: [restaurants]
+      summary: Envoie une photo (JPEG, PNG ou WebP, 2 Mo max) ; renvoie son adresse à mettre dans photos, logoUrl, photoUrl…
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, contenu]
+              properties:
+                type: { type: string, enum: [image/jpeg, image/png, image/webp] }
+                contenu:
+                  { type: string, description: Image encodée en base64 (préfixe data:… accepté) }
+                privee:
+                  type: boolean
+                  default: false
+                  description: Pièce d'identité, servie seulement à son propriétaire et aux admins
+      responses:
+        '201':
+          description: Image enregistrée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, url]
+                properties:
+                  id: { type: string, format: uuid }
+                  url: { $ref: '#/components/schemas/Photo' }
+                  type: { type: string }
+                  taille: { type: integer }
+        '400': { $ref: '#/components/responses/Erreur' }
+  /images/{imageId}:
+    get:
+      operationId: lireImage
+      tags: [restaurants]
+      summary: Image envoyée (publique, sauf image privée)
+      security: []
+      parameters:
+        - { name: imageId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Contenu de l'image
+          content:
+            image/jpeg: {}
+            image/png: {}
+            image/webp: {}
+        '404': { $ref: '#/components/responses/Erreur' }
 
   /categories:
     get:
@@ -824,10 +953,16 @@ paths:
                 nom: { type: string }
                 telephone: { $ref: '#/components/schemas/Telephone' }
                 pieceIdentiteUrl:
-                  type: string
-                  format: uri
-                  description: Facultative à l'inscription ; l'admin peut la demander avant validation
+                  $ref: '#/components/schemas/Photo'
+                  description: Photo de la CNI (image privée) ; l'admin la regarde avant validation
                 moyen: { type: string, enum: [moto, velo, pied, voiture] }
+                photoUrl: { $ref: '#/components/schemas/Photo' }
+                zones: { type: array, items: { type: string }, description: Quartiers desservis }
+                numeroCni: { type: string }
+                numeroPermis: { type: string }
+                immatriculation: { type: string }
+                mobileMoney: { $ref: '#/components/schemas/CompteMobileMoney' }
+                contactUrgence: { $ref: '#/components/schemas/ContactUrgence' }
       responses:
         '201':
           description: Livreur inscrit
@@ -847,6 +982,34 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Livreur' }
         '404': { $ref: '#/components/responses/Erreur' }
+    patch:
+      tags: [livraisons]
+      operationId: modifierMonProfilLivreur
+      summary: Compléter ou corriger son profil de livreur ; null efface un champ du dossier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom: { type: string }
+                moyen: { type: string, enum: [moto, velo, pied, voiture] }
+                photoUrl: { $ref: '#/components/schemas/Photo' }
+                pieceIdentiteUrl: { $ref: '#/components/schemas/Photo' }
+                zones: { type: array, items: { type: string } }
+                numeroCni: { type: string }
+                numeroPermis: { type: string }
+                immatriculation: { type: string }
+                mobileMoney: { $ref: '#/components/schemas/CompteMobileMoney' }
+                contactUrgence: { $ref: '#/components/schemas/ContactUrgence' }
+      responses:
+        '200':
+          description: Profil mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Livreur' }
+        '400': { $ref: '#/components/responses/Erreur' }
   /livreurs/moi/disponibilite:
     put:
       tags: [livraisons]
@@ -1469,6 +1632,25 @@ components:
         email: { type: string, format: email }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
         langue: { $ref: '#/components/schemas/Langue' }
+        photoUrl: { $ref: '#/components/schemas/Photo' }
+        quartier: { type: string, description: Quartier habituel (code) }
+        adresse: { type: string, description: Adresse ou point de repère habituel }
+    Photo:
+      type: string
+      description: URL https, ou image envoyée par POST /images (/api/v1/images/{id})
+    CompteMobileMoney:
+      type: object
+      required: [operateur, numero]
+      properties:
+        operateur: { type: string, enum: [mtn, orange] }
+        numero: { $ref: '#/components/schemas/Telephone' }
+        titulaire: { type: string }
+    ContactUrgence:
+      type: object
+      required: [nom, telephone]
+      properties:
+        nom: { type: string }
+        telephone: { $ref: '#/components/schemas/Telephone' }
     StatutCompte: { type: string, enum: [actif, suspendu] }
     UtilisateurAdmin:
       allOf:
@@ -1526,12 +1708,36 @@ components:
         quartier: { type: string }
         telephone: { $ref: '#/components/schemas/Telephone' }
         cuisines: { type: array, items: { type: string } }
-        photos: { type: array, items: { type: string, format: uri } }
+        photos:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Photo' }
+          description: La première sert de photo de couverture
+        logoUrl: { $ref: '#/components/schemas/Photo' }
+        whatsapp: { $ref: '#/components/schemas/Telephone' }
+        email: { type: string, format: email, description: E-mail de contact du restaurant }
         horaires: { type: array, items: { $ref: '#/components/schemas/Horaire' } }
         services: { $ref: '#/components/schemas/Services' }
         position:
           type: object
           properties: { lat: { type: number }, lng: { type: number } }
+        responsable:
+          type: object
+          description: Réservé au propriétaire et à l'admin
+          properties:
+            nom: { type: string }
+            fonction: { type: string, enum: [proprietaire, gerant] }
+            numeroCni: { type: string }
+        infosLegales:
+          type: object
+          description: Réservé au propriétaire et à l'admin ; facultatif
+          properties:
+            niu: { type: string, description: Numéro d'identifiant unique (carte de contribuable) }
+            rccm: { type: string, description: Registre du commerce }
+        encaissement:
+          allOf:
+            - $ref: '#/components/schemas/CompteMobileMoney'
+          description: Compte Mobile Money qui reçoit les paiements ; réservé au propriétaire et à l'admin
     Restaurant:
       allOf:
         - $ref: '#/components/schemas/RestaurantResume'
@@ -1547,7 +1753,7 @@ components:
         description: { type: string }
         categorie: { type: string, description: 'entree | plat | boisson | dessert' }
         prix: { $ref: '#/components/schemas/Montant' }
-        photoUrl: { type: string, format: uri }
+        photoUrl: { $ref: '#/components/schemas/Photo' }
         disponible: { type: boolean, default: true }
     Plat:
       allOf:
@@ -1697,6 +1903,20 @@ components:
         statut: { $ref: '#/components/schemas/StatutLivreur' }
         disponible: { type: boolean }
         moyen: { type: string }
+        photoUrl: { $ref: '#/components/schemas/Photo' }
+        zones: { type: array, items: { type: string } }
+        pieceIdentiteUrl:
+          $ref: '#/components/schemas/Photo'
+          description: Livreur lui-même et admin seulement
+        dossier:
+          type: object
+          description: Livreur lui-même et admin seulement
+          properties:
+            numeroCni: { type: string }
+            numeroPermis: { type: string }
+            immatriculation: { type: string }
+            mobileMoney: { $ref: '#/components/schemas/CompteMobileMoney' }
+            contactUrgence: { $ref: '#/components/schemas/ContactUrgence' }
         restaurants:
           type: array
           items:

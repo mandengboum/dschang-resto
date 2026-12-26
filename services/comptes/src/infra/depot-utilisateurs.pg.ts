@@ -3,6 +3,7 @@ import type pg from 'pg';
 import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import type {
+  ChampsProfil,
   DepotUtilisateurs,
   FiltresComptes,
   NouvelUtilisateur,
@@ -20,9 +21,13 @@ interface Ligne {
   hash_mot_de_passe: string | null;
   roles: Role[];
   langue: Langue;
+  photo_url: string | null;
+  quartier: string | null;
+  adresse: string | null;
 }
 
-const COLONNES = 'id, nom, telephone, email, hash_mot_de_passe, roles, langue';
+const COLONNES =
+  'id, nom, telephone, email, hash_mot_de_passe, roles, langue, photo_url, quartier, adresse';
 
 function versUtilisateur(l: Ligne): UtilisateurAvecSecret {
   return {
@@ -32,6 +37,9 @@ function versUtilisateur(l: Ligne): UtilisateurAvecSecret {
     langue: l.langue,
     ...(l.telephone && { telephone: l.telephone }),
     ...(l.email && { email: l.email }),
+    ...(l.photo_url && { photoUrl: l.photo_url }),
+    ...(l.quartier && { quartier: l.quartier }),
+    ...(l.adresse && { adresse: l.adresse }),
     ...(l.hash_mot_de_passe && { hashMotDePasse: l.hash_mot_de_passe }),
   };
 }
@@ -77,13 +85,27 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
     return this.un(`SELECT ${COLONNES} FROM utilisateurs WHERE email = $1`, [email]);
   }
 
+  async parGoogle(sub: string) {
+    return sansSecret(
+      await this.un(`SELECT ${COLONNES} FROM utilisateurs WHERE google_sub = $1`, [sub]),
+    );
+  }
+
+  async lierGoogle(id: string, sub: string) {
+    await this.pool.query(
+      'UPDATE utilisateurs SET google_sub = $2, modifie_le = now() WHERE id = $1',
+      [id, sub],
+    );
+  }
+
   async creer(u: NouvelUtilisateur, evenement: Evenement<'comptes.utilisateur.cree'>) {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO utilisateurs (id, nom, telephone, email, hash_mot_de_passe, roles, langue)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `INSERT INTO utilisateurs
+           (id, nom, telephone, email, hash_mot_de_passe, roles, langue, google_sub, photo_url)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
           u.id,
           u.nom,
@@ -92,6 +114,8 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
           u.hashMotDePasse ?? null,
           u.roles,
           u.langue,
+          u.googleSub ?? null,
+          u.photoUrl ?? null,
         ],
       );
       await client.query('INSERT INTO outbox (id, sujet, enveloppe) VALUES ($1, $2, $3)', [
@@ -115,16 +139,37 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
     }
   }
 
-  async modifier(id: string, champs: { nom?: string; langue?: Langue }) {
-    return sansSecret(
-      await this.un(
-        `UPDATE utilisateurs
-            SET nom = COALESCE($2, nom), langue = COALESCE($3, langue), modifie_le = now()
-          WHERE id = $1
-      RETURNING ${COLONNES}`,
-        [id, champs.nom ?? null, champs.langue ?? null],
-      ),
-    );
+  async modifier(id: string, champs: ChampsProfil) {
+    const colonnes: Array<[string, unknown]> = [
+      ['nom', champs.nom],
+      ['langue', champs.langue],
+      ['telephone', champs.telephone],
+      ['photo_url', champs.photoUrl],
+      ['quartier', champs.quartier],
+      ['adresse', champs.adresse],
+    ];
+    const valeurs: unknown[] = [id];
+    const sets = ['modifie_le = now()'];
+    for (const [col, val] of colonnes) {
+      if (val === undefined) continue;
+      valeurs.push(val);
+      sets.push(`${col} = $${valeurs.length}`);
+    }
+    try {
+      return sansSecret(
+        await this.un(
+          `UPDATE utilisateurs SET ${sets.join(', ')} WHERE id = $1 RETURNING ${COLONNES}`,
+          valeurs,
+        ),
+      );
+    } catch (e) {
+      const err = e as { code?: string; constraint?: string };
+      if (err.code === '23505' && err.constraint === 'utilisateurs_telephone_key')
+        throw new ErreurMetier('TELEPHONE_DEJA_UTILISE');
+      // Un compte doit garder un téléphone ou un e-mail.
+      if (err.code === '23514') throw new ErreurMetier('VALIDATION', { champ: 'telephone' });
+      throw e;
+    }
   }
 
   async statut(id: string) {

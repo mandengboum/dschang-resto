@@ -2888,7 +2888,7 @@ abstract class AppLocalizations {
   /// No description provided for @connexionAide.
   ///
   /// In fr, this message translates to:
-  /// **'Avec votre e-mail ou par SMS.'**
+  /// **'Avec Google ou un code reçu par e-mail.'**
   String get connexionAide;
 
   /// No description provided for @connexionCodeDemo.
@@ -3184,6 +3184,480 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Ouverture'**
   String get restoOuverture;
+
+  /// No description provided for @actionChangerEmail.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer d\'e-mail'**
+  String get actionChangerEmail;
+
+  /// No description provided for @actionContinuerGoogle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Continuer avec Google'**
+  String get actionContinuerGoogle;
+
+  /// No description provided for @actionModifierInformations.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier mes informations'**
+  String get actionModifierInformations;
+
+  /// No description provided for @actionRecevoirMonCode.
+  ///
+  /// In fr, this message translates to:
+  /// **'Recevoir mon code'**
+  String get actionRecevoirMonCode;
+
+  /// No description provided for @actionRenvoyerCode.
+  ///
+  /// In fr, this message translates to:
+  /// **'Renvoyer le code'**
+  String get actionRenvoyerCode;
+
+  /// No description provided for @champCodeEmail.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code reçu par e-mail'**
+  String get champCodeEmail;
+
+  /// No description provided for @champNumeroMobileMoney.
+  ///
+  /// In fr, this message translates to:
+  /// **'Numéro Mobile Money'**
+  String get champNumeroMobileMoney;
+
+  /// No description provided for @connexionMotDePasseAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservé aux comptes qui ont un mot de passe, comme l\'administrateur.'**
+  String get connexionMotDePasseAide;
+
+  /// No description provided for @connexionParEmail.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code par e-mail'**
+  String get connexionParEmail;
+
+  /// No description provided for @connexionParMotDePasse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mot de passe'**
+  String get connexionParMotDePasse;
+
+  /// No description provided for @connexionPremiereFoisEmail.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas encore de compte avec cet e-mail ? Indiquez votre nom pour créer votre compte client.'**
+  String get connexionPremiereFoisEmail;
+
+  /// No description provided for @erreurGoogle.
+  ///
+  /// In fr, this message translates to:
+  /// **'La connexion Google a échoué. Réessayez ou utilisez un code par e-mail.'**
+  String get erreurGoogle;
+
+  /// No description provided for @erreurMotDePasseRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce compte se connecte uniquement avec son mot de passe.'**
+  String get erreurMotDePasseRequis;
+
+  /// No description provided for @googleNonConfigure.
+  ///
+  /// In fr, this message translates to:
+  /// **'La connexion Google n\'est pas encore configurée sur cette version de l\'application.'**
+  String get googleNonConfigure;
+
+  /// No description provided for @inscriptionAdresseFacultative.
+  ///
+  /// In fr, this message translates to:
+  /// **'Adresse ou repère (facultatif)'**
+  String get inscriptionAdresseFacultative;
+
+  /// No description provided for @inscriptionEmailAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nous vous enverrons un code à 6 chiffres pour confirmer.'**
+  String get inscriptionEmailAide;
+
+  /// No description provided for @inscriptionFormulaireIncomplet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Complétez les champs obligatoires avant de continuer.'**
+  String get inscriptionFormulaireIncomplet;
+
+  /// No description provided for @inscriptionGoogleCompleter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Complétez d\'abord les champs de votre rôle, puis continuez avec Google.'**
+  String get inscriptionGoogleCompleter;
+
+  /// No description provided for @inscriptionQuartierFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quartier (facultatif)'**
+  String get inscriptionQuartierFacultatif;
+
+  /// No description provided for @livreurChampCni.
+  ///
+  /// In fr, this message translates to:
+  /// **'N° de carte d\'identité (CNI)'**
+  String get livreurChampCni;
+
+  /// No description provided for @livreurChampImmatriculation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Immatriculation de la moto (facultatif)'**
+  String get livreurChampImmatriculation;
+
+  /// No description provided for @livreurChampPermis.
+  ///
+  /// In fr, this message translates to:
+  /// **'N° de permis de conduire (facultatif)'**
+  String get livreurChampPermis;
+
+  /// No description provided for @livreurChampUrgenceNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom d\'un proche à prévenir'**
+  String get livreurChampUrgenceNom;
+
+  /// No description provided for @livreurChampUrgenceTel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Téléphone du proche'**
+  String get livreurChampUrgenceTel;
+
+  /// No description provided for @livreurChampZones.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quartiers où vous livrez'**
+  String get livreurChampZones;
+
+  /// No description provided for @livreurErreurCni.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez le numéro de votre carte d\'identité.'**
+  String get livreurErreurCni;
+
+  /// No description provided for @livreurErreurZones.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez au moins un quartier.'**
+  String get livreurErreurZones;
+
+  /// No description provided for @livreurMomoAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pour recevoir vos gains.'**
+  String get livreurMomoAide;
+
+  /// No description provided for @livreurPaiementAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le numéro sur lequel vous voulez être payé.'**
+  String get livreurPaiementAide;
+
+  /// No description provided for @livreurPhotoCni.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo de la CNI'**
+  String get livreurPhotoCni;
+
+  /// No description provided for @livreurPhotoProfil.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo de vous'**
+  String get livreurPhotoProfil;
+
+  /// No description provided for @livreurPhotosAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre photo aide les clients à vous reconnaître. La photo de la CNI n\'est visible que par l\'administrateur.'**
+  String get livreurPhotosAide;
+
+  /// No description provided for @livreurSectionIdentite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Identité et véhicule'**
+  String get livreurSectionIdentite;
+
+  /// No description provided for @livreurSectionPaiement.
+  ///
+  /// In fr, this message translates to:
+  /// **'Paiement'**
+  String get livreurSectionPaiement;
+
+  /// No description provided for @livreurSectionUrgence.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cas d\'urgence'**
+  String get livreurSectionUrgence;
+
+  /// No description provided for @operateurMtn.
+  ///
+  /// In fr, this message translates to:
+  /// **'MTN Mobile Money'**
+  String get operateurMtn;
+
+  /// No description provided for @operateurOrange.
+  ///
+  /// In fr, this message translates to:
+  /// **'Orange Money'**
+  String get operateurOrange;
+
+  /// No description provided for @ou.
+  ///
+  /// In fr, this message translates to:
+  /// **'ou'**
+  String get ou;
+
+  /// No description provided for @photoAppareil.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prendre une photo'**
+  String get photoAppareil;
+
+  /// No description provided for @photoGalerie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisir dans la galerie'**
+  String get photoGalerie;
+
+  /// No description provided for @photoRetirer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer la photo'**
+  String get photoRetirer;
+
+  /// No description provided for @restoFormulaireFormats.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vérifiez le format du WhatsApp, de l\'e-mail ou du numéro Mobile Money.'**
+  String get restoFormulaireFormats;
+
+  /// No description provided for @restoSectionPhotos.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photos'**
+  String get restoSectionPhotos;
+
+  /// No description provided for @restoPhotosAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajoutez votre logo et quelques photos de la salle ou des plats. La première photo sert de couverture.'**
+  String get restoPhotosAide;
+
+  /// No description provided for @restoLogo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Logo'**
+  String get restoLogo;
+
+  /// No description provided for @restoPhotoCouverture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Couverture'**
+  String get restoPhotoCouverture;
+
+  /// No description provided for @restoAjouterPhoto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une photo'**
+  String get restoAjouterPhoto;
+
+  /// No description provided for @restoSectionContact.
+  ///
+  /// In fr, this message translates to:
+  /// **'Contact'**
+  String get restoSectionContact;
+
+  /// No description provided for @restoChampWhatsapp.
+  ///
+  /// In fr, this message translates to:
+  /// **'WhatsApp (facultatif)'**
+  String get restoChampWhatsapp;
+
+  /// No description provided for @restoChampEmail.
+  ///
+  /// In fr, this message translates to:
+  /// **'E-mail du restaurant (facultatif)'**
+  String get restoChampEmail;
+
+  /// No description provided for @restoSectionResponsable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Responsable'**
+  String get restoSectionResponsable;
+
+  /// No description provided for @restoPriveAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Visible seulement par vous et l\'administrateur.'**
+  String get restoPriveAide;
+
+  /// No description provided for @restoChampResponsable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du responsable'**
+  String get restoChampResponsable;
+
+  /// No description provided for @restoFonctionProprietaire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Propriétaire'**
+  String get restoFonctionProprietaire;
+
+  /// No description provided for @restoFonctionGerant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gérant'**
+  String get restoFonctionGerant;
+
+  /// No description provided for @restoSectionPapiers.
+  ///
+  /// In fr, this message translates to:
+  /// **'Papiers de l\'entreprise'**
+  String get restoSectionPapiers;
+
+  /// No description provided for @restoPapiersAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Facultatif, mais accélère la validation. Visible seulement par vous et l\'administrateur.'**
+  String get restoPapiersAide;
+
+  /// No description provided for @restoChampNiu.
+  ///
+  /// In fr, this message translates to:
+  /// **'NIU (numéro d\'identifiant unique)'**
+  String get restoChampNiu;
+
+  /// No description provided for @restoChampRccm.
+  ///
+  /// In fr, this message translates to:
+  /// **'N° RCCM (registre du commerce)'**
+  String get restoChampRccm;
+
+  /// No description provided for @restoSectionEncaissement.
+  ///
+  /// In fr, this message translates to:
+  /// **'Encaissement Mobile Money'**
+  String get restoSectionEncaissement;
+
+  /// No description provided for @restoEncaissementAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le compte sur lequel vous recevez l\'argent des commandes.'**
+  String get restoEncaissementAide;
+
+  /// No description provided for @restoChampTitulaire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du titulaire du compte'**
+  String get restoChampTitulaire;
+
+  /// No description provided for @restoPhotoPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo du plat'**
+  String get restoPhotoPlat;
+
+  /// No description provided for @connexionCodeEmailEnvoye.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code envoyé à {email}. Il est valable 10 minutes.'**
+  String connexionCodeEmailEnvoye(String email);
+
+  /// No description provided for @photoAjouter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter : {libelle}'**
+  String photoAjouter(String libelle);
+
+  /// No description provided for @photoChanger.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer : {libelle}'**
+  String photoChanger(String libelle);
+
+  /// No description provided for @restoPhotoNumero.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo {numero}'**
+  String restoPhotoNumero(int numero);
+
+  /// No description provided for @travaillerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Demander à travailler avec un restaurant'**
+  String get travaillerTitre;
+
+  /// No description provided for @travaillerAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez un restaurant : le restaurateur reçoit votre demande et peut l\'accepter. Vous verrez alors ses courses.'**
+  String get travaillerAide;
+
+  /// No description provided for @travaillerAttenteValidation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez envoyer des demandes dès que votre profil sera validé par l\'équipe.'**
+  String get travaillerAttenteValidation;
+
+  /// No description provided for @travaillerMessageFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Message au restaurateur (facultatif)'**
+  String get travaillerMessageFacultatif;
+
+  /// No description provided for @travaillerActionEnvoyer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyer la demande'**
+  String get travaillerActionEnvoyer;
+
+  /// No description provided for @travaillerActionDemander.
+  ///
+  /// In fr, this message translates to:
+  /// **'Demander'**
+  String get travaillerActionDemander;
+
+  /// No description provided for @travaillerDemandeEnvoyee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Demande envoyée au restaurant.'**
+  String get travaillerDemandeEnvoyee;
+
+  /// No description provided for @travaillerStatutDemandee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Demande envoyée'**
+  String get travaillerStatutDemandee;
+
+  /// No description provided for @travaillerStatutAcceptee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Partenaire'**
+  String get travaillerStatutAcceptee;
+
+  /// No description provided for @travaillerStatutRefusee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refusée'**
+  String get travaillerStatutRefusee;
+
+  /// No description provided for @travaillerStatutTerminee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminée'**
+  String get travaillerStatutTerminee;
+
+  /// No description provided for @travaillerDemandeTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Travailler avec {nom}'**
+  String travaillerDemandeTitre(String nom);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

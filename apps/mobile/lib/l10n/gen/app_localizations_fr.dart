@@ -1585,7 +1585,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get compteRejoindre => 'Rejoindre Dschang Saveurs';
 
   @override
-  String get connexionAide => 'Avec votre e-mail ou par SMS.';
+  String get connexionAide => 'Avec Google ou un code reçu par e-mail.';
 
   @override
   String get connexionCodeDemo => 'Mode démo : le code est 123456.';
@@ -1751,4 +1751,258 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get restoOuverture => 'Ouverture';
+
+  @override
+  String get actionChangerEmail => 'Changer d\'e-mail';
+
+  @override
+  String get actionContinuerGoogle => 'Continuer avec Google';
+
+  @override
+  String get actionModifierInformations => 'Modifier mes informations';
+
+  @override
+  String get actionRecevoirMonCode => 'Recevoir mon code';
+
+  @override
+  String get actionRenvoyerCode => 'Renvoyer le code';
+
+  @override
+  String get champCodeEmail => 'Code reçu par e-mail';
+
+  @override
+  String get champNumeroMobileMoney => 'Numéro Mobile Money';
+
+  @override
+  String get connexionMotDePasseAide => 'Réservé aux comptes qui ont un mot de passe, comme l\'administrateur.';
+
+  @override
+  String get connexionParEmail => 'Code par e-mail';
+
+  @override
+  String get connexionParMotDePasse => 'Mot de passe';
+
+  @override
+  String get connexionPremiereFoisEmail =>
+      'Pas encore de compte avec cet e-mail ? Indiquez votre nom pour créer votre compte client.';
+
+  @override
+  String get erreurGoogle => 'La connexion Google a échoué. Réessayez ou utilisez un code par e-mail.';
+
+  @override
+  String get erreurMotDePasseRequis => 'Ce compte se connecte uniquement avec son mot de passe.';
+
+  @override
+  String get googleNonConfigure =>
+      'La connexion Google n\'est pas encore configurée sur cette version de l\'application.';
+
+  @override
+  String get inscriptionAdresseFacultative => 'Adresse ou repère (facultatif)';
+
+  @override
+  String get inscriptionEmailAide => 'Nous vous enverrons un code à 6 chiffres pour confirmer.';
+
+  @override
+  String get inscriptionFormulaireIncomplet => 'Complétez les champs obligatoires avant de continuer.';
+
+  @override
+  String get inscriptionGoogleCompleter => 'Complétez d\'abord les champs de votre rôle, puis continuez avec Google.';
+
+  @override
+  String get inscriptionQuartierFacultatif => 'Quartier (facultatif)';
+
+  @override
+  String get livreurChampCni => 'N° de carte d\'identité (CNI)';
+
+  @override
+  String get livreurChampImmatriculation => 'Immatriculation de la moto (facultatif)';
+
+  @override
+  String get livreurChampPermis => 'N° de permis de conduire (facultatif)';
+
+  @override
+  String get livreurChampUrgenceNom => 'Nom d\'un proche à prévenir';
+
+  @override
+  String get livreurChampUrgenceTel => 'Téléphone du proche';
+
+  @override
+  String get livreurChampZones => 'Quartiers où vous livrez';
+
+  @override
+  String get livreurErreurCni => 'Indiquez le numéro de votre carte d\'identité.';
+
+  @override
+  String get livreurErreurZones => 'Choisissez au moins un quartier.';
+
+  @override
+  String get livreurMomoAide => 'Pour recevoir vos gains.';
+
+  @override
+  String get livreurPaiementAide => 'Le numéro sur lequel vous voulez être payé.';
+
+  @override
+  String get livreurPhotoCni => 'Photo de la CNI';
+
+  @override
+  String get livreurPhotoProfil => 'Photo de vous';
+
+  @override
+  String get livreurPhotosAide =>
+      'Votre photo aide les clients à vous reconnaître. La photo de la CNI n\'est visible que par l\'administrateur.';
+
+  @override
+  String get livreurSectionIdentite => 'Identité et véhicule';
+
+  @override
+  String get livreurSectionPaiement => 'Paiement';
+
+  @override
+  String get livreurSectionUrgence => 'En cas d\'urgence';
+
+  @override
+  String get operateurMtn => 'MTN Mobile Money';
+
+  @override
+  String get operateurOrange => 'Orange Money';
+
+  @override
+  String get ou => 'ou';
+
+  @override
+  String get photoAppareil => 'Prendre une photo';
+
+  @override
+  String get photoGalerie => 'Choisir dans la galerie';
+
+  @override
+  String get photoRetirer => 'Retirer la photo';
+
+  @override
+  String get restoFormulaireFormats => 'Vérifiez le format du WhatsApp, de l\'e-mail ou du numéro Mobile Money.';
+
+  @override
+  String get restoSectionPhotos => 'Photos';
+
+  @override
+  String get restoPhotosAide =>
+      'Ajoutez votre logo et quelques photos de la salle ou des plats. La première photo sert de couverture.';
+
+  @override
+  String get restoLogo => 'Logo';
+
+  @override
+  String get restoPhotoCouverture => 'Couverture';
+
+  @override
+  String get restoAjouterPhoto => 'Ajouter une photo';
+
+  @override
+  String get restoSectionContact => 'Contact';
+
+  @override
+  String get restoChampWhatsapp => 'WhatsApp (facultatif)';
+
+  @override
+  String get restoChampEmail => 'E-mail du restaurant (facultatif)';
+
+  @override
+  String get restoSectionResponsable => 'Responsable';
+
+  @override
+  String get restoPriveAide => 'Visible seulement par vous et l\'administrateur.';
+
+  @override
+  String get restoChampResponsable => 'Nom du responsable';
+
+  @override
+  String get restoFonctionProprietaire => 'Propriétaire';
+
+  @override
+  String get restoFonctionGerant => 'Gérant';
+
+  @override
+  String get restoSectionPapiers => 'Papiers de l\'entreprise';
+
+  @override
+  String get restoPapiersAide =>
+      'Facultatif, mais accélère la validation. Visible seulement par vous et l\'administrateur.';
+
+  @override
+  String get restoChampNiu => 'NIU (numéro d\'identifiant unique)';
+
+  @override
+  String get restoChampRccm => 'N° RCCM (registre du commerce)';
+
+  @override
+  String get restoSectionEncaissement => 'Encaissement Mobile Money';
+
+  @override
+  String get restoEncaissementAide => 'Le compte sur lequel vous recevez l\'argent des commandes.';
+
+  @override
+  String get restoChampTitulaire => 'Nom du titulaire du compte';
+
+  @override
+  String get restoPhotoPlat => 'Photo du plat';
+
+  @override
+  String connexionCodeEmailEnvoye(String email) {
+    return 'Code envoyé à $email. Il est valable 10 minutes.';
+  }
+
+  @override
+  String photoAjouter(String libelle) {
+    return 'Ajouter : $libelle';
+  }
+
+  @override
+  String photoChanger(String libelle) {
+    return 'Changer : $libelle';
+  }
+
+  @override
+  String restoPhotoNumero(int numero) {
+    return 'Photo $numero';
+  }
+
+  @override
+  String get travaillerTitre => 'Demander à travailler avec un restaurant';
+
+  @override
+  String get travaillerAide =>
+      'Choisissez un restaurant : le restaurateur reçoit votre demande et peut l\'accepter. Vous verrez alors ses courses.';
+
+  @override
+  String get travaillerAttenteValidation =>
+      'Vous pourrez envoyer des demandes dès que votre profil sera validé par l\'équipe.';
+
+  @override
+  String get travaillerMessageFacultatif => 'Message au restaurateur (facultatif)';
+
+  @override
+  String get travaillerActionEnvoyer => 'Envoyer la demande';
+
+  @override
+  String get travaillerActionDemander => 'Demander';
+
+  @override
+  String get travaillerDemandeEnvoyee => 'Demande envoyée au restaurant.';
+
+  @override
+  String get travaillerStatutDemandee => 'Demande envoyée';
+
+  @override
+  String get travaillerStatutAcceptee => 'Partenaire';
+
+  @override
+  String get travaillerStatutRefusee => 'Refusée';
+
+  @override
+  String get travaillerStatutTerminee => 'Terminée';
+
+  @override
+  String travaillerDemandeTitre(String nom) {
+    return 'Travailler avec $nom';
+  }
 }

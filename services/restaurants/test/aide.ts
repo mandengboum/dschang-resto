@@ -4,7 +4,8 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import pg from 'pg';
 import type { Evenement } from '@resto/contracts';
-import { AppModule } from '../src/app.module.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { AppModule, configurerApp } from '../src/app.module.js';
 import { Base } from '../src/base/base.js';
 import { RestaurantsService } from '../src/restaurants/restaurants.service.js';
 
@@ -76,7 +77,9 @@ export async function demarrer(
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.avec({ base, horloge, ...options })],
   }).compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = configurerApp(
+    moduleRef.createNestApplication<NestExpressApplication>({ logger: false }),
+  );
   await app.init();
 
   return {

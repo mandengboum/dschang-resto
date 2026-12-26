@@ -81,14 +81,16 @@ Au premier démarrage, avec `SEED_DEMO=true` (valeur par défaut), le backend cr
 | Restaurateur | `restaurateur.demo@dschang-resto.test` | `demo-restaurateur-2026` |
 | Admin        | `admin.demo@dschang-resto.test`        | `demo-admin-2026`        |
 
-Pour votre propre compte administrateur, remplissez `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE` (12 caractères minimum) dans `.env`, puis relancez `pnpm infra:up`.
-La connexion par SMS marche aussi : le code s'affiche dans `pnpm infra:logs` (ligne `SMS`) tant que `SMS_FOURNISSEUR=console`.
+**Administrateur par défaut : `admin@gmail.com`.** `pnpm env:preparer` génère son mot de passe (`ADMIN_MOT_DE_PASSE` dans `.env`) et l'affiche une fois ; il se connecte dans l'onglet « Mot de passe » de l'écran de connexion.
+Pour des raisons de sécurité, ce compte n'accepte ni code par e-mail ni Google (l'adresse Gmail n'appartient pas au projet) : voir [docs/configuration.md](docs/configuration.md#comptes--jetons-et-administrateur).
 
-Créer d'autres comptes se fait depuis l'app, écran de connexion, lien **Créer un compte** :
+Tous les autres se connectent **avec un code à 6 chiffres reçu par e-mail** (ou par SMS), ou **avec Google**. Tant que `EMAIL_FOURNISSEUR=console`, le code s'affiche dans `pnpm infra:logs` (ligne `E-mail`). Dans l'app de démo, le code est toujours `123456`.
 
-- **Client** : e-mail et mot de passe (8 caractères minimum), ou simplement par SMS (onglet « Par SMS ») ; le premier code reçu crée le compte.
-- **Restaurateur** : l'app demande ensuite la fiche du restaurant ; il reste « en attente » jusqu'à validation par un admin (Admin, onglet Restaurants), mais la carte peut déjà être préparée.
-- **Livreur** : téléphone obligatoire ; le profil reste « en attente » jusqu'à validation par un admin (Admin, Comptes, Livreurs).
+Créer d'autres comptes se fait depuis l'app, écran de connexion, lien **Créer un compte** (nom, e-mail, téléphone, puis code reçu par e-mail, ou bouton Google) :
+
+- **Client** : quartier et adresse de livraison facultatifs ; un premier code reçu sur une adresse inconnue crée aussi un compte client.
+- **Restaurateur** : l'app demande ensuite la fiche du restaurant : photos et logo, adresse, quartier, horaires, services, WhatsApp, e-mail, responsable (nom, fonction, CNI), papiers (NIU, RCCM) et compte Mobile Money d'encaissement. Les informations privées ne sont visibles que du restaurateur et de l'admin. Le restaurant reste « en attente » jusqu'à validation par un admin (Admin, onglet Restaurants), mais la carte (avec la photo de chaque plat) peut déjà être préparée.
+- **Livreur** : téléphone, n° de CNI et quartiers desservis obligatoires ; photo, photo de la CNI (visible de l'admin seulement), permis et immatriculation pour une moto, compte Mobile Money et contact d'urgence facultatifs. Le profil reste « en attente » jusqu'à validation par un admin (Admin, Comptes, Livreurs). Une fois validé, le livreur peut **demander à travailler avec un restaurant** depuis son profil ; le restaurateur accepte dans son onglet Livreurs.
 - **Admin** : jamais depuis l'app. Le compte de `ADMIN_EMAIL`, ou un admin existant qui coche « Administrateur » dans Admin, Comptes, bouton **Rôles**.
 
 Un client peut aussi devenir restaurateur ou livreur plus tard depuis son profil ; un compte qui a plusieurs rôles passe d'un espace à l'autre depuis son profil (ou le menu « Espace » en haut, sur grand écran).
@@ -125,9 +127,9 @@ L'adresse IP du PC s'obtient avec `ipconfig` (Windows) ou `ip addr` (Linux, macO
 Le `http://` non chiffré n'est autorisé sur Android qu'en débogage (`flutter run`) ; un APK release doit viser une adresse `https://`.
 La version web lancée dans Chrome doit être autorisée par la passerelle (CORS, variable `CORS_ORIGINES`) : voir [docs/configuration.md](docs/configuration.md).
 
-### 6. Clés d'API (paiement, SMS, notifications)
+### 6. Clés d'API (paiement, e-mails, SMS, Google, notifications)
 
-Sans clé, chaque service externe tourne en mode simulé : le paiement Mobile Money réussit sans débit, les SMS et les notifications s'écrivent dans les journaux.
+Sans clé, chaque service externe tourne en mode simulé : le paiement Mobile Money réussit sans débit, les codes (e-mail ou SMS) et les notifications s'écrivent dans les journaux, et le bouton Google indique qu'il n'est pas configuré.
 Pour passer en réel, remplissez les variables de `.env` puis relancez `pnpm infra:up` (seuls les services concernés redémarrent).
 La liste des clés, où les obtenir et ce que fait le mode simulé sont dans [docs/configuration.md](docs/configuration.md) et commentés dans [.env.example](.env.example).
 

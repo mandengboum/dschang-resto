@@ -62,6 +62,10 @@ class Livreur {
     this.telephone,
     this.moyen,
     this.restaurants = const [],
+    this.photoUrl,
+    this.zones = const [],
+    this.pieceIdentiteUrl,
+    this.dossier = const DossierLivreur(),
   });
 
   final String id;
@@ -72,6 +76,14 @@ class Livreur {
   final String? telephone;
   final String? moyen;
   final List<RestaurantDuLivreur> restaurants;
+  final String? photoUrl;
+
+  /// Quartiers où le livreur accepte des courses.
+  final List<String> zones;
+
+  /// Visibles du livreur lui-même et de l'admin seulement.
+  final String? pieceIdentiteUrl;
+  final DossierLivreur dossier;
 
   factory Livreur.fromJson(Json j) => Livreur(
     id: j['id'] as String,
@@ -82,6 +94,10 @@ class Livreur {
     telephone: j['telephone'] as String?,
     moyen: j['moyen'] as String?,
     restaurants: _liste(j['restaurants'], RestaurantDuLivreur.fromJson),
+    photoUrl: j['photoUrl'] as String?,
+    zones: (j['zones'] as List? ?? const []).cast<String>(),
+    pieceIdentiteUrl: j['pieceIdentiteUrl'] as String?,
+    dossier: DossierLivreur.fromJson(j['dossier'] as Json? ?? const {}),
   );
 
   Livreur avec({bool? disponible, StatutLivreur? statut}) => Livreur(
@@ -93,6 +109,10 @@ class Livreur {
     telephone: telephone,
     moyen: moyen,
     restaurants: restaurants,
+    photoUrl: photoUrl,
+    zones: zones,
+    pieceIdentiteUrl: pieceIdentiteUrl,
+    dossier: dossier,
   );
 }
 
@@ -483,12 +503,84 @@ class Statistiques {
 }
 
 /// Saisies simples, pour garder les signatures lisibles.
+/// Informations privées du livreur (CNI, permis, carte grise, Mobile Money, contact d'urgence).
+class DossierLivreur {
+  const DossierLivreur({
+    this.numeroCni,
+    this.numeroPermis,
+    this.immatriculation,
+    this.mobileMoney,
+    this.contactUrgenceNom,
+    this.contactUrgenceTelephone,
+  });
+  final String? numeroCni;
+  final String? numeroPermis;
+  final String? immatriculation;
+  final CompteMobileMoney? mobileMoney;
+  final String? contactUrgenceNom;
+  final String? contactUrgenceTelephone;
+
+  factory DossierLivreur.fromJson(Json j) {
+    final u = j['contactUrgence'] as Json?;
+    return DossierLivreur(
+      numeroCni: j['numeroCni'] as String?,
+      numeroPermis: j['numeroPermis'] as String?,
+      immatriculation: j['immatriculation'] as String?,
+      mobileMoney: j['mobileMoney'] == null ? null : CompteMobileMoney.fromJson(j['mobileMoney'] as Json),
+      contactUrgenceNom: u?['nom'] as String?,
+      contactUrgenceTelephone: u?['telephone'] as String?,
+    );
+  }
+
+  /// Champs à plat, comme les attend POST /livreurs et PATCH /livreurs/moi.
+  Json toJson() => _sansNuls({
+    'numeroCni': numeroCni,
+    'numeroPermis': numeroPermis,
+    'immatriculation': immatriculation,
+    'mobileMoney': mobileMoney == null
+        ? null
+        : {'operateur': mobileMoney!.operateur.valeur, 'numero': mobileMoney!.numero},
+    'contactUrgence': contactUrgenceNom == null || contactUrgenceTelephone == null
+        ? null
+        : {'nom': contactUrgenceNom, 'telephone': contactUrgenceTelephone},
+  });
+}
+
 class InscriptionLivreur {
-  const InscriptionLivreur({required this.nom, required this.telephone, this.pieceIdentiteUrl, this.moyen});
+  const InscriptionLivreur({
+    required this.nom,
+    required this.telephone,
+    this.pieceIdentiteUrl,
+    this.moyen,
+    this.photoUrl,
+    this.zones = const [],
+    this.dossier = const DossierLivreur(),
+  });
   final String nom;
   final String telephone;
   final String? pieceIdentiteUrl;
   final MoyenLivreur? moyen;
-  Json toJson() =>
-      _sansNuls({'nom': nom, 'telephone': telephone, 'pieceIdentiteUrl': pieceIdentiteUrl, 'moyen': moyen?.valeur});
+  final String? photoUrl;
+  final List<String> zones;
+  final DossierLivreur dossier;
+
+  InscriptionLivreur avecPhotos({String? photoUrl, String? pieceIdentiteUrl}) => InscriptionLivreur(
+    nom: nom,
+    telephone: telephone,
+    pieceIdentiteUrl: pieceIdentiteUrl ?? this.pieceIdentiteUrl,
+    moyen: moyen,
+    photoUrl: photoUrl ?? this.photoUrl,
+    zones: zones,
+    dossier: dossier,
+  );
+
+  Json toJson() => _sansNuls({
+    'nom': nom,
+    'telephone': telephone,
+    'pieceIdentiteUrl': pieceIdentiteUrl,
+    'moyen': moyen?.valeur,
+    'photoUrl': photoUrl,
+    if (zones.isNotEmpty) 'zones': zones,
+    ...dossier.toJson(),
+  });
 }

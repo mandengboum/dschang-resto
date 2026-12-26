@@ -7,6 +7,7 @@ import { AuthController } from './auth/auth.controller.js';
 import { FiltreErreurs } from './commun/erreurs.js';
 import { HORLOGE, horlogeSysteme } from './commun/horloge.js';
 import { pemDepuisEnv } from './config.js';
+import { CodesEmailService } from './domaine/codes-email.service.js';
 import { CodesSmsService, SECRET_CODES } from './domaine/codes-sms.service.js';
 import { COUT_BCRYPT, ComptesService } from './domaine/comptes.service.js';
 import { CLE_PRIVEE_JWT, JetonsService } from './domaine/jetons.service.js';
@@ -14,8 +15,10 @@ import { clePrivee } from './domaine/jwt.js';
 import {
   DEPOT_JETONS,
   DEPOT_UTILISATEURS,
+  ENVOYEUR_EMAIL,
   ENVOYEUR_SMS,
   STOCKAGE_CODES,
+  VERIFICATEUR_GOOGLE,
 } from './domaine/modele.js';
 import { HealthController } from './health/health.controller.js';
 import { CLIENT_REDIS, creerClientRedis, StockageCodesRedis } from './infra/codes.redis.js';
@@ -23,6 +26,8 @@ import { DepotJetonsPg } from './infra/depot-jetons.pg.js';
 import { DepotUtilisateursPg } from './infra/depot-utilisateurs.pg.js';
 import { PUBLIEUR_OUTBOX, PublieurOutboxNats } from './infra/outbox.nats.js';
 import { creerPool, migrer, POOL_PG } from './infra/pg.js';
+import { creerEnvoyeurEmail } from './infra/email.js';
+import { audiencesGoogle, VerificateurGoogleHttp } from './infra/google.js';
 import { creerEnvoyeurSms } from './infra/sms.js';
 import { MoiController } from './moi/moi.controller.js';
 import { REPONDEUR_NATS, RepondeurNats } from './nats/repondeur.nats.js';
@@ -58,10 +63,16 @@ function requis(nom: string): string {
     { provide: DEPOT_JETONS, useClass: DepotJetonsPg },
     { provide: STOCKAGE_CODES, useClass: StockageCodesRedis },
     { provide: ENVOYEUR_SMS, useFactory: () => creerEnvoyeurSms() },
+    { provide: ENVOYEUR_EMAIL, useFactory: () => creerEnvoyeurEmail() },
+    {
+      provide: VERIFICATEUR_GOOGLE,
+      useFactory: () => new VerificateurGoogleHttp(audiencesGoogle()),
+    },
     { provide: PUBLIEUR_OUTBOX, useClass: PublieurOutboxNats },
     { provide: REPONDEUR_NATS, useClass: RepondeurNats },
     ServiceRequetesInternes,
     CodesSmsService,
+    CodesEmailService,
     JetonsService,
     ComptesService,
   ],

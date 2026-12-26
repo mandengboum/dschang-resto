@@ -44,6 +44,9 @@ class Utilisateur {
     required this.langue,
     this.telephone,
     this.email,
+    this.photoUrl,
+    this.quartier,
+    this.adresse,
   });
 
   final String id;
@@ -53,6 +56,13 @@ class Utilisateur {
   final String? telephone;
   final String? email;
 
+  /// Photo de profil (URL https ou image envoyée sur la plateforme).
+  final String? photoUrl;
+
+  /// Quartier habituel (code) et point de repère, pour préremplir les livraisons.
+  final String? quartier;
+  final String? adresse;
+
   factory Utilisateur.fromJson(Json j) => Utilisateur(
     id: j['id'] as String,
     nom: j['nom'] as String,
@@ -60,6 +70,9 @@ class Utilisateur {
     langue: Langue.depuis(j['langue']),
     telephone: j['telephone'] as String?,
     email: j['email'] as String?,
+    photoUrl: j['photoUrl'] as String?,
+    quartier: j['quartier'] as String?,
+    adresse: j['adresse'] as String?,
   );
 
   Json toJson() => _sansNuls({
@@ -69,7 +82,31 @@ class Utilisateur {
     'langue': langue.valeur,
     'telephone': telephone,
     'email': email,
+    'photoUrl': photoUrl,
+    'quartier': quartier,
+    'adresse': adresse,
   });
+
+  /// Copie modifiée (mode démo) ; les champs absents restent inchangés.
+  Utilisateur avec({
+    String? nom,
+    List<Role>? roles,
+    Langue? langue,
+    String? telephone,
+    String? photoUrl,
+    String? quartier,
+    String? adresse,
+  }) => Utilisateur(
+    id: id,
+    nom: nom ?? this.nom,
+    roles: roles ?? this.roles,
+    langue: langue ?? this.langue,
+    telephone: telephone ?? this.telephone,
+    email: email,
+    photoUrl: photoUrl ?? this.photoUrl,
+    quartier: quartier ?? this.quartier,
+    adresse: adresse ?? this.adresse,
+  );
 
   /// Rôle qui détermine l'espace ouvert à la connexion (admin > restaurateur > livreur > client).
   Role get rolePrincipal {
@@ -301,6 +338,13 @@ class Restaurant extends RestaurantResume {
     this.statut,
     this.proprietaireId,
     this.carte = const [],
+    this.logoUrl,
+    this.whatsapp,
+    this.email,
+    this.responsable = const ResponsableRestaurant(),
+    this.niu,
+    this.rccm,
+    this.encaissement,
   });
 
   final String? description;
@@ -311,6 +355,15 @@ class Restaurant extends RestaurantResume {
   final StatutRestaurant? statut;
   final String? proprietaireId;
   final List<Plat> carte;
+  final String? logoUrl;
+  final String? whatsapp;
+  final String? email;
+
+  /// Réservés au propriétaire et à l'admin (le serveur ne les envoie pas aux clients).
+  final ResponsableRestaurant responsable;
+  final String? niu;
+  final String? rccm;
+  final CompteMobileMoney? encaissement;
 
   factory Restaurant.fromJson(Json j) {
     final r = RestaurantResume.fromJson(j);
@@ -333,8 +386,60 @@ class Restaurant extends RestaurantResume {
       statut: _opt(j['statut'], StatutRestaurant.depuis),
       proprietaireId: j['proprietaireId'] as String?,
       carte: _liste(j['carte'], Plat.fromJson),
+      logoUrl: j['logoUrl'] as String?,
+      whatsapp: j['whatsapp'] as String?,
+      email: j['email'] as String?,
+      responsable: ResponsableRestaurant.fromJson(j['responsable'] as Json? ?? const {}),
+      niu: (j['infosLegales'] as Json?)?['niu'] as String?,
+      rccm: (j['infosLegales'] as Json?)?['rccm'] as String?,
+      encaissement: _opt(j['encaissement'], (v) => CompteMobileMoney.fromJson(v as Json)),
     );
   }
+}
+
+/// Personne qui gère le restaurant.
+class ResponsableRestaurant {
+  const ResponsableRestaurant({this.nom, this.fonction, this.numeroCni});
+  final String? nom;
+
+  /// `proprietaire` ou `gerant`.
+  final String? fonction;
+  final String? numeroCni;
+
+  factory ResponsableRestaurant.fromJson(Json j) => ResponsableRestaurant(
+    nom: j['nom'] as String?,
+    fonction: j['fonction'] as String?,
+    numeroCni: j['numeroCni'] as String?,
+  );
+
+  Json toJson() => {'nom': nom, 'fonction': fonction, 'numeroCni': numeroCni};
+}
+
+/// Opérateurs Mobile Money du Cameroun.
+enum OperateurMobileMoney with ValeurApi {
+  mtn('mtn'),
+  orange('orange');
+
+  const OperateurMobileMoney(this.valeur);
+  @override
+  final String valeur;
+  static OperateurMobileMoney depuis(Object? v) => values.firstWhere((o) => o.valeur == v, orElse: () => mtn);
+}
+
+/// Compte Mobile Money : encaissement d'un restaurant ou gains d'un livreur.
+class CompteMobileMoney {
+  const CompteMobileMoney({required this.operateur, required this.numero, this.titulaire});
+  final OperateurMobileMoney operateur;
+  final String numero;
+  final String? titulaire;
+
+  factory CompteMobileMoney.fromJson(Json j) => CompteMobileMoney(
+    operateur: OperateurMobileMoney.depuis(j['operateur']),
+    numero: j['numero'] as String,
+    titulaire: j['titulaire'] as String?,
+  );
+
+  Json toJson() => _sansNuls({'operateur': operateur.valeur, 'numero': numero, 'titulaire': titulaire});
 }
 
 class Plat {

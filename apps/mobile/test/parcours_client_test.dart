@@ -40,6 +40,9 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    // Les comptes de démo sont sous le formulaire de connexion.
+    await t.ensureVisible(find.text('Client'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Client'));
     await t.pumpAndSettle();
   }

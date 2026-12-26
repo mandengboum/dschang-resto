@@ -874,7 +874,7 @@
   "compteDevenirRestaurateurTexte": "Vous gardez votre compte client et ouvrez un espace restaurateur. Votre restaurant sera visible des clients une fois validé par l'équipe.",
   "compteModifierNom": "Modifier mon nom",
   "compteRejoindre": "Rejoindre Dschang Saveurs",
-  "connexionAide": "Avec votre e-mail ou par SMS.",
+  "connexionAide": "Avec Google ou un code reçu par e-mail.",
   "connexionCodeDemo": "Mode démo : le code est 123456.",
   "connexionCodeEnvoye": "Code envoyé au {telephone}. Il est valable 5 minutes.",
   "@connexionCodeEnvoye": {
@@ -958,5 +958,119 @@
   "restoInscrireTitre": "Inscrire mon restaurant",
   "restoMonRestaurant": "Mon restaurant",
   "restoMonRestaurantAide": "Nom, adresse, horaires et services",
-  "restoOuverture": "Ouverture"
+  "restoOuverture": "Ouverture",
+  "actionChangerEmail": "Changer d'e-mail",
+  "actionContinuerGoogle": "Continuer avec Google",
+  "actionModifierInformations": "Modifier mes informations",
+  "actionRecevoirMonCode": "Recevoir mon code",
+  "actionRenvoyerCode": "Renvoyer le code",
+  "champCodeEmail": "Code reçu par e-mail",
+  "champNumeroMobileMoney": "Numéro Mobile Money",
+  "connexionMotDePasseAide": "Réservé aux comptes qui ont un mot de passe, comme l'administrateur.",
+  "connexionParEmail": "Code par e-mail",
+  "connexionParMotDePasse": "Mot de passe",
+  "connexionPremiereFoisEmail": "Pas encore de compte avec cet e-mail ? Indiquez votre nom pour créer votre compte client.",
+  "erreurGoogle": "La connexion Google a échoué. Réessayez ou utilisez un code par e-mail.",
+  "erreurMotDePasseRequis": "Ce compte se connecte uniquement avec son mot de passe.",
+  "googleNonConfigure": "La connexion Google n'est pas encore configurée sur cette version de l'application.",
+  "inscriptionAdresseFacultative": "Adresse ou repère (facultatif)",
+  "inscriptionEmailAide": "Nous vous enverrons un code à 6 chiffres pour confirmer.",
+  "inscriptionFormulaireIncomplet": "Complétez les champs obligatoires avant de continuer.",
+  "inscriptionGoogleCompleter": "Complétez d'abord les champs de votre rôle, puis continuez avec Google.",
+  "inscriptionQuartierFacultatif": "Quartier (facultatif)",
+  "livreurChampCni": "N° de carte d'identité (CNI)",
+  "livreurChampImmatriculation": "Immatriculation de la moto (facultatif)",
+  "livreurChampPermis": "N° de permis de conduire (facultatif)",
+  "livreurChampUrgenceNom": "Nom d'un proche à prévenir",
+  "livreurChampUrgenceTel": "Téléphone du proche",
+  "livreurChampZones": "Quartiers où vous livrez",
+  "livreurErreurCni": "Indiquez le numéro de votre carte d'identité.",
+  "livreurErreurZones": "Choisissez au moins un quartier.",
+  "livreurMomoAide": "Pour recevoir vos gains.",
+  "livreurPaiementAide": "Le numéro sur lequel vous voulez être payé.",
+  "livreurPhotoCni": "Photo de la CNI",
+  "livreurPhotoProfil": "Photo de vous",
+  "livreurPhotosAide": "Votre photo aide les clients à vous reconnaître. La photo de la CNI n'est visible que par l'administrateur.",
+  "livreurSectionIdentite": "Identité et véhicule",
+  "livreurSectionPaiement": "Paiement",
+  "livreurSectionUrgence": "En cas d'urgence",
+  "operateurMtn": "MTN Mobile Money",
+  "operateurOrange": "Orange Money",
+  "ou": "ou",
+  "photoAppareil": "Prendre une photo",
+  "photoGalerie": "Choisir dans la galerie",
+  "photoRetirer": "Retirer la photo",
+  "restoFormulaireFormats": "Vérifiez le format du WhatsApp, de l'e-mail ou du numéro Mobile Money.",
+  "restoSectionPhotos": "Photos",
+  "restoPhotosAide": "Ajoutez votre logo et quelques photos de la salle ou des plats. La première photo sert de couverture.",
+  "restoLogo": "Logo",
+  "restoPhotoCouverture": "Couverture",
+  "restoAjouterPhoto": "Ajouter une photo",
+  "restoSectionContact": "Contact",
+  "restoChampWhatsapp": "WhatsApp (facultatif)",
+  "restoChampEmail": "E-mail du restaurant (facultatif)",
+  "restoSectionResponsable": "Responsable",
+  "restoPriveAide": "Visible seulement par vous et l'administrateur.",
+  "restoChampResponsable": "Nom du responsable",
+  "restoFonctionProprietaire": "Propriétaire",
+  "restoFonctionGerant": "Gérant",
+  "restoSectionPapiers": "Papiers de l'entreprise",
+  "restoPapiersAide": "Facultatif, mais accélère la validation. Visible seulement par vous et l'administrateur.",
+  "restoChampNiu": "NIU (numéro d'identifiant unique)",
+  "restoChampRccm": "N° RCCM (registre du commerce)",
+  "restoSectionEncaissement": "Encaissement Mobile Money",
+  "restoEncaissementAide": "Le compte sur lequel vous recevez l'argent des commandes.",
+  "restoChampTitulaire": "Nom du titulaire du compte",
+  "restoPhotoPlat": "Photo du plat",
+  "connexionCodeEmailEnvoye": "Code envoyé à {email}. Il est valable 10 minutes.",
+  "@connexionCodeEmailEnvoye": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "photoAjouter": "Ajouter : {libelle}",
+  "@photoAjouter": {
+    "placeholders": {
+      "libelle": {
+        "type": "String"
+      }
+    }
+  },
+  "photoChanger": "Changer : {libelle}",
+  "@photoChanger": {
+    "placeholders": {
+      "libelle": {
+        "type": "String"
+      }
+    }
+  },
+  "restoPhotoNumero": "Photo {numero}",
+  "@restoPhotoNumero": {
+    "placeholders": {
+      "numero": {
+        "type": "int"
+      }
+    }
+  },
+  "travaillerTitre": "Demander à travailler avec un restaurant",
+  "travaillerAide": "Choisissez un restaurant : le restaurateur reçoit votre demande et peut l'accepter. Vous verrez alors ses courses.",
+  "travaillerAttenteValidation": "Vous pourrez envoyer des demandes dès que votre profil sera validé par l'équipe.",
+  "travaillerMessageFacultatif": "Message au restaurateur (facultatif)",
+  "travaillerActionEnvoyer": "Envoyer la demande",
+  "travaillerActionDemander": "Demander",
+  "travaillerDemandeEnvoyee": "Demande envoyée au restaurant.",
+  "travaillerStatutDemandee": "Demande envoyée",
+  "travaillerStatutAcceptee": "Partenaire",
+  "travaillerStatutRefusee": "Refusée",
+  "travaillerStatutTerminee": "Terminée",
+  "travaillerDemandeTitre": "Travailler avec {nom}",
+  "@travaillerDemandeTitre": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  }
 }

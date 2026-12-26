@@ -181,3 +181,23 @@ class MessageErreurFormulaire extends StatelessWidget {
     ),
   );
 }
+
+/// Trait « ou » entre deux façons de se connecter.
+class SeparateurOu extends StatelessWidget {
+  const SeparateurOu({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: Espace.e16),
+    child: Row(
+      children: [
+        const Expanded(child: Divider(height: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Espace.e12),
+          child: Text(AppLocalizations.of(context).ou, style: texte(13, couleur: Couleurs.gris)),
+        ),
+        const Expanded(child: Divider(height: 1)),
+      ],
+    ),
+  );
+}

@@ -27,6 +27,10 @@ export class MoiController {
     return this.comptes.modifierProfil(uid, {
       nom: v.texteFacultatif(c, 'nom', 100),
       langue: v.langueFacultative(c),
+      telephone: v.telephoneEffacable(c),
+      photoUrl: v.photoEffacable(c),
+      quartier: v.quartierEffacable(c),
+      adresse: v.texteEffacable(c, 'adresse', 200),
     });
   }
 

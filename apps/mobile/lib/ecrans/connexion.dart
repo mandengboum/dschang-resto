@@ -8,10 +8,12 @@ import '../etat/fournisseurs.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import '../ui/composants.dart';
+import 'auth/bouton_google.dart';
 import 'auth/cadre_auth.dart';
 
-/// Connexion : e-mail et mot de passe, ou téléphone et code SMS (qui crée un compte client au
-/// premier passage). Lien vers la création de compte, et mode démo sans serveur.
+/// Connexion. Par défaut : « Continuer avec Google » ou un code à 6 chiffres reçu par e-mail
+/// (le compte client se crée au premier passage). Autres moyens : code par SMS, ou mot de passe
+/// (compte administrateur et anciens comptes). Lien vers la création de compte, et mode démo.
 class EcranConnexion extends ConsumerStatefulWidget {
   const EcranConnexion({super.key});
 
@@ -19,7 +21,7 @@ class EcranConnexion extends ConsumerStatefulWidget {
   ConsumerState<EcranConnexion> createState() => _EtatConnexion();
 }
 
-enum _Mode { email, sms }
+enum _Mode { codeEmail, sms, motDePasse }
 
 class _EtatConnexion extends ConsumerState<EcranConnexion> {
   final _email = TextEditingController();
@@ -27,7 +29,7 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
   final _tel = TextEditingController();
   final _code = TextEditingController();
   final _nom = TextEditingController();
-  var _mode = _Mode.email;
+  var _mode = _Mode.codeEmail;
   bool _enCours = false;
   bool _codeEnvoye = false;
   bool _nomRequis = false;
@@ -64,7 +66,16 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
     }
   }
 
-  void _connecterEmail() {
+  void _changerMode(_Mode m) => setState(() {
+    _mode = m;
+    _codeEnvoye = false;
+    _nomRequis = false;
+    _code.clear();
+    _erreur = null;
+    _info = null;
+  });
+
+  void _connecterMotDePasse() {
     final l = AppLocalizations.of(context);
     if (!emailPlausible(_email.text) || _mdp.text.isEmpty) {
       setState(() => _erreur = l.erreurIdentifiantsVides);
@@ -75,6 +86,22 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
 
   void _demanderCode() {
     final l = AppLocalizations.of(context);
+    if (_mode == _Mode.codeEmail) {
+      final email = _email.text.trim();
+      if (!emailPlausible(email)) {
+        setState(() => _erreur = l.erreurEmailFormat);
+        return;
+      }
+      _executer(() async {
+        await ref.read(sessionProvider.notifier).demanderCodeEmail(email);
+        if (!mounted) return;
+        setState(() {
+          _codeEnvoye = true;
+          _info = modeDemo ? l.connexionCodeDemo : l.connexionCodeEmailEnvoye(email);
+        });
+      });
+      return;
+    }
     final tel = normaliserTelephone(_tel.text);
     if (tel == null) {
       setState(() => _erreur = l.erreurTelephoneFormat);
@@ -92,9 +119,8 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
 
   void _verifierCode() {
     final l = AppLocalizations.of(context);
-    final tel = normaliserTelephone(_tel.text);
     final code = _code.text.trim();
-    if (tel == null || code.length != 6) {
+    if (code.length != 6) {
       setState(() => _erreur = l.erreurCodeInvalide);
       return;
     }
@@ -102,15 +128,124 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
       setState(() => _erreur = l.erreurNomRequis);
       return;
     }
-    _executer(
-      () => ref.read(sessionProvider.notifier).connecterSms(tel, code, nom: _nomRequis ? _nom.text.trim() : null),
-    );
+    final nom = _nomRequis ? _nom.text.trim() : null;
+    final session = ref.read(sessionProvider.notifier);
+    if (_mode == _Mode.codeEmail) {
+      _executer(() => session.connecterCodeEmail(_email.text.trim(), code, nom: nom));
+    } else {
+      final tel = normaliserTelephone(_tel.text);
+      if (tel == null) return;
+      _executer(() => session.connecterSms(tel, code, nom: nom));
+    }
   }
+
+  Widget _champEmail(AppLocalizations l, {bool actif = true, ValueChanged<String>? valider}) => TextField(
+    controller: _email,
+    enabled: actif,
+    keyboardType: TextInputType.emailAddress,
+    autofillHints: const [AutofillHints.email],
+    textInputAction: TextInputAction.next,
+    decoration: InputDecoration(labelText: l.champEmail, hintText: 'nom@exemple.cm'),
+    onSubmitted: valider,
+  );
+
+  List<Widget> _formulaireCode(AppLocalizations l) => [
+    if (_mode == _Mode.codeEmail)
+      _champEmail(l, actif: !_codeEnvoye, valider: (_) => _demanderCode())
+    else
+      TextField(
+        controller: _tel,
+        keyboardType: TextInputType.phone,
+        autofillHints: const [AutofillHints.telephoneNumberNational],
+        enabled: !_codeEnvoye,
+        decoration: InputDecoration(labelText: l.profilTelephone, prefixText: '+237 ', hintText: '6XX XX XX XX'),
+        onSubmitted: (_) => _demanderCode(),
+      ),
+    if (_codeEnvoye) ...[
+      const SizedBox(height: Espace.e12),
+      TextField(
+        controller: _code,
+        keyboardType: TextInputType.number,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        maxLength: 6,
+        decoration: InputDecoration(
+          labelText: _mode == _Mode.codeEmail ? l.champCodeEmail : l.champCodeSms,
+          counterText: '',
+        ),
+        onSubmitted: (_) => _verifierCode(),
+      ),
+      if (_nomRequis) ...[
+        const SizedBox(height: Espace.e12),
+        Text(
+          _mode == _Mode.codeEmail ? l.connexionPremiereFoisEmail : l.connexionPremiereFois,
+          style: texte(14, couleur: Couleurs.gris),
+        ),
+        const SizedBox(height: Espace.e8),
+        TextField(
+          controller: _nom,
+          autofillHints: const [AutofillHints.name],
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(labelText: l.champNom),
+          onSubmitted: (_) => _verifierCode(),
+        ),
+      ],
+    ],
+    const SizedBox(height: Espace.e16),
+    if (_info != null) ...[
+      Text(_info!, style: texte(14, couleur: Couleurs.feuilleTexte, graisse: 500)),
+      const SizedBox(height: Espace.e12),
+    ],
+    if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
+    if (!_codeEnvoye)
+      FilledButton(
+        onPressed: _enCours ? null : _demanderCode,
+        child: Text(_mode == _Mode.codeEmail ? l.actionRecevoirMonCode : l.actionRecevoirCode),
+      )
+    else ...[
+      FilledButton(
+        onPressed: _enCours ? null : _verifierCode,
+        child: Text(_nomRequis ? l.actionCreerMonCompte : l.actionSeConnecter),
+      ),
+      const SizedBox(height: Espace.e8),
+      Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          TextButton(onPressed: _enCours ? null : _demanderCode, child: Text(l.actionRenvoyerCode)),
+          TextButton(
+            onPressed: _enCours ? null : () => _changerMode(_mode),
+            child: Text(_mode == _Mode.codeEmail ? l.actionChangerEmail : l.actionChangerNumero),
+          ),
+        ],
+      ),
+    ],
+  ];
+
+  List<Widget> _formulaireMotDePasse(AppLocalizations l) => [
+    Text(l.connexionMotDePasseAide, style: texte(13, couleur: Couleurs.gris)),
+    const SizedBox(height: Espace.e12),
+    _champEmail(l),
+    const SizedBox(height: Espace.e12),
+    TextField(
+      controller: _mdp,
+      obscureText: true,
+      autofillHints: const [AutofillHints.password],
+      decoration: InputDecoration(labelText: l.champMotDePasse),
+      onSubmitted: (_) => _connecterMotDePasse(),
+    ),
+    const SizedBox(height: Espace.e16),
+    if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
+    FilledButton(onPressed: _enCours ? null : _connecterMotDePasse, child: Text(l.actionSeConnecter)),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final session = ref.read(sessionProvider.notifier);
+    final autres = [
+      if (_mode != _Mode.codeEmail) (_Mode.codeEmail, Icons.mail_outline_rounded, l.connexionParEmail),
+      if (_mode != _Mode.sms) (_Mode.sms, Icons.sms_outlined, l.connexionParSms),
+      if (_mode != _Mode.motDePasse) (_Mode.motDePasse, Icons.key_outlined, l.connexionParMotDePasse),
+    ];
     return CadreAuth(
       formulaire: AutofillGroup(
         child: Column(
@@ -120,107 +255,27 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
             const SizedBox(height: Espace.e4),
             Text(l.connexionAide, style: texte(14, couleur: Couleurs.gris)),
             const SizedBox(height: Espace.e20),
-            SegmentedButton<_Mode>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: _Mode.email,
-                  icon: const Icon(Icons.mail_outline_rounded),
-                  label: Text(l.champEmail),
-                ),
-                ButtonSegment(value: _Mode.sms, icon: const Icon(Icons.sms_outlined), label: Text(l.connexionParSms)),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (m) => setState(() {
-                _mode = m.first;
-                _erreur = null;
-                _info = null;
-              }),
+            BoutonGoogle(
+              actif: !_enCours,
+              onJeton: (j) => _executer(() => session.connecterGoogle(j)),
+              onErreur: (e) => setState(() => _erreur = messageErreur(l, e)),
             ),
-            const SizedBox(height: Espace.e20),
-            if (_mode == _Mode.email) ...[
-              TextField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(labelText: l.champEmail),
-              ),
-              const SizedBox(height: Espace.e12),
-              TextField(
-                controller: _mdp,
-                obscureText: true,
-                autofillHints: const [AutofillHints.password],
-                decoration: InputDecoration(labelText: l.champMotDePasse),
-                onSubmitted: (_) => _connecterEmail(),
-              ),
-              const SizedBox(height: Espace.e16),
-              if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
-              FilledButton(onPressed: _enCours ? null : _connecterEmail, child: Text(l.actionSeConnecter)),
-            ] else ...[
-              TextField(
-                controller: _tel,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumberNational],
-                enabled: !_codeEnvoye,
-                decoration: InputDecoration(
-                  labelText: l.profilTelephone,
-                  prefixText: '+237 ',
-                  hintText: '6XX XX XX XX',
-                ),
-                onSubmitted: (_) => _demanderCode(),
-              ),
-              if (_codeEnvoye) ...[
-                const SizedBox(height: Espace.e12),
-                TextField(
-                  controller: _code,
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  maxLength: 6,
-                  decoration: InputDecoration(labelText: l.champCodeSms, counterText: ''),
-                  onSubmitted: (_) => _verifierCode(),
-                ),
-                if (_nomRequis) ...[
-                  const SizedBox(height: Espace.e12),
-                  Text(l.connexionPremiereFois, style: texte(14, couleur: Couleurs.gris)),
-                  const SizedBox(height: Espace.e8),
-                  TextField(
-                    controller: _nom,
-                    autofillHints: const [AutofillHints.name],
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(labelText: l.champNom),
-                    onSubmitted: (_) => _verifierCode(),
+            const SeparateurOu(),
+            if (_mode == _Mode.motDePasse) ..._formulaireMotDePasse(l) else ..._formulaireCode(l),
+            const SizedBox(height: Espace.e12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: Espace.e4,
+              children: [
+                for (final a in autres)
+                  TextButton.icon(
+                    onPressed: _enCours ? null : () => _changerMode(a.$1),
+                    icon: Icon(a.$2, size: 18),
+                    label: Text(a.$3),
                   ),
-                ],
               ],
-              const SizedBox(height: Espace.e16),
-              if (_info != null) ...[
-                Text(_info!, style: texte(14, couleur: Couleurs.feuilleTexte, graisse: 500)),
-                const SizedBox(height: Espace.e12),
-              ],
-              if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
-              if (!_codeEnvoye)
-                FilledButton(onPressed: _enCours ? null : _demanderCode, child: Text(l.actionRecevoirCode))
-              else ...[
-                FilledButton(
-                  onPressed: _enCours ? null : _verifierCode,
-                  child: Text(_nomRequis ? l.actionCreerMonCompte : l.actionSeConnecter),
-                ),
-                const SizedBox(height: Espace.e8),
-                TextButton(
-                  onPressed: _enCours
-                      ? null
-                      : () => setState(() {
-                          _codeEnvoye = false;
-                          _nomRequis = false;
-                          _code.clear();
-                          _info = null;
-                        }),
-                  child: Text(l.actionChangerNumero),
-                ),
-              ],
-            ],
-            const SizedBox(height: Espace.e24),
+            ),
+            const SizedBox(height: Espace.e12),
             const Divider(height: 1),
             const SizedBox(height: Espace.e20),
             Row(

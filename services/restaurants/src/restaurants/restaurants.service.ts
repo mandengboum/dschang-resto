@@ -60,6 +60,24 @@ interface LigneRestaurant {
   cuisines: string[];
   horaires: Plage[];
   prix_moyen: number | null;
+  logo_url: string | null;
+  whatsapp: string | null;
+  email_contact: string | null;
+  responsable_nom: string | null;
+  responsable_fonction: 'proprietaire' | 'gerant' | null;
+  responsable_cni: string | null;
+  niu: string | null;
+  rccm: string | null;
+  momo_operateur: 'mtn' | 'orange' | null;
+  momo_numero: string | null;
+  momo_titulaire: string | null;
+}
+
+/** Objet sans les clés `null` (les champs vides n'apparaissent pas dans la réponse). */
+function sansNuls<T extends Record<string, unknown>>(o: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(o).filter(([, v]) => v !== null && v !== undefined),
+  ) as Partial<T>;
 }
 
 interface LignePlat {
@@ -117,8 +135,34 @@ function resume(l: LigneRestaurant, maintenant: Date) {
   };
 }
 
-function complet(l: LigneRestaurant, maintenant: Date) {
+/**
+ * Fiche complète. `prive` (propriétaire ou admin) ajoute le responsable, les papiers et le compte
+ * d'encaissement, jamais montrés aux clients.
+ */
+function complet(l: LigneRestaurant, maintenant: Date, prive = false) {
+  const responsable = sansNuls({
+    nom: l.responsable_nom,
+    fonction: l.responsable_fonction,
+    numeroCni: l.responsable_cni,
+  });
+  const infosLegales = sansNuls({ niu: l.niu, rccm: l.rccm });
   return {
+    ...(l.logo_url ? { logoUrl: l.logo_url } : {}),
+    ...(l.whatsapp ? { whatsapp: l.whatsapp } : {}),
+    ...(l.email_contact ? { email: l.email_contact } : {}),
+    ...(prive && {
+      responsable,
+      infosLegales,
+      ...(l.momo_operateur && l.momo_numero
+        ? {
+            encaissement: {
+              operateur: l.momo_operateur,
+              numero: l.momo_numero,
+              titulaire: l.momo_titulaire ?? '',
+            },
+          }
+        : {}),
+    }),
     ...resume(l, maintenant),
     description: l.description ?? undefined,
     adresse: l.adresse,
@@ -301,7 +345,7 @@ export class RestaurantsService {
        ORDER BY ${ORDRE_CATEGORIES}, nom`,
       [id],
     );
-    return { ...complet(l, this.maintenant()), carte: rows.map(plat) };
+    return { ...complet(l, this.maintenant(), this.peutGerer(l, moi)), carte: rows.map(plat) };
   }
 
   async mesRestaurants(moi: Identite) {
@@ -311,7 +355,7 @@ export class RestaurantsService {
       [id],
     );
     const maintenant = this.maintenant();
-    return rows.map((r) => complet(r, maintenant));
+    return rows.map((r) => complet(r, maintenant, true));
   }
 
   async listerAdmin(moi: Identite, statut: unknown) {
@@ -324,7 +368,7 @@ export class RestaurantsService {
       [statut ?? null],
     );
     const maintenant = this.maintenant();
-    return rows.map((r) => complet(r, maintenant));
+    return rows.map((r) => complet(r, maintenant, true));
   }
 
   private async verifierCategories(client: Executant, s: SaisieRestaurant) {
@@ -366,6 +410,31 @@ export class RestaurantsService {
     }
   }
 
+  /** Logo, contacts, responsable, papiers et encaissement : seuls les champs fournis changent. */
+  private async ecrireInfos(client: Executant, id: string, s: SaisieRestaurant) {
+    const colonnes: [string, unknown][] = [];
+    const champ = (col: string, v: unknown) => v !== undefined && colonnes.push([col, v]);
+    champ('logo_url', s.logoUrl);
+    champ('whatsapp', s.whatsapp);
+    champ('email_contact', s.email);
+    champ('responsable_nom', s.responsable?.nom);
+    champ('responsable_fonction', s.responsable?.fonction);
+    champ('responsable_cni', s.responsable?.numeroCni);
+    champ('niu', s.infosLegales?.niu);
+    champ('rccm', s.infosLegales?.rccm);
+    if (s.encaissement !== undefined) {
+      colonnes.push(['momo_operateur', s.encaissement?.operateur ?? null]);
+      colonnes.push(['momo_numero', s.encaissement?.numero ?? null]);
+      colonnes.push(['momo_titulaire', s.encaissement?.titulaire ?? null]);
+    }
+    if (!colonnes.length) return;
+    const sets = colonnes.map(([col], i) => `${col} = $${i + 2}`);
+    await client.query(`UPDATE restaurants SET ${sets.join(', ')} WHERE id = $1`, [
+      id,
+      ...colonnes.map(([, v]) => v),
+    ]);
+  }
+
   /** Inscription par un restaurateur : statut en_attente, événement `soumis`. */
   async inscrire(moi: Identite, corps: unknown) {
     const proprietaireId = exiger(moi, 'restaurateur');
@@ -403,13 +472,14 @@ export class RestaurantsService {
         ],
       );
       await this.ecrireListes(c, id, s);
+      await this.ecrireInfos(c, id, s);
       await ajouterEvenement(c, 'restaurants.restaurant.soumis', {
         restaurantId: id,
         proprietaireId,
         nom: s.nom!,
       });
     });
-    return complet(await this.ligne(id), this.maintenant());
+    return complet(await this.ligne(id), this.maintenant(), true);
   }
 
   /**
@@ -459,6 +529,7 @@ export class RestaurantsService {
         );
       }
       await this.ecrireListes(c, id, s);
+      await this.ecrireInfos(c, id, s);
 
       const apres = await this.ligne(id, c);
       if (resoumis)
@@ -477,7 +548,7 @@ export class RestaurantsService {
           fraisLivraison: apres.frais_livraison,
         });
     });
-    return complet(await this.ligne(id), this.maintenant());
+    return complet(await this.ligne(id), this.maintenant(), true);
   }
 
   /** Décision de l'admin : en_attente → valide | refuse ; valide ↔ suspendu. */
@@ -505,7 +576,7 @@ export class RestaurantsService {
         await ajouterEvenement(c, 'restaurants.restaurant.refuse', { ...base, motif });
       else await ajouterEvenement(c, 'restaurants.restaurant.suspendu', { ...base, motif });
     });
-    return complet(await this.ligne(id), this.maintenant());
+    return complet(await this.ligne(id), this.maintenant(), true);
   }
 
   // ---------- Carte ----------

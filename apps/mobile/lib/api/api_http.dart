@@ -126,6 +126,25 @@ class ApiHttp implements ApiDschang {
   );
 
   @override
+  Future<void> demanderCodeEmail(String email) =>
+      _appel(() => _dio.post('auth/email/demande', data: {'email': email}), (_) {});
+
+  @override
+  Future<Session> verifierCodeEmail(String email, String code, {String? nom, String? telephone, Role? role}) => _appel(
+    () => _dio.post(
+      'auth/email/verification',
+      data: _sansNuls({'email': email, 'code': code, 'nom': nom, 'telephone': telephone, 'role': role?.valeur}),
+    ),
+    (d) => Session.fromJson(d as Json),
+  );
+
+  @override
+  Future<Session> connecterGoogle(String idToken, {Role? role}) => _appel(
+    () => _dio.post('auth/google', data: _sansNuls({'idToken': idToken, 'role': role?.valeur})),
+    (d) => Session.fromJson(d as Json),
+  );
+
+  @override
   Future<Session> rafraichirSession(String jetonRafraichissement) => _appel(
     () => _dio.post('auth/rafraichir', data: {'jetonRafraichissement': jetonRafraichissement}),
     (d) => Session.fromJson(d as Json),
@@ -139,9 +158,36 @@ class ApiHttp implements ApiDschang {
   Future<Utilisateur> lireProfil() => _appel(() => _dio.get('moi'), (d) => Utilisateur.fromJson(d as Json));
 
   @override
-  Future<Utilisateur> modifierProfil({String? nom, Langue? langue}) => _appel(
-    () => _dio.patch('moi', data: _sansNuls({'nom': nom, 'langue': langue?.valeur})),
+  Future<Utilisateur> modifierProfil({
+    String? nom,
+    Langue? langue,
+    String? telephone,
+    String? photoUrl,
+    String? quartier,
+    String? adresse,
+  }) => _appel(
+    () => _dio.patch(
+      'moi',
+      data: _sansNuls({
+        'nom': nom,
+        'langue': langue?.valeur,
+        'telephone': telephone,
+        'photoUrl': photoUrl,
+        'quartier': quartier,
+        'adresse': adresse,
+      }),
+    ),
     (d) => Utilisateur.fromJson(d as Json),
+  );
+
+  @override
+  Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false}) => _appel(
+    () => _dio.post(
+      'images',
+      data: {'type': type, 'contenu': base64Encode(octets), if (privee) 'privee': true},
+      options: Options(sendTimeout: const Duration(seconds: 60)),
+    ),
+    (d) => (d as Json)['url'] as String,
   );
 
   @override
@@ -492,6 +538,10 @@ class ApiHttp implements ApiDschang {
 
   @override
   Future<Livreur> lireMonProfilLivreur() => _appel(() => _dio.get('livreurs/moi'), (d) => Livreur.fromJson(d as Json));
+
+  @override
+  Future<Livreur> modifierMonProfilLivreur(Json champs) =>
+      _appel(() => _dio.patch('livreurs/moi', data: champs), (d) => Livreur.fromJson(d as Json));
 
   @override
   Future<Livreur> changerDisponibilite(bool disponible) => _appel(

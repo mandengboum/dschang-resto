@@ -21,9 +21,26 @@ export interface Livreur {
   disponible: boolean;
   moyen?: string;
   pieceIdentiteUrl?: string;
+  photoUrl?: string;
+  /** Codes des quartiers où le livreur accepte des courses. */
+  zones?: string[];
+  dossier?: DossierLivreur;
   restaurantId?: string;
   motif?: string;
   creeLe: string;
+}
+
+/** Informations privées du livreur : visibles de lui-même et des admins seulement. */
+export interface DossierLivreur {
+  /** Numéro de la carte nationale d'identité (CNI) ou du passeport. */
+  numeroCni?: string;
+  /** Numéro du permis de conduire (moto : catégorie A ; voiture : B). */
+  numeroPermis?: string;
+  /** Immatriculation de la moto ou de la voiture (carte grise). */
+  immatriculation?: string;
+  /** Compte Mobile Money où le livreur reçoit ses gains. */
+  mobileMoney?: { operateur: 'mtn' | 'orange'; numero: string };
+  contactUrgence?: { nom: string; telephone: string };
 }
 
 export interface Collaboration {
@@ -72,6 +89,9 @@ function livreurDepuis(r: Record<string, any>): Livreur {
     disponible: r.disponible,
     ...(r.moyen ? { moyen: r.moyen } : {}),
     ...(r.piece_identite_url ? { pieceIdentiteUrl: r.piece_identite_url } : {}),
+    ...(r.photo_url ? { photoUrl: r.photo_url } : {}),
+    ...(r.zones?.length ? { zones: r.zones } : {}),
+    ...(r.dossier && Object.keys(r.dossier).length ? { dossier: r.dossier } : {}),
     ...(r.restaurant_id ? { restaurantId: r.restaurant_id } : {}),
     ...(r.motif ? { motif: r.motif } : {}),
     creeLe: iso(r.cree_le)!,
@@ -149,8 +169,9 @@ export class Depot {
     l: Omit<Livreur, 'creeLe' | 'disponible'> & { disponible?: boolean },
   ): Promise<Livreur> {
     const { rows } = await c.query(
-      `INSERT INTO livreurs (id, nom, telephone, type, statut, disponible, moyen, piece_identite_url, restaurant_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      `INSERT INTO livreurs (id, nom, telephone, type, statut, disponible, moyen, piece_identite_url,
+         restaurant_id, photo_url, zones, dossier)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
       [
         l.id,
         l.nom,
@@ -161,9 +182,46 @@ export class Depot {
         l.moyen ?? null,
         l.pieceIdentiteUrl ?? null,
         l.restaurantId ?? null,
+        l.photoUrl ?? null,
+        l.zones ?? [],
+        l.dossier ?? {},
       ],
     );
     return livreurDepuis(rows[0]);
+  }
+
+  /** Modifie le profil du livreur : seuls les champs fournis changent ; `null` efface. */
+  async modifierProfilLivreur(
+    id: string,
+    champs: {
+      nom?: string;
+      moyen?: string | null;
+      pieceIdentiteUrl?: string | null;
+      photoUrl?: string | null;
+      zones?: string[];
+      dossier?: DossierLivreur;
+    },
+  ): Promise<Livreur | null> {
+    const colonnes: [string, unknown][] = [];
+    const champ = (col: string, v: unknown) => v !== undefined && colonnes.push([col, v]);
+    champ('nom', champs.nom);
+    champ('moyen', champs.moyen);
+    champ('piece_identite_url', champs.pieceIdentiteUrl);
+    champ('photo_url', champs.photoUrl);
+    champ('zones', champs.zones);
+    if (!colonnes.length && !champs.dossier) return this.lireLivreur(id);
+    const sets = colonnes.map(([col], i) => `${col} = $${i + 2}`);
+    const valeurs = [id, ...colonnes.map(([, v]) => v)];
+    if (champs.dossier) {
+      // Fusion : les clés fournies remplacent, les clés à null sont retirées.
+      valeurs.push(JSON.stringify(champs.dossier));
+      sets.push(`dossier = jsonb_strip_nulls(dossier || $${valeurs.length}::jsonb)`);
+    }
+    const { rows } = await this.base.pool.query(
+      `UPDATE livreurs SET ${sets.join(', ')}, modifie_le = now() WHERE id = $1 RETURNING *`,
+      valeurs,
+    );
+    return rows[0] ? livreurDepuis(rows[0]) : null;
   }
 
   async changerStatutLivreur(c: pg.PoolClient, id: string, statut: StatutLivreur, motif?: string) {

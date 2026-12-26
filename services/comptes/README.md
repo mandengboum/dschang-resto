@@ -2,16 +2,19 @@
 
 Inscription et connexion par téléphone (code SMS) ou e-mail, rôles, jetons. Contrat : `packages/contracts/openapi/api-v1.yaml` (tag `comptes`).
 
-| Route                                  | Rôle                                                                                                 |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `POST /auth/otp/demande`               | Code à 6 chiffres, 5 min, 3 envois max par numéro et par 15 min                                      |
-| `POST /auth/otp/verification`          | Vérifie le code (5 essais max) ; crée le compte au premier passage (`nom` requis, `role` facultatif) |
-| `POST /auth/inscription` / `connexion` | E-mail et mot de passe (bcrypt)                                                                      |
-| `POST /auth/rafraichir`                | Jeton de 30 jours à usage unique ; une réutilisation révoque toute la famille                        |
-| `POST /auth/deconnexion`               | Révoque la famille du jeton                                                                          |
-| `GET` / `PATCH /moi`                   | Profil (nom, langue), d'après `X-Utilisateur-Id` posé par la passerelle                              |
-| `GET /admin/utilisateurs`              | Admin : comptes, plus récents d'abord ; filtres `role`, `statut`, `q` (nom, téléphone, e-mail)       |
-| `POST /admin/utilisateurs/{id}/statut` | Admin : `suspendu` (motif requis) ou `actif` ; la suspension révoque les jetons de rafraîchissement  |
+| Route                                  | Rôle                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/otp/demande`               | Code à 6 chiffres, 5 min, 3 envois max par numéro et par 15 min                                               |
+| `POST /auth/otp/verification`          | Vérifie le code (5 essais max) ; crée le compte au premier passage (`nom` requis, `role` facultatif)          |
+| `POST /auth/inscription` / `connexion` | E-mail et mot de passe (bcrypt)                                                                               |
+| `POST /auth/email/demande`             | Code à 6 chiffres par e-mail, 10 min, mêmes limites que le SMS ; rien n'est envoyé pour un compte admin       |
+| `POST /auth/email/verification`        | Vérifie le code ; crée le compte au premier passage (`nom` requis, `role` facultatif)                         |
+| `POST /auth/google`                    | Jeton d'identité Google vérifié localement (JWKS) ; retrouve le compte par identifiant Google puis par e-mail |
+| `POST /auth/rafraichir`                | Jeton de 30 jours à usage unique ; une réutilisation révoque toute la famille                                 |
+| `POST /auth/deconnexion`               | Révoque la famille du jeton                                                                                   |
+| `GET` / `PATCH /moi`                   | Profil (nom, langue), d'après `X-Utilisateur-Id` posé par la passerelle                                       |
+| `GET /admin/utilisateurs`              | Admin : comptes, plus récents d'abord ; filtres `role`, `statut`, `q` (nom, téléphone, e-mail)                |
+| `POST /admin/utilisateurs/{id}/statut` | Admin : `suspendu` (motif requis) ou `actif` ; la suspension révoque les jetons de rafraîchissement           |
 
 - Jeton d'accès : JWT EdDSA (Ed25519) de 15 min, claims `sub`, `roles`, `iss=dschang-resto/comptes`, `aud=dschang-resto`. Comptes signe avec `JWT_CLE_PRIVEE` ; la passerelle vérifie avec `JWT_CLE_PUBLIQUE` (`gateway/src/auth/verificateur-jwt.ts`).
 - Codes SMS : HMAC (`CODES_SMS_SECRET`) dans Redis. Envoi par `SMS_FOURNISSEUR` : `console` (défaut, le code apparaît dans les logs) ou `twilio` (`TWILIO_*`). Une panne du fournisseur renvoie 503.
@@ -47,3 +50,7 @@ Connexion par e-mail et mot de passe, ou par SMS avec le numéro (le code appara
 | client + restaurateur (propriétaire des 5 restaurants de démo) | `00000000-0000-4000-8000-000000000101` | `restaurateur.demo@dschang-resto.test` | `demo-restaurateur-2026` | `+237690000101` |
 | admin                                                          | `00000000-0000-4000-8000-000000000102` | `admin.demo@dschang-resto.test`        | `demo-admin-2026`        | `+237690000102` |
 | client                                                         | `00000000-0000-4000-8000-000000000103` | `client.demo@dschang-resto.test`       | `demo-client-2026`       | `+237690000103` |
+
+Les comptes administrateurs se connectent uniquement par mot de passe : code e-mail et Google renvoient
+`MOT_DE_PASSE_REQUIS` (403). L'admin par défaut (`ADMIN_EMAIL`, `admin@gmail.com` par défaut) est créé au démarrage si
+`ADMIN_MOT_DE_PASSE` est défini (`src/outils/amorcage.ts`).

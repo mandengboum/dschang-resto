@@ -31,6 +31,8 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'COMPTE_SUSPENDU' => l.erreurCompteSuspendu,
     'CODE_INVALIDE' || 'CODE_EXPIRE' => l.erreurCodeInvalide,
     'NOM_REQUIS' => l.erreurNomRequis,
+    'MOT_DE_PASSE_REQUIS' => l.erreurMotDePasseRequis,
+    'GOOGLE_JETON_INVALIDE' => l.erreurGoogle,
     'EMAIL_DEJA_UTILISE' => l.erreurEmailDejaUtilise,
     'TELEPHONE_DEJA_UTILISE' => l.erreurTelephoneDejaUtilise,
     'ROLE_REQUIS' || 'NON_PROPRIETAIRE' => l.erreurAccesRefuse,
@@ -41,6 +43,7 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'AVIS_INTROUVABLE' ||
     'RESTAURANT_INTROUVABLE' ||
     'PLAT_INTROUVABLE' ||
+    'IMAGE_INTROUVABLE' ||
     'COMMANDE_INTROUVABLE' ||
     'RESERVATION_INTROUVABLE' ||
     'PAIEMENT_INTROUVABLE' => l.erreurIntrouvable,

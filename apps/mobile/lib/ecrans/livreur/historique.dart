@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles_sprint2.dart';
@@ -194,6 +195,12 @@ class EcranProfilLivreur extends ConsumerWidget {
               runSpacing: Espace.e8,
               children: [for (final r in p.restaurants) Puce(libelle: r.restaurantNom ?? r.restaurantId)],
             ),
+          const SizedBox(height: Espace.e12),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/livreur/restaurants'),
+            icon: const Icon(Icons.storefront_outlined),
+            label: Text(l.travaillerTitre),
+          ),
           const SizedBox(height: Espace.e24),
         ],
       ],

@@ -39,7 +39,7 @@ export const REGLES: readonly Regle[] = [
   },
   {
     service: 'restaurants',
-    motif: /^\/(restaurants|categories|recherche|admin\/restaurants)(\/|$)/,
+    motif: /^\/(restaurants|categories|recherche|images|admin\/restaurants)(\/|$)/,
   },
 ];
 
@@ -47,12 +47,14 @@ export const REGLES: readonly Regle[] = [
 const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
   [
     'POST',
-    /^\/auth\/(otp\/demande|otp\/verification|inscription|connexion|rafraichir|deconnexion)$/,
+    /^\/auth\/(otp\/demande|otp\/verification|email\/demande|email\/verification|google|inscription|connexion|rafraichir|deconnexion)$/,
   ],
   ['GET', /^\/categories$/],
   ['GET', /^\/restaurants$/],
   ['GET', new RegExp(`^/restaurants/(?!mes-restaurants$)${SEG}$`)],
   ['GET', /^\/recherche\/plats$/],
+  // Photos des restaurants, des plats et des profils (le service vérifie lui-même les images privées).
+  ['GET', new RegExp(`^/images/${SEG}$`)],
   ['GET', new RegExp(`^/restaurants/${SEG}/creneaux$`)],
   ['GET', new RegExp(`^/restaurants/${SEG}/avis$`)],
   ['POST', new RegExp(`^/paiements/notifications/${SEG}$`)],

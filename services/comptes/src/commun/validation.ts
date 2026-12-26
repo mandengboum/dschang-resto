@@ -75,3 +75,47 @@ export function langueFacultative(corps: Corps): Langue | undefined {
   if (v !== 'fr' && v !== 'en') invalide('langue');
   return v;
 }
+
+const QUARTIER = /^[a-z0-9-]{2,40}$/;
+const IMAGE_PLATEFORME = /^\/api\/v1\/images\/[0-9a-f-]{36}$/i;
+
+/**
+ * Champ facultatif d'un PATCH : absent = inchangé, `null` ou `""` = effacé, sinon validé.
+ */
+function effacable<T>(corps: Corps, champ: string, lire: () => T): T | null | undefined {
+  const x = corps[champ];
+  if (x === undefined) return undefined;
+  if (x === null || x === '') return null;
+  return lire();
+}
+
+/** Photo : URL https, ou image servie par la plateforme (`/api/v1/images/<id>`). */
+export function photoEffacable(corps: Corps, champ = 'photoUrl'): string | null | undefined {
+  return effacable(corps, champ, () => {
+    const x = corps[champ];
+    if (typeof x !== 'string' || x.length > 500) invalide(champ);
+    if (IMAGE_PLATEFORME.test(x)) return x;
+    try {
+      if (new URL(x).protocol === 'https:') return x;
+    } catch {
+      /* invalide plus bas */
+    }
+    return invalide(champ);
+  });
+}
+
+export function quartierEffacable(corps: Corps): string | null | undefined {
+  return effacable(corps, 'quartier', () => {
+    const x = corps.quartier;
+    if (typeof x !== 'string' || !QUARTIER.test(x)) invalide('quartier');
+    return x;
+  });
+}
+
+export function texteEffacable(corps: Corps, champ: string, max = 200): string | null | undefined {
+  return effacable(corps, champ, () => texte(corps, champ, max));
+}
+
+export function telephoneEffacable(corps: Corps): string | null | undefined {
+  return effacable(corps, 'telephone', () => telephone(corps));
+}

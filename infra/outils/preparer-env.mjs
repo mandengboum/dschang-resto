@@ -28,6 +28,8 @@ const GENERATEURS = {
   CODES_SMS_SECRET: () => randomBytes(32).toString('hex'),
   PAIEMENTS_SIMULATEUR_SECRET: () => randomBytes(32).toString('hex'),
   LIVRAISONS_CLE_CODE: () => randomBytes(32).toString('base64'),
+  // Mot de passe du compte administrateur par défaut (ADMIN_EMAIL), affiché une seule fois ci-dessous.
+  ADMIN_MOT_DE_PASSE: () => randomBytes(12).toString('base64url'),
 };
 
 const lire = (texte) => {
@@ -74,5 +76,12 @@ if (enPlus.length)
 writeFileSync(cheminEnv, sortie.join('\n'), { mode: 0o600 });
 console.log(`${existant.size ? 'Mis à jour' : 'Créé'} : ${cheminEnv}`);
 if (generees.length) console.log(`Secrets générés : ${generees.join(', ')}`);
+if (generees.includes('ADMIN_MOT_DE_PASSE')) {
+  const v = lire(sortie.join('\n'));
+  console.log(
+    `Compte administrateur : ${v.get('ADMIN_EMAIL') || 'admin@gmail.com'} / mot de passe : ${v.get('ADMIN_MOT_DE_PASSE')}`,
+  );
+  console.log('(gardé dans .env, à changer si vous le souhaitez avant le premier démarrage)');
+}
 if (ajoutees.length) console.log(`Nouvelles clés ajoutées : ${ajoutees.join(', ')}`);
 console.log('Clés de services externes : voir docs/configuration.md.');

@@ -365,6 +365,54 @@ class ApiSimulee implements ApiDschang {
     return sessionDemo(_roleDepuisEmail(email));
   });
 
+  /// Démo : le code reçu par e-mail est toujours 123456 (comme le SMS).
+  @override
+  Future<void> demanderCodeEmail(String email) => _attendre(() {
+    if (email.toLowerCase() == 'admin@gmail.com') return; // l'admin se connecte par mot de passe
+  });
+
+  final _comptesEmail = <String, Utilisateur>{};
+
+  @override
+  Future<Session> verifierCodeEmail(String email, String code, {String? nom, String? telephone, Role? role}) =>
+      _attendre(() {
+        if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
+        final cle = email.trim().toLowerCase();
+        if (cle == 'admin@gmail.com') throw const ErreurApi('MOT_DE_PASSE_REQUIS', statutHttp: 403);
+        final existant = _comptesEmail[cle];
+        if (existant != null) return _ouvrir(existant);
+        // Adresses de démo « client@demo.cm », « livreur@demo.cm »… : comptes de démo existants.
+        if (cle.endsWith('@demo.cm')) return sessionDemo(_roleDepuisEmail(cle));
+        if (nom == null || nom.trim().isEmpty) throw const ErreurApi('NOM_REQUIS', statutHttp: 400);
+        final u = Utilisateur(
+          id: _uuid.v4(),
+          nom: nom,
+          roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
+          langue: Langue.fr,
+          email: cle,
+          telephone: telephone,
+        );
+        _comptesEmail[cle] = u;
+        return _ouvrir(u);
+      });
+
+  /// Démo : tout jeton Google ouvre un compte client « Utilisateur Google » (créé au premier passage).
+  @override
+  Future<Session> connecterGoogle(String idToken, {Role? role}) => _attendre(() {
+    const cle = 'google@demo.cm';
+    final u =
+        _comptesEmail[cle] ??
+        Utilisateur(
+          id: _uuid.v4(),
+          nom: 'Utilisateur Google',
+          roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
+          langue: Langue.fr,
+          email: cle,
+        );
+    _comptesEmail[cle] = u;
+    return _ouvrir(u);
+  });
+
   @override
   Future<Session> rafraichirSession(String jetonRafraichissement) => _attendre(() {
     final u = _utilisateur;
@@ -381,16 +429,40 @@ class ApiSimulee implements ApiDschang {
   Future<Utilisateur> lireProfil() => _attendre(() => _moi);
 
   @override
-  Future<Utilisateur> modifierProfil({String? nom, Langue? langue}) => _attendre(() {
-    final u = _moi;
-    return _utilisateur = Utilisateur(
-      id: u.id,
-      nom: nom ?? u.nom,
-      roles: u.roles,
-      langue: langue ?? u.langue,
-      telephone: u.telephone,
-      email: u.email,
+  Future<Utilisateur> modifierProfil({
+    String? nom,
+    Langue? langue,
+    String? telephone,
+    String? photoUrl,
+    String? quartier,
+    String? adresse,
+  }) => _attendre(() {
+    final u = _moi.avec(
+      nom: nom,
+      langue: langue,
+      telephone: telephone,
+      photoUrl: photoUrl,
+      quartier: quartier,
+      adresse: adresse,
     );
+    if (u.email != null && _comptesEmail.containsKey(u.email)) _comptesEmail[u.email!] = u;
+    return _utilisateur = u;
+  });
+
+  /// Démo : l'image reste dans l'app, sous forme d'adresse `data:` (rien n'est envoyé).
+  @override
+  Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false}) => _attendre(() {
+    _moi;
+    if (octets.length > 2 * 1024 * 1024) {
+      throw const ErreurApi(
+        'VALIDATION',
+        statutHttp: 400,
+        details: {
+          'champs': {'contenu': 'TROP_LOURD'},
+        },
+      );
+    }
+    return 'data:$type;base64,${base64Encode(octets)}';
   });
 
   @override
@@ -1092,6 +1164,30 @@ class ApiSimulee implements ApiDschang {
       statut: StatutLivreur.enAttente,
       disponible: false,
       moyen: saisie.moyen?.valeur,
+      photoUrl: saisie.photoUrl,
+      zones: saisie.zones,
+      pieceIdentiteUrl: saisie.pieceIdentiteUrl,
+      dossier: saisie.dossier,
+    );
+  });
+
+  @override
+  Future<Livreur> modifierMonProfilLivreur(Json champs) => _attendre(() {
+    final l = _livreur(_moi.id);
+    final d = DossierLivreur.fromJson({...l.dossier.toJson(), ...champs});
+    return _livreurs[l.id] = Livreur(
+      id: l.id,
+      nom: champs['nom'] as String? ?? l.nom,
+      telephone: l.telephone,
+      type: l.type,
+      statut: l.statut,
+      disponible: l.disponible,
+      moyen: champs['moyen'] as String? ?? l.moyen,
+      restaurants: l.restaurants,
+      photoUrl: champs['photoUrl'] as String? ?? l.photoUrl,
+      zones: (champs['zones'] as List?)?.cast<String>() ?? l.zones,
+      pieceIdentiteUrl: champs['pieceIdentiteUrl'] as String? ?? l.pieceIdentiteUrl,
+      dossier: d,
     );
   });
 

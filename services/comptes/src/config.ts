@@ -7,6 +7,8 @@ export const DUREES = {
   RAFRAICHISSEMENT_S: 30 * 24 * 3600,
   /** Code SMS : 5 min. */
   CODE_S: 5 * 60,
+  /** Code envoyé par e-mail : 10 min (l'e-mail peut mettre un peu plus de temps à arriver). */
+  CODE_EMAIL_S: 10 * 60,
   /** Fenêtre de la limite d'envoi des codes : 15 min. */
   FENETRE_ENVOIS_S: 15 * 60,
 } as const;

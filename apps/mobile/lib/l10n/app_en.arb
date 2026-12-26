@@ -466,7 +466,7 @@
   "compteDevenirRestaurateurTexte": "You keep your customer account and open a restaurant space. Your restaurant becomes visible to customers once the team approves it.",
   "compteModifierNom": "Edit my name",
   "compteRejoindre": "Join Dschang Saveurs",
-  "connexionAide": "With your email or by SMS.",
+  "connexionAide": "With Google or a code sent by email.",
   "connexionCodeDemo": "Demo mode: the code is 123456.",
   "connexionCodeEnvoye": "Code sent to {telephone}. It is valid for 5 minutes.",
   "connexionParSms": "By SMS",
@@ -515,5 +515,119 @@
   "restoInscrireTitre": "Register my restaurant",
   "restoMonRestaurant": "My restaurant",
   "restoMonRestaurantAide": "Name, address, hours and services",
-  "restoOuverture": "Opening"
+  "restoOuverture": "Opening",
+  "actionChangerEmail": "Change email",
+  "actionContinuerGoogle": "Continue with Google",
+  "actionModifierInformations": "Edit my details",
+  "actionRecevoirMonCode": "Get my code",
+  "actionRenvoyerCode": "Resend code",
+  "champCodeEmail": "Code received by email",
+  "champNumeroMobileMoney": "Mobile Money number",
+  "connexionMotDePasseAide": "For accounts that have a password, such as the administrator.",
+  "connexionParEmail": "Email code",
+  "connexionParMotDePasse": "Password",
+  "connexionPremiereFoisEmail": "No account with this email yet? Enter your name to create your customer account.",
+  "erreurGoogle": "Google sign-in failed. Try again or use an email code.",
+  "erreurMotDePasseRequis": "This account can only sign in with its password.",
+  "googleNonConfigure": "Google sign-in is not set up in this version of the app yet.",
+  "inscriptionAdresseFacultative": "Address or landmark (optional)",
+  "inscriptionEmailAide": "We'll send you a 6-digit code to confirm.",
+  "inscriptionFormulaireIncomplet": "Fill in the required fields before continuing.",
+  "inscriptionGoogleCompleter": "First fill in the fields for your role, then continue with Google.",
+  "inscriptionQuartierFacultatif": "Neighbourhood (optional)",
+  "livreurChampCni": "National ID card number",
+  "livreurChampImmatriculation": "Motorbike plate number (optional)",
+  "livreurChampPermis": "Driving licence number (optional)",
+  "livreurChampUrgenceNom": "Emergency contact name",
+  "livreurChampUrgenceTel": "Emergency contact phone",
+  "livreurChampZones": "Neighbourhoods you deliver to",
+  "livreurErreurCni": "Enter your ID card number.",
+  "livreurErreurZones": "Choose at least one neighbourhood.",
+  "livreurMomoAide": "To receive your earnings.",
+  "livreurPaiementAide": "The number you want to be paid on.",
+  "livreurPhotoCni": "ID card photo",
+  "livreurPhotoProfil": "Your photo",
+  "livreurPhotosAide": "Your photo helps customers recognise you. The ID photo is only visible to the administrator.",
+  "livreurSectionIdentite": "Identity and vehicle",
+  "livreurSectionPaiement": "Payment",
+  "livreurSectionUrgence": "In case of emergency",
+  "operateurMtn": "MTN Mobile Money",
+  "operateurOrange": "Orange Money",
+  "ou": "or",
+  "photoAppareil": "Take a photo",
+  "photoGalerie": "Choose from gallery",
+  "photoRetirer": "Remove photo",
+  "restoFormulaireFormats": "Check the format of the WhatsApp, email or Mobile Money number.",
+  "restoSectionPhotos": "Photos",
+  "restoPhotosAide": "Add your logo and a few photos of the room or dishes. The first photo is used as the cover.",
+  "restoLogo": "Logo",
+  "restoPhotoCouverture": "Cover",
+  "restoAjouterPhoto": "Add a photo",
+  "restoSectionContact": "Contact",
+  "restoChampWhatsapp": "WhatsApp (optional)",
+  "restoChampEmail": "Restaurant email (optional)",
+  "restoSectionResponsable": "Person in charge",
+  "restoPriveAide": "Only visible to you and the administrator.",
+  "restoChampResponsable": "Name of the person in charge",
+  "restoFonctionProprietaire": "Owner",
+  "restoFonctionGerant": "Manager",
+  "restoSectionPapiers": "Business documents",
+  "restoPapiersAide": "Optional, but speeds up approval. Only visible to you and the administrator.",
+  "restoChampNiu": "NIU (tax ID number)",
+  "restoChampRccm": "RCCM number (trade register)",
+  "restoSectionEncaissement": "Mobile Money payouts",
+  "restoEncaissementAide": "The account where you receive money from orders.",
+  "restoChampTitulaire": "Account holder name",
+  "restoPhotoPlat": "Dish photo",
+  "connexionCodeEmailEnvoye": "Code sent to {email}. It is valid for 10 minutes.",
+  "@connexionCodeEmailEnvoye": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "photoAjouter": "Add: {libelle}",
+  "@photoAjouter": {
+    "placeholders": {
+      "libelle": {
+        "type": "String"
+      }
+    }
+  },
+  "photoChanger": "Change: {libelle}",
+  "@photoChanger": {
+    "placeholders": {
+      "libelle": {
+        "type": "String"
+      }
+    }
+  },
+  "restoPhotoNumero": "Photo {numero}",
+  "@restoPhotoNumero": {
+    "placeholders": {
+      "numero": {
+        "type": "int"
+      }
+    }
+  },
+  "travaillerTitre": "Ask to work with a restaurant",
+  "travaillerAide": "Pick a restaurant: the owner receives your request and can accept it. You will then see its deliveries.",
+  "travaillerAttenteValidation": "You can send requests as soon as the team approves your profile.",
+  "travaillerMessageFacultatif": "Message to the owner (optional)",
+  "travaillerActionEnvoyer": "Send request",
+  "travaillerActionDemander": "Request",
+  "travaillerDemandeEnvoyee": "Request sent to the restaurant.",
+  "travaillerStatutDemandee": "Request sent",
+  "travaillerStatutAcceptee": "Partner",
+  "travaillerStatutRefusee": "Declined",
+  "travaillerStatutTerminee": "Ended",
+  "travaillerDemandeTitre": "Work with {nom}",
+  "@travaillerDemandeTitre": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -7,6 +7,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/photos.dart';
 import '../pro/commun_pro.dart';
 import 'etat_restaurateur.dart';
 
@@ -156,6 +157,8 @@ class _EtatFeuillePlat extends ConsumerState<_FeuillePlat> {
   late final _prix = TextEditingController(text: widget.plat?.prix.toString());
   late final _desc = TextEditingController(text: widget.plat?.description);
   late String _categorie = widget.plat?.categorie ?? 'plat';
+  late String? _photo = widget.plat?.photoUrl;
+  bool _envoiPhoto = false;
   bool _enCours = false;
 
   @override
@@ -176,6 +179,7 @@ class _EtatFeuillePlat extends ConsumerState<_FeuillePlat> {
       'prix': int.parse(_prix.text),
       'categorie': _categorie,
       if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
+      if (_photo != null) 'photoUrl': _photo else if (widget.plat?.photoUrl != null) 'photoUrl': null,
     };
     final ok = await executer(context, () async {
       if (widget.plat == null) {
@@ -188,6 +192,17 @@ class _EtatFeuillePlat extends ConsumerState<_FeuillePlat> {
     if (!mounted) return;
     setState(() => _enCours = false);
     if (ok) Navigator.of(context).pop();
+  }
+
+  Future<void> _choisirPhoto() async {
+    final p = await demanderPhoto(context, ref);
+    if (p == null || !mounted) return;
+    setState(() => _envoiPhoto = true);
+    await executer(context, () async {
+      final url = await ref.read(apiProvider).envoyerImage(p.octets, type: p.type);
+      if (mounted) setState(() => _photo = url);
+    });
+    if (mounted) setState(() => _envoiPhoto = false);
   }
 
   Future<void> _supprimer() async {
@@ -229,6 +244,18 @@ class _EtatFeuillePlat extends ConsumerState<_FeuillePlat> {
             children: [
               Text(widget.plat == null ? l.restoNouveauPlat : l.restoModifierPlat, style: titre(Typo.section)),
               const SizedBox(height: Espace.e16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: CasePhoto(
+                  libelle: l.restoPhotoPlat,
+                  url: _photo,
+                  taille: 112,
+                  enCours: _envoiPhoto,
+                  onChoisir: _choisirPhoto,
+                  onRetirer: () => setState(() => _photo = null),
+                ),
+              ),
+              const SizedBox(height: Espace.e12),
               TextField(
                 controller: _nom,
                 onChanged: (_) => setState(() {}),
@@ -264,7 +291,10 @@ class _EtatFeuillePlat extends ConsumerState<_FeuillePlat> {
                 decoration: InputDecoration(labelText: l.restoChampDescription),
               ),
               const SizedBox(height: Espace.e16),
-              ElevatedButton(onPressed: _valide && !_enCours ? _enregistrer : null, child: Text(l.actionEnregistrer)),
+              ElevatedButton(
+                onPressed: _valide && !_enCours && !_envoiPhoto ? _enregistrer : null,
+                child: Text(l.actionEnregistrer),
+              ),
               if (widget.plat != null)
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: Couleurs.pimentTexte),

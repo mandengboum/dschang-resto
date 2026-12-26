@@ -5,10 +5,12 @@ import {
   type NestModule,
 } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { BASE, Base } from './base/base.js';
 import { middlewareContexte } from './commun/contexte.js';
 import { FiltreErreurs } from './commun/erreurs.js';
 import { HealthController } from './health/health.controller.js';
+import { ImagesController, ImagesService } from './images/images.js';
 import { BusNats, CONFIG_NATS, type ConfigNats } from './nats/bus.js';
 import { RestaurantsController } from './restaurants/restaurants.controller.js';
 import { HORLOGE, RestaurantsService, type Horloge } from './restaurants/restaurants.service.js';
@@ -24,12 +26,18 @@ export interface OptionsApp {
   espaceNats?: string;
 }
 
+/** Corps JSON jusqu'à 4 Mo : une photo de 2 Mo pèse environ 2,7 Mo en base64. */
+export function configurerApp(app: NestExpressApplication) {
+  app.useBodyParser('json', { limit: '4mb' });
+  return app;
+}
+
 @Module({})
 export class AppModule implements NestModule {
   static avec({ base, horloge, natsUrl, reessaiAvisMs, espaceNats }: OptionsApp): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, RestaurantsController],
+      controllers: [HealthController, RestaurantsController, ImagesController],
       providers: [
         { provide: BASE, useValue: base },
         { provide: HORLOGE, useValue: horloge ?? { maintenant: () => new Date() } },
@@ -43,6 +51,7 @@ export class AppModule implements NestModule {
           } satisfies ConfigNats,
         },
         RestaurantsService,
+        ImagesService,
         BusNats,
       ],
     };

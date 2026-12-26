@@ -2,17 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/api_dschang.dart';
 import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
-import '../../api/modeles_sprint2.dart';
+import '../../etat/donnees_client.dart' show categoriesProvider;
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
-import '../restaurateur/livreurs.dart' show libelleMoyen;
+import '../livreur/champs_livreur.dart';
+import 'bouton_google.dart';
 import 'cadre_auth.dart';
 
-/// Création de compte : client, restaurateur ou livreur. Les comptes admin ne se créent pas ici.
+/// Création de compte : client, restaurateur ou livreur, par code reçu par e-mail ou avec Google.
+/// Les champs demandés dépendent du rôle. Les comptes admin ne se créent pas ici.
 class EcranInscription extends ConsumerStatefulWidget {
   const EcranInscription({super.key, this.roleInitial});
   final Role? roleInitial;
@@ -24,55 +27,136 @@ class EcranInscription extends ConsumerStatefulWidget {
 class _EtatInscription extends ConsumerState<EcranInscription> {
   final _nom = TextEditingController();
   final _email = TextEditingController();
-  final _mdp = TextEditingController();
   final _tel = TextEditingController();
+  final _code = TextEditingController();
+  final _adresse = TextEditingController();
+  final _livreur = DonneesLivreur();
   late Role _role = widget.roleInitial == Role.admin ? Role.client : (widget.roleInitial ?? Role.client);
-  MoyenLivreur _moyen = MoyenLivreur.moto;
+  String? _quartier;
   bool _enCours = false;
   bool _tente = false;
-  bool _voirMdp = false;
+  bool _codeEnvoye = false;
   String? _erreur;
+  String? _info;
 
   @override
   void dispose() {
-    for (final c in [_nom, _email, _mdp, _tel]) {
+    for (final c in [_nom, _email, _tel, _code, _adresse]) {
       c.dispose();
     }
+    _livreur.dispose();
     super.dispose();
   }
 
   String? _erreurNom(AppLocalizations l) => _nom.text.trim().length < 2 ? l.erreurNomRequis : null;
   String? _erreurEmail(AppLocalizations l) => emailPlausible(_email.text) ? null : l.erreurEmailFormat;
-  String? _erreurMdp(AppLocalizations l) => _mdp.text.length < 8 ? l.erreurMotDePasseCourt : null;
   String? _erreurTel(AppLocalizations l) {
     if (_tel.text.trim().isEmpty) return _role == Role.livreur ? l.erreurTelephoneRequis : null;
     return normaliserTelephone(_tel.text) == null ? l.erreurTelephoneFormat : null;
   }
 
-  Future<void> _creer() async {
+  /// Champs propres au rôle, vérifiés avant l'envoi du code comme avant Google.
+  bool _roleValide(AppLocalizations l) => _role != Role.livreur || _livreur.valide(l);
+
+  String? get _telephone => _tel.text.trim().isEmpty ? null : normaliserTelephone(_tel.text);
+
+  Future<void> _executer(Future<void> Function() f) async {
     final l = AppLocalizations.of(context);
-    setState(() => _tente = true);
-    if ([_erreurNom(l), _erreurEmail(l), _erreurMdp(l), _erreurTel(l)].any((e) => e != null)) return;
     setState(() {
       _enCours = true;
       _erreur = null;
     });
     try {
-      await ref
-          .read(sessionProvider.notifier)
-          .inscrire(
-            role: _role,
-            nom: _nom.text.trim(),
-            email: _email.text.trim(),
-            motDePasse: _mdp.text,
-            telephone: _tel.text.trim().isEmpty ? null : normaliserTelephone(_tel.text),
-            moyen: _role == Role.livreur ? _moyen : null,
-          );
+      await f();
     } catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(l, e));
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
+  }
+
+  /// Étape 1 : vérifie le formulaire et envoie le code à l'adresse e-mail.
+  void _envoyerCode() {
+    final l = AppLocalizations.of(context);
+    setState(() => _tente = true);
+    if ([_erreurNom(l), _erreurEmail(l), _erreurTel(l)].any((e) => e != null) || !_roleValide(l)) {
+      setState(() => _erreur = l.inscriptionFormulaireIncomplet);
+      return;
+    }
+    _executer(() async {
+      await ref.read(sessionProvider.notifier).demanderCodeEmail(_email.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _codeEnvoye = true;
+        _info = modeDemo ? l.connexionCodeDemo : l.connexionCodeEmailEnvoye(_email.text.trim());
+      });
+    });
+  }
+
+  /// Ce qui se fait une fois le compte ouvert : quartier du client, profil du livreur.
+  Future<void> Function(ApiDschang api)? _completer({required String nom}) {
+    switch (_role) {
+      case Role.client:
+        if (_quartier == null && _adresse.text.trim().isEmpty) return null;
+        return (api) async {
+          await api.modifierProfil(
+            quartier: _quartier,
+            adresse: _adresse.text.trim().isEmpty ? null : _adresse.text.trim(),
+          );
+        };
+      case Role.livreur:
+        return (api) async {
+          final n = nom.isNotEmpty ? nom : (await api.lireProfil()).nom;
+          final saisie = await _livreur.construire(api, nom: n, telephone: _telephone!);
+          await api.inscrireLivreur(saisie);
+        };
+      case Role.restaurateur || Role.admin:
+        return null;
+    }
+  }
+
+  /// Étape 2 : le code reçu crée le compte.
+  void _creer() {
+    final l = AppLocalizations.of(context);
+    if (_code.text.trim().length != 6) {
+      setState(() => _erreur = l.erreurCodeInvalide);
+      return;
+    }
+    final nom = _nom.text.trim();
+    _executer(
+      () => ref
+          .read(sessionProvider.notifier)
+          .creerCompte(
+            role: _role,
+            email: _email.text.trim(),
+            code: _code.text.trim(),
+            nom: nom,
+            telephone: _telephone,
+            completer: _completer(nom: nom),
+          ),
+    );
+  }
+
+  /// Google : le nom et l'e-mail viennent du compte Google ; les champs du rôle restent à remplir.
+  Future<void> _google(String jeton) async {
+    final l = AppLocalizations.of(context);
+    setState(() => _tente = true);
+    final telOk = _erreurTel(l) == null;
+    if (!telOk || !_roleValide(l)) {
+      setState(() => _erreur = l.inscriptionGoogleCompleter);
+      return;
+    }
+    final nom = _nom.text.trim();
+    await _executer(
+      () => ref
+          .read(sessionProvider.notifier)
+          .creerCompte(
+            role: _role,
+            jetonGoogle: jeton,
+            telephone: _telephone,
+            completer: _completer(nom: nom),
+          ),
+    );
   }
 
   @override
@@ -84,6 +168,8 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
       (Role.livreur, Icons.two_wheeler_outlined, l.roleLivreur, l.inscriptionLivreurAide),
     ];
     String? si(String? Function(AppLocalizations) f) => _tente ? f(l) : null;
+    void maj(String _) => _tente ? setState(() {}) : null;
+    final cat = ref.watch(categoriesProvider);
 
     return CadreAuth(
       formulaire: AutofillGroup(
@@ -105,7 +191,7 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
                       titre: t.$3,
                       aide: t.$4,
                       choisi: _role == t.$1,
-                      onTap: () => setState(() => _role = t.$1),
+                      onTap: _codeEnvoye ? null : () => setState(() => _role = t.$1),
                     ),
                 ];
                 return enLigne
@@ -135,45 +221,34 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
             const SizedBox(height: Espace.e20),
             TextField(
               controller: _nom,
+              enabled: !_codeEnvoye,
               autofillHints: const [AutofillHints.name],
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
-              onChanged: (_) => _tente ? setState(() {}) : null,
+              onChanged: maj,
               decoration: InputDecoration(labelText: l.champNom, errorText: si(_erreurNom)),
             ),
             const SizedBox(height: Espace.e12),
             TextField(
               controller: _email,
+              enabled: !_codeEnvoye,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.next,
-              onChanged: (_) => _tente ? setState(() {}) : null,
-              decoration: InputDecoration(labelText: l.champEmail, errorText: si(_erreurEmail)),
-            ),
-            const SizedBox(height: Espace.e12),
-            TextField(
-              controller: _mdp,
-              obscureText: !_voirMdp,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => _tente ? setState(() {}) : null,
+              onChanged: maj,
               decoration: InputDecoration(
-                labelText: l.champMotDePasse,
-                helperText: l.aideMotDePasse,
-                errorText: si(_erreurMdp),
-                suffixIcon: IconButton(
-                  tooltip: _voirMdp ? l.actionMasquer : l.actionAfficher,
-                  icon: Icon(_voirMdp ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                  onPressed: () => setState(() => _voirMdp = !_voirMdp),
-                ),
+                labelText: l.champEmail,
+                helperText: l.inscriptionEmailAide,
+                errorText: si(_erreurEmail),
               ),
             ),
             const SizedBox(height: Espace.e12),
             TextField(
               controller: _tel,
+              enabled: !_codeEnvoye,
               keyboardType: TextInputType.phone,
               autofillHints: const [AutofillHints.telephoneNumberNational],
-              onChanged: (_) => _tente ? setState(() {}) : null,
+              onChanged: maj,
               decoration: InputDecoration(
                 labelText: _role == Role.livreur ? l.profilTelephone : l.champTelephoneFacultatif,
                 prefixText: '+237 ',
@@ -181,23 +256,35 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
                 errorText: si(_erreurTel),
               ),
             ),
-            if (_role == Role.livreur) ...[
-              const SizedBox(height: Espace.e16),
-              Text(l.livreurMoyen, style: texte(14, graisse: 600)),
-              const SizedBox(height: Espace.e8),
-              Wrap(
-                spacing: Espace.e8,
-                runSpacing: Espace.e8,
-                children: [
-                  for (final m in MoyenLivreur.values)
-                    Puce(
-                      libelle: libelleMoyen(l, m.valeur),
-                      active: m == _moyen,
-                      onTap: () => setState(() => _moyen = m),
-                    ),
-                ],
+            if (_role == Role.client) ...[
+              const SizedBox(height: Espace.e12),
+              cat.when(
+                loading: () => const LinearProgressIndicator(),
+                error: (_, _) => const SizedBox.shrink(),
+                data: (c) => DropdownButtonFormField<String>(
+                  initialValue: _quartier,
+                  decoration: InputDecoration(labelText: l.inscriptionQuartierFacultatif),
+                  items: [
+                    for (final q in c.quartiers) DropdownMenuItem(value: q.code, child: Text(q.libelle(l.localeName))),
+                  ],
+                  onChanged: _codeEnvoye ? null : (v) => setState(() => _quartier = v),
+                ),
+              ),
+              const SizedBox(height: Espace.e12),
+              TextField(
+                controller: _adresse,
+                enabled: !_codeEnvoye,
+                decoration: InputDecoration(
+                  labelText: l.inscriptionAdresseFacultative,
+                  hintText: l.restoChampAdresseExemple,
+                ),
               ),
             ],
+            if (_role == Role.livreur)
+              IgnorePointer(
+                ignoring: _codeEnvoye,
+                child: ChampsLivreur(donnees: _livreur, tente: _tente),
+              ),
             const SizedBox(height: Espace.e16),
             _NoteEtape(
               texte: switch (_role) {
@@ -207,13 +294,47 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
               },
             ),
             const SizedBox(height: Espace.e16),
+            if (_codeEnvoye) ...[
+              TextField(
+                controller: _code,
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                maxLength: 6,
+                decoration: InputDecoration(labelText: l.champCodeEmail, counterText: ''),
+                onSubmitted: (_) => _creer(),
+              ),
+              const SizedBox(height: Espace.e8),
+            ],
+            if (_info != null && _codeEnvoye) ...[
+              Text(_info!, style: texte(14, couleur: Couleurs.feuilleTexte, graisse: 500)),
+              const SizedBox(height: Espace.e12),
+            ],
             if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
             FilledButton(
-              onPressed: _enCours ? null : _creer,
+              onPressed: _enCours ? null : (_codeEnvoye ? _creer : _envoyerCode),
               child: _enCours
                   ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
-                  : Text(l.actionCreerMonCompte),
+                  : Text(_codeEnvoye ? l.actionCreerMonCompte : l.actionRecevoirMonCode),
             ),
+            if (_codeEnvoye)
+              TextButton(
+                onPressed: _enCours
+                    ? null
+                    : () => setState(() {
+                        _codeEnvoye = false;
+                        _code.clear();
+                        _info = null;
+                      }),
+                child: Text(l.actionModifierInformations),
+              )
+            else ...[
+              const SeparateurOu(),
+              BoutonGoogle(
+                actif: !_enCours,
+                onJeton: _google,
+                onErreur: (e) => setState(() => _erreur = messageErreur(l, e)),
+              ),
+            ],
             const SizedBox(height: Espace.e20),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -250,7 +371,7 @@ class _CarteType extends StatelessWidget {
   final String titre;
   final String aide;
   final bool choisi;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(

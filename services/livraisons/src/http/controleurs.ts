@@ -1,10 +1,22 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import type { StatutCollaboration, StatutCourse, StatutLivreur } from '@resto/contracts';
 import type { Request } from 'express';
 import { STATUTS_COLLABORATION, STATUTS_COURSE, STATUTS_LIVREUR } from '../domaine/statuts.js';
 import { joursInclus } from '../domaine/temps.js';
 import { CoursesService } from '../metier/courses.service.js';
 import { LivreursService } from '../metier/livreurs.service.js';
+import type { DossierLivreur } from '../depot.js';
 import { ErreurMetier, type CodeErreur } from './erreurs.js';
 import { exigerIdentite } from './identite.js';
 import { estUuid, Verificateur } from './validation.js';
@@ -20,8 +32,15 @@ function idOuIntrouvable(id: string, code: CodeErreur): string {
   return id;
 }
 
+const IMAGE_PLATEFORME = /^\/api\/v1\/images\/[0-9a-f-]{36}$/i;
+const QUARTIER = /^[a-z0-9-]{2,40}$/;
+const CNI = /^[A-Z0-9 -]{5,20}$/i;
+const PLAQUE = /^[A-Z0-9 -]{4,15}$/i;
+
+/** URL http(s), ou image envoyée sur la plateforme (`/api/v1/images/<id>`). */
 function estUrl(v: unknown): boolean {
   if (typeof v !== 'string' || v.length > 500) return false;
+  if (IMAGE_PLATEFORME.test(v)) return true;
   try {
     return ['http:', 'https:'].includes(new URL(v).protocol);
   } catch {
@@ -37,6 +56,85 @@ function booleen(v: Verificateur, nom: string, brut: unknown): boolean | undefin
   return undefined;
 }
 
+/** Champ facultatif : absent = inchangé, `null` ou vide = effacé. */
+function effacable(v: unknown): v is null | '' {
+  return v === null || v === '';
+}
+
+/**
+ * Lit les champs de profil d'un livreur (inscription ou modification) : photo, quartiers, dossier.
+ * À l'inscription (`creation`), les valeurs vides sont simplement ignorées.
+ */
+function lireProfil(v: Verificateur, corps: Corps) {
+  const c = corps ?? {};
+  const r: {
+    photoUrl?: string | null;
+    pieceIdentiteUrl?: string | null;
+    moyen?: string | null;
+    zones?: string[];
+    dossier?: Record<string, unknown>;
+  } = {};
+  for (const champ of ['photoUrl', 'pieceIdentiteUrl'] as const) {
+    const x = c[champ];
+    if (x === undefined) continue;
+    if (effacable(x)) r[champ] = null;
+    else if (!estUrl(x)) v.invalide(champ, 'URL http(s) attendue');
+    else r[champ] = x as string;
+  }
+  if (c.moyen !== undefined)
+    r.moyen = effacable(c.moyen) ? null : v.parmi('moyen', c.moyen, MOYENS);
+  if (c.zones !== undefined) {
+    if (
+      !Array.isArray(c.zones) ||
+      c.zones.length > 20 ||
+      !c.zones.every((z) => typeof z === 'string' && QUARTIER.test(z))
+    )
+      v.invalide('zones', 'liste de codes de quartiers attendue');
+    else r.zones = [...new Set(c.zones as string[])];
+  }
+  const d: Record<string, unknown> = {};
+  const texte = (cle: string, motif: RegExp) => {
+    const x = c[cle];
+    if (x === undefined) return;
+    if (effacable(x)) d[cle] = null;
+    else if (typeof x !== 'string' || !motif.test(x.trim())) v.invalide(cle, 'format invalide');
+    else d[cle] = x.trim().toUpperCase();
+  };
+  texte('numeroCni', CNI);
+  texte('numeroPermis', CNI);
+  texte('immatriculation', PLAQUE);
+  if (c.mobileMoney !== undefined) {
+    const m = c.mobileMoney as Record<string, unknown> | null;
+    if (m === null) d.mobileMoney = null;
+    else if (typeof m !== 'object' || (m.operateur !== 'mtn' && m.operateur !== 'orange'))
+      v.invalide('mobileMoney.operateur', 'mtn ou orange attendu');
+    else
+      d.mobileMoney = {
+        operateur: m.operateur,
+        numero: v.telephone('mobileMoney.numero', m.numero),
+      };
+  }
+  if (c.contactUrgence !== undefined) {
+    const u = c.contactUrgence as Record<string, unknown> | null;
+    if (u === null) d.contactUrgence = null;
+    else if (typeof u !== 'object') v.invalide('contactUrgence', 'objet attendu');
+    else
+      d.contactUrgence = {
+        nom: v.texte('contactUrgence.nom', u.nom, 100),
+        telephone: v.telephone('contactUrgence.telephone', u.telephone),
+      };
+  }
+  if (Object.keys(d).length) r.dossier = d;
+  return r;
+}
+
+/** Sans les valeurs `null` (inscription : rien à effacer). */
+function sansNuls<T extends Record<string, unknown>>(o: T): T {
+  return Object.fromEntries(
+    Object.entries(o).filter(([, x]) => x !== null && x !== undefined),
+  ) as T;
+}
+
 @Controller()
 export class LivreursController {
   constructor(private readonly livreurs: LivreursService) {}
@@ -47,21 +145,36 @@ export class LivreursController {
     const v = new Verificateur();
     const nom = v.texte('nom', corps?.nom, 100);
     const telephone = v.telephone('telephone', corps?.telephone);
-    const piece = corps?.pieceIdentiteUrl;
-    if (piece !== undefined && piece !== '' && !estUrl(piece))
-      v.invalide('pieceIdentiteUrl', 'URL http(s) attendue');
-    const moyen = corps?.moyen === undefined ? undefined : v.parmi('moyen', corps.moyen, MOYENS);
+    const profil = lireProfil(v, corps);
     v.verifier();
+    const dossier = profil.dossier ? sansNuls(profil.dossier) : undefined;
     return this.livreurs.inscrire(
       identite,
       {
         nom,
         telephone,
-        ...(typeof piece === 'string' && piece ? { pieceIdentiteUrl: piece } : {}),
-        ...(moyen ? { moyen } : {}),
+        ...(profil.pieceIdentiteUrl ? { pieceIdentiteUrl: profil.pieceIdentiteUrl } : {}),
+        ...(profil.moyen ? { moyen: profil.moyen } : {}),
+        ...(profil.photoUrl ? { photoUrl: profil.photoUrl } : {}),
+        ...(profil.zones?.length ? { zones: profil.zones } : {}),
+        ...(dossier && Object.keys(dossier).length ? { dossier: dossier as DossierLivreur } : {}),
       },
       correlation(req),
     );
+  }
+
+  @Patch('livreurs/moi')
+  modifierMoi(@Req() req: Request, @Body() corps: Corps) {
+    const identite = exigerIdentite(req);
+    const v = new Verificateur();
+    const nom = corps?.nom === undefined ? undefined : v.texte('nom', corps.nom, 100);
+    const profil = lireProfil(v, corps);
+    v.verifier();
+    return this.livreurs.modifierMonProfil(identite, {
+      ...(nom ? { nom } : {}),
+      ...profil,
+      ...(profil.dossier ? { dossier: profil.dossier as DossierLivreur } : {}),
+    });
   }
 
   @Get('livreurs/moi')

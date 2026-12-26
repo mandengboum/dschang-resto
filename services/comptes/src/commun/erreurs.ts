@@ -51,6 +51,14 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
   UTILISATEUR_INTROUVABLE: { fr: 'Compte introuvable.', en: 'Account not found.' },
   ROLE_REQUIS: { fr: 'Action réservée à un autre rôle.', en: 'Action reserved for another role.' },
   MOTIF_REQUIS: { fr: 'Indiquez un motif.', en: 'Enter a reason.' },
+  GOOGLE_JETON_INVALIDE: {
+    fr: 'Connexion Google refusée. Réessayez.',
+    en: 'Google sign-in was rejected. Try again.',
+  },
+  MOT_DE_PASSE_REQUIS: {
+    fr: 'Ce compte se connecte avec son mot de passe.',
+    en: 'This account signs in with its password.',
+  },
   TELEPHONE_DEJA_UTILISE: {
     fr: 'Ce numéro est déjà utilisé.',
     en: 'This phone number is already in use.',

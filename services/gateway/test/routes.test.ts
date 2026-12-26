@@ -38,6 +38,10 @@ test('chaque route du contrat va au bon service', () => {
     '/admin/utilisateurs': 'comptes',
     '/admin/utilisateurs/u1/statut': 'comptes',
     '/admin/commandes': 'commandes',
+    '/auth/email/demande': 'comptes',
+    '/auth/google': 'comptes',
+    '/images': 'restaurants',
+    '/images/i1': 'restaurants',
   };
   for (const [chemin, service] of Object.entries(attendu)) {
     assert.equal(trouverService(chemin), service, chemin);
@@ -54,6 +58,11 @@ test('routes publiques selon le contrat', () => {
   assert.ok(!estPublique('POST', '/commandes'));
   assert.ok(estPublique('GET', '/restaurants/r1/avis'));
   assert.ok(!estPublique('POST', '/restaurants/r1/avis'));
+  assert.ok(estPublique('POST', '/auth/email/demande'));
+  assert.ok(estPublique('POST', '/auth/email/verification'));
+  assert.ok(estPublique('POST', '/auth/google'));
+  assert.ok(estPublique('GET', '/images/i1'));
+  assert.ok(!estPublique('POST', '/images'));
 });
 
 test('URL des services surchargeable par variable', () => {

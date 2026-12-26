@@ -43,6 +43,7 @@ const MESSAGES: Record<string, Record<Langue, string>> = {
     en: 'This status change is not allowed.',
   },
   ROUTE_INCONNUE: { fr: 'Route inconnue.', en: 'Unknown route.' },
+  IMAGE_INTROUVABLE: { fr: 'Image introuvable.', en: 'Image not found.' },
   ERREUR_INTERNE: {
     fr: 'Une erreur est survenue, réessayez plus tard.',
     en: 'Something went wrong, please try again later.',

@@ -9,11 +9,14 @@ import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/photos.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'inscription_test.dart' show SelecteurPhotoFactice;
 
 /// Polices réelles : les largeurs de texte sont celles d'un téléphone (la police de test par défaut est bien plus large).
 Future<void> chargerPolice(String famille, String fichier) async {
@@ -44,10 +47,13 @@ void main() {
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
           preferencesProvider.overrideWithValue(PreferencesMemoire()),
           enregistreurFichiersProvider.overrideWithValue(fichiers),
+          selecteurPhotoProvider.overrideWithValue(SelecteurPhotoFactice()),
         ],
         child: const AppDschang(),
       ),
     );
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text(role));
     await t.pumpAndSettle();
     await t.tap(find.text(role));
     await t.pumpAndSettle();
@@ -135,6 +141,29 @@ void main() {
       await fermer(t);
     });
 
+    testWidgets('carte : ajoute un plat avec sa photo', (t) async {
+      await lancer(t, 'Restaurateur');
+      await onglet(t, 'Carte');
+      await t.tap(find.text('Ajouter'));
+      await t.pumpAndSettle();
+      final casePhoto = find.ancestor(of: find.text('Photo du plat'), matching: find.byType(CasePhoto));
+      await t.tap(find.descendant(of: casePhoto, matching: find.byType(InkWell)).first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Choisir dans la galerie'));
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextField, 'Nom du plat'), 'Koki');
+      await t.enterText(find.widgetWithText(TextField, 'Prix'), '1500');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Enregistrer'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Enregistrer'));
+      await t.pumpAndSettle();
+      final r = await appel(t, () => api.lireRestaurant(ApiSimulee.restaurantDemo));
+      expect(r.carte.firstWhere((p) => p.nom == 'Koki').photoUrl, startsWith('data:image/png'));
+      await fermer(t);
+    });
+
     testWidgets('réservations : confirme une demande ; ventes et profil', (t) async {
       await lancer(t, 'Restaurateur');
       await onglet(t, 'Réservations');
@@ -213,6 +242,31 @@ void main() {
       expect(find.text('Courses terminées'), findsOneWidget);
       await voir(t, find.text('Livrée').first);
       expect(find.text('Livrée'), findsWidgets);
+      await fermer(t);
+    });
+  });
+
+  group('livreur : travailler avec un restaurant', () {
+    testWidgets('demande à travailler avec un restaurant depuis son profil', (t) async {
+      await lancer(t, 'Livreur');
+      await onglet(t, 'Profil');
+      await t.ensureVisible(find.text('Demander à travailler avec un restaurant'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Demander à travailler avec un restaurant'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('le restaurateur reçoit votre demande'), findsOneWidget);
+      final avant = await appel(t, () => api.listerMesCollaborations());
+
+      await t.tap(find.text('Demander').first);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'Disponible le soir.');
+      await t.tap(find.text('Envoyer la demande'));
+      await t.pumpAndSettle();
+      expect(find.text('Demande envoyée au restaurant.'), findsOneWidget);
+      expect(find.text('Demande envoyée'), findsOneWidget);
+      final apres = await appel(t, () => api.listerMesCollaborations());
+      expect(apres, hasLength(avant.length + 1));
+      expect(apres.where((c) => c.statut == StatutCollaboration.demandee).last.message, 'Disponible le soir.');
       await fermer(t);
     });
   });
