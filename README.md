@@ -15,6 +15,8 @@ Référence fonctionnelle : le cahier des charges du projet.
 | `infra/`             | Docker Compose local : PostgreSQL 16, Redis 7, NATS JetStream et les services                                                |
 | `docs/`              | Architecture, déploiement et configuration des clés                                                                          |
 
+**Pour lancer rapidement le site ou l'app mobile (démo, APK, iPhone, mise en ligne), suivre [docs/lancement.md](docs/lancement.md).**
+
 ## Lancer le projet en local, pas à pas
 
 ### 1. Installer les outils (une seule fois)
