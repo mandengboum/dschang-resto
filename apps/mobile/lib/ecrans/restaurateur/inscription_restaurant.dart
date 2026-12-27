@@ -10,9 +10,12 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../../ui/photos.dart';
+import '../../ui/videos.dart';
+import '../../ui/visionneuse.dart';
 import '../auth/cadre_auth.dart' show MessageErreurFormulaire, emailPlausible, normaliserTelephone;
 import '../livreur/champs_livreur.dart' show ChoixOperateur;
 import '../pro/commun_pro.dart';
+import 'choix_cuisines.dart';
 import 'etat_restaurateur.dart';
 
 /// Porte de l'espace restaurateur : sans restaurant, on l'inscrit d'abord ; sinon l'espace s'ouvre,
@@ -152,7 +155,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   );
   late final _frais = TextEditingController(text: '${widget.existant?.services.fraisLivraison ?? 500}');
   late String? _quartier = widget.existant?.quartier;
-  late final Set<String> _cuisines = {...?widget.existant?.cuisines};
+  late Set<String> _cuisines = {...?widget.existant?.cuisines};
   late bool _livraison = widget.existant?.services.livraison ?? true;
   late bool _emporter = widget.existant?.services.emporter ?? true;
   late bool _reservation = widget.existant?.services.reservation ?? false;
@@ -162,6 +165,8 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   late final List<String> _photos = [...?widget.existant?.photos];
   late String? _logo = widget.existant?.logoUrl;
   bool _envoiPhoto = false;
+  late String? _video = widget.existant?.videoUrl;
+  double? _progresVideo;
   // Contact public.
   late final _whatsapp = TextEditingController(text: widget.existant?.whatsapp?.replaceFirst('+237', ''));
   late final _emailResto = TextEditingController(text: widget.existant?.email);
@@ -181,6 +186,13 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   String? _erreur;
 
   static int _heure(String? hhmm, int defaut) => int.tryParse(hhmm?.split(':').first ?? '') ?? defaut;
+
+  /// Horaires affichés modifiés : sinon ils ne sont pas renvoyés, pour garder ceux qui changent
+  /// selon le jour ou qui ne tombent pas sur l'heure pile.
+  bool get _horairesModifies {
+    final h = widget.existant?.horaires.firstOrNull;
+    return h == null || _ouverture != _heure(h.ouverture, 8) || _fermeture != _heure(h.fermeture, 22);
+  }
 
   @override
   void dispose() {
@@ -213,7 +225,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
         _quartier == null ||
         _cuisines.isEmpty ||
         tel == null ||
-        _fermeture <= _ouverture) {
+        (_horairesModifies && _fermeture <= _ouverture)) {
       setState(() => _erreur = l.restoFormulaireIncomplet);
       return;
     }
@@ -230,19 +242,22 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
       'quartier': _quartier,
       'telephone': tel,
       'cuisines': _cuisines.toList(),
-      if (_description.text.trim().isNotEmpty) 'description': _description.text.trim(),
-      'horaires': [
-        for (var j = 1; j <= 7; j++) {'jour': j, 'ouverture': h(_ouverture), 'fermeture': h(_fermeture)},
-      ],
+      'description': t(_description),
+      if (_horairesModifies)
+        'horaires': [
+          for (var j = 1; j <= 7; j++) {'jour': j, 'ouverture': h(_ouverture), 'fermeture': h(_fermeture)},
+        ],
       'services': {
         'livraison': _livraison,
         'emporter': _emporter,
         'reservation': _reservation,
         'fraisLivraison': _livraison ? (int.tryParse(_frais.text.trim()) ?? 0) : 0,
-        if (_livraison) 'zoneLivraison': [_quartier],
+        // Les quartiers desservis déjà choisis sont gardés.
+        if (_livraison && (widget.existant?.services.zoneLivraison ?? const []).isEmpty) 'zoneLivraison': [_quartier],
         if (_reservation) 'placesParCreneau': widget.existant?.services.placesParCreneau ?? 20,
       },
       'photos': _photos,
+      'videoUrl': _video,
       'logoUrl': _logo,
       'whatsapp': normaliserTelephone(_whatsapp.text),
       'email': t(_emailResto),
@@ -293,6 +308,34 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
     });
     if (mounted) setState(() => _envoiPhoto = false);
     if (!ok) return;
+  }
+
+  /// Ajoute une ou plusieurs photos à la suite ; celles déjà envoyées restent si une autre échoue.
+  Future<void> _ajouterPhotos() async {
+    final choisies = await demanderPhotos(context, ref, max: 10 - _photos.length);
+    if (choisies.isEmpty || !mounted) return;
+    setState(() => _envoiPhoto = true);
+    await executer(context, () async {
+      for (final p in choisies) {
+        final url = await ref.read(apiProvider).envoyerImage(p.octets, type: p.type);
+        if (!mounted) return;
+        setState(() => _photos.add(url));
+      }
+    });
+    if (mounted) setState(() => _envoiPhoto = false);
+  }
+
+  Future<void> _ajouterVideo() async {
+    await executer(context, () async {
+      final v = await demanderVideo(context, ref);
+      if (v == null || !mounted) return;
+      setState(() => _progresVideo = 0);
+      final url = await ref
+          .read(apiProvider)
+          .envoyerVideo(v.octets, type: v.type, onProgres: (p) => mounted ? setState(() => _progresVideo = p) : null);
+      if (mounted) setState(() => _video = url);
+    });
+    if (mounted) setState(() => _progresVideo = null);
   }
 
   Widget _section(String t, {String? aide}) => Padding(
@@ -350,18 +393,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
               if (requis(_cuisines.isNotEmpty) != null)
                 Text(l.champRequis, style: texte(12, couleur: Couleurs.pimentTexte)),
               const SizedBox(height: Espace.e8),
-              Wrap(
-                spacing: Espace.e8,
-                runSpacing: Espace.e8,
-                children: [
-                  for (final k in c.cuisines)
-                    FilterChip(
-                      label: Text(k.libelle(langue)),
-                      selected: _cuisines.contains(k.code),
-                      onSelected: (v) => setState(() => v ? _cuisines.add(k.code) : _cuisines.remove(k.code)),
-                    ),
-                ],
-              ),
+              ChoixCuisines(proposees: c.cuisines, choisies: _cuisines, onChange: (v) => setState(() => _cuisines = v)),
             ],
           ),
         ),
@@ -391,7 +423,10 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
               child: DropdownButtonFormField<int>(
                 initialValue: _ouverture,
                 decoration: InputDecoration(labelText: l.restoOuverture),
-                items: [for (var h = 5; h <= 14; h++) DropdownMenuItem(value: h, child: Text('${h}h00'))],
+                items: [
+                  for (final h in {for (var h = 5; h <= 14; h++) h, _ouverture})
+                    DropdownMenuItem(value: h, child: Text('${h}h00')),
+                ],
                 onChanged: (v) => setState(() => _ouverture = v ?? _ouverture),
               ),
             ),
@@ -400,7 +435,10 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
               child: DropdownButtonFormField<int>(
                 initialValue: _fermeture,
                 decoration: InputDecoration(labelText: l.restoFermeture),
-                items: [for (var h = 12; h <= 23; h++) DropdownMenuItem(value: h, child: Text('${h}h00'))],
+                items: [
+                  for (final h in {for (var h = 12; h <= 23; h++) h, _fermeture})
+                    DropdownMenuItem(value: h, child: Text('${h}h00')),
+                ],
                 onChanged: (v) => setState(() => _fermeture = v ?? _fermeture),
               ),
             ),
@@ -452,14 +490,19 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
                 url: _photos[i],
                 onChoisir: () => _ajouterPhoto((u) => _photos[i] = u),
                 onRetirer: () => setState(() => _photos.removeAt(i)),
+                onCouverture: i == 0 ? null : () => setState(() => _photos.insert(0, _photos.removeAt(i))),
               ),
             if (_photos.length < 10)
-              CasePhoto(
-                libelle: l.restoAjouterPhoto,
-                enCours: _envoiPhoto,
-                onChoisir: () => _ajouterPhoto(_photos.add),
-              ),
+              CasePhoto(libelle: l.restoAjouterPhoto, enCours: _envoiPhoto, onChoisir: _ajouterPhotos),
           ],
+        ),
+        _section(l.videoSection, aide: l.videoAide),
+        CaseVideo(
+          url: _video,
+          progres: _progresVideo,
+          onChoisir: _ajouterVideo,
+          onRegarder: () => ouvrirVisionneuse(context, [Media.video(_video!)]),
+          onRetirer: () => setState(() => _video = null),
         ),
         _section(l.restoSectionContact),
         TextField(
@@ -537,7 +580,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
         const SizedBox(height: Espace.e16),
         if (_erreur != null) ...[MessageErreurFormulaire(_erreur!), const SizedBox(height: Espace.e16)],
         FilledButton(
-          onPressed: _enCours || _envoiPhoto ? null : _enregistrer,
+          onPressed: _enCours || _envoiPhoto || _progresVideo != null ? null : _enregistrer,
           child: Text(widget.existant == null ? l.restoActionSoumettre : l.actionEnregistrer),
         ),
       ],

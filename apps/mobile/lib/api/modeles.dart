@@ -334,6 +334,7 @@ class Restaurant extends RestaurantResume {
     this.adresse,
     this.telephone,
     this.photos = const [],
+    this.videoUrl,
     this.horaires = const [],
     this.statut,
     this.proprietaireId,
@@ -351,6 +352,9 @@ class Restaurant extends RestaurantResume {
   final String? adresse;
   final String? telephone;
   final List<String> photos;
+
+  /// Vidéo de présentation, facultative.
+  final String? videoUrl;
   final List<Horaire> horaires;
   final StatutRestaurant? statut;
   final String? proprietaireId;
@@ -382,6 +386,7 @@ class Restaurant extends RestaurantResume {
       adresse: j['adresse'] as String?,
       telephone: j['telephone'] as String?,
       photos: _chaines(j['photos']),
+      videoUrl: j['videoUrl'] as String?,
       horaires: _liste(j['horaires'], Horaire.fromJson),
       statut: _opt(j['statut'], StatutRestaurant.depuis),
       proprietaireId: j['proprietaireId'] as String?,

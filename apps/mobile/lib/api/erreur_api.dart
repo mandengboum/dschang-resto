@@ -44,6 +44,7 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'RESTAURANT_INTROUVABLE' ||
     'PLAT_INTROUVABLE' ||
     'IMAGE_INTROUVABLE' ||
+    'VIDEO_INTROUVABLE' ||
     'COMMANDE_INTROUVABLE' ||
     'RESERVATION_INTROUVABLE' ||
     'PAIEMENT_INTROUVABLE' => l.erreurIntrouvable,
@@ -61,6 +62,9 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'RESERVATIONS_FERMEES' => l.erreurReservationsFermees,
     'DATE_PASSEE' => l.erreurDatePassee,
     'CRENEAU_INVALIDE' => l.erreurCreneauInvalide,
+    'FICHIER_TROP_LOURD' => l.erreurFichierTropLourd,
+    'VIDEO_INVALIDE' => l.erreurVideoInvalide,
+    'TROP_DE_CUISINES' => l.erreurTropDeCuisines,
     'MOTIF_REQUIS' => l.erreurMotifRequis,
     'MODE_NON_LIVRAISON' => l.erreurModeNonLivraison,
     'CRENEAU_NON_COMMENCE' => l.erreurCreneauNonCommence,

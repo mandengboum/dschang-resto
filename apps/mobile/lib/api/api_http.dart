@@ -191,6 +191,22 @@ class ApiHttp implements ApiDschang {
   );
 
   @override
+  Future<String> envoyerVideo(Uint8List octets, {required String type, void Function(double)? onProgres}) => _appel(
+    () => _dio.post(
+      'videos',
+      data: octets,
+      options: Options(
+        contentType: type,
+        headers: {Headers.contentLengthHeader: octets.length},
+        sendTimeout: const Duration(minutes: 5),
+        receiveTimeout: const Duration(minutes: 5),
+      ),
+      onSendProgress: onProgres == null ? null : (n, total) => onProgres(total > 0 ? n / total : 0),
+    ),
+    (d) => (d as Json)['url'] as String,
+  );
+
+  @override
   Future<Session> ajouterMonRole(Role role) =>
       _appel(() => _dio.post('moi/roles', data: {'role': role.valeur}), (d) => Session.fromJson(d as Json));
 
@@ -198,6 +214,10 @@ class ApiHttp implements ApiDschang {
 
   @override
   Future<Categories> listerCategories() => _appel(() => _dio.get('categories'), (d) => Categories.fromJson(d as Json));
+
+  @override
+  Future<Categorie> ajouterCuisine(String libelle) =>
+      _appel(() => _dio.post('categories/cuisines', data: {'libelle': libelle}), (d) => Categorie.fromJson(d as Json));
 
   @override
   Future<PageResultat<RestaurantResume>> listerRestaurants({

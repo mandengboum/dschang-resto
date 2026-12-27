@@ -514,7 +514,7 @@
   "restoInscrireAide": "Introduce your restaurant. The team checks it, then makes it visible to Dschang customers.",
   "restoInscrireTitre": "Register my restaurant",
   "restoMonRestaurant": "My restaurant",
-  "restoMonRestaurantAide": "Name, address, hours and services",
+  "restoMonRestaurantAide": "Photos, video, cuisines, hours and services",
   "restoOuverture": "Opening",
   "actionChangerEmail": "Change email",
   "actionContinuerGoogle": "Continue with Google",
@@ -627,6 +627,50 @@
     "placeholders": {
       "nom": {
         "type": "String"
+      }
+    }
+  },
+  "cuisineAjouter": "Add a type",
+  "cuisineAjouterTitre": "Add a cuisine type",
+  "cuisineChampNom": "Cuisine type",
+  "cuisineChampExemple": "E.g. Senegalese",
+  "cuisineErreurNom": "Enter a name of 2 to 40 letters, for example “Senegalese”.",
+  "erreurFichierTropLourd": "This video is over 20 MB. Choose a shorter one, or send it to yourself on WhatsApp to make it lighter.",
+  "erreurVideoInvalide": "This video format is not supported. Choose an MP4, MOV or WebM video.",
+  "erreurTropDeCuisines": "You have already added 20 cuisine types. Choose from the list.",
+  "galerieFermer": "Close",
+  "galeriePrecedent": "Previous",
+  "galerieSuivant": "Next",
+  "photoMettreEnCouverture": "Use as cover",
+  "restoMaFiche": "My page",
+  "restoMaFicheAide": "Photos, video and cuisine types",
+  "videoSection": "Video (optional)",
+  "videoAide": "Show the room, the kitchen or a dish. Customers play it from your page.",
+  "videoAjouter": "Add a video",
+  "videoChanger": "Change video",
+  "videoRetirer": "Remove video",
+  "videoRegarder": "Watch the video",
+  "videoFilmer": "Record a video",
+  "videoLimite": "20 MB at most, about 10 seconds in HD",
+  "videoLecture": "Play",
+  "videoPause": "Pause",
+  "videoIllisible": "The video can't be played.",
+  "videoEnvoi": "Uploading video: {pourcent}%",
+  "@videoEnvoi": {
+    "placeholders": {
+      "pourcent": {
+        "type": "int"
+      }
+    }
+  },
+  "galerieOuvrir": "Open photo {numero} of {total}",
+  "@galerieOuvrir": {
+    "placeholders": {
+      "numero": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   }

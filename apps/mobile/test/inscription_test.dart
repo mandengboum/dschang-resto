@@ -26,6 +26,9 @@ final pngTest = base64Decode(
 class SelecteurPhotoFactice implements SelecteurPhoto {
   @override
   Future<PhotoChoisie?> choisir({bool camera = false}) async => PhotoChoisie(pngTest, 'image/png');
+
+  @override
+  Future<List<PhotoChoisie>> choisirPlusieurs({required int max}) async => [PhotoChoisie(pngTest, 'image/png')];
 }
 
 Future<void> chargerPolice(String famille, String fichier) async {
