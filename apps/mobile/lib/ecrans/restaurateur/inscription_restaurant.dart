@@ -513,7 +513,11 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
         TextField(
           controller: _rccm,
           textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(labelText: l.restoChampRccm, hintText: 'RC/DSC/2026/A/123'),
+          decoration: InputDecoration(
+            labelText: l.restoChampRccm,
+            hintText: 'RC/DSC/2026/A/123',
+            helperText: l.restoAideRccm,
+          ),
         ),
         _section(l.restoSectionEncaissement, aide: l.restoEncaissementAide),
         ChoixOperateur(valeur: _operateur, onChanged: (o) => setState(() => _operateur = o)),

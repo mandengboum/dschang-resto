@@ -1920,6 +1920,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoChampRccm => 'RCCM number (trade register)';
 
   @override
+  String get restoAideRccm => 'No trade register number? Type NA and the administrator will review your file.';
+
+  @override
+  String adminRccm(String valeur) {
+    return 'RCCM: $valeur';
+  }
+
+  @override
+  String get adminRccmNa => 'RCCM: NA (no trade register, to review)';
+
+  @override
+  String get adminRccmVide => 'RCCM: not provided';
+
+  @override
   String get restoSectionEncaissement => 'Mobile Money payouts';
 
   @override

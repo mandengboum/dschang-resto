@@ -1733,7 +1733,7 @@ components:
           description: Réservé au propriétaire et à l'admin ; facultatif
           properties:
             niu: { type: string, description: Numéro d'identifiant unique (carte de contribuable) }
-            rccm: { type: string, description: Registre du commerce }
+            rccm: { type: string, description: "Registre du commerce ; « NA » si le restaurant n'en a pas (l'admin examine)" }
         encaissement:
           allOf:
             - $ref: '#/components/schemas/CompteMobileMoney'
