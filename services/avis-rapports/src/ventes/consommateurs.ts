@@ -12,6 +12,7 @@ import { ConnexionNats } from '../nats/connexion.js';
 import {
   ProjectionVentes,
   SUJETS_COMMANDES,
+  SUJETS_COMPTES,
   SUJETS_RESERVATIONS,
   type EvenementVentes,
 } from './projection.js';
@@ -28,6 +29,8 @@ export interface ConfigConsommateur {
 export const CONSOMMATEURS: readonly ConfigConsommateur[] = [
   { flux: FLUX.COMMANDES, nom: 'avis-rapports-commandes', sujets: SUJETS_COMMANDES },
   { flux: FLUX.RESERVATIONS, nom: 'avis-rapports-reservations', sujets: SUJETS_RESERVATIONS },
+  // Compte supprimé : ses avis sont anonymisés.
+  { flux: FLUX.COMPTES, nom: 'avis-rapports-comptes', sujets: SUJETS_COMPTES },
 ];
 
 /**

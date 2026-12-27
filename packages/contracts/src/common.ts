@@ -20,6 +20,13 @@ export type TelephoneE164 = string;
 export const FUSEAU_HORAIRE = 'Africa/Douala';
 export const TAUX_COMMISSION_MAX = 0.05;
 
+/**
+ * Version (date) des conditions d'utilisation et de la politique de confidentialité en vigueur.
+ * La même valeur est affichée par l'app (`versionConditions`). La changer redemande l'accord de
+ * chaque compte à sa prochaine ouverture de l'app.
+ */
+export const VERSION_CONDITIONS = '2026-12-27';
+
 export type Langue = 'fr' | 'en';
 
 export type Role = 'client' | 'restaurateur' | 'livreur' | 'admin';
@@ -95,6 +102,10 @@ export const CODES_ERREUR_METIER = {
     GOOGLE_JETON_INVALIDE: 401,
     /** Compte administrateur : connexion par mot de passe seulement (ni code e-mail, ni Google). */
     MOT_DE_PASSE_REQUIS: 403,
+    /** Création d'un compte sans accord aux conditions en vigueur (`conditionsVersion`). */
+    CONDITIONS_REQUISES: 400,
+    /** Suppression refusée : commande ou livraison en cours, ou compte administrateur. */
+    SUPPRESSION_IMPOSSIBLE: 409,
   },
   restaurants: {
     RESTAURANT_INTROUVABLE: 404,

@@ -12,17 +12,35 @@ flutter run -d chrome                                             # données sim
 flutter run -d chrome --dart-define=API_URL=http://localhost:3000/api/v1   # passerelle réelle
 ```
 
-Sans `API_URL`, l'app tourne sur `ApiSimulee` : l'écran de connexion propose un bouton par rôle.
+Sans `API_URL`, l'app tourne sur `ApiSimulee` : l'écran de connexion propose un accès rapide par rôle et le code de connexion est rempli tout seul. Aucun texte ne signale que les données sont simulées : ne pas donner cette version à de vrais clients.
 
 ## Démo en ligne
 
-À chaque push sur `main`, le workflow `.github/workflows/pages.yml` construit la version web sans `API_URL`
+À chaque push sur `main`, le workflow `.github/workflows/pages.yml` construit la version web avec les variables du dépôt (voir `docs/configuration.md`) ; sans `API_URL`
 (données simulées) et la publie sur https://mandengboum.github.io/dschang-resto/. Il faut avoir choisi une fois
 Settings > Pages > Source: GitHub Actions.
 
 ## Mode démo : ce qui est simulé
 
 Connexion par bouton de rôle, restaurants de démo, commandes du jour chez Mama Ngo (restaurateur), course proposée à Paul (livreur), restaurants et livreurs en attente de validation, comptes et commandes de la plateforme (admin), commande qui avance toute seule, paiement Mobile Money sans débit (réussi au bout de 3 s), réservation confirmée au bout de 5 s. La langue, le panier et l'espace choisi sont gardés sur l'appareil (`shared_preferences`) ; les données de démo repartent de zéro à chaque lancement. L'APK de démo (signé clé de debug, test uniquement) est un artefact du job CI « Flutter (APK de démo et build web) ».
+
+## Carte et localisation
+
+Gratuit et sans clé : GPS de l'appareil (`geolocator`), fond de carte OpenStreetMap (`flutter_map`).
+
+- **Restaurants proches** (`/client/carte`) : carte et liste triée par distance, calculée sur l'appareil. Un restaurant y apparaît quand son propriétaire a placé son repère dans « Mon restaurant ».
+- **Adresse de livraison** : repère facultatif, placé à la main ou avec « Ma position ».
+- **Suivi** : le livreur partage sa position pendant la course (au plus un envoi toutes les 10 s, app ouverte seulement) ; le client la relit toutes les 10 s.
+- **Code de remise** : le client lit dans le suivi le code à 4 chiffres que le livreur saisit pour confirmer la livraison.
+- La ligne pointillée est à vol d'oiseau : aucun service d'itinéraire n'est utilisé.
+
+Les tuiles de `tile.openstreetmap.org` sont offertes sans garantie de service, et l'accès peut être retiré à une app commerciale ([règles](https://operations.osmfoundation.org/policies/tiles/)). Garder la mention « © OpenStreetMap », ne pas précharger de zones. Pour changer de fournisseur : `--dart-define=CARTE_TUILES_URL=https://.../{z}/{x}/{y}.png` (adapter alors la mention de crédit).
+
+Sur le web, le navigateur ne donne la position qu'en HTTPS ou sur `localhost`.
+
+## Aide et À propos
+
+`lib/ecrans/aide.dart`, ouverts depuis le profil de chaque espace et depuis la connexion. La rubrique « Nous contacter » apparaît quand `SUPPORT_EMAIL` ou `SUPPORT_WHATSAPP` (numéro international) est fourni au build. La version affichée (`versionApp`) suit `pubspec.yaml`, un test le vérifie.
 
 ## Organisation
 

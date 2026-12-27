@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/modeles.dart';
 import '../../etat/fournisseurs.dart';
@@ -20,15 +23,28 @@ class EcranReservationsResto extends ConsumerStatefulWidget {
 }
 
 class _EtatReservationsResto extends ConsumerState<EcranReservationsResto> {
-  final _jours = List.generate(7, (i) => DateTime.now().add(Duration(days: i)));
-  int _choisi = 0;
+  static const _nbJours = 14;
+  final _debut = DateUtils.dateOnly(DateTime.now());
+  late final _jours = List.generate(_nbJours, (i) => DateUtils.addDaysToDate(_debut, i));
+  late DateTime _jour = _debut;
 
   String _date(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+
+  /// Un jour hors de la bande : plus loin, ou déjà passé.
+  Future<void> _autreDate() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _jour,
+      firstDate: DateUtils.addDaysToDate(_debut, -365),
+      lastDate: DateUtils.addDaysToDate(_debut, 365),
+    );
+    if (d != null && mounted) setState(() => _jour = d);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final date = _date(_jours[_choisi]);
+    final date = _date(_jour);
     final liste = ref.watch(reservationsRestoProvider(date));
     final aVenir = ref.watch(reservationsAVenirProvider).value ?? const <Reservation>[];
 
@@ -45,7 +61,7 @@ class _EtatReservationsResto extends ConsumerState<EcranReservationsResto> {
             separatorBuilder: (_, _) => const SizedBox(width: Espace.e8),
             itemBuilder: (_, i) {
               final d = _jours[i];
-              final actif = i == _choisi;
+              final actif = DateUtils.isSameDay(d, _jour);
               final enAttente = aVenir
                   .where((r) => r.date == _date(d) && r.statut == StatutReservation.demandee)
                   .length;
@@ -53,7 +69,7 @@ class _EtatReservationsResto extends ConsumerState<EcranReservationsResto> {
                 selected: actif,
                 button: true,
                 child: GestureDetector(
-                  onTap: () => setState(() => _choisi = i),
+                  onTap: () => setState(() => _jour = d),
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -95,6 +111,21 @@ class _EtatReservationsResto extends ConsumerState<EcranReservationsResto> {
             },
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(DateFormat('EEEE d MMMM', l.localeName).format(_jour), style: texte(15, graisse: 700)),
+              ),
+              TextButton.icon(
+                onPressed: _autreDate,
+                icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                label: Text(l.reservationAutreDate),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: asynchrone(context, liste, () => ref.invalidate(reservationsRestoProvider(date)), (rs) {
             if (rs.isEmpty) {
@@ -110,7 +141,10 @@ class _EtatReservationsResto extends ConsumerState<EcranReservationsResto> {
             }
             return ListView(
               padding: const EdgeInsets.all(Espace.e16),
-              children: [for (final r in rs) _CarteReservation(reservation: r)],
+              children: [
+                _BilanJour(reservations: rs, places: ref.watch(monRestaurantProvider).value?.services.placesParCreneau),
+                for (final r in rs) _CarteReservation(reservation: r),
+              ],
             );
           }),
         ),
@@ -119,12 +153,146 @@ class _EtatReservationsResto extends ConsumerState<EcranReservationsResto> {
   }
 }
 
+/// Résumé du jour : réservations actives, couverts, demandes à traiter et places prises par heure.
+class _BilanJour extends StatelessWidget {
+  const _BilanJour({required this.reservations, this.places});
+  final List<Reservation> reservations;
+
+  /// Places du restaurant par créneau.
+  final int? places;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final actives = reservations.where((r) => r.active).toList();
+    final aConfirmer = actives.where((r) => r.statut == StatutReservation.demandee).length;
+    final parHeure = <String, int>{};
+    for (final r in actives) {
+      parHeure[r.heure] = (parHeure[r.heure] ?? 0) + r.personnes;
+    }
+    final heures = parHeure.keys.toList()..sort();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Espace.e16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            [
+              l.restoReservationsBilan(actives.length, actives.fold(0, (s, r) => s + r.personnes)),
+              if (aConfirmer > 0) l.restoReservationsAConfirmer(aConfirmer),
+            ].join(' · '),
+            style: texte(14, graisse: 600),
+          ),
+          if (heures.isNotEmpty) ...[
+            const SizedBox(height: Espace.e8),
+            Text(l.restoPlacesPrises, style: texte(13, couleur: Couleurs.gris)),
+            const SizedBox(height: Espace.e4),
+            Wrap(
+              spacing: Espace.e8,
+              runSpacing: Espace.e8,
+              children: [
+                for (final h in heures)
+                  Etiquette(
+                    libelle: '$h · ${parHeure[h]}${places == null ? '' : '/$places'}',
+                    fond: places != null && parHeure[h]! >= places! ? Couleurs.safranClair : Couleurs.brume,
+                    couleur: Couleurs.encre,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Table et message facultatifs qui accompagnent la réponse du restaurant.
+typedef _Reponse = ({String? table, String? message});
+
+/// Feuille de réponse à une demande ; `null` si le restaurateur la ferme sans répondre.
+Future<_Reponse?> _demanderReponse(BuildContext context, {required bool confirmer}) {
+  final l = AppLocalizations.of(context);
+  ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+  final table = TextEditingController();
+  final message = TextEditingController();
+  String? t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+  return showModalBottomSheet<_Reponse>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, MediaQuery.viewInsetsOf(c).bottom + Espace.e16),
+        child: StatefulBuilder(
+          builder: (c, maj) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(confirmer ? l.restoConfirmerReservation : l.restoRefuserReservation, style: titre(Typo.section)),
+              const SizedBox(height: Espace.e12),
+              if (confirmer) ...[
+                TextField(
+                  controller: table,
+                  maxLength: 30,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: l.restoTableFacultatif,
+                    hintText: l.restoTableExemple,
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: Espace.e12),
+              ] else ...[
+                Wrap(
+                  spacing: Espace.e8,
+                  runSpacing: Espace.e8,
+                  children: [
+                    for (final m in [l.restoRefusComplet, l.restoRefusFerme, l.restoRefusAutreHeure])
+                      Puce(libelle: m, active: message.text == m, onTap: () => maj(() => message.text = m)),
+                  ],
+                ),
+                const SizedBox(height: Espace.e12),
+              ],
+              TextField(
+                controller: message,
+                maxLength: 300,
+                minLines: 1,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => maj(() {}),
+                decoration: InputDecoration(labelText: l.restoMessageFacultatif),
+              ),
+              const SizedBox(height: Espace.e12),
+              ElevatedButton(
+                onPressed: () => Navigator.of(c).pop((table: t(table), message: t(message))),
+                child: Text(confirmer ? l.restoConfirmerReservation : l.restoRefuserReservation),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _CarteReservation extends ConsumerWidget {
   const _CarteReservation({required this.reservation});
   final Reservation reservation;
 
-  Future<void> _statut(BuildContext context, WidgetRef ref, StatutReservation s) => executer(context, () async {
-    await ref.read(apiProvider).changerStatutReservation(reservation.id, s);
+  Future<void> _repondre(BuildContext context, WidgetRef ref, StatutReservation s) async {
+    final r = await _demanderReponse(context, confirmer: s == StatutReservation.confirmee);
+    if (r != null && context.mounted) await _statut(context, ref, s, reponse: r);
+  }
+
+  Future<void> _statut(
+    BuildContext context,
+    WidgetRef ref,
+    StatutReservation s, {
+    _Reponse reponse = (table: null, message: null),
+  }) => executer(context, () async {
+    await ref
+        .read(apiProvider)
+        .changerStatutReservation(reservation.id, s, table: reponse.table, message: reponse.message);
     ref.invalidate(reservationsRestoProvider(reservation.date));
     ref.invalidate(reservationsAVenirProvider);
   });
@@ -150,13 +318,23 @@ class _CarteReservation extends ConsumerWidget {
           const SizedBox(height: Espace.e4),
           Text(r.clientNom ?? l.roleClient, style: texte(15)),
           if (r.note != null && r.note!.isNotEmpty) Text(r.note!, style: texte(13, couleur: Couleurs.gris)),
+          if (r.table != null)
+            Text(l.reservationTable(r.table!), style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
+          if (r.messageRestaurant != null) Text(r.messageRestaurant!, style: texte(13, couleur: Couleurs.gris)),
+          if (r.active && r.clientTelephone != null)
+            TextButton.icon(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => unawaited(launchUrl(Uri(scheme: 'tel', path: r.clientTelephone))),
+              icon: const Icon(Icons.phone_outlined, size: 18),
+              label: Text(l.restoAppelerClient(r.clientTelephone!)),
+            ),
           if (r.statut == StatutReservation.demandee) ...[
             const SizedBox(height: Espace.e12),
             PaireBoutons(
               secondaire: l.actionRefuser,
-              onSecondaire: () => _statut(context, ref, StatutReservation.refusee),
+              onSecondaire: () => _repondre(context, ref, StatutReservation.refusee),
               principal: l.actionConfirmer,
-              onPrincipal: () => _statut(context, ref, StatutReservation.confirmee),
+              onPrincipal: () => _repondre(context, ref, StatutReservation.confirmee),
             ),
           ],
           if (r.statut == StatutReservation.confirmee) ...[

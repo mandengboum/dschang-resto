@@ -13,6 +13,7 @@ import { COUT_BCRYPT, ComptesService } from './domaine/comptes.service.js';
 import { CLE_PRIVEE_JWT, JetonsService } from './domaine/jetons.service.js';
 import { clePrivee } from './domaine/jwt.js';
 import {
+  ACTIVITE_UTILISATEUR,
   DEPOT_JETONS,
   DEPOT_UTILISATEURS,
   ENVOYEUR_EMAIL,
@@ -30,6 +31,7 @@ import { creerEnvoyeurEmail } from './infra/email.js';
 import { audiencesGoogle, VerificateurGoogleHttp } from './infra/google.js';
 import { creerEnvoyeurSms } from './infra/sms.js';
 import { MoiController } from './moi/moi.controller.js';
+import { ActiviteUtilisateurNats } from './nats/activite.nats.js';
 import { REPONDEUR_NATS, RepondeurNats } from './nats/repondeur.nats.js';
 import { ServiceRequetesInternes } from './nats/requetes-internes.js';
 
@@ -70,6 +72,7 @@ function requis(nom: string): string {
     },
     { provide: PUBLIEUR_OUTBOX, useClass: PublieurOutboxNats },
     { provide: REPONDEUR_NATS, useClass: RepondeurNats },
+    { provide: ACTIVITE_UTILISATEUR, useClass: ActiviteUtilisateurNats },
     ServiceRequetesInternes,
     CodesSmsService,
     CodesEmailService,

@@ -376,6 +376,22 @@ export class CoursesController {
     );
   }
 
+  @Put('courses/:courseId/position')
+  @HttpCode(204)
+  async envoyerPosition(
+    @Req() req: Request,
+    @Param('courseId') courseId: string,
+    @Body() corps: Corps,
+  ) {
+    const identite = exigerIdentite(req);
+    idOuIntrouvable(courseId, 'COURSE_INTROUVABLE');
+    const v = new Verificateur();
+    const lat = v.nombre('lat', corps?.lat, -90, 90);
+    const lng = v.nombre('lng', corps?.lng, -180, 180);
+    v.verifier();
+    await this.courses.envoyerPosition(identite, courseId, { lat, lng });
+  }
+
   @Post('courses/:courseId/code/reinitialisation')
   @HttpCode(200)
   reinitialiser(@Req() req: Request, @Param('courseId') courseId: string) {

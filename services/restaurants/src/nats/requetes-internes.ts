@@ -12,6 +12,7 @@ export const SUJETS_REQUETES: readonly Sujet[] = [
   'restaurants.restaurant.proprietaire',
   'restaurants.reservation.config',
   'restaurants.restaurant.resume',
+  'restaurants.utilisateur.restaurants',
   'restaurants.image.lire',
 ];
 
@@ -26,6 +27,10 @@ export function gestionnaires(service: RestaurantsService): { [S in Sujet]: Gest
         : { proprietaire: false },
     'restaurants.reservation.config': (r) => service.configReservation(r.restaurantId),
     'restaurants.restaurant.resume': (r) => service.resumeInterne(r.restaurantId),
+    'restaurants.utilisateur.restaurants': async (r) => {
+      if (!estUuid(r.utilisateurId)) throw new ErreurMetier('VALIDATION', 400);
+      return service.restaurantsDe(r.utilisateurId);
+    },
     'restaurants.image.lire': (r) => service.lireImageInterne(r.imageId, r.debut),
   };
 }

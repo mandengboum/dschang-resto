@@ -14,9 +14,16 @@ Port 3005, base `paiements`. Mobile Money (MTN, Orange) en mode test au sprint 1
 
 - Le montant vient toujours de Commandes, jamais du client. Seul le numéro masqué (`6****0123`) est conservé.
 - Une commande n'a jamais deux paiements actifs (index unique partiel). Après un échec, le client peut réessayer.
-- Événements `paiements.paiement.initie`, `.reussi`, `.echoue` écrits dans une table `outbox` dans la même transaction, puis publiés sur le flux JetStream `PAIEMENTS` (`Nats-Msg-Id` = `id` de l'enveloppe).
+- Événements `paiements.paiement.initie`, `.reussi`, `.echoue`, `.rembourse` écrits dans une table `outbox` dans la même transaction, puis publiés sur le flux JetStream `PAIEMENTS` (`Nats-Msg-Id` = `id` de l'enveloppe).
 - Une notification ne change qu'un paiement `en_attente` : rejouée, elle est ignorée et rien n'est republié. Un montant notifié différent du montant attendu fait échouer le paiement (`MONTANT_INCOHERENT`).
 - Rattrapage toutes les 30 s : un paiement en attente depuis plus d'une minute est relu chez l'agrégateur (`lireStatut`) ; au-delà de 15 min il échoue (`DELAI_DEPASSE`).
+
+## Remboursements
+
+- Le service écoute `commandes.commande.statut_change`. Une commande `refusee` ou `annulee` est notée dans `commandes_closes` ; son paiement réussi, présent ou à venir, est alors remboursé du montant entier (table `remboursements`, un seul par paiement).
+- Traitement tout de suite, puis toutes les 30 s. Une réponse perdue est retentée avec la même référence ; seul un échec confirmé par l'agrégateur ouvre une nouvelle référence. Les essais s'espacent jusqu'à 6 h et ne s'arrêtent jamais : surveiller les journaux « Remboursement … à retenter » et la colonne `raison`.
+- **CamPay** n'a pas de remboursement : c'est un retrait (`POST /api/withdraw/`) vers le numéro relu dans la transaction d'origine. **Notch Pay** : `POST /refunds`, après lecture des remboursements déjà créés pour ce paiement.
+- La commission n'intervient pas ici : voir Avis et rapports.
 
 ## Simulateur (sprint 1)
 
@@ -31,7 +38,7 @@ Limite connue, acceptable en mode test : l'état du simulateur est en mémoire. 
 - **CamPay** (`campay.ts`) : jeton `POST /api/token/`, débit `POST /api/collect/` (`external_reference` = id du paiement, numéro sans `+`), statut `GET /api/transaction/{reference}/`. Rappel en GET ou POST, champ `signature` = JWT HS256 signé avec `CAMPAY_CLE_WEBHOOK`. La passerelle relaie `GET /paiements/notifications/{agregateur}` sans jeton.
 - **Notch Pay** (`notchpay.ts`) : `POST /payments` (référence marchande = id du paiement) puis `POST /payments/{reference}` avec `cm.mtn` ou `cm.orange`. Webhook signé `X-Notch-Signature` (HMAC-SHA256 du corps brut, `NOTCHPAY_HASH_WEBHOOK`).
 
-Un nouvel agrégateur : implémenter `FournisseurPaiement` (`initier`, `verifierNotification`, `lireStatut`), l'ajouter au registre et à `FOURNISSEURS` (`config.ts`). Rien d'autre ne change.
+Un nouvel agrégateur : implémenter `FournisseurPaiement` (`initier`, `verifierNotification`, `lireStatut`, `rembourser`, `lireStatutRemboursement`), l'ajouter au registre et à `FOURNISSEURS` (`config.ts`). Rien d'autre ne change.
 
 ## Variables
 

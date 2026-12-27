@@ -107,12 +107,22 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
                           ),
                           TuileChiffre(valeur: formaterXaf(context, s.chiffreAffaires), libelle: l.proChiffreAffaires),
                           TuileChiffre(
-                            valeur: formaterXaf(context, s.commissions ?? 0),
+                            valeur: formaterXaf(context, s.commissions),
                             libelle: l.adminTuileCommissions,
                             couleur: Couleurs.indigo,
                           ),
                         ],
                       ),
+                      if (s.remboursements > 0) ...[
+                        const SizedBox(height: Espace.e8),
+                        Text(
+                          l.adminRembourseLigne(
+                            formaterXaf(context, s.remboursements),
+                            formaterXaf(context, s.commissionsRemboursements),
+                          ),
+                          style: texte(13, couleur: Couleurs.gris),
+                        ),
+                      ],
                       if (restosAttente > 0 || livreursAttente > 0) ...[
                         titreSection(l.adminATraiter),
                         if (restosAttente > 0)

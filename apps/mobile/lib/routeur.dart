@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'api/modeles.dart';
+import 'ecrans/aide.dart';
 import 'ecrans/auth/inscription.dart';
 import 'ecrans/chargement.dart';
 import 'ecrans/client/accueil.dart';
+import 'ecrans/client/carte_restaurants.dart';
 import 'ecrans/client/coquille_client.dart';
 import 'ecrans/client/fiche_restaurant.dart';
 import 'ecrans/client/onglets_a_venir.dart';
@@ -26,6 +28,7 @@ import 'ecrans/livreur/toutes_courses.dart';
 import 'ecrans/livreur/travailler_restaurant.dart';
 import 'ecrans/pro/coquilles.dart';
 import 'ecrans/pro/commun_pro.dart';
+import 'ecrans/regles.dart';
 import 'ecrans/restaurateur/carte.dart';
 import 'ecrans/restaurateur/commandes.dart';
 import 'ecrans/restaurateur/inscription_restaurant.dart';
@@ -44,12 +47,20 @@ Role? roleDuChemin(String chemin) => espaceDuChemin(chemin);
 /// Pages ouvertes sans être connecté.
 const pagesPubliques = {'/connexion', '/inscription'};
 
+/// Pages d'information, ouvertes à tous, connectés ou non.
+const pagesInfo = {'/aide', '/a-propos', '/conditions', '/confidentialite', '/suppression-compte'};
+
+/// Page bloquante d'un compte connecté qui n'a pas accepté les conditions en vigueur.
+const pageAccord = '/accepter-conditions';
+
 /// Décide où envoyer l'utilisateur selon sa session et son rôle.
 String? redirection(EtatSession etat, String chemin) {
   if (!etat.chargee) return chemin == '/chargement' ? null : '/chargement';
+  if (pagesInfo.contains(chemin)) return null;
   final u = etat.utilisateur;
   if (u == null) return pagesPubliques.contains(chemin) ? null : '/connexion';
-  if (pagesPubliques.contains(chemin) || chemin == '/chargement' || chemin == '/') {
+  if (u.conditionsVersion != versionConditions) return chemin == pageAccord ? null : pageAccord;
+  if (pagesPubliques.contains(chemin) || const {'/chargement', '/', pageAccord}.contains(chemin)) {
     return accueilDuRole(u.rolePrincipal);
   }
   // « /livreur » seul mène à l'onglet d'accueil de l'espace.
@@ -79,9 +90,28 @@ final routeurProvider = Provider<GoRouter>((ref) {
         path: '/inscription',
         builder: (_, s) => EcranInscription(roleInitial: roleDepuisParametre(s.uri.queryParameters['role'])),
       ),
+      GoRoute(
+        path: '/aide',
+        builder: (_, _) => const EcranAide(espace: Role.client),
+      ),
+      GoRoute(path: '/a-propos', builder: (_, _) => const EcranAPropos()),
+      GoRoute(path: '/conditions', builder: (_, _) => const EcranConditions()),
+      GoRoute(path: '/confidentialite', builder: (_, _) => const EcranConfidentialite()),
+      GoRoute(path: '/suppression-compte', builder: (_, _) => const EcranSuppressionCompte()),
+      GoRoute(path: pageAccord, builder: (_, _) => const EcranAccepterConditions()),
       ShellRoute(
         builder: (_, s, enfant) => CadreEspace(chemin: s.uri.path, child: enfant),
         routes: [
+          for (final r in Role.values) ...[
+            GoRoute(
+              path: '/${r.valeur}/aide',
+              builder: (_, _) => ContenuCentre(child: EcranAide(espace: r)),
+            ),
+            GoRoute(
+              path: '/${r.valeur}/a-propos',
+              builder: (_, _) => const ContenuCentre(child: EcranAPropos()),
+            ),
+          ],
           GoRoute(path: '/devenir-livreur', builder: (_, _) => const EcranDevenirLivreur()),
           StatefulShellRoute.indexedStack(
             builder: (_, _, coquille) => CoquilleClient(coquille: coquille),
@@ -138,6 +168,10 @@ final routeurProvider = Provider<GoRouter>((ref) {
                 builder: (_, s) => ContenuCentre(child: EcranReservation(restaurantId: s.pathParameters['id']!)),
               ),
             ],
+          ),
+          GoRoute(
+            path: '/client/carte',
+            builder: (_, _) => const ContenuCentre(largeurMax: largeurContenuMax, child: EcranCarteRestaurants()),
           ),
           GoRoute(
             path: '/client/panier',

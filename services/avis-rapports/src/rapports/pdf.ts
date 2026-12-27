@@ -42,6 +42,9 @@ const TEXTES = {
     note: 'Note moyenne des avis',
     actifs: 'Restaurants actifs',
     commissions: 'Commissions de la plateforme',
+    commissionsRemboursements: '  dont commandes remboursées',
+    remboursements: 'Remboursé aux clients',
+    net: 'Net du restaurant (hors livraison)',
     parMode: 'Par mode',
     mode: 'Mode',
     nombre: 'Commandes',
@@ -72,6 +75,9 @@ const TEXTES = {
     note: 'Average review rating',
     actifs: 'Active restaurants',
     commissions: 'Platform commissions',
+    commissionsRemboursements: '  of which refunded orders',
+    remboursements: 'Refunded to customers',
+    net: 'Restaurant net (excluding delivery)',
     parMode: 'By order type',
     mode: 'Type',
     nombre: 'Orders',
@@ -306,7 +312,13 @@ export function genererRapportPdf(
   if (stats.noteMoyenne !== undefined) totaux.push([t.note, `${stats.noteMoyenne} / 5`]);
   if (stats.restaurantsActifs !== undefined)
     totaux.push([t.actifs, String(stats.restaurantsActifs)]);
-  if (stats.commissions !== undefined) totaux.push([t.commissions, m(stats.commissions)]);
+  totaux.push([t.commissions, m(stats.commissions)]);
+  if (stats.remboursements > 0)
+    totaux.push(
+      [t.commissionsRemboursements, m(stats.commissionsRemboursements)],
+      [t.remboursements, m(stats.remboursements)],
+    );
+  if (enTete.restaurant) totaux.push([t.net, m(stats.net)]);
   titreSection(t.totaux);
   tableau(['', ''], totaux, [
     { part: 0.7, align: 'left' },

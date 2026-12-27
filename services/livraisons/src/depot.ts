@@ -71,6 +71,8 @@ export interface Course {
   aEncaisser: number;
   especesEncaissees?: number;
   livraison?: AdresseLivraison;
+  /** Dernière position envoyée par le livreur, pendant la course seulement. */
+  positionLivreur?: { lat: number; lng: number; le: string };
   codeChiffre: string;
   essaisCode: number;
   livreeLe?: string;
@@ -127,6 +129,15 @@ function courseDepuis(r: Record<string, any>): Course {
     aEncaisser: r.a_encaisser,
     ...(r.especes_encaissees !== null ? { especesEncaissees: r.especes_encaissees } : {}),
     ...(r.livraison ? { livraison: r.livraison } : {}),
+    ...(r.livreur_position_le
+      ? {
+          positionLivreur: {
+            lat: r.livreur_lat,
+            lng: r.livreur_lng,
+            le: iso(r.livreur_position_le)!,
+          },
+        }
+      : {}),
     codeChiffre: r.code_chiffre,
     essaisCode: r.essais_code,
     ...(r.livree_le ? { livreeLe: iso(r.livree_le) } : {}),
@@ -423,6 +434,9 @@ export class Depot {
          livreur_id = CASE WHEN $3::boolean THEN $4::uuid ELSE livreur_id END,
          especes_encaissees = COALESCE($5, especes_encaissees),
          livree_le = CASE WHEN $2 = 'livree' THEN now() ELSE livree_le END,
+         livreur_lat = CASE WHEN $2 = 'recuperee' THEN livreur_lat END,
+         livreur_lng = CASE WHEN $2 = 'recuperee' THEN livreur_lng END,
+         livreur_position_le = CASE WHEN $2 = 'recuperee' THEN livreur_position_le END,
          modifie_le = now()
        WHERE id = $1`,
       [
@@ -441,6 +455,16 @@ export class Depot {
        WHERE id = $1 AND statut NOT IN ('livree', 'annulee')`,
       [id, JSON.stringify(infos.livraison), infos.aEncaisser],
     );
+  }
+
+  /** Remplace la position du livreur ; `false` si la course n'est plus à lui ou plus en cours. */
+  async majPositionLivreur(id: string, livreurId: string, p: { lat: number; lng: number }) {
+    const { rowCount } = await this.base.pool.query(
+      `UPDATE courses SET livreur_lat = $3, livreur_lng = $4, livreur_position_le = now()
+       WHERE id = $1 AND livreur_id = $2 AND statut IN ('acceptee', 'recuperee')`,
+      [id, livreurId, p.lat, p.lng],
+    );
+    return (rowCount ?? 0) > 0;
   }
 
   async compterEssaiCode(c: pg.PoolClient, id: string) {
@@ -522,6 +546,41 @@ export class Depot {
   }
 
   // ---- Événements reçus ----
+
+  /**
+   * Compte supprimé. Client : ses courses gardent le quartier, sans adresse, téléphone ni position.
+   * Livreur : identité, photo, papiers, zones et positions effacés, rattachements terminés ; ses
+   * courses et ses gains restent, sans nom.
+   */
+  async anonymiserUtilisateur(c: pg.PoolClient, id: string): Promise<void> {
+    await c.query(
+      `UPDATE courses
+       SET livraison = jsonb_build_object('quartier', livraison->'quartier', 'adresse', '', 'telephone', ''),
+           modifie_le = now()
+       WHERE client_id = $1 AND livraison IS NOT NULL`,
+      [id],
+    );
+    await c.query(
+      `UPDATE courses SET livreur_lat = NULL, livreur_lng = NULL, livreur_position_le = NULL
+       WHERE client_id = $1 OR livreur_id = $1`,
+      [id],
+    );
+    await c.query(
+      `UPDATE collaborations
+       SET statut = CASE WHEN statut IN ('demandee', 'acceptee') THEN 'terminee' ELSE statut END,
+           message = NULL, modifie_le = now()
+       WHERE livreur_id = $1`,
+      [id],
+    );
+    await c.query(
+      `UPDATE livreurs
+       SET nom = 'Compte supprimé', telephone = '', statut = 'suspendu', disponible = false,
+           moyen = NULL, piece_identite_url = NULL, photo_url = NULL, zones = '{}', dossier = '{}',
+           motif = NULL, modifie_le = now()
+       WHERE id = $1`,
+      [id],
+    );
+  }
 
   /** Marque un événement reçu comme traité ; `false` s'il l'était déjà (règle 6). */
   async marquerTraite(c: pg.PoolClient, id: string, sujet: string): Promise<boolean> {

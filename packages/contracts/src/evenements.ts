@@ -35,12 +35,16 @@ export interface ChargesUtiles {
   'comptes.utilisateur.cree': {
     utilisateurId: Uuid;
     roles: Role[];
-    telephone?: string;
-    email?: string;
     langue: 'fr' | 'en';
   };
   /** Sprint 2 : les rôles d'un utilisateur ont changé (ex. rôle `livreur` ajouté via `comptes.utilisateur.ajouter_role`). */
   'comptes.utilisateur.roles_modifies': { utilisateurId: Uuid; roles: Role[] };
+
+  /**
+   * Un utilisateur a supprimé son compte. Chaque service efface ou anonymise ce qu'il détient sur lui.
+   * `restaurantIds` : restaurants dont il était propriétaire, retirés de la plateforme.
+   */
+  'comptes.utilisateur.supprime': { utilisateurId: Uuid; restaurantIds: Uuid[] };
 
   'restaurants.restaurant.soumis': { restaurantId: Uuid; proprietaireId: Uuid; nom: string };
   'restaurants.restaurant.valide': { restaurantId: Uuid; proprietaireId: Uuid; adminId: Uuid };
@@ -202,6 +206,13 @@ export interface ChargesUtiles {
     operateur: Operateur;
     raison: string;
   };
+  /** Commande payée puis refusée ou annulée : la somme entière a été rendue au client. */
+  'paiements.paiement.rembourse': {
+    paiementId: Uuid;
+    commandeId: Uuid;
+    montant: MontantXaf;
+    operateur: Operateur;
+  };
 }
 
 export type SujetEvenement = keyof ChargesUtiles;
@@ -219,6 +230,7 @@ export interface Evenement<S extends SujetEvenement = SujetEvenement> {
 export const SUJETS: readonly SujetEvenement[] = [
   'comptes.utilisateur.cree',
   'comptes.utilisateur.roles_modifies',
+  'comptes.utilisateur.supprime',
   'restaurants.restaurant.soumis',
   'restaurants.restaurant.valide',
   'restaurants.restaurant.refuse',
@@ -232,6 +244,7 @@ export const SUJETS: readonly SujetEvenement[] = [
   'paiements.paiement.initie',
   'paiements.paiement.reussi',
   'paiements.paiement.echoue',
+  'paiements.paiement.rembourse',
   'livraisons.livreur.inscrit',
   'livraisons.livreur.statut_change',
   'livraisons.collaboration.demandee',
@@ -322,6 +335,19 @@ export interface RequetesInternesSprint2 {
   'commandes.client.a_commande': {
     requete: { clientId: Uuid; restaurantId: Uuid };
     reponse: { commandeTerminee: boolean; commandeId?: Uuid };
+  };
+  /**
+   * Comptes → Commandes : commandes non terminées où l'utilisateur est client ou livreur, ou qui
+   * concernent un de ses restaurants. Une suppression de compte attend leur fin.
+   */
+  'commandes.utilisateur.en_cours': {
+    requete: { utilisateurId: Uuid; restaurantIds: Uuid[] };
+    reponse: { enCours: number };
+  };
+  /** Comptes → Restaurants : restaurants dont l'utilisateur est propriétaire. */
+  'restaurants.utilisateur.restaurants': {
+    requete: { utilisateurId: Uuid };
+    reponse: { restaurantIds: Uuid[] };
   };
   /** Livraisons → Commandes : informations de livraison d'une commande (adresse, téléphone, total à encaisser). */
   'commandes.commande.livraison': {

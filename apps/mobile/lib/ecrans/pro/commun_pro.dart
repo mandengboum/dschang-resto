@@ -15,6 +15,7 @@ import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
 import '../../ui/mouvement.dart';
 import '../../ui/squelettes.dart';
+import '../aide.dart';
 import '../compte.dart';
 import '../connexion.dart';
 
@@ -419,7 +420,12 @@ Future<bool> executer(BuildContext context, Future<void> Function() action, {Str
 }
 
 /// Demande un motif (refus, suspension) dans une feuille, avec des motifs rapides.
-Future<String?> demanderMotif(BuildContext context, {required String intitule, List<String> rapides = const []}) {
+Future<String?> demanderMotif(
+  BuildContext context, {
+  required String intitule,
+  List<String> rapides = const [],
+  String? avertissement,
+}) {
   final l = AppLocalizations.of(context);
   // Une barre de message encore affichée masquerait le bouton de la feuille.
   ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
@@ -437,6 +443,10 @@ Future<String?> demanderMotif(BuildContext context, {required String intitule, L
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(intitule, style: titre(Typo.section)),
+              if (avertissement != null) ...[
+                const SizedBox(height: Espace.e8),
+                Text(avertissement, style: texte(14, couleur: Couleurs.pimentTexte)),
+              ],
               const SizedBox(height: Espace.e12),
               if (rapides.isNotEmpty)
                 Wrap(
@@ -609,7 +619,7 @@ String nomRapport(String sujet, ({String du, String au}) b) {
   return 'rapport-${propre.isEmpty ? 'dschang' : propre}-${b.du}_${b.au}.pdf';
 }
 
-/// Profil commun des pros : nom, téléphone, mode démo, langue, déconnexion, et des lignes propres au rôle.
+/// Profil commun des pros : nom, téléphone, aide, langue, déconnexion, et des lignes propres au rôle.
 class ProfilPro extends ConsumerWidget {
   const ProfilPro({super.key, this.lignes = const [], this.sansTitre = false});
   final List<Widget> lignes;
@@ -629,24 +639,7 @@ class ProfilPro extends ConsumerWidget {
             children: [
               SectionCompte(espace: espaceCourant(context, u)),
               ...lignes,
-              if (modeDemo) ...[
-                Container(
-                  padding: const EdgeInsets.all(Espace.e14),
-                  decoration: BoxDecoration(
-                    color: Couleurs.safranClair,
-                    borderRadius: BorderRadius.circular(Rayons.carte),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.modeDemo, style: texte(15, graisse: 700)),
-                      const SizedBox(height: Espace.e4),
-                      Text(l.proModeDemoAide, style: texte(14)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: Espace.e24),
-              ],
+              LiensAide(espace: espaceCourant(context, u)),
               Row(
                 children: [
                   Expanded(child: Text(l.langue, style: texte(15, graisse: 600))),

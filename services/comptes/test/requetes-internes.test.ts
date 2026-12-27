@@ -1,5 +1,6 @@
 import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { VERSION_CONDITIONS } from '@resto/contracts';
 import request from 'supertest';
 import { ServiceRequetesInternes } from '../src/nats/requetes-internes.js';
 import { monterEnMemoire } from './montage.js';
@@ -21,6 +22,7 @@ async function clientParEmail() {
     email: 'awa@ex.cm',
     motDePasse: 'motdepasse1',
     nom: 'Awa',
+    conditionsVersion: VERSION_CONDITIONS,
     telephone: '+237690000050',
   });
   return r.body;

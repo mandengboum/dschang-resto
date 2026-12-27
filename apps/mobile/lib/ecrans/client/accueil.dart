@@ -45,6 +45,14 @@ class EcranAccueil extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(child: Text(l.accueilPopulaires, style: titre(20, espacement: -0.5))),
+                BoutonIcone(
+                  icone: Icons.map_outlined,
+                  libelle: l.carteVoirCarte,
+                  fond: Couleurs.indigoClair,
+                  couleur: Couleurs.indigo,
+                  taille: 40,
+                  onPressed: () => context.push('/client/carte'),
+                ),
                 TextButton(
                   onPressed: () => context.go('/client/recherche'),
                   child: Text(l.actionToutVoir, style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
@@ -356,6 +364,12 @@ class _AccueilLarge extends ConsumerWidget {
           Row(
             children: [
               Expanded(child: Text(l.accueilPopulaires, style: titre(26, espacement: -0.8))),
+              TextButton.icon(
+                onPressed: () => context.push('/client/carte'),
+                icon: const Icon(Icons.map_outlined, size: 20, color: Couleurs.indigo),
+                label: Text(l.carteVoirCarte, style: texte(15, graisse: 700, couleur: Couleurs.indigo)),
+              ),
+              const SizedBox(width: Espace.e8),
               TextButton(
                 onPressed: () => context.go('/client/recherche'),
                 child: Text(l.actionToutVoir, style: texte(15, graisse: 700, couleur: Couleurs.indigo)),

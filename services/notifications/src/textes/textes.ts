@@ -13,6 +13,8 @@ export type Gabarit =
   | { type: 'commande_annulee_client' }
   | { type: 'paiement_reussi'; restaurant?: string }
   | { type: 'paiement_echoue'; restaurant?: string }
+  | { type: 'paiement_rembourse'; restaurant?: string }
+  | { type: 'commande_remboursee' }
   | { type: 'reservation_nouvelle'; date: string; heure: string; personnes: number }
   | {
       type: 'reservation_statut';
@@ -127,6 +129,26 @@ export function composer(g: Gabarit, langue: Langue): Message {
               g.restaurant,
               'your Mobile Money payment did not go through. You can try again.',
             ),
+          };
+    case 'paiement_rembourse':
+      return fr
+        ? {
+            titre: 'Remboursement effectué',
+            texte: resto(g.restaurant, 'votre commande a été remboursée sur votre Mobile Money.'),
+          }
+        : {
+            titre: 'Refund sent',
+            texte: resto(g.restaurant, 'your order has been refunded to your Mobile Money.'),
+          };
+    case 'commande_remboursee':
+      return fr
+        ? {
+            titre: 'Commande remboursée',
+            texte: 'Le client a été remboursé en entier. Le détail est dans vos ventes.',
+          }
+        : {
+            titre: 'Order refunded',
+            texte: 'The customer has been refunded in full. Details are in your sales.',
           };
     case 'reservation_nouvelle': {
       const quand = `${dateLisible(g.date, langue)} ${fr ? 'à' : 'at'} ${g.heure}`;

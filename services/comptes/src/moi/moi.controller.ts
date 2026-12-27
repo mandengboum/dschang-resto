@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Patch, Post } from '@nestjs/common';
 import { ErreurMetier } from '../commun/erreurs.js';
 import * as v from '../commun/validation.js';
 import { ComptesService } from '../domaine/comptes.service.js';
@@ -32,6 +32,21 @@ export class MoiController {
       quartier: v.quartierEffacable(c),
       adresse: v.texteEffacable(c, 'adresse', 200),
     });
+  }
+
+  /** Supprime le compte et fait effacer ses données dans chaque service. Sans retour possible. */
+  @Delete()
+  @HttpCode(204)
+  async supprimer(@Headers('x-utilisateur-id') id?: string, @Headers('x-request-id') rid?: string) {
+    await this.comptes.supprimerMonCompte(utilisateurId(id).toLowerCase(), rid);
+  }
+
+  /** Accepte les conditions en vigueur (compte ancien, créé par un restaurant, ou nouvelle version). */
+  @Post('conditions')
+  @HttpCode(200)
+  accepterConditions(@Body() corps: unknown, @Headers('x-utilisateur-id') id?: string) {
+    const uid = utilisateurId(id);
+    return this.comptes.accepterConditions(uid, v.conditionsVersion(v.corpsObjet(corps ?? {})));
   }
 
   /** Devenir aussi restaurateur (ou client) ; renvoie une session avec le nouveau rôle. */

@@ -124,7 +124,14 @@ void main() {
     final a = api((_) => json({'code': 'CRENEAU_COMPLET', 'message': 'Complet'}, 409));
     await expectLater(
       a.reserver(
-        const ReservationSaisie(restaurantId: 'r', date: '2026-12-16', heure: '20:00', personnes: 4),
+        const ReservationSaisie(
+          restaurantId: 'r',
+          date: '2026-12-16',
+          heure: '20:00',
+          personnes: 4,
+          clientNom: 'Ange K.',
+          clientTelephone: '+237690123441',
+        ),
         cleIdempotence: 'k',
       ),
       throwsA(

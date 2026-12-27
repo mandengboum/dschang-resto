@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import type { Evenement } from '@resto/contracts';
 import pg from 'pg';
 import { AppModule } from '../src/app.module.js';
+import { ConsommateurComptes } from '../src/comptes/consommateur.js';
 import { Base } from '../src/db/base.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
@@ -96,7 +97,7 @@ export async function demarrer(): Promise<Contexte> {
   const base = new Base(URL_TEST);
   await base.migrer();
   await base.pool.query(
-    'TRUNCATE reservations, occupation_creneaux, historique_statuts, outbox RESTART IDENTITY CASCADE',
+    'TRUNCATE reservations, occupation_creneaux, historique_statuts, outbox, evenements_traites RESTART IDENTITY CASCADE',
   );
   const restaurants = new FausseSourceRestaurants();
   const publicateur = new FauxPublicateur();
@@ -109,6 +110,9 @@ export async function demarrer(): Promise<Contexte> {
     .useValue(publicateur)
     .overrideProvider(MAGASIN_IDEMPOTENCE)
     .useValue(new MagasinIdempotenceMemoire())
+    // Pas de NATS dans les tests d'API : `surCompteSupprime` est appelé directement.
+    .overrideProvider(ConsommateurComptes)
+    .useValue({})
     .overrideProvider(HORLOGE)
     .useValue(() => horloge.maintenant)
     .compile();
@@ -123,6 +127,9 @@ export async function demarrer(): Promise<Contexte> {
     fermer: () => app.close(),
   };
 }
+
+/** Contact exigé par chaque demande de réservation. */
+export const CONTACT = { clientNom: 'Awa Tchoumi', clientTelephone: '+237690000001' };
 
 /** En-têtes posés par la passerelle pour un utilisateur connecté. */
 export const en = (utilisateurId: string, ...roles: string[]) => ({
