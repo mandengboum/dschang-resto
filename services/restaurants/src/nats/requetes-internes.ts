@@ -13,6 +13,7 @@ export const SUJETS_REQUETES: readonly Sujet[] = [
   'restaurants.reservation.config',
   'restaurants.restaurant.resume',
   'restaurants.utilisateur.restaurants',
+  'restaurants.image.lire',
 ];
 
 /** Réponses aux requêtes request/reply des autres services, indépendantes du transport. */
@@ -30,6 +31,7 @@ export function gestionnaires(service: RestaurantsService): { [S in Sujet]: Gest
       if (!estUuid(r.utilisateurId)) throw new ErreurMetier('VALIDATION', 400);
       return service.restaurantsDe(r.utilisateurId);
     },
+    'restaurants.image.lire': (r) => service.lireImageInterne(r.imageId, r.debut),
   };
 }
 

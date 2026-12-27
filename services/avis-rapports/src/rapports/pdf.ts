@@ -3,10 +3,26 @@ import type { Langue } from '../http/erreurs.js';
 import type { Statistiques } from './statistiques.js';
 
 export interface EnTeteRapport {
-  /** Nom et quartier du restaurant ; absent pour le rapport global de l'admin. */
-  restaurant?: { nom: string; quartier: string };
+  /** Absent pour le rapport global de l'admin. */
+  restaurant?: IdentiteRestaurant;
   genereLe: Date;
 }
+
+/** Ce qui personnalise le rapport : le restaurant tel qu'il se présente sur la plateforme. */
+export interface IdentiteRestaurant {
+  nom: string;
+  quartier: string;
+  quartierLibelle?: { fr: string; en: string };
+  adresse?: string;
+  telephone?: string;
+  email?: string;
+  cuisines?: { fr: string; en: string }[];
+  /** Images déjà vérifiées par `imageUtilisable` : logo entier, ou photo recadrée au carré. */
+  logo?: Buffer;
+  photo?: Buffer;
+}
+
+export const PLATEFORME = 'Dschang Saveurs';
 
 const TEXTES = {
   fr: {
@@ -15,6 +31,8 @@ const TEXTES = {
     periode: 'Période',
     au: 'au',
     genere: 'Généré le',
+    source: `Rapport tiré de la plateforme ${PLATEFORME}`,
+    provenance: 'Chiffres calculés à partir des commandes, réservations et avis enregistrés.',
     totaux: 'Totaux',
     commandes: 'Commandes reçues',
     terminees: 'Commandes terminées (livrées ou servies)',
@@ -46,6 +64,8 @@ const TEXTES = {
     periode: 'Period',
     au: 'to',
     genere: 'Generated on',
+    source: `Report generated from the ${PLATEFORME} platform`,
+    provenance: 'Figures computed from the orders, reservations and reviews recorded there.',
     totaux: 'Totals',
     commandes: 'Orders received',
     terminees: 'Completed orders (delivered or served)',
@@ -92,7 +112,102 @@ function formaterInstant(instant: Date, langue: Langue): string {
 
 const MARGE = 50;
 const LARGEUR = 595.28 - 2 * MARGE; // A4
-const COULEUR = '#B5442A';
+const HAUTEUR = 841.89;
+/** Charte Dschang Saveurs (apps/mobile/lib/theme). */
+const INDIGO = '#22307A';
+const SAFRAN = '#FFB627';
+const SAFRAN_CLAIR = '#FFF4DC';
+const ENCRE = '#14162B';
+const GRIS = '#5B5F77';
+const LIGNE = '#E6E8F0';
+
+type Doc = InstanceType<typeof PDFDocument>;
+
+/** Icône de la plateforme (160 × 160, comme apps/mobile/lib/ui/logo.dart), dessinée en vectoriel. */
+function dessinerIcone(doc: Doc, x: number, y: number, cote: number) {
+  doc.save();
+  doc.translate(x, y).scale(cote / 160);
+  doc.roundedRect(0, 0, 160, 160, 44).fill(SAFRAN);
+  doc.path('M40 34 h30 a46 46 0 0 1 0 92 h-30 z').fill(INDIGO);
+  doc.path('M60 58 l12 22 l-12 22 l-12 -22 z').fill(SAFRAN);
+  doc
+    .path('M122 44 v72 M131 44 v22 a9 9 0 0 1 -18 0 v-22')
+    .lineWidth(7)
+    .lineCap('round')
+    .stroke(INDIGO);
+  doc.restore();
+}
+
+/** `+237677000001` → `+237 677 00 00 01`. */
+const formaterTelephone = (t: string) =>
+  t.replace(/^\+237(\d{3})(\d{2})(\d{2})(\d{2})$/, '+237 $1 $2 $3 $4');
+
+/** `Chez Mama Ndolé` → `CM`, quand le restaurant n'a ni logo ni photo. */
+const initiales = (nom: string) =>
+  nom
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((m) => m[0]!.toLocaleUpperCase('fr'))
+    .join('');
+
+const COTE_VISUEL = 84;
+
+/** Bandeau du restaurant : logo (ou photo, ou initiales), nom, cuisines, adresse et contacts. */
+function dessinerIdentite(doc: Doc, r: IdentiteRestaurant, langue: Langue): number {
+  const x = MARGE + COTE_VISUEL + 18;
+  const largeur = MARGE + LARGEUR - x;
+  const quartier = r.quartierLibelle?.[langue] ?? r.quartier;
+  // L'adresse cite souvent déjà le quartier (« Carrefour Foto », quartier Foto).
+  const adresse = r.adresse?.toLowerCase().includes(quartier.toLowerCase())
+    ? r.adresse
+    : [r.adresse, quartier].filter(Boolean).join(', ');
+  const lignes = [
+    (r.cuisines ?? []).map((c) => c[langue]).join(', '),
+    adresse,
+    [r.telephone && formaterTelephone(r.telephone), r.email].filter(Boolean).join('  |  '),
+  ].filter(Boolean);
+
+  doc.font('Helvetica-Bold').fontSize(20);
+  const hauteurNom = Math.min(doc.heightOfString(r.nom, { width: largeur }), 48);
+  const hauteurTexte = hauteurNom + 4 + lignes.length * 15;
+  const hauteur = Math.max(COTE_VISUEL, hauteurTexte) + 44;
+  doc.rect(0, 0, doc.page.width, hauteur).fill(INDIGO);
+
+  const y = (hauteur - COTE_VISUEL) / 2;
+  doc.roundedRect(MARGE, y, COTE_VISUEL, COTE_VISUEL, 14).fill('white');
+  doc.save();
+  doc.roundedRect(MARGE, y, COTE_VISUEL, COTE_VISUEL, 14).clip();
+  const cadre: [number, number] = [COTE_VISUEL, COTE_VISUEL];
+  if (r.logo) {
+    const dans: [number, number] = [COTE_VISUEL - 12, COTE_VISUEL - 12];
+    doc.image(r.logo, MARGE + 6, y + 6, { fit: dans, align: 'center', valign: 'center' });
+  } else if (r.photo) {
+    doc.image(r.photo, MARGE, y, { cover: cadre, align: 'center', valign: 'center' });
+  } else {
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(34)
+      .fillColor(INDIGO)
+      .text(initiales(r.nom), MARGE, y + COTE_VISUEL / 2 - 12, {
+        width: COTE_VISUEL,
+        align: 'center',
+        lineBreak: false,
+      });
+  }
+  doc.restore();
+
+  let yTexte = (hauteur - hauteurTexte) / 2;
+  doc.font('Helvetica-Bold').fontSize(20).fillColor('white');
+  doc.text(r.nom, x, yTexte, { width: largeur, height: 48, ellipsis: true });
+  yTexte += hauteurNom + 4;
+  doc.font('Helvetica').fontSize(10);
+  for (const ligne of lignes) {
+    doc.text(ligne, x, yTexte, { width: largeur, height: 12, ellipsis: true });
+    yTexte += 15;
+  }
+  return hauteur;
+}
 
 /**
  * Rapport PDF, généré côté serveur avec pdfkit (bibliothèque libre, polices standard intégrées).
@@ -111,8 +226,9 @@ export function genererRapportPdf(
     compress: options.compresser ?? true,
     bufferPages: true,
     info: {
-      Title: `${t.titre} ${stats.du} - ${stats.au}`,
-      Author: 'Dschang Resto',
+      Title: `${t.titre} ${enTete.restaurant?.nom ?? t.global} ${stats.du} - ${stats.au}`,
+      Author: PLATEFORME,
+      Subject: t.source,
     },
   });
   const morceaux: Buffer[] = [];
@@ -125,8 +241,8 @@ export function genererRapportPdf(
   const m = (v: number) => formaterMontant(v, langue);
   const titreSection = (texte: string) => {
     if (doc.y > 700) doc.addPage();
-    doc.moveDown(1).font('Helvetica-Bold').fontSize(13).fillColor(COULEUR).text(texte, MARGE);
-    doc.moveDown(0.3).fillColor('black').font('Helvetica').fontSize(10);
+    doc.moveDown(1).font('Helvetica-Bold').fontSize(13).fillColor(INDIGO).text(texte, MARGE);
+    doc.moveDown(0.3).fillColor(ENCRE).font('Helvetica').fontSize(10);
   };
 
   /** Tableau simple ; colonnes : largeur relative et alignement. */
@@ -153,26 +269,34 @@ export function genererRapportPdf(
       doc
         .moveTo(MARGE, doc.y - 3)
         .lineTo(MARGE + LARGEUR, doc.y - 3)
-        .strokeColor('#DDDDDD')
+        .strokeColor(LIGNE)
         .stroke();
     };
-    ligne(entetes, true);
+    if (entetes.some(Boolean)) ligne(entetes, true);
     lignes.forEach((l) => ligne(l, false));
     doc.x = MARGE;
   };
 
-  // En-tête
-  doc.font('Helvetica-Bold').fontSize(20).fillColor(COULEUR).text(t.titre);
-  doc.moveDown(0.3).fillColor('black').fontSize(14);
-  doc.text(enTete.restaurant ? enTete.restaurant.nom : t.global);
-  doc.font('Helvetica').fontSize(10);
-  if (enTete.restaurant) doc.text(enTete.restaurant.quartier);
-  doc.moveDown(0.3);
+  // En-tête : le restaurant d'abord, puis la provenance du document
+  let y = 0;
+  if (enTete.restaurant) y = dessinerIdentite(doc, enTete.restaurant, langue);
+  const HAUTEUR_SOURCE = 46;
+  doc.rect(0, y, doc.page.width, HAUTEUR_SOURCE).fill(SAFRAN_CLAIR);
+  dessinerIcone(doc, MARGE, y + 9, 28);
+  doc.font('Helvetica-Bold').fontSize(11).fillColor(INDIGO);
+  doc.text(t.source, MARGE + 38, y + 11, { lineBreak: false });
+  doc.font('Helvetica').fontSize(8.5).fillColor(GRIS);
+  doc.text(t.provenance, MARGE + 38, y + 26, { lineBreak: false });
+  y += HAUTEUR_SOURCE + 22;
+
+  doc.font('Helvetica-Bold').fontSize(18).fillColor(INDIGO).text(t.titre, MARGE, y);
+  if (!enTete.restaurant) doc.moveDown(0.2).fontSize(13).fillColor(ENCRE).text(t.global);
+  doc.moveDown(0.3).font('Helvetica').fontSize(10).fillColor(ENCRE);
   doc.text(
     `${t.periode} : ${formaterDate(stats.du, langue)} ${t.au} ${formaterDate(stats.au, langue)}`,
   );
-  doc.fillColor('#666666').text(`${t.genere} ${formaterInstant(enTete.genereLe, langue)}`);
-  doc.fillColor('black');
+  doc.fillColor(GRIS).text(`${t.genere} ${formaterInstant(enTete.genereLe, langue)}`);
+  doc.fillColor(ENCRE);
 
   // Totaux
   const terminees = Object.entries(stats.commandesParStatut)
@@ -246,19 +370,22 @@ export function genererRapportPdf(
     ],
   );
 
-  // Numéros de page
+  // Pied de chaque page : la provenance reste visible même si une page circule seule
   const pages = doc.bufferedPageRange();
   for (let i = 0; i < pages.count; i++) {
     doc.switchToPage(pages.start + i);
-    doc
-      .font('Helvetica')
-      .fontSize(8)
-      .fillColor('#666666')
-      .text(`${t.page} ${i + 1} / ${pages.count}`, MARGE, 841.89 - 35, {
-        width: LARGEUR,
-        align: 'right',
-        lineBreak: false,
-      });
+    // Sans marge basse, écrire dans le pied n'ajoute pas de page.
+    doc.page.margins.bottom = 0;
+    const yPied = HAUTEUR - 35;
+    dessinerIcone(doc, MARGE, yPied - 4, 14);
+    doc.font('Helvetica').fontSize(8).fillColor(GRIS);
+    const pied = [t.source, enTete.restaurant?.nom].filter(Boolean).join(' - ');
+    doc.text(pied, MARGE + 20, yPied, { width: LARGEUR - 90, height: 9, ellipsis: true });
+    doc.text(`${t.page} ${i + 1} / ${pages.count}`, MARGE, yPied, {
+      width: LARGEUR,
+      align: 'right',
+      lineBreak: false,
+    });
   }
   doc.end();
   return fini;

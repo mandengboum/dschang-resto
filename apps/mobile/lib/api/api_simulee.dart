@@ -8,6 +8,7 @@ import 'api_dschang.dart';
 import 'erreur_api.dart';
 import 'modeles.dart';
 import 'modeles_sprint2.dart';
+import 'rapport_demo.dart';
 
 const _uuid = Uuid();
 
@@ -2141,19 +2142,22 @@ class ApiSimulee implements ApiDschang {
     );
   });
 
-  /// PDF minimal d'une page (démo) : le vrai rapport vient du service Avis et rapports.
-  Uint8List _pdfDemo(String titre) => Uint8List.fromList(
-    latin1.encode(
-      '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
-      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\n%% $titre\ntrailer<</Root 1 0 R>>\n%%EOF\n',
-    ),
+  // Même mise en page que le service Avis et rapports, avec les chiffres de la démo.
+  @override
+  Future<Uint8List> telechargerRapportRestaurant(String restaurantId, {required String du, required String au}) async {
+    final stats = await lireStatistiquesRestaurant(restaurantId, du: du, au: au);
+    return genererRapportDemo(
+      stats,
+      restaurant: _resto(restaurantId),
+      quartiers: quartiers,
+      cuisines: cuisines,
+      langue: _utilisateur?.langue ?? Langue.fr,
+    );
+  }
+
+  @override
+  Future<Uint8List> telechargerRapportGlobal({required String du, required String au}) async => genererRapportDemo(
+    await lireStatistiquesGlobales(du: du, au: au),
+    langue: _utilisateur?.langue ?? Langue.fr,
   );
-
-  @override
-  Future<Uint8List> telechargerRapportRestaurant(String restaurantId, {required String du, required String au}) =>
-      _attendre(() => _pdfDemo('Rapport ${_resto(restaurantId).nom} $du-$au'));
-
-  @override
-  Future<Uint8List> telechargerRapportGlobal({required String du, required String au}) =>
-      _attendre(() => _pdfDemo('Rapport global $du-$au'));
 }

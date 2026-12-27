@@ -272,6 +272,11 @@ export function fluxDuSujet(sujet: SujetEvenement): (typeof FLUX)[keyof typeof F
   return sujet.split('.')[0]!.toUpperCase() as (typeof FLUX)[keyof typeof FLUX];
 }
 
+export interface LibelleBilingue {
+  fr: string;
+  en: string;
+}
+
 /**
  * Requêtes synchrones NATS (request/reply) entre services, pour les lectures qui ne peuvent pas attendre un événement.
  * Délai maximal : 2 s ; au-delà, l'appelant répond 503 au client.
@@ -387,10 +392,31 @@ export interface RequetesInternesSprint2 {
     requete: { utilisateurId: Uuid };
     reponse: { langue: 'fr' | 'en'; telephone?: string; nom: string };
   };
-  /** Rapports → Restaurants : nom et propriétaire, pour l'en-tête du PDF. */
+  /** Rapports → Restaurants : identité du restaurant et propriétaire, pour l'en-tête du PDF.
+   * Les champs facultatifs sont absents s'ils ne sont pas renseignés. */
   'restaurants.restaurant.resume': {
     requete: { restaurantId: Uuid };
-    reponse: { nom: string; quartier: string; proprietaireId: Uuid };
+    reponse: {
+      nom: string;
+      /** Code du quartier ; `quartierLibelle` donne le nom à afficher. */
+      quartier: string;
+      quartierLibelle?: LibelleBilingue;
+      proprietaireId: Uuid;
+      adresse?: string;
+      telephone?: string;
+      email?: string;
+      cuisines?: LibelleBilingue[];
+      logoUrl?: string;
+      /** Photo de couverture. */
+      photoUrl?: string;
+    };
+  };
+  /** Rapports → Restaurants : image publique de la plateforme (logo du PDF), par morceaux de
+   * 512 Kio au plus (un message NATS est limité à 1 Mio). `debut` : premier octet voulu.
+   * Erreur : `IMAGE_INTROUVABLE` (inconnue ou privée). */
+  'restaurants.image.lire': {
+    requete: { imageId: Uuid; debut: number };
+    reponse: { type: string; taille: number; contenuBase64: string };
   };
 }
 

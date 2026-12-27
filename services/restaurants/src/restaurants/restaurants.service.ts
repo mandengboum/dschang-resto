@@ -91,6 +91,11 @@ interface LignePlat {
   disponible: boolean;
 }
 
+/** Un morceau en base64 (683 Kio) tient dans un message NATS (1 Mio au plus). */
+const MORCEAU_IMAGE = 512 * 1024;
+/** Au-delà de toute image acceptée : borne la position demandée (entier SQL). */
+const TAILLE_MAX_LUE = 2 ** 30;
+
 const SELECT_RESTAURANT = `
   SELECT r.*,
     COALESCE((SELECT array_agg(rc.cuisine ORDER BY rc.cuisine)
@@ -804,7 +809,47 @@ export class RestaurantsService {
 
   async resumeInterne(restaurantId: string) {
     const l = await this.ligne(restaurantId);
-    return { nom: l.nom, quartier: l.quartier, proprietaireId: l.proprietaire_id };
+    type Ligne = { fr: string; en: string };
+    const [quartiers, cuisines] = await Promise.all([
+      this.base.query<Ligne>(
+        'SELECT libelle_fr AS fr, libelle_en AS en FROM quartiers WHERE code = $1',
+        [l.quartier],
+      ),
+      this.base.query<Ligne>(
+        `SELECT libelle_fr AS fr, libelle_en AS en FROM cuisines
+         WHERE code = ANY($1) ORDER BY ordre, code`,
+        [l.cuisines],
+      ),
+    ]);
+    return {
+      nom: l.nom,
+      quartier: l.quartier,
+      ...(quartiers.rows[0] ? { quartierLibelle: quartiers.rows[0] } : {}),
+      proprietaireId: l.proprietaire_id,
+      adresse: l.adresse,
+      telephone: l.telephone,
+      ...(l.email_contact ? { email: l.email_contact } : {}),
+      cuisines: cuisines.rows,
+      ...(l.logo_url ? { logoUrl: l.logo_url } : {}),
+      ...(l.photos[0] ? { photoUrl: l.photos[0] } : {}),
+    };
+  }
+
+  /** Morceau d'une image publique, pour le logo des rapports PDF. Une image privée est « inconnue ». */
+  async lireImageInterne(imageId: string, debut: number) {
+    const introuvable = () => new ErreurMetier('IMAGE_INTROUVABLE', 404);
+    if (!estUuid(imageId) || !Number.isInteger(debut) || debut < 0) throw introuvable();
+    const { rows } = await this.base.query<{ type_mime: string; taille: number; morceau: Buffer }>(
+      `SELECT type_mime, taille, substring(octets FROM $2::int + 1 FOR $3::int) AS morceau
+       FROM images WHERE id = $1 AND NOT privee`,
+      [imageId, Math.min(debut, TAILLE_MAX_LUE), MORCEAU_IMAGE],
+    );
+    if (!rows[0]) throw introuvable();
+    return {
+      type: rows[0].type_mime,
+      taille: rows[0].taille,
+      contenuBase64: rows[0].morceau.toString('base64'),
+    };
   }
 
   async configReservation(restaurantId: string) {
