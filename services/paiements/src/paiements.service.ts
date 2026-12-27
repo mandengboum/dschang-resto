@@ -179,7 +179,7 @@ export class PaiementsService {
     }
   }
 
-  /** Commande refusée ou annulée : le client est remboursé en entier s'il a payé. */
+  /** Commande refusée ou annulée, ou réclamation acceptée avec remboursement : tout est rendu s'il a payé. */
   async commandeClose(commandeId: Uuid) {
     await this.depot.clore(commandeId);
     await this.traiterRemboursements();

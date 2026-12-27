@@ -27,11 +27,14 @@ export const REGLES: readonly Regle[] = [
   { service: 'reservations', motif: sousRestaurant('creneaux|reservations') },
   { service: 'livraisons', motif: sousRestaurant('livreurs|collaborations') },
   { service: 'avis-rapports', motif: sousRestaurant('avis|statistiques|rapport\\.pdf') },
-  { service: 'livraisons', motif: new RegExp(`^/commandes/${SEG}/course$`) },
+  { service: 'livraisons', motif: new RegExp(`^/commandes/${SEG}/(course|reclamation)$`) },
   { service: 'commandes', motif: /^\/(commandes|admin\/commandes)(\/|$)/ },
   { service: 'reservations', motif: /^\/reservations(\/|$)/ },
   { service: 'paiements', motif: /^\/paiements(\/|$)/ },
-  { service: 'livraisons', motif: /^\/(livreurs|collaborations|courses|admin\/livreurs)(\/|$)/ },
+  {
+    service: 'livraisons',
+    motif: /^\/(livreurs|collaborations|courses|admin\/(livreurs|reclamations))(\/|$)/,
+  },
   { service: 'notifications', motif: /^\/(appareils|notifications|admin\/annonces)(\/|$)/ },
   {
     service: 'avis-rapports',
