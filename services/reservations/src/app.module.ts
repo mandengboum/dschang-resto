@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { ConsommateurComptes } from './comptes/consommateur.js';
 import { Base } from './db/base.js';
 import { RelaisOutbox } from './evenements/outbox.js';
 import { PUBLICATEUR } from './evenements/publicateur.js';
@@ -30,6 +31,7 @@ import { SourceRestaurantsNats } from './restaurants/source-restaurants-nats.js'
     ReservationsService,
     Idempotence,
     RelaisOutbox,
+    ConsommateurComptes,
   ],
 })
 export class AppModule {}

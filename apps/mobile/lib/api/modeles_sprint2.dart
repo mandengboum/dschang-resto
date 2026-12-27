@@ -185,6 +185,14 @@ class EtapeCourse {
       EtapeCourse(statut: StatutCourse.depuis(j['statut']), le: DateTime.parse(j['le'] as String));
 }
 
+/// Dernière position envoyée par le livreur, avec son heure.
+class PositionLivreur extends Position {
+  const PositionLivreur(super.lat, super.lng, this.le);
+  final DateTime le;
+  factory PositionLivreur.fromJson(Json j) =>
+      PositionLivreur((j['lat'] as num).toDouble(), (j['lng'] as num).toDouble(), DateTime.parse(j['le'] as String));
+}
+
 class Course {
   const Course({
     required this.id,
@@ -201,6 +209,7 @@ class Course {
     this.indications,
     this.telephoneClient,
     this.position,
+    this.positionLivreur,
     this.aEncaisser,
     this.fraisLivraison,
     this.codeRemise,
@@ -222,6 +231,9 @@ class Course {
   final String? indications;
   final String? telephoneClient;
   final Position? position;
+
+  /// Présente pendant la course seulement (acceptée ou récupérée).
+  final PositionLivreur? positionLivreur;
   final int? aEncaisser;
   final int? fraisLivraison;
 
@@ -245,6 +257,7 @@ class Course {
     indications: j['indications'] as String?,
     telephoneClient: j['telephoneClient'] as String?,
     position: j['position'] == null ? null : Position.fromJson(j['position'] as Json),
+    positionLivreur: j['positionLivreur'] == null ? null : PositionLivreur.fromJson(j['positionLivreur'] as Json),
     aEncaisser: j['aEncaisser'] as int?,
     fraisLivraison: j['fraisLivraison'] as int?,
     codeRemise: j['codeRemise'] as String?,
@@ -464,7 +477,10 @@ class Statistiques {
     this.reservations = 0,
     this.noteMoyenne,
     this.restaurantsActifs,
-    this.commissions,
+    this.commissions = 0,
+    this.commissionsRemboursements = 0,
+    this.remboursements = 0,
+    this.net = 0,
   });
 
   final String? du;
@@ -483,7 +499,17 @@ class Statistiques {
 
   /// Tableau de bord global (admin) seulement.
   final int? restaurantsActifs;
-  final int? commissions;
+
+  /// Commissions de la plateforme, y compris celles des commandes remboursées au client, qui restent
+  /// à la charge du restaurant ([commissionsRemboursements]).
+  final int commissions;
+  final int commissionsRemboursements;
+
+  /// Sommes rendues ou à rendre aux clients.
+  final int remboursements;
+
+  /// Chiffre d'affaires moins [commissions].
+  final int net;
 
   factory Statistiques.fromJson(Json j) => Statistiques(
     du: j['du'] as String?,
@@ -498,7 +524,10 @@ class Statistiques {
     reservations: j['reservations'] as int? ?? 0,
     noteMoyenne: (j['noteMoyenne'] as num?)?.toDouble(),
     restaurantsActifs: j['restaurantsActifs'] as int?,
-    commissions: j['commissions'] as int?,
+    commissions: j['commissions'] as int? ?? 0,
+    commissionsRemboursements: j['commissionsRemboursements'] as int? ?? 0,
+    remboursements: j['remboursements'] as int? ?? 0,
+    net: j['net'] as int? ?? 0,
   );
 }
 

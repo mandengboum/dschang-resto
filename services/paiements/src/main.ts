@@ -9,7 +9,13 @@ import { creerFournisseurs } from './fournisseurs/registre.js';
 import { DepotPostgres } from './infra/depot-postgres.js';
 import { creerClientRedis, IdempotenceRedis } from './infra/idempotence-redis.js';
 import { migrer } from './infra/migrations.js';
-import { connecterNats, declarerFlux, publieur, SourceCommandesNats } from './infra/nats.js';
+import {
+  connecterNats,
+  declarerFlux,
+  ecouterCommandesCloses,
+  publieur,
+  SourceCommandesNats,
+} from './infra/nats.js';
 import { PaiementsService } from './paiements.service.js';
 
 async function bootstrap() {
@@ -59,8 +65,28 @@ async function bootstrap() {
   const minuteurs = [
     setInterval(() => void viderOutbox(), 2000),
     setInterval(() => void service.rattraper(), 30_000),
+    setInterval(
+      () =>
+        void service
+          .traiterRemboursements()
+          .catch((e: Error) => logger.warn(`Remboursements : ${e.message}`)),
+      30_000,
+    ),
   ];
+  // Le flux de Commandes peut ne pas exister encore : nouvel essai toutes les 5 s.
+  let arret = false;
+  const ecouter = async (): Promise<void> => {
+    try {
+      await ecouterCommandesCloses(nc, (id) => service.commandeClose(id));
+    } catch (e) {
+      if (arret) return;
+      logger.warn(`Commandes closes : ${(e as Error).message} ; nouvel essai dans 5 s`);
+      setTimeout(() => void ecouter(), 5_000).unref();
+    }
+  };
+  void ecouter();
   process.once('SIGTERM', async () => {
+    arret = true;
     minuteurs.forEach(clearInterval);
     simulateur?.arreter();
     await app.close();

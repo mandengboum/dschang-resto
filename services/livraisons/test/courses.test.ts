@@ -209,6 +209,71 @@ describe('courses', () => {
     });
   });
 
+  describe('position du livreur', () => {
+    const envoyer = (courseId: string, corps: object, qui = INDEPENDANT) =>
+      ctx.http().put(`/courses/${courseId}/position`).set(en(qui, 'livreur')).send(corps);
+    const lire = async (commandeId: string) =>
+      (
+        await ctx
+          .http()
+          .get(`/commandes/${commandeId}/course`)
+          .set(en(CLIENT, 'client'))
+          .expect(200)
+      ).body;
+
+    test('suivie par le client pendant la course, puis effacée à la livraison', async () => {
+      const c = await courseAcceptee();
+      assert.equal((await lire(c.commandeId)).positionLivreur, undefined);
+      await envoyer(c.id, { lat: 5.4469, lng: 10.0533 }).expect(204);
+      const p = (await lire(c.commandeId)).positionLivreur;
+      assert.deepEqual([p.lat, p.lng], [5.4469, 10.0533]);
+      assert.ok(Math.abs(Date.now() - Date.parse(p.le)) < 60_000);
+
+      await statut(c.id, { statut: 'recuperee' }).expect(200);
+      assert.equal((await lire(c.commandeId)).positionLivreur.lat, 5.4469, 'gardée en route');
+      await envoyer(c.id, { lat: 5.45, lng: 10.06 }).expect(204);
+      const course = await lire(c.commandeId);
+      assert.equal(course.positionLivreur.lat, 5.45, 'seule la dernière position est gardée');
+
+      await statut(c.id, { statut: 'livree', codeRemise: course.codeRemise }).expect(200);
+      assert.equal((await lire(c.commandeId)).positionLivreur, undefined);
+      const brut = await ctx.base.pool.query(
+        'SELECT livreur_lat, livreur_lng, livreur_position_le FROM courses WHERE id = $1',
+        [c.id],
+      );
+      assert.deepEqual(brut.rows[0], {
+        livreur_lat: null,
+        livreur_lng: null,
+        livreur_position_le: null,
+      });
+      assert.equal(
+        (await envoyer(c.id, { lat: 5.45, lng: 10.06 }).expect(409)).body.code,
+        'TRANSITION_INTERDITE',
+      );
+    });
+
+    test('livreur de la course seulement ; coordonnées valides ; effacée si la course est abandonnée', async () => {
+      const c = await courseAcceptee();
+      const p = { lat: 5.4469, lng: 10.0533 };
+      for (const qui of [AUTRE_INDEPENDANT, CLIENT, PROPRIETAIRE]) {
+        assert.equal((await envoyer(c.id, p, qui).expect(404)).body.code, 'COURSE_INTROUVABLE');
+      }
+      for (const corps of [{}, { lat: 95, lng: 10 }, { lat: '5.4', lng: 10 }]) {
+        assert.equal((await envoyer(c.id, corps).expect(400)).body.code, 'VALIDATION');
+      }
+      await envoyer(c.id, p).expect(204);
+      await statut(c.id, { statut: 'a_attribuer' }).expect(200);
+      assert.equal((await lire(c.commandeId)).positionLivreur, undefined);
+    });
+
+    test('refusée tant que la course n’est que proposée', async () => {
+      await independantRattache(ctx);
+      const c = await nouvelleCourse(ctx);
+      await attribuer(c.id).expect(200);
+      await envoyer(c.id, { lat: 5.4469, lng: 10.0533 }).expect(409);
+    });
+  });
+
   describe('attribution', () => {
     test('règles : livreur introuvable, non validé, non rattaché, indisponible ; propriétaire seulement', async () => {
       const c = await nouvelleCourse(ctx);

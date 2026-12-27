@@ -64,8 +64,10 @@ paths:
                   enum: [client, restaurateur]
                   default: client
                   description: Pris en compte seulement à la création du compte
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '401': { $ref: '#/components/responses/Erreur' }
   /auth/email/demande:
     post:
@@ -111,8 +113,10 @@ paths:
                   enum: [client, restaurateur]
                   default: client
                   description: Pris en compte seulement à la création du compte
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '401': { $ref: '#/components/responses/Erreur' }
         '403': { $ref: '#/components/responses/Erreur' }
   /auth/google:
@@ -136,8 +140,10 @@ paths:
                   enum: [client, restaurateur]
                   default: client
                   description: Pris en compte seulement à la création du compte
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '401': { $ref: '#/components/responses/Erreur' }
         '403': { $ref: '#/components/responses/Erreur' }
         '503': { $ref: '#/components/responses/Erreur' }
@@ -163,8 +169,10 @@ paths:
                   type: string
                   enum: [client, restaurateur]
                   default: client
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '409': { $ref: '#/components/responses/Erreur' }
   /auth/connexion:
     post:
@@ -253,6 +261,38 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Utilisateur' }
+    delete:
+      operationId: supprimerMonCompte
+      tags: [comptes]
+      summary: Supprime le compte connecté et fait effacer ses données par chaque service
+      description: |
+        Sans retour possible. Refusé (409 SUPPRESSION_IMPOSSIBLE) tant qu'une commande ou une livraison est
+        en cours, et pour un compte administrateur ; `details.raison` vaut `commandes_en_cours` ou `administrateur`.
+      responses:
+        '204': { description: Compte supprimé }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '503': { $ref: '#/components/responses/Erreur' }
+  /moi/conditions:
+    post:
+      operationId: accepterConditions
+      tags: [comptes]
+      summary: Accepte les conditions en vigueur (compte sans accord, ou accord à une version précédente)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conditionsVersion]
+              properties:
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
+      responses:
+        '200':
+          description: Profil avec la version acceptée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Utilisateur' }
+        '400': { $ref: '#/components/responses/Erreur' }
   /moi/roles:
     post:
       operationId: ajouterMonRole
@@ -741,12 +781,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [restaurantId, date, heure, personnes]
+              required: [restaurantId, date, heure, personnes, clientNom, clientTelephone]
               properties:
                 restaurantId: { type: string, format: uuid }
                 date: { type: string, format: date }
                 heure: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
                 personnes: { type: integer, minimum: 1, maximum: 50 }
+                clientNom: { type: string, maxLength: 100, description: Nom donné à l'accueil }
+                clientTelephone: { $ref: '#/components/schemas/Telephone' }
                 note: { type: string, maxLength: 300 }
       responses:
         '201':
@@ -785,6 +827,16 @@ paths:
               required: [statut]
               properties:
                 statut: { $ref: '#/components/schemas/StatutReservation' }
+                table:
+                  {
+                    type: string,
+                    maxLength: 30,
+                    description: Table attribuée (restaurant seulement),
+                  }
+                message:
+                  type: string
+                  maxLength: 300
+                  description: Message du restaurant au client (restaurant seulement)
       responses:
         '200':
           description: Réservation mise à jour
@@ -924,6 +976,82 @@ paths:
                   - properties:
                       elements:
                         { type: array, items: { $ref: '#/components/schemas/UtilisateurAdmin' } }
+    post:
+      operationId: creerUtilisateurAdmin
+      tags: [admin]
+      summary: Créer un compte (admin)
+      description: |
+        La personne se connecte ensuite avec un code reçu par SMS ou par e-mail, et accepte elle-même les
+        conditions. Un téléphone ou un e-mail est requis. Pour le rôle admin : e-mail et mot de passe requis.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nom, roles]
+              properties:
+                nom: { type: string, maxLength: 100 }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                email: { type: string, format: email }
+                roles:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/Role' }
+                langue: { type: string, enum: [fr, en], default: fr }
+                motDePasse: { type: string, minLength: 8, description: Requis pour le rôle admin }
+      responses:
+        '201':
+          description: Compte créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UtilisateurAdmin' }
+        '400': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /admin/utilisateurs/{utilisateurId}:
+    parameters:
+      - { name: utilisateurId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: modifierUtilisateurAdmin
+      tags: [admin]
+      summary: Modifier le nom, le téléphone, l'e-mail ou la langue d'un compte (admin)
+      description: |
+        Champ absent : inchangé ; `null` : effacé. Le compte garde au moins un téléphone ou un e-mail, et un
+        administrateur garde son e-mail. Changer un contact ferme les sessions ouvertes du compte ; changer
+        l'e-mail détache aussi le compte Google.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom: { type: string, maxLength: 100 }
+                telephone:
+                  oneOf: [{ $ref: '#/components/schemas/Telephone' }, { type: 'null' }]
+                email: { type: [string, 'null'], format: email }
+                langue: { type: string, enum: [fr, en] }
+      responses:
+        '200':
+          description: Compte mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UtilisateurAdmin' }
+        '400': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
+    delete:
+      operationId: supprimerUtilisateurAdmin
+      tags: [admin]
+      summary: Supprimer un compte et faire effacer ses données par chaque service (admin)
+      description: |
+        Mêmes effets et mêmes refus que DELETE /moi. Un compte administrateur perd d'abord son rôle.
+      responses:
+        '204': { description: Compte supprimé }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '503': { $ref: '#/components/responses/Erreur' }
   /admin/utilisateurs/{utilisateurId}/statut:
     parameters:
       - { name: utilisateurId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1307,6 +1435,22 @@ paths:
               schema: { $ref: '#/components/schemas/Course' }
         '409': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/position:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    put:
+      tags: [livraisons]
+      operationId: envoyerPositionCourse
+      summary: Livreur de la course - envoyer sa position GPS (course acceptee ou recuperee seulement). Seule la dernière est gardée, puis effacée à la fin de la course.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Position' }
+      responses:
+        '204': { description: Position enregistrée }
+        '400': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /courses/{courseId}/code/reinitialisation:
     parameters: [{ $ref: '#/components/parameters/CourseId' }]
     post:
@@ -1608,7 +1752,6 @@ paths:
                   - $ref: '#/components/schemas/Statistiques'
                   - properties:
                       restaurantsActifs: { type: integer }
-                      commissions: { $ref: '#/components/schemas/Montant' }
   /admin/rapport.pdf:
     get:
       tags: [admin]
@@ -1709,6 +1852,16 @@ components:
         photoUrl: { $ref: '#/components/schemas/Photo' }
         quartier: { type: string, description: Quartier habituel (code) }
         adresse: { type: string, description: Adresse ou point de repère habituel }
+        conditionsVersion:
+          type: string
+          description: Dernière version des conditions acceptée ; absente si l'accord n'a pas été donné
+    VersionConditions:
+      type: string
+      maxLength: 20
+      description: |
+        Version des conditions d'utilisation et de la politique de confidentialité acceptée par la personne
+        (`VERSION_CONDITIONS`). Exigée pour créer un compte : sinon 400 CONDITIONS_REQUISES. Ignorée pour une connexion.
+      examples: ['2026-12-27']
     Photo:
       type: string
       description: URL https, ou image envoyée par POST /images (/api/v1/images/{id})
@@ -1745,6 +1898,13 @@ components:
         jour: { type: integer, minimum: 1, maximum: 7, description: 1 = lundi }
         ouverture: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
         fermeture: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+    Position:
+      type: object
+      description: Coordonnées GPS (WGS 84), en degrés
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
     Services:
       type: object
       description: Le service sur place est toujours proposé ; seuls livraison, emporter et réservation s'activent.
@@ -1776,6 +1936,7 @@ components:
         nombreAvis: { type: integer, minimum: 0 }
         ouvertMaintenant: { type: boolean }
         services: { $ref: '#/components/schemas/Services' }
+        position: { $ref: '#/components/schemas/Position' }
     RestaurantSaisie:
       type: object
       properties:
@@ -1798,9 +1959,7 @@ components:
         email: { type: string, format: email, description: E-mail de contact du restaurant }
         horaires: { type: array, items: { $ref: '#/components/schemas/Horaire' } }
         services: { $ref: '#/components/schemas/Services' }
-        position:
-          type: object
-          properties: { lat: { type: number }, lng: { type: number } }
+        position: { $ref: '#/components/schemas/Position' }
         responsable:
           type: object
           description: Réservé au propriétaire et à l'admin
@@ -1874,9 +2033,7 @@ components:
             adresse: { type: string }
             indications: { type: string }
             telephone: { $ref: '#/components/schemas/Telephone' }
-            position:
-              type: object
-              properties: { lat: { type: number }, lng: { type: number } }
+            position: { $ref: '#/components/schemas/Position' }
         table: { type: string, description: 'Numéro de table (mode sur_place)' }
     Commande:
       type: object
@@ -1942,10 +2099,13 @@ components:
         restaurantNom: { type: string }
         clientId: { type: string, format: uuid }
         clientNom: { type: string }
+        clientTelephone: { $ref: '#/components/schemas/Telephone' }
         date: { type: string, format: date }
         heure: { type: string }
         personnes: { type: integer }
-        note: { type: string }
+        note: { type: string, description: Demande particulière du client }
+        table: { type: string, description: Table attribuée par le restaurant }
+        messageRestaurant: { type: string }
         statut: { $ref: '#/components/schemas/StatutReservation' }
         creeLe: { type: string, format: date-time }
     Paiement:
@@ -2033,9 +2193,15 @@ components:
         quartier: { type: string }
         indications: { type: string }
         telephoneClient: { $ref: '#/components/schemas/Telephone' }
-        position:
-          type: object
-          properties: { lat: { type: number }, lng: { type: number } }
+        position: { $ref: '#/components/schemas/Position' }
+        positionLivreur:
+          description: Dernière position envoyée par le livreur ; absente hors course acceptee ou recuperee
+          allOf:
+            - $ref: '#/components/schemas/Position'
+            - type: object
+              required: [le]
+              properties:
+                le: { type: string, format: date-time }
         aEncaisser: { $ref: '#/components/schemas/Montant' }
         fraisLivraison: { $ref: '#/components/schemas/Montant' }
         codeRemise: { type: string, description: Présent uniquement pour le client de la commande }
@@ -2113,4 +2279,19 @@ components:
               quantite: { type: integer }
               chiffreAffaires: { $ref: '#/components/schemas/Montant' }
         reservations: { type: integer }
+        commissions:
+          type: integer
+          description: >-
+            Commissions de la plateforme (FCFA) : commandes terminées, et commandes payées par Mobile Money
+            puis refusées ou annulées par le restaurant (le client est remboursé en entier, le restaurant garde la commission à
+            sa charge). Aucune commission si le client annule avant l'acceptation
+        commissionsRemboursements:
+          type: integer
+          description: Part de `commissions` prise sur les commandes remboursées
+        remboursements:
+          type: integer
+          description: Sommes rendues ou à rendre aux clients, livraison comprise
+        net:
+          type: integer
+          description: Chiffre d'affaires moins `commissions` ; peut être négatif
         noteMoyenne: { type: number }

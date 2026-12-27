@@ -71,6 +71,9 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<!-- Carte : restaurants proches, adresse de livraison, suivi du livreur (geolocator). -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Voir les restaurants proches, situer votre adresse de livraison et suivre les courses sur la carte.</string>
 	<!-- Photos du profil, du restaurant et des plats (image_picker). -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choisir une photo pour votre profil, votre restaurant ou vos plats, ou une vidéo de votre restaurant.</string>

@@ -24,6 +24,10 @@ export const CONFIG_NATS = Symbol('CONFIG_NATS');
 export const CONSOMMATEUR_AVIS = 'restaurants-notes';
 export const SUJETS_AVIS = ['avis.avis.publie', 'avis.avis.masque'] as const;
 
+/** Consommateur durable de Restaurants sur le flux COMPTES. */
+export const CONSOMMATEUR_COMPTES = 'restaurants-comptes';
+export const SUJETS_COMPTE = ['comptes.utilisateur.supprime'] as const;
+
 export interface ConfigNats {
   /** Sans URL : ni requêtes internes, ni publication, ni consommation (tests sans NATS). */
   url?: string;
@@ -44,12 +48,15 @@ export function nommage(espace?: string) {
     fluxRestaurants: `${FLUX.RESTAURANTS}${suffixe}`,
     fluxAvis: `${FLUX.AVIS}${suffixe}`,
     consommateurAvis: `${CONSOMMATEUR_AVIS}${suffixe.toLowerCase().replace(/_/g, '-')}`,
+    fluxComptes: `${FLUX.COMPTES}${suffixe}`,
+    consommateurComptes: `${CONSOMMATEUR_COMPTES}${suffixe.toLowerCase().replace(/_/g, '-')}`,
   };
 }
 
 /**
  * Connexion NATS : crée au démarrage le flux RESTAURANTS (sujets exacts, jamais `restaurants.>`),
- * répond aux requêtes internes, publie l'outbox et consomme les notes du flux AVIS.
+ * répond aux requêtes internes, publie l'outbox et consomme les notes du flux AVIS et les comptes
+ * supprimés du flux COMPTES.
  */
 @Injectable()
 export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
@@ -57,8 +64,8 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
   private nc?: NatsConnection;
   private minuterie?: NodeJS.Timeout;
   private enCours = false;
-  private messagesAvis?: ConsumerMessages;
-  private reessaiAvis?: NodeJS.Timeout;
+  private messages: ConsumerMessages[] = [];
+  private readonly reessais = new Set<NodeJS.Timeout>();
   private arrete = false;
   private readonly noms: ReturnType<typeof nommage>;
 
@@ -97,7 +104,12 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
       });
     }
     this.minuterie = setInterval(() => void this.publierOutbox(), 500);
-    void this.consommerAvis();
+    void this.consommer(this.noms.fluxAvis, this.noms.consommateurAvis, SUJETS_AVIS, (e) =>
+      this.service.appliquerNoteAvis(e as Evenement<'avis.avis.publie' | 'avis.avis.masque'>),
+    );
+    void this.consommer(this.noms.fluxComptes, this.noms.consommateurComptes, SUJETS_COMPTE, (e) =>
+      this.service.surCompteSupprime(e as Evenement<'comptes.utilisateur.supprime'>),
+    );
     this.logger.log('Connecté à NATS.');
   }
 
@@ -118,39 +130,49 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * Notes des avis : consommateur durable sur AVIS. Le flux est créé par le service Avis ;
-   * tant qu'il n'existe pas, on réessaie (sans bloquer le démarrage).
+   * Consommateur durable sur un flux créé par un autre service ; tant qu'il n'existe pas, on
+   * réessaie (sans bloquer le démarrage). `traiter` renvoie ce qui a été fait, pour les journaux.
    */
-  private async consommerAvis() {
+  private async consommer(
+    flux: string,
+    durable: string,
+    sujets: readonly string[],
+    traiter: (e: Evenement) => Promise<string>,
+  ): Promise<void> {
     if (this.arrete || !this.nc) return;
-    const { fluxAvis, consommateurAvis } = this.noms;
+    let messages: ConsumerMessages;
     try {
       const jsm = await jetstreamManager(this.nc);
-      await jsm.streams.info(fluxAvis);
+      await jsm.streams.info(flux);
       try {
-        await jsm.consumers.info(fluxAvis, consommateurAvis);
+        await jsm.consumers.info(flux, durable);
       } catch {
-        await jsm.consumers.add(fluxAvis, {
-          durable_name: consommateurAvis,
+        await jsm.consumers.add(flux, {
+          durable_name: durable,
           ack_policy: AckPolicy.Explicit,
           deliver_policy: DeliverPolicy.All,
-          filter_subjects: SUJETS_AVIS.map(this.noms.sujet),
+          filter_subjects: sujets.map(this.noms.sujet),
         });
       }
-      const consommateur = await jetstream(this.nc).consumers.get(fluxAvis, consommateurAvis);
-      this.messagesAvis = await consommateur.consume();
-      this.logger.log(`Consommateur ${consommateurAvis} actif sur ${fluxAvis}.`);
+      const consommateur = await jetstream(this.nc).consumers.get(flux, durable);
+      messages = await consommateur.consume();
+      this.messages.push(messages);
+      this.logger.log(`Consommateur ${durable} actif sur ${flux}.`);
     } catch (e) {
       if (this.arrete) return;
       this.logger.warn(
-        `Flux ${fluxAvis} indisponible (${(e as Error).message}) ; nouvel essai dans ${this.config.reessaiAvisMs} ms`,
+        `Flux ${flux} indisponible (${(e as Error).message}) ; nouvel essai dans ${this.config.reessaiAvisMs} ms`,
       );
-      this.reessaiAvis = setTimeout(() => void this.consommerAvis(), this.config.reessaiAvisMs);
-      this.reessaiAvis.unref();
+      const reessai = setTimeout(() => {
+        this.reessais.delete(reessai);
+        void this.consommer(flux, durable, sujets, traiter);
+      }, this.config.reessaiAvisMs);
+      reessai.unref();
+      this.reessais.add(reessai);
       return;
     }
-    for await (const m of this.messagesAvis) {
-      let e: Evenement<'avis.avis.publie' | 'avis.avis.masque'>;
+    for await (const m of messages) {
+      let e: Evenement;
       try {
         e = m.json();
       } catch {
@@ -159,7 +181,7 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
         continue;
       }
       try {
-        const r = await this.service.appliquerNoteAvis(e);
+        const r = await traiter(e);
         if (r !== 'applique') this.logger.log(`${m.subject} ${e.id} : ${r}`);
         m.ack();
       } catch (err) {
@@ -200,8 +222,8 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
   async onModuleDestroy() {
     this.arrete = true;
     if (this.minuterie) clearInterval(this.minuterie);
-    if (this.reessaiAvis) clearTimeout(this.reessaiAvis);
-    await this.messagesAvis?.close().catch(() => undefined);
+    this.reessais.forEach(clearTimeout);
+    await Promise.all(this.messages.map((m) => m.close().catch(() => undefined)));
     await this.nc?.drain().catch(() => undefined);
   }
 }

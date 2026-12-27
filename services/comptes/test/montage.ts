@@ -8,6 +8,7 @@ import { SECRET_CODES } from '../src/domaine/codes-sms.service.js';
 import { COUT_BCRYPT } from '../src/domaine/comptes.service.js';
 import { CLE_PRIVEE_JWT } from '../src/domaine/jetons.service.js';
 import {
+  ACTIVITE_UTILISATEUR,
   DEPOT_JETONS,
   DEPOT_UTILISATEURS,
   ENVOYEUR_EMAIL,
@@ -20,6 +21,7 @@ import { PUBLIEUR_OUTBOX } from '../src/infra/outbox.nats.js';
 import { REPONDEUR_NATS } from '../src/nats/repondeur.nats.js';
 import { POOL_PG } from '../src/infra/pg.js';
 import {
+  ActiviteFactice,
   DepotJetonsMemoire,
   DepotUtilisateursMemoire,
   EnvoyeurEmailMemoire,
@@ -38,6 +40,7 @@ export async function monterEnMemoire() {
   const emails = new EnvoyeurEmailMemoire();
   const utilisateurs = new DepotUtilisateursMemoire();
   const jetons = new DepotJetonsMemoire();
+  const activite = new ActiviteFactice();
   const codes = new StockageCodesMemoire(horloge);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(POOL_PG)
@@ -58,6 +61,8 @@ export async function monterEnMemoire() {
     .useValue(new VerificateurGoogleFactice())
     .overrideProvider(DEPOT_UTILISATEURS)
     .useValue(utilisateurs)
+    .overrideProvider(ACTIVITE_UTILISATEUR)
+    .useValue(activite)
     .overrideProvider(DEPOT_JETONS)
     .useValue(jetons)
     .overrideProvider(STOCKAGE_CODES)
@@ -71,5 +76,5 @@ export async function monterEnMemoire() {
     .compile();
   const app: INestApplication = moduleRef.createNestApplication({ logger: false });
   await app.init();
-  return { app, horloge, sms, emails, utilisateurs, jetons };
+  return { app, horloge, sms, emails, utilisateurs, jetons, activite };
 }

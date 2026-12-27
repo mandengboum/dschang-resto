@@ -8,6 +8,7 @@ import 'api_dschang.dart';
 import 'erreur_api.dart';
 import 'modeles.dart';
 import 'modeles_sprint2.dart';
+import 'rapport_demo.dart';
 
 const _uuid = Uuid();
 
@@ -47,6 +48,16 @@ class ApiSimulee implements ApiDschang {
     Categorie(code: 'universite', libelleFr: 'Université', libelleEn: 'University'),
   ];
 
+  /// Repères approximatifs des quartiers, pour les adresses de démo sans position choisie.
+  static const positionQuartierDemo = {
+    'foreke': Position(5.4478, 10.0452),
+    'centre': Position(5.4449, 10.0552),
+    'ngui': Position(5.4365, 10.0594),
+    'paid-ground': Position(5.4490, 10.0660),
+    'tsinkop': Position(5.4523, 10.0590),
+    'universite': Position(5.4381, 10.0690),
+  };
+
   static const cuisines = [
     Categorie(code: 'local', libelleFr: 'Local', libelleEn: 'Local'),
     Categorie(code: 'grillades', libelleFr: 'Grillades', libelleEn: 'Grills'),
@@ -75,6 +86,7 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: mama,
         nom: 'Chez Mama Ngo',
+        position: const Position(5.4462, 10.0478),
         quartier: 'foreke',
         cuisines: const ['local', 'sauces'],
         services: const Services(
@@ -141,6 +153,7 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: menoua,
         nom: 'Le Menoua Grill',
+        position: const Position(5.4441, 10.0541),
         quartier: 'centre',
         cuisines: const ['grillades', 'poisson'],
         services: const Services(
@@ -196,6 +209,7 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: saveurs,
         nom: 'Saveurs de la Menoua',
+        position: const Position(5.4392, 10.0668),
         quartier: 'universite',
         cuisines: const ['local', 'poulet'],
         services: const Services(
@@ -239,6 +253,7 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: grill,
         nom: 'Tsinkop Braise',
+        position: const Position(5.4515, 10.0602),
         quartier: 'tsinkop',
         cuisines: const ['grillades', 'poulet'],
         services: const Services(emporter: true, reservation: true, placesParCreneau: 12, dureeCreneauMinutes: 90),
@@ -266,6 +281,7 @@ class ApiSimulee implements ApiDschang {
       const Restaurant(
         id: 'a1b2c3d4-0000-4000-8000-000000000005',
         nom: 'Le Bon Coin de Ngui',
+        position: Position(5.4372, 10.0581),
         quartier: 'ngui',
         cuisines: ['local'],
         services: Services(livraison: true, fraisLivraison: 500, zoneLivraison: ['ngui']),
@@ -279,6 +295,7 @@ class ApiSimulee implements ApiDschang {
       const Restaurant(
         id: 'a1b2c3d4-0000-4000-8000-000000000006',
         nom: 'Snack Paid Ground',
+        position: Position(5.4483, 10.0652),
         quartier: 'paid-ground',
         cuisines: ['poulet', 'grillades'],
         services: Services(emporter: true, livraison: true, fraisLivraison: 400, zoneLivraison: ['paid-ground']),
@@ -318,10 +335,15 @@ class ApiSimulee implements ApiDschang {
         roles: [role],
         langue: Langue.fr,
         telephone: '+237690123441',
-        email: '${role.valeur}@demo.cm',
+        email: '${role.valeur}@dschangsaveurs.cm',
+        conditionsVersion: versionConditions,
       ),
     );
   }
+
+  /// Comme le serveur : aucun compte ne se crée sans accord à la version en vigueur.
+  static String _accord(String? version) =>
+      version == versionConditions ? version! : throw const ErreurApi('CONDITIONS_REQUISES', statutHttp: 400);
 
   Role _roleDepuisEmail(String email) {
     final debut = email.split('@').first.toLowerCase();
@@ -332,7 +354,13 @@ class ApiSimulee implements ApiDschang {
   Future<void> demanderCodeSms(String telephone) => _attendre(() {});
 
   @override
-  Future<Session> verifierCodeSms(String telephone, String code, {String? nom, Role? role}) => _attendre(() {
+  Future<Session> verifierCodeSms(
+    String telephone,
+    String code, {
+    String? nom,
+    Role? role,
+    String? conditionsVersion,
+  }) => _attendre(() {
     if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
     final s = sessionDemo(role ?? Role.client);
     return s;
@@ -345,6 +373,7 @@ class ApiSimulee implements ApiDschang {
     required String nom,
     String? telephone,
     Role? role,
+    String? conditionsVersion,
   }) => _attendre(
     () => _ouvrir(
       Utilisateur(
@@ -355,6 +384,7 @@ class ApiSimulee implements ApiDschang {
         langue: Langue.fr,
         email: email,
         telephone: telephone,
+        conditionsVersion: _accord(conditionsVersion),
       ),
     ),
   );
@@ -374,32 +404,39 @@ class ApiSimulee implements ApiDschang {
   final _comptesEmail = <String, Utilisateur>{};
 
   @override
-  Future<Session> verifierCodeEmail(String email, String code, {String? nom, String? telephone, Role? role}) =>
-      _attendre(() {
-        if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
-        final cle = email.trim().toLowerCase();
-        if (cle == 'admin@gmail.com') throw const ErreurApi('MOT_DE_PASSE_REQUIS', statutHttp: 403);
-        final existant = _comptesEmail[cle];
-        if (existant != null) return _ouvrir(existant);
-        // Adresses de démo « client@demo.cm », « livreur@demo.cm »… : comptes de démo existants.
-        if (cle.endsWith('@demo.cm')) return sessionDemo(_roleDepuisEmail(cle));
-        if (nom == null || nom.trim().isEmpty) throw const ErreurApi('NOM_REQUIS', statutHttp: 400);
-        final u = Utilisateur(
-          id: _uuid.v4(),
-          nom: nom,
-          roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
-          langue: Langue.fr,
-          email: cle,
-          telephone: telephone,
-        );
-        _comptesEmail[cle] = u;
-        return _ouvrir(u);
-      });
+  Future<Session> verifierCodeEmail(
+    String email,
+    String code, {
+    String? nom,
+    String? telephone,
+    Role? role,
+    String? conditionsVersion,
+  }) => _attendre(() {
+    if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
+    final cle = email.trim().toLowerCase();
+    if (cle == 'admin@gmail.com') throw const ErreurApi('MOT_DE_PASSE_REQUIS', statutHttp: 403);
+    final existant = _comptesEmail[cle];
+    if (existant != null) return _ouvrir(existant);
+    // Adresses de démo « client@dschangsaveurs.cm », « livreur@dschangsaveurs.cm »… : comptes de démo existants.
+    if (cle.endsWith('@dschangsaveurs.cm')) return sessionDemo(_roleDepuisEmail(cle));
+    if (nom == null || nom.trim().isEmpty) throw const ErreurApi('NOM_REQUIS', statutHttp: 400);
+    final u = Utilisateur(
+      id: _uuid.v4(),
+      nom: nom,
+      roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
+      langue: Langue.fr,
+      email: cle,
+      telephone: telephone,
+      conditionsVersion: _accord(conditionsVersion),
+    );
+    _comptesEmail[cle] = u;
+    return _ouvrir(u);
+  });
 
   /// Démo : tout jeton Google ouvre un compte client « Utilisateur Google » (créé au premier passage).
   @override
-  Future<Session> connecterGoogle(String idToken, {Role? role}) => _attendre(() {
-    const cle = 'google@demo.cm';
+  Future<Session> connecterGoogle(String idToken, {Role? role, String? conditionsVersion}) => _attendre(() {
+    const cle = 'google@dschangsaveurs.cm';
     final u =
         _comptesEmail[cle] ??
         Utilisateur(
@@ -408,6 +445,7 @@ class ApiSimulee implements ApiDschang {
           roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
           langue: Langue.fr,
           email: cle,
+          conditionsVersion: _accord(conditionsVersion),
         );
     _comptesEmail[cle] = u;
     return _ouvrir(u);
@@ -449,6 +487,21 @@ class ApiSimulee implements ApiDschang {
     return _utilisateur = u;
   });
 
+  @override
+  Future<Utilisateur> accepterConditions(String conditionsVersion) =>
+      _attendre(() => _utilisateur = _moi.avec(conditionsVersion: _accord(conditionsVersion)));
+
+  @override
+  Future<void> supprimerMonCompte() => _attendre(() {
+    final u = _moi;
+    refus(String raison) => ErreurApi('SUPPRESSION_IMPOSSIBLE', statutHttp: 409, details: {'raison': raison});
+    if (u.roles.contains(Role.admin)) throw refus('administrateur');
+    if (_commandes.values.any((c) => c.clientId == u.id && !c.statut.estFinal)) throw refus('commandes_en_cours');
+    _comptesEmail.remove(u.email);
+    _reservations.removeWhere((_, r) => r.clientId == u.id);
+    _utilisateur = null;
+  });
+
   /// Démo : l'image reste dans l'app, sous forme d'adresse `data:` (rien n'est envoyé).
   @override
   Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false}) => _attendre(() {
@@ -478,16 +531,7 @@ class ApiSimulee implements ApiDschang {
   Future<Session> ajouterMonRole(Role role) => _attendre(() {
     if (role != Role.client && role != Role.restaurateur) throw const ErreurApi('VALIDATION', statutHttp: 400);
     final u = _moi;
-    return _ouvrir(
-      Utilisateur(
-        id: u.id,
-        nom: u.nom,
-        roles: [...u.roles, if (!u.roles.contains(role)) role],
-        langue: u.langue,
-        telephone: u.telephone,
-        email: u.email,
-      ),
-    );
+    return _ouvrir(u.avec(roles: [...u.roles, if (!u.roles.contains(role)) role]));
   });
 
   // -------------------------------------------------------- restaurants
@@ -602,6 +646,7 @@ class ApiSimulee implements ApiDschang {
       description: champ('description', r.description),
       adresse: champ('adresse', r.adresse),
       telephone: champ('telephone', r.telephone),
+      position: saisie.containsKey('position') ? _positionDepuis(saisie['position']) : r.position,
       photos: photos,
       videoUrl: champ('videoUrl', r.videoUrl),
       horaires: saisie['horaires'] == null
@@ -624,6 +669,8 @@ class ApiSimulee implements ApiDschang {
     );
   });
 
+  static Position? _positionDepuis(Object? v) => v == null ? null : Position.fromJson(v as Json);
+
   /// Copie d'un restaurant avec une autre carte ou un autre statut (les modèles sont immuables).
   Restaurant _copieResto(Restaurant r, {List<Plat>? carte, StatutRestaurant? statut}) => Restaurant(
     id: r.id,
@@ -636,6 +683,7 @@ class ApiSimulee implements ApiDschang {
     prixMoyen: r.prixMoyen,
     noteMoyenne: r.noteMoyenne,
     nombreAvis: r.nombreAvis,
+    position: r.position,
     description: r.description,
     adresse: r.adresse,
     telephone: r.telephone,
@@ -843,7 +891,12 @@ class ApiSimulee implements ApiDschang {
   Future<Commande> changerStatutCommande(String commandeId, StatutCommande statut, {String? motif}) => _attendre(() {
     final c = _commande(commandeId);
     if (c.statut.estFinal) throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
-    return _avecStatut(c, statut, motif: motif);
+    // Commande payée puis refusée ou annulée : le client est remboursé.
+    final rembourser =
+        (statut == StatutCommande.refusee || statut == StatutCommande.annulee) &&
+        c.statutPaiement == StatutPaiementCommande.reussi &&
+        c.modePaiement == ModePaiement.mobileMoney;
+    return _avecStatut(c, statut, motif: motif, paiement: rembourser ? StatutPaiementCommande.rembourse : null);
   });
 
   @override
@@ -899,8 +952,10 @@ class ApiSimulee implements ApiDschang {
           return;
         }
         sortie.add(c);
+        var pasEnRoute = 0;
         minuteur = Timer.periodic(pasSuivi, (_) {
           final actuelle = _commandes[commandeId]!;
+          if (actuelle.statut == StatutCommande.enRoute && ++pasEnRoute < pasTrajet) return;
           if (actuelle.statut.estFinal) {
             minuteur?.cancel();
             return;
@@ -951,6 +1006,8 @@ class ApiSimulee implements ApiDschang {
         date: saisie.date,
         heure: saisie.heure,
         personnes: saisie.personnes,
+        clientNom: saisie.clientNom,
+        clientTelephone: saisie.clientTelephone,
         note: saisie.note,
         statut: StatutReservation.demandee,
         creeLe: DateTime.now().toUtc(),
@@ -960,18 +1017,7 @@ class ApiSimulee implements ApiDschang {
       Timer(const Duration(seconds: 5), () {
         final r = _reservations[res.id];
         if (r != null && r.statut == StatutReservation.demandee) {
-          _reservations[res.id] = Reservation(
-            id: r.id,
-            restaurantId: r.restaurantId,
-            restaurantNom: r.restaurantNom,
-            clientId: r.clientId,
-            date: r.date,
-            heure: r.heure,
-            personnes: r.personnes,
-            note: r.note,
-            statut: StatutReservation.confirmee,
-            creeLe: r.creeLe,
-          );
+          _reservations[res.id] = r.avecStatut(StatutReservation.confirmee, table: 'Table 4');
         }
       });
       return res;
@@ -983,21 +1029,14 @@ class ApiSimulee implements ApiDschang {
       _attendre(() => _reservations.values.where((r) => r.clientId == _moi.id).toList());
 
   @override
-  Future<Reservation> changerStatutReservation(String reservationId, StatutReservation statut) => _attendre(() {
+  Future<Reservation> changerStatutReservation(
+    String reservationId,
+    StatutReservation statut, {
+    String? table,
+    String? message,
+  }) => _attendre(() {
     final r = _reservations[reservationId] ?? (throw const ErreurApi('RESERVATION_INTROUVABLE', statutHttp: 404));
-    return _reservations[r.id] = Reservation(
-      id: r.id,
-      restaurantId: r.restaurantId,
-      restaurantNom: r.restaurantNom,
-      clientId: r.clientId,
-      date: r.date,
-      heure: r.heure,
-      personnes: r.personnes,
-      note: r.note,
-      clientNom: r.clientNom,
-      statut: statut,
-      creeLe: r.creeLe,
-    );
+    return _reservations[r.id] = r.avecStatut(statut, table: table, message: message);
   });
 
   @override
@@ -1156,6 +1195,77 @@ class ApiSimulee implements ApiDschang {
     return _paginer(l, page, taillePage);
   });
 
+  void _contactLibre(String? id, String? telephone, String? email) {
+    if (telephone == null && email == null) {
+      throw const ErreurApi('VALIDATION', statutHttp: 400, details: {'champ': 'telephone'});
+    }
+    for (final c in _comptes.values.where((c) => c.id != id)) {
+      if (email != null && c.utilisateur.email == email) throw const ErreurApi('EMAIL_DEJA_UTILISE', statutHttp: 409);
+      if (telephone != null && c.utilisateur.telephone == telephone) {
+        throw const ErreurApi('TELEPHONE_DEJA_UTILISE', statutHttp: 409);
+      }
+    }
+  }
+
+  @override
+  Future<UtilisateurAdmin> creerUtilisateurAdmin({
+    required String nom,
+    required List<Role> roles,
+    required Langue langue,
+    String? telephone,
+    String? email,
+    String? motDePasse,
+  }) => _attendre(() {
+    _contactLibre(null, telephone, email);
+    if (roles.isEmpty || (roles.contains(Role.admin) && (email == null || motDePasse == null))) {
+      throw const ErreurApi('VALIDATION', statutHttp: 400);
+    }
+    final id = _uuid.v4();
+    return _comptes[id] = UtilisateurAdmin(
+      utilisateur: Utilisateur(id: id, nom: nom, roles: roles, langue: langue, telephone: telephone, email: email),
+      statut: StatutCompte.actif,
+      creeLe: DateTime.now().toUtc(),
+    );
+  });
+
+  @override
+  Future<UtilisateurAdmin> modifierUtilisateurAdmin(
+    String utilisateurId, {
+    required String nom,
+    required Langue langue,
+    required String? telephone,
+    required String? email,
+  }) => _attendre(() {
+    final c = _comptes[utilisateurId] ?? (throw const ErreurApi('UTILISATEUR_INTROUVABLE', statutHttp: 404));
+    _contactLibre(utilisateurId, telephone, email);
+    final u = c.utilisateur;
+    return _comptes[utilisateurId] = UtilisateurAdmin(
+      utilisateur: Utilisateur(
+        id: u.id,
+        nom: nom,
+        roles: u.roles,
+        langue: langue,
+        telephone: telephone,
+        email: email,
+        photoUrl: u.photoUrl,
+        quartier: u.quartier,
+        adresse: u.adresse,
+        conditionsVersion: u.conditionsVersion,
+      ),
+      statut: c.statut,
+      creeLe: c.creeLe,
+    );
+  });
+
+  @override
+  Future<void> supprimerUtilisateurAdmin(String utilisateurId) => _attendre(() {
+    final c = _comptes[utilisateurId] ?? (throw const ErreurApi('UTILISATEUR_INTROUVABLE', statutHttp: 404));
+    refus(String raison) => ErreurApi('SUPPRESSION_IMPOSSIBLE', statutHttp: 409, details: {'raison': raison});
+    if (c.utilisateur.roles.contains(Role.admin)) throw refus('administrateur');
+    if (_commandes.values.any((x) => x.clientId == c.id && !x.statut.estFinal)) throw refus('commandes_en_cours');
+    _comptes.remove(utilisateurId);
+  });
+
   @override
   Future<UtilisateurAdmin> changerStatutUtilisateur(String utilisateurId, StatutCompte statut, {String? motif}) =>
       _attendre(() {
@@ -1211,14 +1321,7 @@ class ApiSimulee implements ApiDschang {
     final u = _moi;
     if (_livreurs.containsKey(u.id)) throw const ErreurApi('LIVREUR_DEJA_INSCRIT', statutHttp: 409);
     if (!u.roles.contains(Role.livreur)) {
-      _utilisateur = Utilisateur(
-        id: u.id,
-        nom: u.nom,
-        roles: [...u.roles, Role.livreur],
-        langue: u.langue,
-        telephone: u.telephone,
-        email: u.email,
-      );
+      _utilisateur = u.avec(roles: [...u.roles, Role.livreur]);
     }
     return _livreurs[u.id] = Livreur(
       id: u.id,
@@ -1402,6 +1505,7 @@ class ApiSimulee implements ApiDschang {
         quartier: c.livraison?.quartier,
         indications: c.livraison?.indications,
         telephoneClient: c.livraison?.telephone,
+        position: c.livraison?.position,
         aEncaisser: c.modePaiement == ModePaiement.especes ? c.total : 0,
         fraisLivraison: c.fraisLivraison,
         codeRemise: (1000 + c.numero.hashCode.abs() % 9000).toString(),
@@ -1413,7 +1517,13 @@ class ApiSimulee implements ApiDschang {
 
   Course _course(String id) => _courses[id] ?? (throw const ErreurApi('COURSE_INTROUVABLE', statutHttp: 404));
 
-  Course _majCourse(Course k, {StatutCourse? statut, String? livreurId, int? essais}) {
+  Course _majCourse(
+    Course k, {
+    StatutCourse? statut,
+    String? livreurId,
+    int? essais,
+    PositionLivreur? positionLivreur,
+  }) {
     final l = livreurId == null ? null : _livreurs[livreurId];
     // Course refusée par le livreur : elle redevient à attribuer, sans livreur.
     if (statut == StatutCourse.aAttribuer) {
@@ -1428,6 +1538,7 @@ class ApiSimulee implements ApiDschang {
         quartier: k.quartier,
         indications: k.indications,
         telephoneClient: k.telephoneClient,
+        position: k.position,
         aEncaisser: k.aEncaisser,
         fraisLivraison: k.fraisLivraison,
         codeRemise: k.codeRemise,
@@ -1452,6 +1563,11 @@ class ApiSimulee implements ApiDschang {
       quartier: k.quartier,
       indications: k.indications,
       telephoneClient: k.telephoneClient,
+      position: k.position,
+      // Comme le service Livraisons : effacée dès que la course n'est plus en cours.
+      positionLivreur: const {StatutCourse.acceptee, StatutCourse.recuperee}.contains(statut ?? k.statut)
+          ? positionLivreur ?? k.positionLivreur
+          : null,
       aEncaisser: k.aEncaisser,
       fraisLivraison: k.fraisLivraison,
       codeRemise: k.codeRemise,
@@ -1466,8 +1582,50 @@ class ApiSimulee implements ApiDschang {
   Future<Course> lireCourseCommande(String commandeId) => _attendre(() {
     final c = _commande(commandeId);
     if (c.mode != ModeCommande.livraison) throw const ErreurApi('COURSE_INTROUVABLE', statutHttp: 404);
-    return _courseDe(c);
+    final k = _courseDe(c);
+    return c.statut == StatutCommande.enRoute && k.livreurId == null ? _courseEnRoute(c, k) : k;
   });
+
+  /// Nombre de pas de suivi que dure le trajet simulé, pour voir le livreur avancer sur la carte.
+  static const pasTrajet = 5;
+
+  /// Commande du client de démo en route : le livreur avance en ligne droite du restaurant vers le client.
+  Course _courseEnRoute(Commande c, Course k) {
+    final depart = _restaurants[c.restaurantId]?.position;
+    final arrivee = c.livraison?.position ?? positionQuartierDemo[c.livraison?.quartier];
+    final l = _livreurs[livreurDemo]!;
+    final maintenant = DateTime.now().toUtc();
+    final duree = pasSuivi.inMilliseconds * pasTrajet;
+    final f = duree == 0 ? 1.0 : (maintenant.difference(c.historique.last.le).inMilliseconds / duree).clamp(0.0, 1.0);
+    return Course(
+      id: k.id,
+      commandeId: k.commandeId,
+      numeroCommande: k.numeroCommande,
+      restaurantId: k.restaurantId,
+      restaurantNom: k.restaurantNom,
+      statut: StatutCourse.recuperee,
+      livreurId: l.id,
+      livreurNom: l.nom,
+      livreurTelephone: l.telephone,
+      adresse: k.adresse,
+      quartier: k.quartier,
+      indications: k.indications,
+      telephoneClient: k.telephoneClient,
+      position: arrivee,
+      positionLivreur: depart == null || arrivee == null
+          ? null
+          : PositionLivreur(
+              depart.lat + (arrivee.lat - depart.lat) * f,
+              depart.lng + (arrivee.lng - depart.lng) * f,
+              maintenant,
+            ),
+      aEncaisser: k.aEncaisser,
+      fraisLivraison: k.fraisLivraison,
+      codeRemise: k.codeRemise,
+      essaisCodeRestants: k.essaisCodeRestants,
+      historique: k.historique,
+    );
+  }
 
   @override
   Future<Course> attribuerCourse(String courseId, String livreurId) => _attendre(() {
@@ -1506,6 +1664,15 @@ class ApiSimulee implements ApiDschang {
       }
     }
     return n;
+  });
+
+  @override
+  Future<void> envoyerPositionCourse(String courseId, Position position) => _attendre(() {
+    final k = _course(courseId);
+    if (k.statut != StatutCourse.acceptee && k.statut != StatutCourse.recuperee) {
+      throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    }
+    _majCourse(k, positionLivreur: PositionLivreur(position.lat, position.lng, DateTime.now().toUtc()));
   });
 
   @override
@@ -1636,6 +1803,7 @@ class ApiSimulee implements ApiDschang {
                   'ngui': 'Ngui, derrière l\'église',
                 }[quartier]!,
                 telephone: '+2376901234${(10 + n % 80)}',
+                position: positionQuartierDemo[quartier],
                 indications: n.isEven ? 'Portail bleu' : null,
               )
             : null,
@@ -1750,6 +1918,7 @@ class ApiSimulee implements ApiDschang {
         quartier: k.quartier,
         indications: k.indications,
         telephoneClient: k.telephoneClient,
+        position: k.position,
         aEncaisser: k.aEncaisser,
         fraisLivraison: k.fraisLivraison,
         codeRemise: k.codeRemise,
@@ -1778,6 +1947,7 @@ class ApiSimulee implements ApiDschang {
         restaurantNom: _restaurants[mama]!.nom,
         clientId: 'c0000000-0000-4000-8000-00000000002$i',
         clientNom: nom,
+        clientTelephone: '+23769000002$i',
         date: date,
         heure: heure,
         personnes: pers,
@@ -1981,7 +2151,16 @@ class ApiSimulee implements ApiDschang {
         );
       }
     }
+    int commission(Iterable<Commande> x) => x.fold(0, (s, c) => s + c.sousTotal * 5 ~/ 100);
+    final remboursees = periode.where((c) => c.statutPaiement == StatutPaiementCommande.rembourse);
+    // Annulée par le client avant acceptation : remboursée sans commission.
+    final refusees = remboursees.where((c) => c.statut != StatutCommande.annulee);
+    final commissions = commission(l) + commission(refusees);
     return Statistiques(
+      commissions: commissions,
+      commissionsRemboursements: commission(refusees),
+      remboursements: remboursees.fold(0, (s, c) => s + c.total),
+      net: ca - commissions,
       du: du,
       au: au,
       commandes: l.length,
@@ -2019,23 +2198,29 @@ class ApiSimulee implements ApiDschang {
       platsLesPlusVendus: s.platsLesPlusVendus,
       reservations: s.reservations,
       restaurantsActifs: _valides.length,
-      commissions: s.chiffreAffaires * 10 ~/ 100,
+      commissions: s.commissions,
+      commissionsRemboursements: s.commissionsRemboursements,
+      remboursements: s.remboursements,
+      net: s.net,
     );
   });
 
-  /// PDF minimal d'une page (démo) : le vrai rapport vient du service Avis et rapports.
-  Uint8List _pdfDemo(String titre) => Uint8List.fromList(
-    latin1.encode(
-      '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
-      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\n%% $titre\ntrailer<</Root 1 0 R>>\n%%EOF\n',
-    ),
+  // Même mise en page que le service Avis et rapports, avec les chiffres de la démo.
+  @override
+  Future<Uint8List> telechargerRapportRestaurant(String restaurantId, {required String du, required String au}) async {
+    final stats = await lireStatistiquesRestaurant(restaurantId, du: du, au: au);
+    return genererRapportDemo(
+      stats,
+      restaurant: _resto(restaurantId),
+      quartiers: quartiers,
+      cuisines: cuisines,
+      langue: _utilisateur?.langue ?? Langue.fr,
+    );
+  }
+
+  @override
+  Future<Uint8List> telechargerRapportGlobal({required String du, required String au}) async => genererRapportDemo(
+    await lireStatistiquesGlobales(du: du, au: au),
+    langue: _utilisateur?.langue ?? Langue.fr,
   );
-
-  @override
-  Future<Uint8List> telechargerRapportRestaurant(String restaurantId, {required String du, required String au}) =>
-      _attendre(() => _pdfDemo('Rapport ${_resto(restaurantId).nom} $du-$au'));
-
-  @override
-  Future<Uint8List> telechargerRapportGlobal({required String du, required String au}) =>
-      _attendre(() => _pdfDemo('Rapport global $du-$au'));
 }

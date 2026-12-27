@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { connect, type NatsConnection } from '@nats-io/transport-node';
-import { jetstream, jetstreamManager } from '@nats-io/jetstream';
+import { AckPolicy, DeliverPolicy, jetstream, jetstreamManager } from '@nats-io/jetstream';
 import {
   DELAI_REQUETE_MS,
   estErreurInterne,
@@ -10,6 +10,7 @@ import {
   type ReponseInterne,
   type Uuid,
 } from '@resto/contracts';
+import { STATUTS_COMMANDE_NON_PAYABLES } from '../domaine/modele.js';
 import { CommandesIndisponible, type ReponseMontant, type SourceCommandes } from '../ports.js';
 
 const logger = new Logger('NATS');
@@ -50,6 +51,50 @@ export function publieur(nc: NatsConnection) {
   return async (e: Evenement) => {
     await js.publish(e.sujet, JSON.stringify(e), { msgID: e.id });
   };
+}
+
+/**
+ * Écoute les commandes refusées ou annulées (consommateur durable sur le flux de Commandes) et
+ * appelle `surClose`. Lève une erreur tant que le flux n'existe pas : l'appelant réessaie.
+ */
+export async function ecouterCommandesCloses(
+  nc: NatsConnection,
+  surClose: (commandeId: Uuid) => Promise<void>,
+  durable = 'paiements-commandes',
+) {
+  const jsm = await jetstreamManager(nc);
+  await jsm.streams.info(FLUX.COMMANDES);
+  try {
+    await jsm.consumers.info(FLUX.COMMANDES, durable);
+  } catch {
+    await jsm.consumers.add(FLUX.COMMANDES, {
+      durable_name: durable,
+      ack_policy: AckPolicy.Explicit,
+      deliver_policy: DeliverPolicy.All,
+      filter_subjects: ['commandes.commande.statut_change'],
+    });
+  }
+  const messages = await (await jetstream(nc).consumers.get(FLUX.COMMANDES, durable)).consume();
+  void (async () => {
+    for await (const m of messages) {
+      let e: Evenement<'commandes.commande.statut_change'>;
+      try {
+        e = m.json();
+      } catch {
+        m.term();
+        continue;
+      }
+      try {
+        if (STATUTS_COMMANDE_NON_PAYABLES.includes(e.donnees.nouveau))
+          await surClose(e.donnees.commandeId);
+        m.ack();
+      } catch (err) {
+        logger.warn(`${m.subject} : ${(err as Error).message} ; renvoi plus tard`);
+        m.nak(5_000);
+      }
+    }
+  })();
+  return messages;
 }
 
 export class SourceCommandesNats implements SourceCommandes {

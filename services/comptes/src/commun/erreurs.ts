@@ -59,6 +59,14 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Ce compte se connecte avec son mot de passe.',
     en: 'This account signs in with its password.',
   },
+  CONDITIONS_REQUISES: {
+    fr: 'Acceptez les conditions d’utilisation et la politique de confidentialité pour créer le compte.',
+    en: 'Accept the terms of use and the privacy policy to create the account.',
+  },
+  SUPPRESSION_IMPOSSIBLE: {
+    fr: 'Ce compte ne peut pas être supprimé pour le moment.',
+    en: 'This account cannot be deleted right now.',
+  },
   TELEPHONE_DEJA_UTILISE: {
     fr: 'Ce numéro est déjà utilisé.',
     en: 'This phone number is already in use.',

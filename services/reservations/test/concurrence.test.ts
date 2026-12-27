@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { CLIENT, CONFIG, demarrer, en, RESTAURANT, type Contexte } from './outils.js';
+import { CLIENT, CONFIG, CONTACT, demarrer, en, RESTAURANT, type Contexte } from './outils.js';
 
 let ctx: Contexte;
 before(async () => {
@@ -17,7 +17,7 @@ const tenter = (personnes: number, client = randomUUID()) =>
     .post('/reservations')
     .set(en(client, 'client'))
     .set('Idempotency-Key', randomUUID())
-    .send({ restaurantId: RESTAURANT, date: '2026-12-18', heure: '20:00', personnes });
+    .send({ restaurantId: RESTAURANT, date: '2026-12-18', heure: '20:00', personnes, ...CONTACT });
 
 test('40 demandes simultanées de 3 personnes sur 10 places : 3 acceptées, aucune surréservation', async () => {
   const reponses = await Promise.all(Array.from({ length: 40 }, () => tenter(3)));

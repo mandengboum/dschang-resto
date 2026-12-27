@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { LIMITES } from '../config.js';
 import type { Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import * as v from '../commun/validation.js';
@@ -34,6 +47,15 @@ function parmi<T extends string>(nom: string, brut: unknown, valeurs: readonly T
   return brut as T;
 }
 
+/** Rôles demandés, sans doublon, dans l'ordre stable de `ROLES`. */
+function lireRoles(c: v.Corps): Role[] {
+  if (!Array.isArray(c.roles) || c.roles.length === 0 || c.roles.length > ROLES.length)
+    throw new ErreurMetier('VALIDATION', { champ: 'roles' });
+  const choisis = [...new Set(c.roles.map((r) => parmi('roles', r, ROLES)))];
+  if (choisis.some((r) => !r)) throw new ErreurMetier('VALIDATION', { champ: 'roles' });
+  return ROLES.filter((r) => choisis.includes(r));
+}
+
 @Controller('admin/utilisateurs')
 export class AdminController {
   constructor(private readonly comptes: ComptesService) {}
@@ -58,6 +80,64 @@ export class AdminController {
       entier('page', q.page, 1, 100_000),
       entier('taillePage', q.taillePage, 20, 50),
     );
+  }
+
+  @Post()
+  creer(
+    @Headers('x-utilisateur-id') id: string | undefined,
+    @Headers('x-roles') roles: string | undefined,
+    @Headers('x-request-id') rid: string | undefined,
+    @Body() corps: unknown,
+  ) {
+    const qui = identite(id, roles);
+    const c = v.corpsObjet(corps);
+    const telephone = v.telephoneEffacable(c);
+    const email = v.emailEffacable(c);
+    return this.comptes.creerAdmin(
+      qui,
+      {
+        nom: v.texte(c, 'nom', 100),
+        roles: lireRoles(c),
+        ...(telephone && { telephone }),
+        ...(email && { email }),
+        ...(c.motDePasse !== undefined && {
+          motDePasse: v.motDePasse(c, LIMITES.LONGUEUR_MOT_DE_PASSE),
+        }),
+      },
+      { langue: v.langueFacultative(c) ?? 'fr', ...(rid && { correlationId: rid }) },
+    );
+  }
+
+  @Patch(':utilisateurId')
+  modifier(
+    @Headers('x-utilisateur-id') id: string | undefined,
+    @Headers('x-roles') roles: string | undefined,
+    @Param('utilisateurId') cible: string,
+    @Body() corps: unknown,
+  ) {
+    const qui = identite(id, roles);
+    if (!UUID.test(cible)) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    const c = v.corpsObjet(corps);
+    return this.comptes.modifierAdmin(qui, cible.toLowerCase(), {
+      nom: v.texteFacultatif(c, 'nom', 100),
+      langue: v.langueFacultative(c),
+      telephone: v.telephoneEffacable(c),
+      email: v.emailEffacable(c),
+    });
+  }
+
+  /** Suppression définitive : les données personnelles sont effacées dans chaque service. */
+  @Delete(':utilisateurId')
+  @HttpCode(204)
+  async supprimer(
+    @Headers('x-utilisateur-id') id: string | undefined,
+    @Headers('x-roles') roles: string | undefined,
+    @Headers('x-request-id') rid: string | undefined,
+    @Param('utilisateurId') cible: string,
+  ) {
+    const qui = identite(id, roles);
+    if (!UUID.test(cible)) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    await this.comptes.supprimerAdmin(qui, cible.toLowerCase(), rid);
   }
 
   @Post(':utilisateurId/statut')
@@ -88,13 +168,6 @@ export class AdminController {
   ) {
     const qui = identite(id, roles);
     if (!UUID.test(cible)) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
-    const c = v.corpsObjet(corps);
-    if (!Array.isArray(c.roles) || c.roles.length === 0 || c.roles.length > ROLES.length)
-      throw new ErreurMetier('VALIDATION', { champ: 'roles' });
-    const choisis = [...new Set(c.roles.map((r) => parmi('roles', r, ROLES)))];
-    if (choisis.some((r) => !r)) throw new ErreurMetier('VALIDATION', { champ: 'roles' });
-    // Ordre stable, celui de la liste des rôles.
-    const ordonnes = ROLES.filter((r) => choisis.includes(r));
-    return this.comptes.changerRolesAdmin(qui, cible.toLowerCase(), ordonnes);
+    return this.comptes.changerRolesAdmin(qui, cible.toLowerCase(), lireRoles(v.corpsObjet(corps)));
   }
 }

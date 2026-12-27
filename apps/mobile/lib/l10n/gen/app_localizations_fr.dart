@@ -31,12 +31,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get actionSeDeconnecter => 'Se déconnecter';
 
   @override
-  String get modeDemo => 'Mode démo (données simulées)';
-
-  @override
-  String get modeDemoAide => 'Choisissez un rôle pour parcourir l\'application sans serveur.';
-
-  @override
   String get roleClient => 'Client';
 
   @override
@@ -463,7 +457,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get suiviPaiementEnAttente => 'Paiement en attente : validez la demande sur votre téléphone.';
 
   @override
-  String get suiviPaiementRembourse => 'Paiement remboursé.';
+  String get suiviPaiementRembourse => 'Paiement remboursé en entier sur votre Mobile Money.';
 
   @override
   String suiviPaiementEspeces(String montant) {
@@ -668,10 +662,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get profilModeDemoAide =>
-      'Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur et aucun argent n\'est débité. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.';
-
-  @override
   String get profilTelephone => 'Téléphone';
 
   @override
@@ -771,10 +761,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proTelechargerRapport => 'Télécharger le rapport PDF';
-
-  @override
-  String get proModeDemoAide =>
-      'Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.';
 
   @override
   String get restoEspace => 'Espace restaurateur';
@@ -1588,9 +1574,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get connexionAide => 'Avec Google ou un code reçu par e-mail.';
 
   @override
-  String get connexionCodeDemo => 'Mode démo : le code est 123456.';
-
-  @override
   String connexionCodeEnvoye(String telephone) {
     return 'Code envoyé au $telephone. Il est valable 5 minutes.';
   }
@@ -2092,4 +2075,586 @@ class AppLocalizationsFr extends AppLocalizations {
   String galerieOuvrir(int numero, int total) {
     return 'Ouvrir la photo $numero sur $total';
   }
+
+  @override
+  String get carteTitre => 'Restaurants proches';
+
+  @override
+  String get carteVoirCarte => 'Voir sur la carte';
+
+  @override
+  String get carteMaPosition => 'Ma position';
+
+  @override
+  String get carteAucunRestaurant => 'Aucun restaurant n\'a encore indiqué sa position sur la carte.';
+
+  @override
+  String get carteAideDistances => 'Touchez « Ma position » pour voir les distances.';
+
+  @override
+  String get carteHorsZone => 'Vous êtes loin de Dschang : la carte reste centrée sur la ville.';
+
+  @override
+  String get carteAttribution => '© OpenStreetMap';
+
+  @override
+  String distanceMetres(String metres) {
+    return '$metres m';
+  }
+
+  @override
+  String distanceKm(String km) {
+    return '$km km';
+  }
+
+  @override
+  String get localisationDesactivee => 'La localisation est coupée. Activez-la dans les réglages du téléphone.';
+
+  @override
+  String get localisationRefusee => 'Sans votre autorisation, l\'app ne peut pas vous situer.';
+
+  @override
+  String get localisationBloquee => 'La localisation est bloquée pour l\'app. Autorisez-la dans les réglages.';
+
+  @override
+  String get localisationIndisponible =>
+      'Position introuvable. Réessayez à l\'extérieur ou placez le repère à la main.';
+
+  @override
+  String get actionOuvrirReglages => 'Réglages';
+
+  @override
+  String get positionLivraison => 'Position sur la carte (facultatif)';
+
+  @override
+  String get positionLivraisonAide => 'Aide le livreur à vous trouver.';
+
+  @override
+  String get positionResto => 'Position sur la carte';
+
+  @override
+  String get positionRestoAide => 'Pour apparaître parmi les restaurants proches.';
+
+  @override
+  String get positionChoisie => 'Position enregistrée';
+
+  @override
+  String get positionPlacer => 'Placer';
+
+  @override
+  String get positionChoisirTitre => 'Placer le repère';
+
+  @override
+  String get positionChoisirAide => 'Déplacez la carte pour mettre le repère au bon endroit.';
+
+  @override
+  String get positionConfirmer => 'Confirmer cette position';
+
+  @override
+  String get actionRetirer => 'Retirer';
+
+  @override
+  String suiviLivreurSurCarte(String heure) {
+    return 'Position du livreur à $heure';
+  }
+
+  @override
+  String get suiviCodeRemise => 'Votre code de remise';
+
+  @override
+  String get suiviCodeRemiseAide => 'Donnez-le au livreur seulement quand vous avez reçu votre commande.';
+
+  @override
+  String get suiviCodeRemiseAttente => 'Chargement du code. Vérifiez votre connexion s\'il ne s\'affiche pas.';
+
+  @override
+  String get suiviLivreurAttente => 'La position du livreur s\'affichera ici dès qu\'il la partage.';
+
+  @override
+  String get repereVous => 'Vous';
+
+  @override
+  String get repereLivreur => 'Livreur';
+
+  @override
+  String get repereClient => 'Client';
+
+  @override
+  String get partageActif => 'Le client voit votre position pendant cette course, tant que l\'app reste ouverte.';
+
+  @override
+  String get partageInactif => 'Votre position n\'est pas partagée avec le client.';
+
+  @override
+  String get partageActiver => 'Partager';
+
+  @override
+  String get aideTitre => 'Aide';
+
+  @override
+  String get aideCompte => 'Compte et confidentialité';
+
+  @override
+  String get aideContact => 'Nous contacter';
+
+  @override
+  String get aideCommanderQ => 'Comment commander ?';
+
+  @override
+  String get aideCommanderR =>
+      'Ouvrez un restaurant, ajoutez des plats au panier, puis choisissez la livraison, le retrait ou le service sur place, selon ce que le restaurant propose.';
+
+  @override
+  String get aidePayerQ => 'Comment payer ?';
+
+  @override
+  String get aidePayerR =>
+      'Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.';
+
+  @override
+  String get aideSuivreQ => 'Où en est ma commande ?';
+
+  @override
+  String get aideSuivreR =>
+      'Ouvrez l\'onglet Commandes puis votre commande. Le suivi montre chaque étape et, quand le livreur la partage, sa position sur la carte.';
+
+  @override
+  String get aideCodeQ => 'À quoi sert le code de remise ?';
+
+  @override
+  String get aideCodeR =>
+      'Ce code à 4 chiffres s\'affiche dans le suivi d\'une livraison. Donnez-le au livreur seulement quand vous avez votre commande : il confirme qu\'elle vous a bien été remise.';
+
+  @override
+  String get aideReserverQ => 'Comment réserver ou annuler une table ?';
+
+  @override
+  String get aideReserverR =>
+      'Ouvrez la fiche d\'un restaurant qui accepte les réservations, puis choisissez la date, l\'heure et le nombre de personnes. Pour annuler, ouvrez l\'onglet Réservations.';
+
+  @override
+  String get aideProchesQ => 'Comment trouver un restaurant proche ?';
+
+  @override
+  String get aideProchesR =>
+      'Touchez l\'icône de carte sur l\'accueil, puis « Ma position ». Les restaurants sont triés du plus proche au plus éloigné.';
+
+  @override
+  String get aideRestoValidationQ => 'Quand mon restaurant sera-t-il visible ?';
+
+  @override
+  String get aideRestoValidationR =>
+      'Dès qu\'un administrateur l\'a validé. En attendant, vous pouvez déjà préparer votre carte et vos photos.';
+
+  @override
+  String get aideRestoCarteQ => 'Comment modifier ma carte ?';
+
+  @override
+  String get aideRestoCarteR =>
+      'Dans l\'onglet Carte, ajoutez, modifiez ou supprimez un plat, avec son prix et sa photo.';
+
+  @override
+  String get aideRestoPositionQ => 'Comment apparaître sur la carte de la ville ?';
+
+  @override
+  String get aideRestoPositionR =>
+      'Ouvrez la fiche de votre restaurant depuis votre profil et placez son repère à son emplacement exact.';
+
+  @override
+  String get aideRestoLivreurQ => 'Comment travailler avec un livreur ?';
+
+  @override
+  String get aideRestoLivreurR =>
+      'Les demandes des livreurs arrivent dans l\'onglet Livreurs. Acceptez-les, puis confiez-leur vos commandes en livraison.';
+
+  @override
+  String get aideLivreurValidationQ => 'Quand puis-je commencer ?';
+
+  @override
+  String get aideLivreurValidationR =>
+      'Dès qu\'un administrateur a validé votre dossier. Passez ensuite en ligne pour recevoir des courses.';
+
+  @override
+  String get aideLivreurRestaurantQ => 'Comment travailler avec un restaurant ?';
+
+  @override
+  String get aideLivreurRestaurantR =>
+      'Depuis votre profil, envoyez une demande au restaurant de votre choix. Il l\'accepte ou la refuse.';
+
+  @override
+  String get aideLivreurPositionQ => 'Le client voit-il ma position ?';
+
+  @override
+  String get aideLivreurPositionR =>
+      'Seulement si vous touchez « Partager » pendant une course, et tant que l\'app reste ouverte. La position est effacée à la fin de la course.';
+
+  @override
+  String get aideLivreurCodeQ => 'Comment confirmer une livraison ?';
+
+  @override
+  String get aideLivreurCodeR =>
+      'Remettez la commande, demandez au client son code à 4 chiffres, puis saisissez-le dans la course. Le client le trouve dans le suivi de sa commande.';
+
+  @override
+  String get aideAdminValiderQ => 'Comment valider un restaurant ou un livreur ?';
+
+  @override
+  String get aideAdminValiderR =>
+      'Ouvrez Restaurants, ou Comptes puis Livreurs, vérifiez le dossier, puis validez-le ou refusez-le avec un motif.';
+
+  @override
+  String get aideAdminRolesQ => 'Comment changer les rôles d\'un compte ?';
+
+  @override
+  String get aideAdminRolesR => 'Dans Comptes, cherchez la personne, puis touchez Rôles.';
+
+  @override
+  String get aideConnexionQ => 'Je n\'ai pas reçu mon code de connexion';
+
+  @override
+  String get aideConnexionR =>
+      'Vérifiez l\'adresse saisie et le dossier des courriers indésirables, puis demandez un nouveau code. Un code reçu par e-mail est valable 10 minutes.';
+
+  @override
+  String get aideLangueQ => 'Comment changer la langue ?';
+
+  @override
+  String get aideLangueR => 'Dans votre profil, touchez FR ou EN.';
+
+  @override
+  String get aidePositionQ => 'Que faites-vous de ma position ?';
+
+  @override
+  String get aidePositionR =>
+      'Elle sert à calculer les distances sur votre appareil. Elle n\'est envoyée que si vous l\'ajoutez à une adresse de livraison ou si vous la partagez pendant une course.';
+
+  @override
+  String get aProposTitre => 'À propos de l\'application';
+
+  @override
+  String get aProposTexte =>
+      'Dschang Saveurs réunit les restaurants de Dschang dans une seule application : commander, se faire livrer, retirer sur place ou réserver une table.';
+
+  @override
+  String get aProposRoles => 'Les restaurateurs y gèrent leur carte et leurs commandes, et les livreurs leurs courses.';
+
+  @override
+  String get aProposCarte => 'Carte : © contributeurs OpenStreetMap';
+
+  @override
+  String get aProposLicences => 'Licences des logiciels utilisés';
+
+  @override
+  String get connexionCodeRempli => 'Le code a été rempli pour vous. Touchez le bouton pour continuer.';
+
+  @override
+  String get accesRapide => 'Accès rapide';
+
+  @override
+  String get accesRapideAide => 'Choisissez un espace à découvrir.';
+
+  @override
+  String aProposVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get reglesConditions => 'Conditions d\'utilisation';
+
+  @override
+  String get reglesConfidentialite => 'Politique de confidentialité';
+
+  @override
+  String reglesVersion(String date) {
+    return 'Version du $date';
+  }
+
+  @override
+  String get accordConditions =>
+      'J\'accepte les conditions d\'utilisation et j\'ai lu la politique de confidentialité.';
+
+  @override
+  String get accordAge => 'J\'ai 18 ans ou plus, ou l\'accord de mon parent ou tuteur.';
+
+  @override
+  String get accordManquant => 'Cochez les deux cases pour créer votre compte.';
+
+  @override
+  String get accordTitreCreation => 'Avant de créer votre compte';
+
+  @override
+  String get accordTitre => 'Nos conditions d\'utilisation';
+
+  @override
+  String get accordTexte =>
+      'Pour continuer, lisez et acceptez les conditions et la politique de confidentialité en vigueur.';
+
+  @override
+  String get accordAction => 'Accepter et continuer';
+
+  @override
+  String get erreurConditions => 'Acceptez les conditions d\'utilisation en vigueur pour continuer.';
+
+  @override
+  String get suppressionTitre => 'Supprimer mon compte';
+
+  @override
+  String get suppressionTexte =>
+      'La suppression est définitive. Vous pourrez créer un nouveau compte plus tard, mais rien ne sera récupéré.';
+
+  @override
+  String get suppressionEfface => 'Ce qui est effacé';
+
+  @override
+  String get suppressionEffaceTexte =>
+      'Votre nom, votre e-mail, votre téléphone, vos adresses, vos photos et papiers, vos notifications et le texte de vos avis. Vos réservations à venir sont annulées. Si vous avez un restaurant, il disparaît de l\'application avec ses photos et ses papiers.';
+
+  @override
+  String get suppressionGarde => 'Ce qui est gardé, sans votre nom';
+
+  @override
+  String get suppressionGardeTexte =>
+      'Le montant, la date et le quartier des commandes et des livraisons, la date et le nombre de personnes des réservations, les notes données, et le numéro de paiement masqué. Ces lignes servent à la comptabilité des restaurants.';
+
+  @override
+  String get suppressionConnexion =>
+      'Connectez-vous, puis revenez sur cette page depuis votre profil pour supprimer votre compte.';
+
+  @override
+  String get suppressionAdmin =>
+      'Un compte administrateur ne se supprime pas ici. Un autre administrateur doit d\'abord lui retirer ce rôle.';
+
+  @override
+  String get suppressionConfirmer => 'Supprimer définitivement votre compte ?';
+
+  @override
+  String get suppressionAction => 'Supprimer définitivement';
+
+  @override
+  String get suppressionFaite => 'Votre compte est supprimé.';
+
+  @override
+  String get erreurSuppressionEnCours =>
+      'Une commande ou une livraison est encore en cours. Réessayez quand elle sera terminée.';
+
+  @override
+  String get reservationAutreDate => 'Autre date';
+
+  @override
+  String get reservationVosInfos => 'Vos coordonnées';
+
+  @override
+  String get reservationVosInfosAide =>
+      'Le restaurant les utilise pour vous accueillir et vous appeler en cas de besoin.';
+
+  @override
+  String get reservationNom => 'Réservation au nom de';
+
+  @override
+  String get reservationCompleterInfos => 'Indiquez un nom et un numéro de téléphone valide.';
+
+  @override
+  String get reservationRapideAnniversaire => 'Anniversaire';
+
+  @override
+  String get reservationRapideBebe => 'Chaise bébé';
+
+  @override
+  String get reservationRapideTerrasse => 'En terrasse';
+
+  @override
+  String get reservationRapideAcces => 'Accès fauteuil roulant';
+
+  @override
+  String reservationTable(String table) {
+    return 'Table : $table';
+  }
+
+  @override
+  String reservationMessageResto(String message) {
+    return 'Message du restaurant : $message';
+  }
+
+  @override
+  String reservationAuNom(String nom) {
+    return 'Au nom de $nom';
+  }
+
+  @override
+  String get reservationVoirResto => 'Voir le restaurant';
+
+  @override
+  String restoReservationsBilan(int n, int personnes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n réservations',
+      one: '1 réservation',
+      zero: 'Aucune réservation active',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      personnes,
+      locale: localeName,
+      other: '$personnes personnes',
+      one: '1 personne',
+      zero: '0 personne',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String restoReservationsAConfirmer(int n) {
+    return '$n à confirmer';
+  }
+
+  @override
+  String get restoPlacesPrises => 'Places prises par heure';
+
+  @override
+  String restoAppelerClient(String telephone) {
+    return 'Appeler $telephone';
+  }
+
+  @override
+  String get restoConfirmerReservation => 'Confirmer la réservation';
+
+  @override
+  String get restoRefuserReservation => 'Refuser la réservation';
+
+  @override
+  String get restoTableFacultatif => 'Table (facultatif)';
+
+  @override
+  String get restoTableExemple => 'ex. Table 4, terrasse';
+
+  @override
+  String get restoMessageFacultatif => 'Message au client (facultatif)';
+
+  @override
+  String get restoRefusComplet => 'Nous sommes complets à cette heure.';
+
+  @override
+  String get restoRefusFerme => 'Le restaurant est fermé ce jour-là.';
+
+  @override
+  String get restoRefusAutreHeure => 'Choisissez une autre heure, s\'il vous plaît.';
+
+  @override
+  String get restoPlacesParCreneau => 'Places par créneau';
+
+  @override
+  String get restoPlacesParCreneauAide => 'Nombre total de personnes que vous pouvez accueillir à la même heure.';
+
+  @override
+  String get restoPlacesErreur => 'Indiquez un nombre de places d\'au moins 1.';
+
+  @override
+  String get restoDureeCreneau => 'Un créneau toutes les';
+
+  @override
+  String restoMinutes(int n) {
+    return '$n minutes';
+  }
+
+  @override
+  String get adminCreerCompte => 'Créer un compte';
+
+  @override
+  String get adminModifierCompte => 'Modifier le compte';
+
+  @override
+  String get adminSupprimerCompte => 'Supprimer le compte';
+
+  @override
+  String adminCompteCree(String nom) {
+    return 'Compte de $nom créé.';
+  }
+
+  @override
+  String get adminCompteModifie => 'Compte mis à jour.';
+
+  @override
+  String get adminCompteSupprime => 'Compte supprimé.';
+
+  @override
+  String get adminCompteNomRequis => 'Indiquez le nom de la personne.';
+
+  @override
+  String get adminCompteContactRequis => 'Indiquez un téléphone ou un e-mail : il sert à se connecter.';
+
+  @override
+  String get adminCompteAdminEmail => 'Un administrateur a besoin d\'un e-mail pour se connecter.';
+
+  @override
+  String get adminCompteAide =>
+      'La personne se connecte avec un code reçu sur ce téléphone ou cet e-mail, puis accepte elle-même les conditions.';
+
+  @override
+  String get adminCompteAideAdmin => 'Un administrateur se connecte avec son e-mail et ce mot de passe.';
+
+  @override
+  String get adminCompteModifierAide =>
+      'Changer le téléphone ou l\'e-mail déconnecte la personne : elle se reconnecte avec le nouveau contact.';
+
+  @override
+  String adminSupprimerTitre(String nom) {
+    return 'Supprimer le compte de $nom ?';
+  }
+
+  @override
+  String get adminSupprimerTexte =>
+      'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.';
+
+  @override
+  String get adminSupprimerResto => 'Son restaurant disparaît aussi de l\'application, avec ses photos et ses papiers.';
+
+  @override
+  String get adminSupprimerAdmin => 'Retirez d\'abord le rôle administrateur de ce compte, puis supprimez-le.';
+
+  @override
+  String adminRembourseLigne(String montant, String commission) {
+    return 'Remboursé aux clients : $montant. Commissions gardées sur ces commandes : $commission.';
+  }
+
+  @override
+  String get ventesNet => 'Net pour le restaurant';
+
+  @override
+  String get ventesCommissions => 'Commissions de la plateforme';
+
+  @override
+  String get ventesDontRemboursees => 'dont commandes remboursées';
+
+  @override
+  String get ventesRembourse => 'Remboursé aux clients';
+
+  @override
+  String get ventesNetAide =>
+      'Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.';
+
+  @override
+  String restoRefusPayee(String montant) {
+    return 'Cette commande est déjà payée. Le client sera remboursé de $montant et la commission de la plateforme restera à votre charge.';
+  }
+
+  @override
+  String suiviRemboursementEnCours(String montant) {
+    return 'Remboursement de $montant en cours sur votre Mobile Money.';
+  }
+
+  @override
+  String get suiviAnnuler => 'Annuler la commande';
+
+  @override
+  String get suiviAnnulerTitre => 'Annuler cette commande ?';
+
+  @override
+  String get suiviAnnulerTexte =>
+      'C\'est gratuit tant que le restaurant ne l\'a pas acceptée. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.';
+
+  @override
+  String get suiviGarder => 'Garder la commande';
+
+  @override
+  String get suiviAnnuleeMotif => 'Annulée par le client';
 }

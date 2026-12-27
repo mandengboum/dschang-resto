@@ -1,5 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { repondre } from '../src/nats/requetes-internes.js';
 import {
@@ -342,8 +343,48 @@ describe('requêtes internes NATS', () => {
   test('restaurant.resume', async () => {
     assert.deepEqual(
       await repondre(ctx.service, 'restaurants.restaurant.resume', { restaurantId: DEMO.campus }),
-      { nom: 'Campus Express', quartier: 'campus', proprietaireId: DEMO.proprietaire },
+      {
+        nom: 'Campus Express',
+        quartier: 'campus',
+        quartierLibelle: { fr: 'Campus universitaire', en: 'University campus' },
+        proprietaireId: DEMO.proprietaire,
+        adresse: "Entrée principale de l'université",
+        telephone: '+237670000003',
+        cuisines: [
+          { fr: 'Restauration rapide', en: 'Fast food' },
+          { fr: 'Pizzas', en: 'Pizza' },
+        ],
+        photoUrl: 'https://picsum.photos/seed/campus-express/800/600',
+      },
     );
+  });
+
+  test('image.lire : par morceaux, jamais une image privée', async () => {
+    const octets = randomBytes(700 * 1024);
+    const [publique, privee] = [randomUUID(), randomUUID()];
+    for (const [id, secrete] of [
+      [publique, false],
+      [privee, true],
+    ])
+      await ctx.base.query(
+        `INSERT INTO images (id, proprietaire_id, type_mime, octets, taille, privee)
+         VALUES ($1, $2, 'image/png', $3, $4, $5)`,
+        [id, DEMO.proprietaire, octets, octets.length, secrete],
+      );
+    const lire = (imageId: string, debut: number) =>
+      repondre(ctx.service, 'restaurants.image.lire', { imageId, debut });
+    const morceaux: Buffer[] = [];
+    for (const debut of [0, 512 * 1024]) {
+      const r = await lire(publique, debut);
+      assert.ok('contenuBase64' in r);
+      assert.equal(r.taille, octets.length);
+      morceaux.push(Buffer.from(r.contenuBase64, 'base64'));
+    }
+    assert.ok(Buffer.concat(morceaux).equals(octets));
+    const inconnue = { erreur: { code: 'IMAGE_INTROUVABLE' } };
+    assert.deepEqual(await lire(privee, 0), inconnue);
+    assert.deepEqual(await lire(randomUUID(), 0), inconnue);
+    assert.deepEqual(await lire(publique, -1), inconnue);
   });
 
   test('restaurant inconnu : { erreur: { code: RESTAURANT_INTROUVABLE } }', async () => {
