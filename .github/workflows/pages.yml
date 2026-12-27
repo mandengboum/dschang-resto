@@ -1,6 +1,6 @@
-# Publie la version web de l'appli en mode démo (ApiSimulee, sans API_URL) sur GitHub Pages.
+# Publie la version web de l'appli sur GitHub Pages (données simulées tant que la variable API_URL n'est pas remplie).
 # Prérequis unique : Settings > Pages > Source: GitHub Actions.
-name: Démo web (GitHub Pages)
+name: Site web (GitHub Pages)
 
 on:
   push:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   construire:
-    name: Construire la version web démo
+    name: Construire la version web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,11 +30,19 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Construire (sans API_URL, donc données simulées)
+      # Valeurs publiques (elles se lisent dans le site) : Settings > Secrets and variables > Actions > Variables.
+      # Seules celles qui sont remplies sont transmises. Sans API_URL, le site tourne sur des données simulées.
+      - name: Construire
         working-directory: apps/mobile
+        env:
+          VARIABLES: ${{ toJSON(vars) }}
         run: |
+          jq -n 'env.VARIABLES | fromjson | with_entries(select(
+            (.key | IN("API_URL", "CARTE_TUILES_URL", "SUPPORT_EMAIL", "SUPPORT_WHATSAPP", "GOOGLE_CLIENT_ID",
+              "FIREBASE_API_KEY", "FIREBASE_APP_ID", "FIREBASE_SENDER_ID", "FIREBASE_PROJECT_ID", "FIREBASE_VAPID_KEY"))
+            and .value != ""))' > config.json
           flutter pub get
-          flutter build web --release --base-href /dschang-resto/
+          flutter build web --release --base-href /dschang-resto/ --dart-define-from-file=config.json
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

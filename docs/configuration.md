@@ -212,11 +212,16 @@ Pour ne pas tout retaper, les mettre dans un fichier `apps/mobile/config.json` (
 
 ## App Flutter : réel ou démo
 
-| Variable (`--dart-define`) | Rôle                                                                                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`                  | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)   |
-| `CARTE_TUILES_URL`         | fond de carte. Absente : tuiles publiques OpenStreetMap, gratuites et sans clé                                        |
-| `GOOGLE_CLIENT_ID`         | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif |
+| Variable (`--dart-define`)          | Rôle                                                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                           | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)   |
+| `CARTE_TUILES_URL`                  | fond de carte. Absente : tuiles publiques OpenStreetMap, gratuites et sans clé                                        |
+| `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP` | contacts affichés dans « Aide » et « À propos ». Absents : la rubrique « Nous contacter » est masquée                 |
+| `GOOGLE_CLIENT_ID`                  | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif |
+
+**Site en ligne (GitHub Pages)** : saisir ces variables dans le dépôt, _Settings > Secrets and variables > Actions >
+Variables_, puis relancer le workflow « pages ». Elles sont lisibles par tout visiteur du site : y mettre une clé de
+carte limitée à l'adresse du site, jamais une clé secrète (paiement, e-mail, SMS), qui va sur le serveur.
 
 En mode démo, le code e-mail est toujours `123456` ; `admin@gmail.com` demande le mot de passe, comme en vrai.
 
