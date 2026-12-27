@@ -42,6 +42,14 @@ class EcranAccueil extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(child: Text(l.accueilPopulaires, style: titre(20, espacement: -0.5))),
+                BoutonIcone(
+                  icone: Icons.map_outlined,
+                  libelle: l.carteVoirCarte,
+                  fond: Couleurs.indigoClair,
+                  couleur: Couleurs.indigo,
+                  taille: 40,
+                  onPressed: () => context.push('/client/carte'),
+                ),
                 TextButton(
                   onPressed: () => context.go('/client/recherche'),
                   child: Text(l.actionToutVoir, style: texte(14, graisse: 700, couleur: Couleurs.indigo)),

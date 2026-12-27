@@ -1,5 +1,6 @@
 import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { VERSION_CONDITIONS } from '@resto/contracts';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
@@ -44,9 +45,14 @@ describe('connexion par code e-mail', () => {
     const r1 = await http().post('/auth/email/verification').send({ email: EMAIL, code });
     assert.equal(r1.status, 400);
     assert.equal(r1.body.code, 'NOM_REQUIS');
-    const r2 = await http()
-      .post('/auth/email/verification')
-      .send({ email: EMAIL, code, nom: 'Awa', role: 'restaurateur', telephone: '+237690000011' });
+    const r2 = await http().post('/auth/email/verification').send({
+      email: EMAIL,
+      code,
+      nom: 'Awa',
+      conditionsVersion: VERSION_CONDITIONS,
+      role: 'restaurateur',
+      telephone: '+237690000011',
+    });
     assert.equal(r2.status, 200, JSON.stringify(r2.body));
     assert.deepEqual(r2.body.utilisateur.roles, ['client', 'restaurateur']);
     assert.equal(r2.body.utilisateur.email, EMAIL);
@@ -61,7 +67,12 @@ describe('connexion par code e-mail', () => {
     await demander();
     await http()
       .post('/auth/email/verification')
-      .send({ email: EMAIL, code: m.emails.dernierCode(EMAIL), nom: 'Awa' });
+      .send({
+        email: EMAIL,
+        code: m.emails.dernierCode(EMAIL),
+        nom: 'Awa',
+        conditionsVersion: VERSION_CONDITIONS,
+      });
     await demander();
     const r = await http()
       .post('/auth/email/verification')
@@ -78,12 +89,12 @@ describe('connexion par code e-mail', () => {
     for (let i = 0; i < 5; i++) {
       const r = await http()
         .post('/auth/email/verification')
-        .send({ email: EMAIL, code: faux, nom: 'A' });
+        .send({ email: EMAIL, code: faux, nom: 'A', conditionsVersion: VERSION_CONDITIONS });
       assert.equal(r.body.code, 'CODE_INVALIDE');
     }
     const bloque = await http()
       .post('/auth/email/verification')
-      .send({ email: EMAIL, code: bon, nom: 'A' });
+      .send({ email: EMAIL, code: bon, nom: 'A', conditionsVersion: VERSION_CONDITIONS });
     assert.equal(bloque.body.code, 'TROP_D_ESSAIS');
     assert.equal((await demander()).status, 204);
     assert.equal((await demander()).status, 204);
@@ -95,7 +106,12 @@ describe('connexion par code e-mail', () => {
     m.horloge.avancer(10 * 60 + 1);
     const r = await http()
       .post('/auth/email/verification')
-      .send({ email: EMAIL, code: m.emails.dernierCode(EMAIL), nom: 'A' });
+      .send({
+        email: EMAIL,
+        code: m.emails.dernierCode(EMAIL),
+        nom: 'A',
+        conditionsVersion: VERSION_CONDITIONS,
+      });
     assert.equal(r.body.code, 'CODE_EXPIRE');
   });
 
@@ -123,7 +139,7 @@ describe('connexion Google', () => {
   test('nouveau compte créé avec le nom Google, puis retrouvé par identifiant', async () => {
     const r1 = await http()
       .post('/auth/google')
-      .send({ idToken: 'google:s1:gina@gmail.com:Gina N.' });
+      .send({ idToken: 'google:s1:gina@gmail.com:Gina N.', conditionsVersion: VERSION_CONDITIONS });
     assert.equal(r1.status, 200, JSON.stringify(r1.body));
     assert.equal(r1.body.utilisateur.nom, 'Gina N.');
     assert.deepEqual(r1.body.utilisateur.roles, ['client']);
@@ -136,7 +152,12 @@ describe('connexion Google', () => {
     await demander();
     const a = await http()
       .post('/auth/email/verification')
-      .send({ email: EMAIL, code: m.emails.dernierCode(EMAIL), nom: 'Awa' });
+      .send({
+        email: EMAIL,
+        code: m.emails.dernierCode(EMAIL),
+        nom: 'Awa',
+        conditionsVersion: VERSION_CONDITIONS,
+      });
     const g = await http()
       .post('/auth/google')
       .send({ idToken: `google:s2:${EMAIL}` });
@@ -145,9 +166,11 @@ describe('connexion Google', () => {
   });
 
   test('rôle restaurateur à la création ; jeton refusé : 401 GOOGLE_JETON_INVALIDE', async () => {
-    const r = await http()
-      .post('/auth/google')
-      .send({ idToken: 'google:s3:resto@gmail.com:Chez Lili', role: 'restaurateur' });
+    const r = await http().post('/auth/google').send({
+      idToken: 'google:s3:resto@gmail.com:Chez Lili',
+      role: 'restaurateur',
+      conditionsVersion: VERSION_CONDITIONS,
+    });
     assert.deepEqual(r.body.utilisateur.roles, ['client', 'restaurateur']);
     const k = await http().post('/auth/google').send({ idToken: 'faux' });
     assert.equal(k.status, 401);
@@ -173,7 +196,12 @@ describe('profil enrichi (PATCH /moi)', () => {
     await demander();
     const s = await http()
       .post('/auth/email/verification')
-      .send({ email: EMAIL, code: m.emails.dernierCode(EMAIL), nom: 'Awa' });
+      .send({
+        email: EMAIL,
+        code: m.emails.dernierCode(EMAIL),
+        nom: 'Awa',
+        conditionsVersion: VERSION_CONDITIONS,
+      });
     const id = s.body.utilisateur.id;
     const r = await http().patch('/moi').set('x-utilisateur-id', id).send({
       photoUrl: '/api/v1/images/0b6d3c4e-1f2a-4b5c-8d9e-0f1a2b3c4d5e',

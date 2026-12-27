@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Carte : restaurants proches, adresse de livraison, suivi du livreur (app ouverte seulement). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <!-- Un appareil sans GPS peut quand même installer l'app. -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <application
         android:label="Dschang Saveurs"
         android:name="${applicationName}"

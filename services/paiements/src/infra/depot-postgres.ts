@@ -1,7 +1,12 @@
 import type { Evenement, Uuid } from '@resto/contracts';
 import type { Pool, PoolClient } from 'pg';
 import type { PaiementEnregistre } from '../domaine/modele.js';
-import { ConflitPaiementActif, type DepotPaiements, type Outbox } from '../ports.js';
+import {
+  ConflitPaiementActif,
+  type DepotPaiements,
+  type Outbox,
+  type Remboursement,
+} from '../ports.js';
 
 interface Ligne {
   id: string;
@@ -141,6 +146,85 @@ export class DepotPostgres implements DepotPaiements, Outbox {
       [avant, limite],
     );
     return r.rows.map(versPaiement);
+  }
+
+  async clore(commandeId: Uuid) {
+    await this.pool.query(
+      'INSERT INTO commandes_closes (commande_id) VALUES ($1) ON CONFLICT DO NOTHING',
+      [commandeId],
+    );
+  }
+
+  async prendreRemboursements(reserveJusque: Date, limite: number): Promise<Remboursement[]> {
+    await this.pool.query(
+      `INSERT INTO remboursements (paiement_id, reference_id)
+       SELECT p.id, gen_random_uuid() FROM paiements p JOIN commandes_closes USING (commande_id)
+        WHERE p.statut = 'reussi'
+       ON CONFLICT DO NOTHING`,
+    );
+    const r = await this.pool.query<
+      Ligne & { reference_id: string; reference_remboursement: string | null; essais: number }
+    >(
+      `WITH pris AS (
+         UPDATE remboursements SET prochain_essai = $1, essais = essais + 1, modifie_le = now()
+          WHERE paiement_id IN (
+            SELECT paiement_id FROM remboursements
+             WHERE statut <> 'fait' AND prochain_essai <= now()
+             ORDER BY prochain_essai LIMIT $2 FOR UPDATE SKIP LOCKED)
+         RETURNING paiement_id, reference_id, reference_agregateur AS reference_remboursement, essais)
+       SELECT p.*, pris.reference_id, pris.reference_remboursement, pris.essais
+         FROM pris JOIN paiements p ON p.id = pris.paiement_id`,
+      [reserveJusque, limite],
+    );
+    return r.rows.map((l) => ({
+      paiement: versPaiement(l),
+      referenceId: l.reference_id,
+      ...(l.reference_remboursement ? { referenceAgregateur: l.reference_remboursement } : {}),
+      essais: l.essais,
+    }));
+  }
+
+  async remboursementEnvoye(paiementId: Uuid, reference: string) {
+    await this.pool.query(
+      `UPDATE remboursements SET statut = 'envoye', reference_agregateur = $2, raison = NULL,
+              modifie_le = now() WHERE paiement_id = $1 AND statut = 'a_faire'`,
+      [paiementId, reference],
+    );
+  }
+
+  async reporterRemboursement(
+    paiementId: Uuid,
+    r: { prochainEssai: Date; raison?: string; nouvelleReference?: Uuid },
+  ) {
+    await this.pool.query(
+      `UPDATE remboursements
+          SET prochain_essai = $2, raison = $3, modifie_le = now(),
+              reference_id = COALESCE($4, reference_id),
+              reference_agregateur = CASE WHEN $4::uuid IS NULL THEN reference_agregateur END,
+              statut = CASE WHEN $4::uuid IS NULL THEN statut ELSE 'a_faire' END
+        WHERE paiement_id = $1 AND statut <> 'fait'`,
+      [paiementId, r.prochainEssai, r.raison ?? null, r.nouvelleReference ?? null],
+    );
+  }
+
+  async terminerRemboursement(paiementId: Uuid, evenement: (p: PaiementEnregistre) => Evenement) {
+    const fait = await this.transaction(async (c) => {
+      const r = await c.query<Ligne>(
+        `UPDATE paiements SET statut = 'rembourse', modifie_le = now()
+          WHERE id = $1 AND statut = 'reussi' RETURNING *`,
+        [paiementId],
+      );
+      if (!r.rows[0]) return false;
+      await c.query(
+        `UPDATE remboursements SET statut = 'fait', raison = NULL, modifie_le = now()
+          WHERE paiement_id = $1`,
+        [paiementId],
+      );
+      await ajouterOutbox(c, evenement(versPaiement(r.rows[0])));
+      return true;
+    });
+    if (fait) this.surOutbox();
+    return fait;
   }
 
   async publierEnAttente(publier: (e: Evenement) => Promise<void>, limite = 50) {

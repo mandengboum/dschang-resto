@@ -8,6 +8,7 @@ import {
   AUTRE_RESTAURANT,
   CLIENT,
   CONFIG,
+  CONTACT,
   demarrer,
   en,
   horloge,
@@ -16,6 +17,7 @@ import {
   RESTAURANT,
   type Contexte,
 } from './outils.js';
+import { ReservationsService } from '../src/reservations/reservations.service.js';
 
 const VENDREDI = '2026-12-18';
 
@@ -43,7 +45,14 @@ describe('API Réservations', () => {
       .post('/reservations')
       .set(en(qui, 'client'))
       .set('Idempotency-Key', cle)
-      .send({ restaurantId: RESTAURANT, date: VENDREDI, heure: '19:00', personnes: 2, ...corps });
+      .send({
+        restaurantId: RESTAURANT,
+        date: VENDREDI,
+        heure: '19:00',
+        personnes: 2,
+        ...CONTACT,
+        ...corps,
+      });
 
   describe('créneaux', () => {
     test('liste les créneaux de la date avec les places restantes', async () => {
@@ -134,7 +143,8 @@ describe('API Réservations', () => {
       assert.equal(res.body.restaurantNom, CONFIG.nom);
       assert.equal(res.body.clientId, CLIENT);
       assert.equal(res.body.note, 'Anniversaire');
-      assert.equal(res.body.clientNom, undefined);
+      assert.equal(res.body.clientNom, CONTACT.clientNom);
+      assert.equal(res.body.clientTelephone, CONTACT.clientTelephone);
 
       assert.equal(await ctx.outbox.vider(), 1);
       const [evt] = ctx.publicateur.publies;
@@ -233,9 +243,96 @@ describe('API Réservations', () => {
         .post('/reservations')
         .set(en(PROPRIETAIRE, 'restaurateur'))
         .set('Idempotency-Key', randomUUID())
-        .send({ restaurantId: RESTAURANT, date: VENDREDI, heure: '19:00', personnes: 2 });
+        .send({
+          restaurantId: RESTAURANT,
+          date: VENDREDI,
+          heure: '19:00',
+          personnes: 2,
+          ...CONTACT,
+        });
       assert.equal(resto.status, 403);
       assert.equal(resto.body.code, 'ROLE_REQUIS');
+    });
+  });
+
+  describe('informations des deux côtés', () => {
+    test('nom et téléphone obligatoires', async () => {
+      const r = await reserver({ clientNom: ' ', clientTelephone: '690000001' });
+      assert.equal(r.status, 400);
+      assert.deepEqual(Object.keys(r.body.details.champs), ['clientNom', 'clientTelephone']);
+    });
+
+    test('le restaurant voit le contact et répond avec une table et un message, que le client voit', async () => {
+      const { body } = await reserver({});
+      const liste = await http()
+        .get(`/restaurants/${RESTAURANT}/reservations?date=${VENDREDI}`)
+        .set(en(PROPRIETAIRE, 'restaurateur'));
+      assert.equal(liste.body[0].clientTelephone, CONTACT.clientTelephone);
+      const trop = await http()
+        .post(`/reservations/${body.id}/statut`)
+        .set(en(PROPRIETAIRE, 'restaurateur'))
+        .send({ statut: 'confirmee', table: 'x'.repeat(31) });
+      assert.equal(trop.status, 400);
+      await http()
+        .post(`/reservations/${body.id}/statut`)
+        .set(en(PROPRIETAIRE, 'restaurateur'))
+        .send({ statut: 'confirmee', table: 'Terrasse 4', message: 'À vendredi !' })
+        .expect(200);
+      const lu = async () => (await http().get('/reservations').set(en(CLIENT, 'client'))).body[0];
+      assert.equal((await lu()).table, 'Terrasse 4');
+      assert.equal((await lu()).messageRestaurant, 'À vendredi !');
+      // Le client annule : il ne peut pas réécrire la réponse du restaurant.
+      await http()
+        .post(`/reservations/${body.id}/statut`)
+        .set(en(CLIENT, 'client'))
+        .send({ statut: 'annulee', message: 'autre' })
+        .expect(200);
+      assert.equal((await lu()).messageRestaurant, 'À vendredi !');
+      assert.equal((await lu()).table, 'Terrasse 4');
+    });
+  });
+
+  describe('compte supprimé', () => {
+    const supprime = (utilisateurId: string, restaurantIds: string[] = []) => ({
+      id: randomUUID(),
+      sujet: 'comptes.utilisateur.supprime' as const,
+      version: 1 as const,
+      produitLe: MAINTENANT.toISOString(),
+      donnees: { utilisateurId, restaurantIds },
+    });
+
+    test('client : réservation à venir annulée, places rendues, contact et note effacés', async () => {
+      await reserver({ note: 'Allergie', personnes: 6 });
+      const autre = await reserver({ personnes: 2 }, randomUUID(), AUTRE_CLIENT);
+      const service = ctx.app.get(ReservationsService);
+      const e = supprime(CLIENT);
+      assert.equal(await service.surCompteSupprime(e), 'applique');
+      assert.equal(await service.surCompteSupprime(e), 'doublon');
+      const { rows } = await ctx.base.pool.query(
+        `SELECT statut, contact_nom, contact_telephone, note FROM reservations WHERE client_id = $1`,
+        [CLIENT],
+      );
+      assert.deepEqual(rows, [
+        { statut: 'annulee', contact_nom: null, contact_telephone: null, note: null },
+      ]);
+      const occupation = await ctx.base.pool.query('SELECT places_prises FROM occupation_creneaux');
+      assert.equal(occupation.rows[0].places_prises, 2);
+      const liste = await http().get('/reservations').set(en(AUTRE_CLIENT, 'client'));
+      assert.equal(liste.body[0].id, autre.body.id);
+      assert.equal(liste.body[0].statut, 'demandee');
+    });
+
+    test('restaurateur : ses clients voient leur réservation annulée et sont prévenus', async () => {
+      await reserver({});
+      await ctx.outbox.vider();
+      ctx.publicateur.publies = [];
+      const service = ctx.app.get(ReservationsService);
+      await service.surCompteSupprime(supprime(PROPRIETAIRE, [RESTAURANT]));
+      const liste = await http().get('/reservations').set(en(CLIENT, 'client'));
+      assert.equal(liste.body[0].statut, 'annulee');
+      assert.equal(liste.body[0].clientNom, CONTACT.clientNom);
+      await ctx.outbox.vider();
+      assert.equal(ctx.publicateur.publies[0]!.sujet, 'reservations.reservation.statut_change');
     });
   });
 

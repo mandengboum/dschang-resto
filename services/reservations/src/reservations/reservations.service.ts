@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { HeureLocale, IsoDate, StatutReservation } from '@resto/contracts';
+import type { Evenement, HeureLocale, IsoDate, StatutReservation } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
 import { creneauxDisponibles, grilleDuJour } from '../domaine/creneaux.js';
 import { acteurPermis, occupe, transitionAutorisee, type Acteur } from '../domaine/statuts.js';
@@ -12,7 +12,7 @@ import {
   type ConfigReservation,
   type SourceRestaurants,
 } from '../restaurants/source-restaurants.js';
-import { DepotReservations, type Reservation } from './depot.js';
+import { DepotReservations, type ReponseRestaurant, type Reservation } from './depot.js';
 
 /** Horloge injectable, pour tester les règles « pas dans le passé ». */
 export const HORLOGE = Symbol('HORLOGE');
@@ -23,6 +23,9 @@ export interface DemandeReservation {
   date: IsoDate;
   heure: HeureLocale;
   personnes: number;
+  /** Au nom de qui, et à quel numéro le restaurant peut joindre le client. */
+  clientNom: string;
+  clientTelephone: string;
   note?: string;
 }
 
@@ -99,6 +102,8 @@ export class ReservationsService {
         restaurantId: demande.restaurantId,
         restaurantNom: config.nom,
         clientId: identite.utilisateurId,
+        clientNom: demande.clientNom,
+        clientTelephone: demande.clientTelephone,
         date: demande.date,
         heure: demande.heure,
         personnes: demande.personnes,
@@ -136,6 +141,7 @@ export class ReservationsService {
     identite: Identite,
     reservationId: string,
     vers: StatutReservation,
+    reponse: ReponseRestaurant = {},
     correlationId?: string,
   ): Promise<Reservation> {
     const actuelle = await this.depot.lire(reservationId);
@@ -169,7 +175,12 @@ export class ReservationsService {
       ) {
         throw new ErreurMetier('CRENEAU_NON_COMMENCE');
       }
-      const maj = await this.depot.changerStatut(c, r.id, vers);
+      const maj = await this.depot.changerStatut(
+        c,
+        r.id,
+        vers,
+        acteur === 'gestionnaire' ? reponse : {},
+      );
       if (occupe(r.statut) && !occupe(vers)) {
         await this.depot.rendrePlaces(c, r.restaurantId, r.date, r.heure, r.personnes);
       }
@@ -188,6 +199,40 @@ export class ReservationsService {
         correlationId,
       );
       return maj;
+    });
+  }
+
+  /**
+   * Compte supprimé : les réservations à venir du client et de ses restaurants sont annulées
+   * (l'autre partie est prévenue par l'événement habituel), puis le contact du client est effacé.
+   */
+  async surCompteSupprime(
+    e: Evenement<'comptes.utilisateur.supprime'>,
+  ): Promise<'applique' | 'doublon'> {
+    const { utilisateurId, restaurantIds } = e.donnees;
+    const { date } = maintenantLocal(this.horloge());
+    return this.depot.base.transaction(async (c) => {
+      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      for (const r of await this.depot.aVenir(c, utilisateurId, restaurantIds, date)) {
+        await this.depot.changerStatut(c, r.id, 'annulee');
+        await this.depot.rendrePlaces(c, r.restaurantId, r.date, r.heure, r.personnes);
+        await this.depot.historiser(c, r.id, r.statut, 'annulee', utilisateurId);
+        await ajouterEvenement(
+          c,
+          'reservations.reservation.statut_change',
+          {
+            reservationId: r.id,
+            restaurantId: r.restaurantId,
+            clientId: r.clientId,
+            ancien: r.statut,
+            nouveau: 'annulee',
+            parUtilisateurId: utilisateurId,
+          },
+          e.correlationId,
+        );
+      }
+      await this.depot.anonymiserClient(c, utilisateurId);
+      return 'applique';
     });
   }
 }

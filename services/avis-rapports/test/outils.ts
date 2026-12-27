@@ -53,6 +53,8 @@ export class FaussesSources implements SourcesExternes {
     ],
   ]);
   commandes = new Map<string, CommandeLue>();
+  /** Images de la plateforme, par adresse. */
+  images = new Map<string, Buffer>();
   indisponible = false;
   lecturesCommandes = 0;
 
@@ -74,6 +76,9 @@ export class FaussesSources implements SourcesExternes {
   async resumeRestaurant(restaurantId: string) {
     this.verifier();
     return this.restaurants.get(restaurantId) ?? null;
+  }
+  async lireImage(url: string) {
+    return this.images.get(url) ?? null;
   }
   async lireCommande(commandeId: string) {
     this.verifier();

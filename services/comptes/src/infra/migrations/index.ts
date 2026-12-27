@@ -60,4 +60,16 @@ export const MIGRATIONS: ReadonlyArray<{ version: string; sql: string }> = [
         ADD COLUMN adresse text;
     `,
   },
+  {
+    version: '004_conditions',
+    sql: `
+      ALTER TABLE utilisateurs
+        ADD COLUMN conditions_version text,
+        ADD COLUMN conditions_acceptees_le timestamptz,
+        ADD CHECK ((conditions_version IS NULL) = (conditions_acceptees_le IS NULL));
+      -- Le téléphone et l'e-mail ne voyagent plus dans les événements : aucun service ne les lit.
+      UPDATE outbox SET enveloppe = enveloppe #- '{donnees,telephone}' #- '{donnees,email}'
+       WHERE sujet = 'comptes.utilisateur.cree';
+    `,
+  },
 ];

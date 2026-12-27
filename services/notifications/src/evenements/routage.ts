@@ -1,4 +1,4 @@
-import type { Evenement, SujetEvenement } from '@resto/contracts';
+import type { Evenement, StatutPaiementCommande, SujetEvenement } from '@resto/contracts';
 import { STATUTS_COMMANDE_NOTIFIES, type Gabarit } from '../textes/textes.js';
 
 /** Une notification à créer pour un utilisateur. */
@@ -30,6 +30,7 @@ export interface ContexteRoutage {
 export const SUJETS_ECOUTES = [
   'comptes.utilisateur.cree',
   'comptes.utilisateur.roles_modifies',
+  'comptes.utilisateur.supprime',
   'restaurants.restaurant.soumis',
   'restaurants.restaurant.valide',
   'restaurants.restaurant.refuse',
@@ -47,6 +48,14 @@ export const SUJETS_ECOUTES = [
   'avis.avis.publie',
   'notifications.annonce.publiee',
 ] as const satisfies readonly SujetEvenement[];
+
+const TYPES_PAIEMENT: Partial<
+  Record<StatutPaiementCommande, 'paiement_reussi' | 'paiement_echoue' | 'paiement_rembourse'>
+> = {
+  reussi: 'paiement_reussi',
+  echoue: 'paiement_echoue',
+  rembourse: 'paiement_rembourse',
+};
 
 export type SujetEcoute = (typeof SUJETS_ECOUTES)[number];
 
@@ -98,13 +107,22 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
       const d = (e as Evenement<'commandes.commande.paiement_change'>).donnees;
       // Espèces encaissées à la remise : pas de notification de paiement.
       if (d.ancien === 'a_encaisser') return [];
-      if (d.nouveau !== 'reussi' && d.nouveau !== 'echoue') return [];
+      const type = TYPES_PAIEMENT[d.nouveau];
+      if (!type) return [];
       const restaurant = await nomDe(ctx, d.restaurantId);
       return [
+        // Le restaurant est prévenu aussi : le remboursement change ses ventes.
+        ...(type === 'paiement_rembourse'
+          ? await pourProprietaire(
+              d.restaurantId,
+              { type: 'commande_remboursee' },
+              `/commandes/${d.commandeId}`,
+            )
+          : []),
         {
           utilisateurId: d.clientId,
           gabarit: {
-            type: d.nouveau === 'reussi' ? 'paiement_reussi' : 'paiement_echoue',
+            type,
             ...(restaurant ? { restaurant } : {}),
           },
           lien: `/commandes/${d.commandeId}`,

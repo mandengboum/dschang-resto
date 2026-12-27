@@ -161,6 +161,35 @@ test('JWT HS256 : alg none refusé', () => {
   assert.equal(jwtHs256Valide(`${b({ alg: 'none' })}.${b({})}.`, CLE_WEBHOOK), false);
 });
 
+test('CamPay : remboursement = retrait vers le numéro relu, référence externe idempotente', async () => {
+  const id = randomUUID();
+  const { c, appels } = campay({
+    'GET /api/transaction/CP-1/': () => ({
+      corps: { status: 'SUCCESSFUL', phone_number: '237690120123' },
+    }),
+    'POST /api/withdraw/': () => ({ corps: { reference: 'CW-1', status: 'PENDING' } }),
+    'GET /api/transaction/CW-1/': () => ({ corps: { status: 'SUCCESSFUL' } }),
+  });
+  const r = await c.rembourser({ remboursementId: id, referencePaiement: 'CP-1', montant: 3500 });
+  assert.equal(r.referenceAgregateur, 'CW-1');
+  const corps = appels.at(-1)!.body as Record<string, string>;
+  assert.equal(corps.amount, '3500');
+  assert.equal(corps.to, '237690120123');
+  assert.equal(corps.external_reference, id);
+  assert.equal((await c.lireStatutRemboursement('CW-1')).statut, 'reussi');
+});
+
+test('CamPay : numéro du payeur illisible → aucun retrait', async () => {
+  const { c, appels } = campay({
+    'GET /api/transaction/CP-1/': () => ({ corps: { status: 'SUCCESSFUL' } }),
+  });
+  await assert.rejects(
+    c.rembourser({ remboursementId: randomUUID(), referencePaiement: 'CP-1', montant: 3500 }),
+    /numéro du payeur/,
+  );
+  assert.ok(!appels.some((a) => a.url.includes('withdraw')));
+});
+
 // --- Notch Pay ------------------------------------------------------------
 
 const HASH = 'hash-webhook-test';
@@ -228,6 +257,27 @@ test('Notch Pay : lecture du statut', async () => {
   });
   const n = new NotchPay({ clePublique: 'pk', hashWebhook: HASH, http: f.http });
   assert.deepEqual(await n.lireStatut('trx.1'), { statut: 'reussi' });
+});
+
+test('Notch Pay : remboursement créé une fois, repris s’il existe déjà, bloqué si la liste est illisible', async () => {
+  let liste: unknown = { data: { refunds: [{ id: 'ref_0', status: 'failed' }] } };
+  const f = fauxHttp({
+    'GET /payments/trx.1/refunds': () => ({ corps: liste }),
+    'POST /refunds': () => ({ corps: { data: { refund: { id: 'ref_1', status: 'pending' } } } }),
+    'GET /refunds/ref_1': () => ({ corps: { data: { refund: { status: 'complete' } } } }),
+  });
+  const n = new NotchPay({ clePublique: 'pk', clePrivee: 'sk', hashWebhook: HASH, http: f.http });
+  const d = { remboursementId: randomUUID(), referencePaiement: 'trx.1', montant: 3500 };
+  const envois = () => f.appels.filter((a) => a.method === 'POST');
+  assert.equal((await n.rembourser(d)).referenceAgregateur, 'ref_1');
+  assert.equal(envois()[0]!.headers['x-grant'], 'sk');
+  assert.equal((envois()[0]!.body as { amount: number }).amount, 3500);
+  assert.equal((await n.lireStatutRemboursement('ref_1')).statut, 'reussi');
+  liste = { data: [{ id: 'ref_1', status: 'processing' }] };
+  assert.equal((await n.rembourser(d)).referenceAgregateur, 'ref_1');
+  liste = { message: 'inattendu' };
+  await assert.rejects(n.rembourser(d), /illisible/);
+  assert.equal(envois().length, 1);
 });
 
 // --- Configuration --------------------------------------------------------
