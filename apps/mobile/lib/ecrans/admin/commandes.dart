@@ -8,6 +8,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
 import '../client/onglets_a_venir.dart' show couleursStatutCommande;
 import '../pro/commun_pro.dart';
 import 'tableau.dart';
@@ -171,7 +172,7 @@ class _EtatCommandesAdmin extends ConsumerState<EcranCommandesAdmin> {
   }
 
   Widget _liste(AppLocalizations l) {
-    if (_commandes.isEmpty && _charge) return const Center(child: CircularProgressIndicator());
+    if (_commandes.isEmpty && _charge) return const SqueletteListe(nombre: 6, hauteur: 84);
     if (_commandes.isEmpty && _erreur != null) {
       return BlocErreur(message: messageErreur(l, _erreur!), onReessayer: _recharger);
     }

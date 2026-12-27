@@ -10,6 +10,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
 
 /// Commande suivie en temps réel : état initial lu par `lireCommande`, puis chaque
 /// mise à jour du flux SSE `/commandes/{id}/flux` (la reconnexion est gérée par l'API).
@@ -109,7 +110,7 @@ class EcranSuiviCommande extends ConsumerWidget {
                   message: messageErreur(l, error),
                   onReessayer: () => ref.invalidate(suiviCommandeProvider(commandeId)),
                 ),
-                _ => const Center(child: CircularProgressIndicator()),
+                _ => const SqueletteListe(nombre: 3, hauteur: 64),
               },
             ),
           ),

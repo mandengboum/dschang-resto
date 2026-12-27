@@ -34,7 +34,7 @@ jobs:
         working-directory: apps/mobile
         run: |
           flutter pub get
-          flutter build web --release --base-href /dschang-resto/
+          flutter build web --release --wasm --base-href /dschang-resto/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

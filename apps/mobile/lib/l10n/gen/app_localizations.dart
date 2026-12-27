@@ -509,6 +509,24 @@ abstract class AppLocalizations {
   /// **'Aucun résultat. Essayez un autre plat ou retirez un filtre.'**
   String get rechercheAucunResultat;
 
+  /// No description provided for @actionRechercher.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rechercher'**
+  String get actionRechercher;
+
+  /// No description provided for @rechercheEffacerFiltres.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer les filtres'**
+  String get rechercheEffacerFiltres;
+
+  /// No description provided for @chargementEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chargement en cours'**
+  String get chargementEnCours;
+
   /// No description provided for @filtreLivraison.
   ///
   /// In fr, this message translates to:

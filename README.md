@@ -152,7 +152,7 @@ flutter test tool/captures_test.dart  # captures PNG des écrans dans build/capt
 cd apps/mobile
 flutter build apk --release                                         # mode démo
 flutter build apk --release --dart-define=API_URL=https://<serveur>/api/v1   # branché sur un serveur
-flutter build web --release                                         # site dans build/web
+flutter build web --release --wasm                                  # site dans build/web
 ```
 
 L'APK se trouve dans `apps/mobile/build/app/outputs/flutter-apk/app-release.apk` : copiez-le sur le téléphone et ouvrez-le (autorisez l'installation depuis cette source).

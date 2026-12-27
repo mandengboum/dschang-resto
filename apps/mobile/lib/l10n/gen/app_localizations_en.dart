@@ -241,6 +241,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rechercheAucunResultat => 'No results. Try another dish or remove a filter.';
 
   @override
+  String get actionRechercher => 'Search';
+
+  @override
+  String get rechercheEffacerFiltres => 'Clear filters';
+
+  @override
+  String get chargementEnCours => 'Loading';
+
+  @override
   String get filtreLivraison => 'Delivery';
 
   @override

@@ -5,6 +5,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.g.dart';
 import 'adaptatif.dart';
+import 'mouvement.dart';
 import 'photos.dart';
 
 /// Couleur de l'étoile des notes (maquette : #E09B00).
@@ -37,22 +38,40 @@ String formaterXaf(BuildContext context, int montant) {
 
 /// Motif ndop (losanges et zigzags) en surimpression des en-têtes.
 class MotifNdop extends StatelessWidget {
-  const MotifNdop({super.key, this.opacite = 0.13, this.couleur = Couleurs.blanc});
+  const MotifNdop({super.key, this.opacite = 0.13, this.couleur = Couleurs.blanc, this.tisse = false});
   final double opacite;
   final Color couleur;
 
+  /// Vrai : le motif se tisse de gauche à droite à l'arrivée sur la page.
+  final bool tisse;
+
+  Widget _dessin(double avance) => CustomPaint(
+    painter: _PeintreNdop(couleur.withValues(alpha: opacite), avance),
+    size: Size.infinite,
+  );
+
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: CustomPaint(
-      painter: _PeintreNdop(couleur.withValues(alpha: opacite)),
-      size: Size.infinite,
+    // Couche à part : le motif n'est pas redessiné quand le reste de la page bouge.
+    child: RepaintBoundary(
+      child: tisse && !sansMouvement(context)
+          ? TweenAnimationBuilder(
+              tween: Tween(begin: 0.0, end: 1.0),
+              duration: Mouvement.long,
+              curve: Curves.easeOut,
+              builder: (_, avance, _) => _dessin(avance),
+            )
+          : _dessin(1),
     ),
   );
 }
 
 class _PeintreNdop extends CustomPainter {
-  _PeintreNdop(this.couleur);
+  _PeintreNdop(this.couleur, this.avance);
   final Color couleur;
+
+  /// Part du motif déjà tissée, de 0 à 1.
+  final double avance;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -64,19 +83,24 @@ class _PeintreNdop extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     for (var y = 0.0; y < size.height + s; y += s * 2) {
       for (var x = 0.0; x < size.width + s; x += s) {
+        // Chaque losange grandit depuis son centre, les plus à gauche d'abord.
+        final part = ((avance * 1.5 - x / (size.width + s)) / 0.5).clamp(0.0, 1.0);
+        if (part == 0) continue;
+        final r = s / 2 * part;
+        final c = Offset(x + s / 2, y + s / 2);
         canvas.drawPath(
           Path()
-            ..moveTo(x, y + s / 2)
-            ..lineTo(x + s / 2, y)
-            ..lineTo(x + s, y + s / 2)
-            ..lineTo(x + s / 2, y + s)
+            ..moveTo(c.dx - r, c.dy)
+            ..lineTo(c.dx, c.dy - r)
+            ..lineTo(c.dx + r, c.dy)
+            ..lineTo(c.dx, c.dy + r)
             ..close(),
           p,
         );
       }
       final z = Path()..moveTo(0, y + s * 1.5);
       var i = 0;
-      for (var x = 0.0; x < size.width + s; x += s / 2, i++) {
+      for (var x = 0.0; x < (size.width + s) * avance; x += s / 2, i++) {
         z.lineTo(x + s / 2, y + s * 1.5 + (i.isOdd ? -7 : 7));
       }
       canvas.drawPath(z, p);
@@ -84,7 +108,7 @@ class _PeintreNdop extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PeintreNdop old) => old.couleur != couleur;
+  bool shouldRepaint(_PeintreNdop old) => old.couleur != couleur || old.avance != avance;
 }
 
 /// Bouton rond à icône (44 px par défaut).
@@ -139,6 +163,7 @@ class Puce extends StatelessWidget {
     child: Material(
       color: active ? Couleurs.indigo : Couleurs.brume,
       shape: const StadiumBorder(),
+      animationDuration: Mouvement.court,
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
@@ -264,7 +289,10 @@ class Compteur extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           b(Icons.remove_rounded, onMoins, l.actionRetirerUn),
-          Text('$valeur', style: texte(15, graisse: 700, couleur: Couleurs.blanc)),
+          Rebond(
+            valeur: valeur,
+            child: Text('$valeur', style: texte(15, graisse: 700, couleur: Couleurs.blanc)),
+          ),
           b(Icons.add_rounded, onPlus, l.actionAjouterUn),
         ],
       ),
@@ -274,7 +302,15 @@ class Compteur extends StatelessWidget {
 
 /// Visuel d'un plat ou d'un restaurant. Sans photo, un aplat de la charte avec le motif ndop.
 class Visuel extends StatelessWidget {
-  const Visuel({super.key, this.url, required this.largeur, required this.hauteur, this.rayon = 0, this.graine = ''});
+  const Visuel({
+    super.key,
+    this.url,
+    required this.largeur,
+    required this.hauteur,
+    this.rayon = 0,
+    this.graine = '',
+    this.icone = Icons.restaurant_rounded,
+  });
   final String? url;
   final double largeur;
   final double hauteur;
@@ -282,6 +318,9 @@ class Visuel extends StatelessWidget {
 
   /// Choisit la teinte de l'aplat, pour que deux plats voisins se distinguent.
   final String graine;
+
+  /// Dessin affiché quand il n'y a pas de photo.
+  final IconData icone;
 
   static const _teintes = [
     (Couleurs.safranClair, Couleurs.safran),
@@ -300,7 +339,7 @@ class Visuel extends StatelessWidget {
         children: [
           MotifNdop(couleur: t.$2, opacite: 0.22),
           Center(
-            child: Icon(Icons.restaurant_rounded, color: t.$2, size: (hauteur * 0.32).clamp(16, 48)),
+            child: Icon(icone, color: t.$2, size: (hauteur * 0.32).clamp(16, 48)),
           ),
         ],
       ),

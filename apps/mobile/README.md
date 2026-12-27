@@ -44,6 +44,14 @@ Connexion par bouton de rôle, restaurants de démo, commandes du jour chez Mama
 - **Erreurs** : jamais le `message` du serveur ; le texte vient du `code` (`messageErreur`).
 - **Écrans** : chaque écran suit une maquette du dossier projet `maquettes/` (client v0.2 validée ; restaurateur, livreur et admin v0.3 à relire sur les captures).
 
+## Site web : chargement et mouvement
+
+- **Ouverture** : `web/index.html` affiche tout de suite le logo et cinq losanges ndop, puis s'efface à la première image de l'app. Il prévient si la connexion est lente et propose « Réessayer » si `flutter_bootstrap.js` n'arrive pas. Garder le même dessin que `lib/ecrans/chargement.dart`.
+- **`--wasm`** : version plus légère à télécharger ; les navigateurs qui ne la lisent pas reçoivent la version JavaScript.
+- **Attente** : pas de rond qui tourne pour une page ou une liste, mais un squelette (`lib/ui/squelettes.dart`) aux dimensions du contenu. Le petit rond reste réservé aux boutons.
+- **Mouvement** : durées et effets communs dans `lib/ui/mouvement.dart`. Toute animation passe par `duree()` ou `sansMouvement()`, pour respecter le réglage « moins d'animations » de la personne.
+- **Grand écran** (900 px et plus) : `estLarge()` choisit la mise en page ; `ContenuCentre` limite la largeur des formulaires et des listes.
+
 ## Vérifier
 
 ```bash

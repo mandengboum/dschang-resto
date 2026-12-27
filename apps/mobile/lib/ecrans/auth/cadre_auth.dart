@@ -28,7 +28,7 @@ class CadreAuth extends StatelessWidget {
               color: Couleurs.indigo,
               child: Stack(
                 children: [
-                  const Positioned.fill(child: MotifNdop()),
+                  const Positioned.fill(child: MotifNdop(tisse: true)),
                   SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e20),
@@ -62,31 +62,41 @@ class CadreAuth extends StatelessWidget {
               color: Couleurs.indigo,
               child: Stack(
                 children: [
-                  const Positioned.fill(child: MotifNdop()),
-                  Padding(
-                    padding: const EdgeInsets.all(48),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const LogoComplet(surIndigo: true, tailleIcone: 56),
-                        const Spacer(),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 460),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(l.authAccroche, style: titre(40, couleur: Couleurs.blanc, espacement: -1)),
-                              const SizedBox(height: Espace.e16),
-                              Text(l.connexionSousTitre, style: texte(17, couleur: texteSurIndigo)),
-                              const SizedBox(height: Espace.e32),
-                              _Atout(icone: Icons.delivery_dining_outlined, texte: l.authAtoutCommander),
-                              _Atout(icone: Icons.event_seat_outlined, texte: l.authAtoutReserver),
-                              _Atout(icone: Icons.phone_iphone_rounded, texte: l.authAtoutPayer),
-                            ],
+                  const Positioned.fill(child: MotifNdop(tisse: true)),
+                  // Défile si la fenêtre est basse, au lieu de déborder.
+                  LayoutBuilder(
+                    builder: (context, c) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: c.maxHeight),
+                        child: IntrinsicHeight(
+                          child: Padding(
+                            padding: const EdgeInsets.all(48),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const LogoComplet(surIndigo: true, tailleIcone: 56),
+                                const Spacer(),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 460),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(l.authAccroche, style: titre(40, couleur: Couleurs.blanc, espacement: -1)),
+                                      const SizedBox(height: Espace.e16),
+                                      Text(l.connexionSousTitre, style: texte(17, couleur: texteSurIndigo)),
+                                      const SizedBox(height: Espace.e32),
+                                      _Atout(icone: Icons.delivery_dining_outlined, texte: l.authAtoutCommander),
+                                      _Atout(icone: Icons.event_seat_outlined, texte: l.authAtoutReserver),
+                                      _Atout(icone: Icons.phone_iphone_rounded, texte: l.authAtoutPayer),
+                                    ],
+                                  ),
+                                ),
+                                const Spacer(flex: 2),
+                              ],
+                            ),
                           ),
                         ),
-                        const Spacer(flex: 2),
-                      ],
+                      ),
                     ),
                   ),
                 ],
