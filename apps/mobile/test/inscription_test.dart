@@ -96,8 +96,16 @@ void main() {
     }
   }
 
+  /// Coche les deux accords : conditions, puis âge.
+  Future<void> cocherAccords(WidgetTester t) async {
+    for (final c in ["J'accepte les conditions", "J'ai 18 ans"]) {
+      await toucher(t, find.textContaining(c));
+    }
+  }
+
   /// Demande le code (démo : 123456), le saisit et crée le compte.
   Future<void> validerParCode(WidgetTester t) async {
+    await cocherAccords(t);
     await toucher(t, find.text('Recevoir mon code'));
     expect(find.text('Le code a été rempli pour vous. Touchez le bouton pour continuer.'), findsOneWidget);
     await saisir(t, 'Code reçu par e-mail', '123456');
@@ -129,6 +137,11 @@ void main() {
 
     await remplirCompte(t);
     await saisir(t, 'Adresse ou repère (facultatif)', 'Derrière la poste');
+    // Sans les deux accords, aucun code ne part.
+    await toucher(t, find.text('Recevoir mon code'));
+    expect(find.text('Cochez les deux cases pour créer votre compte.'), findsOneWidget);
+    expect(find.text('Code reçu par e-mail'), findsNothing);
+    await cocherAccords(t);
     await toucher(t, find.text('Recevoir mon code'));
     await saisir(t, 'Code reçu par e-mail', '000000');
     await toucher(t, find.text('Créer mon compte'));
@@ -140,6 +153,7 @@ void main() {
     expect(moi()?.roles, [Role.client]);
     expect(moi()?.email, 'awa@exemple.cm');
     expect(moi()?.adresse, 'Derrière la poste');
+    expect(moi()?.conditionsVersion, versionConditions);
     expect(find.byType(BarreOngletsClient), findsOneWidget);
     await fermer(t);
   });
@@ -240,6 +254,9 @@ void main() {
     expect(find.textContaining('Pas encore de compte avec cet e-mail'), findsOneWidget);
     await saisir(t, 'Nom complet', 'Nouveau Client');
     await toucher(t, find.text('Créer mon compte'));
+    expect(moi(), isNull);
+    await cocherAccords(t);
+    await toucher(t, find.text('Accepter et continuer'));
     expect(moi()?.nom, 'Nouveau Client');
     expect(moi()?.roles, [Role.client]);
     await fermer(t);
@@ -259,6 +276,12 @@ void main() {
   testWidgets('connexion Google en mode démo', (t) async {
     await lancer(t);
     await toucher(t, find.text('Continuer avec Google'));
+    // Fermer la feuille sans accepter : aucun compte.
+    await toucher(t, find.text('Annuler'));
+    expect(moi(), isNull);
+    await toucher(t, find.text('Continuer avec Google'));
+    await cocherAccords(t);
+    await toucher(t, find.text('Accepter et continuer'));
     expect(moi(), isNotNull);
     expect(moi()?.roles, contains(Role.client));
     await fermer(t);
@@ -276,6 +299,53 @@ void main() {
     await saisir(t, 'Code reçu par SMS (6 chiffres)', '123456');
     await toucher(t, find.text('Se connecter'));
     expect(moi(), isNotNull);
+    await fermer(t);
+  });
+
+  testWidgets('un compte sans accord est arrêté sur la page des conditions', (t) async {
+    await lancer(t);
+    await toucher(t, find.text('Client'));
+    final session = conteneur.read(sessionProvider.notifier);
+    final u = moi()!;
+    await session.majUtilisateur(Utilisateur(id: u.id, nom: u.nom, roles: u.roles, langue: u.langue));
+    await t.pumpAndSettle();
+    expect(find.text("Nos conditions d'utilisation"), findsOneWidget);
+    expect(find.byType(BarreOngletsClient), findsNothing);
+    // Le bouton reste inactif tant que les deux cases ne sont pas cochées.
+    await toucher(t, find.text('Accepter et continuer'));
+    expect(moi()?.conditionsVersion, isNull);
+    await cocherAccords(t);
+    await toucher(t, find.text('Accepter et continuer'));
+    expect(moi()?.conditionsVersion, versionConditions);
+    expect(find.byType(BarreOngletsClient), findsOneWidget);
+    await fermer(t);
+  });
+
+  testWidgets('supprimer son compte depuis le profil, après confirmation', (t) async {
+    await lancer(t);
+    await toucher(t, find.text('Client'));
+    await toucher(t, find.text('Profil').last);
+    await toucher(t, find.text('Supprimer mon compte'));
+    expect(find.text('Ce qui est effacé'), findsOneWidget);
+    await toucher(t, find.text('Supprimer définitivement'));
+    await toucher(t, find.text('Annuler'));
+    expect(moi(), isNotNull);
+    await toucher(t, find.text('Supprimer définitivement'));
+    await t.tap(find.text('Supprimer définitivement').last);
+    await t.pumpAndSettle();
+    expect(moi(), isNull);
+    expect(find.text('Votre compte est supprimé.'), findsOneWidget);
+    expect(find.text('Créer un compte'), findsOneWidget);
+    await fermer(t);
+  });
+
+  testWidgets('un administrateur ne peut pas supprimer son compte', (t) async {
+    await lancer(t);
+    await toucher(t, find.text('Administrateur'));
+    await toucher(t, find.text('Profil').last);
+    await toucher(t, find.text('Supprimer mon compte'));
+    expect(find.textContaining('Un compte administrateur ne se supprime pas ici'), findsOneWidget);
+    expect(find.text('Supprimer définitivement'), findsNothing);
     await fermer(t);
   });
 

@@ -178,12 +178,17 @@ void main() {
         date: demain.toIso8601String().substring(0, 10),
         heure: '20:00',
         personnes: 4,
+        clientNom: 'Ange K.',
+        clientTelephone: '+237690123441',
       ),
       cleIdempotence: 'test-reservation',
     );
     expect(r.statut, StatutReservation.demandee);
     await Future<void>.delayed(const Duration(seconds: 6));
-    expect((await api.listerMesReservations()).single.statut, StatutReservation.confirmee);
+    final confirmee = (await api.listerMesReservations()).single;
+    expect(confirmee.statut, StatutReservation.confirmee);
+    expect(confirmee.clientTelephone, '+237690123441');
+    expect(confirmee.table, 'Table 4');
     await api.changerStatutReservation(r.id, StatutReservation.annulee);
     expect((await api.listerMesReservations()).single.statut, StatutReservation.annulee);
   });

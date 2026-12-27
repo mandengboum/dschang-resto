@@ -547,6 +547,41 @@ export class Depot {
 
   // ---- Événements reçus ----
 
+  /**
+   * Compte supprimé. Client : ses courses gardent le quartier, sans adresse, téléphone ni position.
+   * Livreur : identité, photo, papiers, zones et positions effacés, rattachements terminés ; ses
+   * courses et ses gains restent, sans nom.
+   */
+  async anonymiserUtilisateur(c: pg.PoolClient, id: string): Promise<void> {
+    await c.query(
+      `UPDATE courses
+       SET livraison = jsonb_build_object('quartier', livraison->'quartier', 'adresse', '', 'telephone', ''),
+           modifie_le = now()
+       WHERE client_id = $1 AND livraison IS NOT NULL`,
+      [id],
+    );
+    await c.query(
+      `UPDATE courses SET livreur_lat = NULL, livreur_lng = NULL, livreur_position_le = NULL
+       WHERE client_id = $1 OR livreur_id = $1`,
+      [id],
+    );
+    await c.query(
+      `UPDATE collaborations
+       SET statut = CASE WHEN statut IN ('demandee', 'acceptee') THEN 'terminee' ELSE statut END,
+           message = NULL, modifie_le = now()
+       WHERE livreur_id = $1`,
+      [id],
+    );
+    await c.query(
+      `UPDATE livreurs
+       SET nom = 'Compte supprimé', telephone = '', statut = 'suspendu', disponible = false,
+           moyen = NULL, piece_identite_url = NULL, photo_url = NULL, zones = '{}', dossier = '{}',
+           motif = NULL, modifie_le = now()
+       WHERE id = $1`,
+      [id],
+    );
+  }
+
   /** Marque un événement reçu comme traité ; `false` s'il l'était déjà (règle 6). */
   async marquerTraite(c: pg.PoolClient, id: string, sujet: string): Promise<boolean> {
     const { rowCount } = await c.query(

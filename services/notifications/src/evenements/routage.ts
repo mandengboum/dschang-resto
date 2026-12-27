@@ -30,6 +30,7 @@ export interface ContexteRoutage {
 export const SUJETS_ECOUTES = [
   'comptes.utilisateur.cree',
   'comptes.utilisateur.roles_modifies',
+  'comptes.utilisateur.supprime',
   'restaurants.restaurant.soumis',
   'restaurants.restaurant.valide',
   'restaurants.restaurant.refuse',

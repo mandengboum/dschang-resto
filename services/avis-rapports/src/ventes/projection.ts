@@ -21,8 +21,12 @@ export const SUJETS_RESERVATIONS = [
   'reservations.reservation.statut_change',
 ] as const;
 
+export const SUJETS_COMPTES = ['comptes.utilisateur.supprime'] as const;
+
 export type EvenementVentes = Evenement<
-  (typeof SUJETS_COMMANDES)[number] | (typeof SUJETS_RESERVATIONS)[number]
+  | (typeof SUJETS_COMMANDES)[number]
+  | (typeof SUJETS_RESERVATIONS)[number]
+  | (typeof SUJETS_COMPTES)[number]
 >;
 
 /** Au-delà, une commande sans lignes (introuvable chez Commandes) n'est plus relue. */
@@ -95,6 +99,15 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
   private async appliquerDans(c: pg.PoolClient, e: EvenementVentes): Promise<void> {
     const le = e.produitLe;
     switch (e.sujet) {
+      // Compte supprimé : la note reste dans la moyenne du restaurant, sans nom ni commentaire.
+      case 'comptes.utilisateur.supprime': {
+        const d = (e as Evenement<'comptes.utilisateur.supprime'>).donnees;
+        await c.query(
+          'UPDATE avis SET client_nom = NULL, commentaire = NULL, modifie_le = now() WHERE client_id = $1',
+          [d.utilisateurId],
+        );
+        break;
+      }
       case 'commandes.commande.creee': {
         const d = (e as Evenement<'commandes.commande.creee'>).donnees;
         await c.query(

@@ -2252,4 +2252,191 @@ class AppLocalizationsEn extends AppLocalizations {
   String aProposVersion(String version) {
     return 'Version $version';
   }
+
+  @override
+  String get reglesConditions => 'Terms of use';
+
+  @override
+  String get reglesConfidentialite => 'Privacy policy';
+
+  @override
+  String reglesVersion(String date) {
+    return 'Version of $date';
+  }
+
+  @override
+  String get accordConditions => 'I accept the terms of use and I have read the privacy policy.';
+
+  @override
+  String get accordAge => 'I am 18 or older, or I have my parent\'s or guardian\'s permission.';
+
+  @override
+  String get accordManquant => 'Tick both boxes to create your account.';
+
+  @override
+  String get accordTitreCreation => 'Before creating your account';
+
+  @override
+  String get accordTitre => 'Our terms of use';
+
+  @override
+  String get accordTexte => 'To continue, read and accept the current terms of use and privacy policy.';
+
+  @override
+  String get accordAction => 'Accept and continue';
+
+  @override
+  String get erreurConditions => 'Accept the current terms of use to continue.';
+
+  @override
+  String get suppressionTitre => 'Delete my account';
+
+  @override
+  String get suppressionTexte =>
+      'Deletion is permanent. You can create a new account later, but nothing will be recovered.';
+
+  @override
+  String get suppressionEfface => 'What is erased';
+
+  @override
+  String get suppressionEffaceTexte =>
+      'Your name, e-mail, phone number, addresses, photos and documents, notifications and the text of your reviews. Your upcoming bookings are cancelled. If you have a restaurant, it is removed from the app with its photos and documents.';
+
+  @override
+  String get suppressionGarde => 'What is kept, without your name';
+
+  @override
+  String get suppressionGardeTexte =>
+      'The amount, date and neighbourhood of orders and deliveries, the date and number of people of bookings, the ratings given, and the masked payment number. These records are used for the restaurants\' accounts.';
+
+  @override
+  String get suppressionConnexion => 'Sign in, then come back to this page from your profile to delete your account.';
+
+  @override
+  String get suppressionAdmin =>
+      'An administrator account cannot be deleted here. Another administrator must first remove that role.';
+
+  @override
+  String get suppressionConfirmer => 'Permanently delete your account?';
+
+  @override
+  String get suppressionAction => 'Delete permanently';
+
+  @override
+  String get suppressionFaite => 'Your account has been deleted.';
+
+  @override
+  String get erreurSuppressionEnCours => 'An order or delivery is still in progress. Try again once it is finished.';
+
+  @override
+  String get reservationAutreDate => 'Other date';
+
+  @override
+  String get reservationVosInfos => 'Your details';
+
+  @override
+  String get reservationVosInfosAide => 'The restaurant uses them to welcome you and to call you if needed.';
+
+  @override
+  String get reservationNom => 'Booking name';
+
+  @override
+  String get reservationCompleterInfos => 'Enter a name and a valid phone number.';
+
+  @override
+  String get reservationRapideAnniversaire => 'Birthday';
+
+  @override
+  String get reservationRapideBebe => 'High chair';
+
+  @override
+  String get reservationRapideTerrasse => 'Outdoor seating';
+
+  @override
+  String get reservationRapideAcces => 'Wheelchair access';
+
+  @override
+  String reservationTable(String table) {
+    return 'Table: $table';
+  }
+
+  @override
+  String reservationMessageResto(String message) {
+    return 'Message from the restaurant: $message';
+  }
+
+  @override
+  String reservationAuNom(String nom) {
+    return 'Booked for $nom';
+  }
+
+  @override
+  String get reservationVoirResto => 'View restaurant';
+
+  @override
+  String restoReservationsBilan(int n, int personnes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n bookings',
+      one: '1 booking',
+      zero: 'No active booking',
+    );
+    String _temp1 = intl.Intl.pluralLogic(personnes, locale: localeName, other: '$personnes people', one: '1 person');
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String restoReservationsAConfirmer(int n) {
+    return '$n to confirm';
+  }
+
+  @override
+  String get restoPlacesPrises => 'Seats taken by time';
+
+  @override
+  String restoAppelerClient(String telephone) {
+    return 'Call $telephone';
+  }
+
+  @override
+  String get restoConfirmerReservation => 'Confirm the booking';
+
+  @override
+  String get restoRefuserReservation => 'Decline the booking';
+
+  @override
+  String get restoTableFacultatif => 'Table (optional)';
+
+  @override
+  String get restoTableExemple => 'e.g. Table 4, terrace';
+
+  @override
+  String get restoMessageFacultatif => 'Message to the customer (optional)';
+
+  @override
+  String get restoRefusComplet => 'We are fully booked at that time.';
+
+  @override
+  String get restoRefusFerme => 'The restaurant is closed that day.';
+
+  @override
+  String get restoRefusAutreHeure => 'Please choose another time.';
+
+  @override
+  String get restoPlacesParCreneau => 'Seats per time slot';
+
+  @override
+  String get restoPlacesParCreneauAide => 'Total number of people you can seat at the same time.';
+
+  @override
+  String get restoPlacesErreur => 'Enter at least 1 seat.';
+
+  @override
+  String get restoDureeCreneau => 'One time slot every';
+
+  @override
+  String restoMinutes(int n) {
+    return '$n minutes';
+  }
 }

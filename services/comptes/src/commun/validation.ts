@@ -63,6 +63,11 @@ export function motDePasse(corps: Corps, longueurMin: number): string {
   return v;
 }
 
+/** Version des conditions acceptée par la personne ; absente si elle n'a pas donné son accord. */
+export function conditionsVersion(corps: Corps): string | undefined {
+  return texteFacultatif(corps, 'conditionsVersion', 20);
+}
+
 export function roleInscription(corps: Corps): 'client' | 'restaurateur' {
   const v = corps.role ?? 'client';
   if (v !== 'client' && v !== 'restaurateur') invalide('role');

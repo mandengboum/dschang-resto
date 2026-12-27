@@ -1,5 +1,6 @@
 import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { VERSION_CONDITIONS } from '@resto/contracts';
 import request from 'supertest';
 import { JWT } from '../src/config.js';
 import { verifierJwt } from '../src/domaine/jwt.js';
@@ -25,7 +26,13 @@ async function sessionParSms(extra: Record<string, unknown> = {}) {
   await demanderCode();
   const res = await http()
     .post('/auth/otp/verification')
-    .send({ telephone: TEL, code: m.sms.dernierCode(), nom: 'Awa', ...extra });
+    .send({
+      telephone: TEL,
+      code: m.sms.dernierCode(),
+      nom: 'Awa',
+      conditionsVersion: VERSION_CONDITIONS,
+      ...extra,
+    });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body;
 }
@@ -63,7 +70,7 @@ describe('codes SMS', () => {
     m.horloge.avancer(5 * 60);
     const res = await http()
       .post('/auth/otp/verification')
-      .send({ telephone: TEL, code, nom: 'Awa' });
+      .send({ telephone: TEL, code, nom: 'Awa', conditionsVersion: VERSION_CONDITIONS });
     assert.equal(res.status, 401);
     assert.equal(res.body.code, 'CODE_EXPIRE');
   });
@@ -74,7 +81,7 @@ describe('codes SMS', () => {
     m.horloge.avancer(5 * 60 - 1);
     const res = await http()
       .post('/auth/otp/verification')
-      .send({ telephone: TEL, code, nom: 'Awa' });
+      .send({ telephone: TEL, code, nom: 'Awa', conditionsVersion: VERSION_CONDITIONS });
     assert.equal(res.status, 200);
   });
 
@@ -85,13 +92,13 @@ describe('codes SMS', () => {
     for (let i = 0; i < 5; i++) {
       const r = await http()
         .post('/auth/otp/verification')
-        .send({ telephone: TEL, code: faux, nom: 'A' });
+        .send({ telephone: TEL, code: faux, nom: 'A', conditionsVersion: VERSION_CONDITIONS });
       assert.equal(r.status, 401);
       assert.equal(r.body.code, 'CODE_INVALIDE');
     }
     const r = await http()
       .post('/auth/otp/verification')
-      .send({ telephone: TEL, code: bon, nom: 'A' });
+      .send({ telephone: TEL, code: bon, nom: 'A', conditionsVersion: VERSION_CONDITIONS });
     assert.equal(r.status, 429);
     assert.equal(r.body.code, 'TROP_D_ESSAIS');
   });
@@ -104,12 +111,12 @@ describe('codes SMS', () => {
     if (ancien !== nouveau) {
       const r = await http()
         .post('/auth/otp/verification')
-        .send({ telephone: TEL, code: ancien, nom: 'A' });
+        .send({ telephone: TEL, code: ancien, nom: 'A', conditionsVersion: VERSION_CONDITIONS });
       assert.equal(r.body.code, 'CODE_INVALIDE');
     }
     const ok = await http()
       .post('/auth/otp/verification')
-      .send({ telephone: TEL, code: nouveau, nom: 'A' });
+      .send({ telephone: TEL, code: nouveau, nom: 'A', conditionsVersion: VERSION_CONDITIONS });
     assert.equal(ok.status, 200);
   });
 
@@ -121,14 +128,16 @@ describe('codes SMS', () => {
     assert.equal(sansNom.body.code, 'NOM_REQUIS');
     const ok = await http()
       .post('/auth/otp/verification')
-      .send({ telephone: TEL, code, nom: 'Awa' });
+      .send({ telephone: TEL, code, nom: 'Awa', conditionsVersion: VERSION_CONDITIONS });
     assert.equal(ok.status, 200);
   });
 
   test('le code est à usage unique', async () => {
     await demanderCode();
     const code = m.sms.dernierCode();
-    await http().post('/auth/otp/verification').send({ telephone: TEL, code, nom: 'Awa' });
+    await http()
+      .post('/auth/otp/verification')
+      .send({ telephone: TEL, code, nom: 'Awa', conditionsVersion: VERSION_CONDITIONS });
     const r = await http().post('/auth/otp/verification').send({ telephone: TEL, code });
     assert.equal(r.body.code, 'CODE_EXPIRE');
   });
@@ -145,7 +154,6 @@ describe('codes SMS', () => {
       utilisateurId: s.utilisateur.id,
       roles: ['client'],
       langue: 'fr',
-      telephone: TEL,
     });
 
     await demanderCode();
@@ -165,16 +173,25 @@ describe('codes SMS', () => {
 
   test('role admin refusé : 400 VALIDATION', async () => {
     await demanderCode();
-    const r = await http()
-      .post('/auth/otp/verification')
-      .send({ telephone: TEL, code: m.sms.dernierCode(), nom: 'X', role: 'admin' });
+    const r = await http().post('/auth/otp/verification').send({
+      telephone: TEL,
+      code: m.sms.dernierCode(),
+      nom: 'X',
+      conditionsVersion: VERSION_CONDITIONS,
+      role: 'admin',
+    });
     assert.equal(r.status, 400);
     assert.equal(r.body.details.champ, 'role');
   });
 });
 
 describe('inscription et connexion par e-mail', () => {
-  const inscription = { email: 'Chef@Exemple.cm', motDePasse: 'motdepasse1', nom: 'Chef Paul' };
+  const inscription = {
+    email: 'Chef@Exemple.cm',
+    motDePasse: 'motdepasse1',
+    nom: 'Chef Paul',
+    conditionsVersion: VERSION_CONDITIONS,
+  };
 
   test('inscription : 201, session, e-mail normalisé, rôle restaurateur si demandé', async () => {
     const r = await http()
@@ -187,10 +204,6 @@ describe('inscription et connexion par e-mail', () => {
     assert.equal(r.body.utilisateur.langue, 'en');
     assert.equal(r.body.expireDans, 900);
     assert.equal(r.body.utilisateur.hashMotDePasse, undefined);
-    assert.deepEqual(
-      (m.utilisateurs.outbox[0]!.donnees as { email?: string }).email,
-      'chef@exemple.cm',
-    );
   });
 
   test('mot de passe trop court : 400', async () => {

@@ -33,6 +33,7 @@ export class AuthController {
         code: v.codeSms(c),
         nom: v.texteFacultatif(c, 'nom', 100),
         role: v.roleInscription(c),
+        conditionsVersion: v.conditionsVersion(c),
       },
       contexte(al, rid),
     );
@@ -60,6 +61,7 @@ export class AuthController {
         nom: v.texteFacultatif(c, 'nom', 100),
         telephone: v.telephoneFacultatif(c),
         role: v.roleInscription(c),
+        conditionsVersion: v.conditionsVersion(c),
       },
       contexte(al, rid),
     );
@@ -74,7 +76,11 @@ export class AuthController {
   ) {
     const c = v.corpsObjet(corps);
     return this.comptes.connecterGoogle(
-      { idToken: v.texte(c, 'idToken', 4096), role: v.roleInscription(c) },
+      {
+        idToken: v.texte(c, 'idToken', 4096),
+        role: v.roleInscription(c),
+        conditionsVersion: v.conditionsVersion(c),
+      },
       contexte(al, rid),
     );
   }
@@ -94,6 +100,7 @@ export class AuthController {
         nom: v.texte(c, 'nom', 100),
         telephone: v.telephoneFacultatif(c),
         role: v.roleInscription(c),
+        conditionsVersion: v.conditionsVersion(c),
       },
       contexte(al, rid),
     );

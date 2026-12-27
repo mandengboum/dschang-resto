@@ -263,6 +263,17 @@ export class CoursesService {
 
   // ---- Actions ----
 
+  /** Un client ou un livreur a supprimé son compte. */
+  async surCompteSupprime(
+    e: Evenement<'comptes.utilisateur.supprime'>,
+  ): Promise<'applique' | 'doublon'> {
+    return this.depot.base.transaction(async (c) => {
+      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      await this.depot.anonymiserUtilisateur(c, e.donnees.utilisateurId);
+      return 'applique';
+    });
+  }
+
   private async exigerCourse(courseId: string): Promise<Course> {
     const course = await this.depot.lireCourse(courseId);
     if (!course) throw new ErreurMetier('COURSE_INTROUVABLE');

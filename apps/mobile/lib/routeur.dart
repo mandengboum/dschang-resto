@@ -28,6 +28,7 @@ import 'ecrans/livreur/toutes_courses.dart';
 import 'ecrans/livreur/travailler_restaurant.dart';
 import 'ecrans/pro/coquilles.dart';
 import 'ecrans/pro/commun_pro.dart';
+import 'ecrans/regles.dart';
 import 'ecrans/restaurateur/carte.dart';
 import 'ecrans/restaurateur/commandes.dart';
 import 'ecrans/restaurateur/inscription_restaurant.dart';
@@ -46,7 +47,10 @@ Role? roleDuChemin(String chemin) => espaceDuChemin(chemin);
 const pagesPubliques = {'/connexion', '/inscription'};
 
 /// Pages d'information, ouvertes à tous, connectés ou non.
-const pagesInfo = {'/aide', '/a-propos'};
+const pagesInfo = {'/aide', '/a-propos', '/conditions', '/confidentialite', '/suppression-compte'};
+
+/// Page bloquante d'un compte connecté qui n'a pas accepté les conditions en vigueur.
+const pageAccord = '/accepter-conditions';
 
 /// Décide où envoyer l'utilisateur selon sa session et son rôle.
 String? redirection(EtatSession etat, String chemin) {
@@ -54,7 +58,8 @@ String? redirection(EtatSession etat, String chemin) {
   if (pagesInfo.contains(chemin)) return null;
   final u = etat.utilisateur;
   if (u == null) return pagesPubliques.contains(chemin) ? null : '/connexion';
-  if (pagesPubliques.contains(chemin) || chemin == '/chargement' || chemin == '/') {
+  if (u.conditionsVersion != versionConditions) return chemin == pageAccord ? null : pageAccord;
+  if (pagesPubliques.contains(chemin) || const {'/chargement', '/', pageAccord}.contains(chemin)) {
     return accueilDuRole(u.rolePrincipal);
   }
   // « /livreur » seul mène à l'onglet d'accueil de l'espace.
@@ -89,6 +94,10 @@ final routeurProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const EcranAide(espace: Role.client),
       ),
       GoRoute(path: '/a-propos', builder: (_, _) => const EcranAPropos()),
+      GoRoute(path: '/conditions', builder: (_, _) => const EcranConditions()),
+      GoRoute(path: '/confidentialite', builder: (_, _) => const EcranConfidentialite()),
+      GoRoute(path: '/suppression-compte', builder: (_, _) => const EcranSuppressionCompte()),
+      GoRoute(path: pageAccord, builder: (_, _) => const EcranAccepterConditions()),
       ShellRoute(
         builder: (_, s, enfant) => CadreEspace(chemin: s.uri.path, child: enfant),
         routes: [

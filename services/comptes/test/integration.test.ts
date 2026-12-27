@@ -58,7 +58,12 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   }
 
   test('migrations appliquées une seule fois', async () => {
-    assert.deepEqual(await migrer(pool), ['001_initial', '002_statut_compte', '003_profil_google']);
+    assert.deepEqual(await migrer(pool), [
+      '001_initial',
+      '002_statut_compte',
+      '003_profil_google',
+      '004_conditions',
+    ]);
     assert.deepEqual(await migrer(pool), []);
   });
 
@@ -235,6 +240,49 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     assert.ok(revoque_le);
   });
 
+  test('accord aux conditions enregistré, puis suppression : compte et jetons effacés', async () => {
+    const depot = new DepotUtilisateursPg(pool);
+    const id = randomUUID();
+    await depot.creer(
+      { id, nom: 'A', email: `${id}@ex.cm`, roles: ['client'], langue: 'fr' },
+      evenement(id),
+    );
+    assert.equal((await depot.parId(id))?.conditionsVersion, undefined);
+    const accord = { version: '2026-12-27', le: new Date('2026-12-27T10:00:00Z') };
+    assert.equal((await depot.accepterConditions(id, accord))?.conditionsVersion, '2026-12-27');
+    await new DepotJetonsPg(pool).enregistrer({
+      id: randomUUID(),
+      utilisateurId: id,
+      familleId: randomUUID(),
+      hash: randomUUID(),
+      expireLe: new Date(Date.now() + 1e6),
+    });
+    const e = {
+      id: randomUUID(),
+      sujet: 'comptes.utilisateur.supprime' as const,
+      version: 1 as const,
+      produitLe: new Date().toISOString(),
+      donnees: { utilisateurId: id, restaurantIds: [] },
+    };
+    assert.equal(await depot.supprimer(id, e), true);
+    assert.equal(await depot.supprimer(id, { ...e, id: randomUUID() }), false);
+    assert.equal(await depot.parId(id), null);
+    const compter = async (sql: string) =>
+      Number((await pool.query<{ n: string }>(sql, [id])).rows[0]!.n);
+    assert.equal(
+      await compter(
+        'SELECT count(*) AS n FROM jetons_rafraichissement WHERE utilisateur_id = $1::uuid',
+      ),
+      0,
+    );
+    assert.equal(
+      await compter(
+        "SELECT count(*) AS n FROM outbox WHERE sujet = 'comptes.utilisateur.supprime' AND enveloppe->'donnees'->>'utilisateurId' = $1::text",
+      ),
+      1,
+    );
+  });
+
   test('Redis : code avec TTL de 5 min, essais comptés, fenêtre d’envoi de 15 min', async () => {
     const s = new StockageCodesRedis(redis);
     const tel = `+237699${Date.now() % 1e6}`;
@@ -272,6 +320,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         {} as never,
         { maintenant: () => new Date() },
         4,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,

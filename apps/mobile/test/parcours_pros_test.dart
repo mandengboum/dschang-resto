@@ -171,10 +171,23 @@ void main() {
       await lancer(t, 'Restaurateur');
       await onglet(t, 'Réservations');
       expect(find.text('Rodrigue T.'), findsOneWidget);
-      await t.tap(find.text('Confirmer').first);
+      expect(find.textContaining('à confirmer'), findsOneWidget);
+      expect(find.textContaining('Appeler +237'), findsWidgets);
+      final confirmer = find.text('Confirmer').first;
+      await t.ensureVisible(confirmer);
+      await t.pumpAndSettle();
+      await t.tap(confirmer);
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextField, 'Table (facultatif)'), 'Terrasse 2');
+      await t.enterText(find.widgetWithText(TextField, 'Message au client (facultatif)'), 'À ce soir !');
+      await t.tap(find.widgetWithText(ElevatedButton, 'Confirmer la réservation'));
       await t.pumpAndSettle();
       final resa = await appel(t, () => api.listerReservationsRestaurant(ApiSimulee.restaurantDemo));
-      expect(resa.firstWhere((r) => r.clientNom == 'Rodrigue T.').statut, StatutReservation.confirmee);
+      final rodrigue = resa.firstWhere((r) => r.clientNom == 'Rodrigue T.');
+      expect(rodrigue.statut, StatutReservation.confirmee);
+      expect(rodrigue.table, 'Terrasse 2');
+      expect(rodrigue.messageRestaurant, 'À ce soir !');
+      expect(find.text('Table : Terrasse 2'), findsOneWidget);
 
       await onglet(t, 'Stats');
       expect(find.text('Ventes'), findsOneWidget);
@@ -196,6 +209,7 @@ void main() {
       await lancer(t, 'Restaurateur');
       await t.tap(find.bySemanticsLabel('Profil'));
       await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.text('Se déconnecter'), 300, scrollable: find.byType(Scrollable).last);
       await t.tap(find.text('Se déconnecter'));
       await t.pumpAndSettle();
       expect(find.text('Connexion'), findsOneWidget);

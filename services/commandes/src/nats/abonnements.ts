@@ -8,6 +8,7 @@ import {
 } from '@nats-io/jetstream';
 import type { Subscription } from '@nats-io/nats-core';
 import { FLUX, type Evenement } from '@resto/contracts';
+import { SUJETS_COMPTE, TraitementSuppressions } from '../comptes/traitement-suppressions.js';
 import {
   SUJETS_COURSE,
   TraitementCourses,
@@ -25,9 +26,10 @@ const REESSAI_MS = 5_000;
 
 /**
  * Branche Commandes sur NATS : répond aux requêtes internes (`commandes.commande.lire`, `.montant`,
- * `commandes.client.a_commande`, `commandes.commande.livraison`) et consomme, par des consommateurs
- * JetStream durables, `paiements.paiement.reussi/echoue` et `livraisons.course.statut_change`.
- * Tout est retenté en arrière-plan tant que NATS ou les flux PAIEMENTS et LIVRAISONS n'existent pas.
+ * `commandes.client.a_commande`, `commandes.commande.livraison`, `commandes.utilisateur.en_cours`) et
+ * consomme, par des consommateurs JetStream durables, `paiements.paiement.reussi/echoue`,
+ * `livraisons.course.statut_change` et `comptes.utilisateur.supprime`.
+ * Tout est retenté en arrière-plan tant que NATS ou les flux de ces services n'existent pas.
  */
 @Injectable()
 export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -42,6 +44,7 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     private readonly repondeur: RepondeurRequetes,
     private readonly paiements: TraitementPaiements,
     private readonly courses: TraitementCourses,
+    private readonly suppressions: TraitementSuppressions,
   ) {}
 
   onApplicationBootstrap() {
@@ -54,6 +57,11 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     void this.reessayer('consommateur des courses', () =>
       this.consommer(FLUX.LIVRAISONS, 'commandes-courses', SUJETS_COURSE, (e) =>
         this.courses.traiter(e as EvenementCourse),
+      ),
+    );
+    void this.reessayer('consommateur des comptes supprimés', () =>
+      this.consommer(FLUX.COMPTES, 'commandes-comptes', SUJETS_COMPTE, (e) =>
+        this.suppressions.traiter(e as Evenement<'comptes.utilisateur.supprime'>),
       ),
     );
   }
@@ -106,6 +114,7 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     servir('commandes.commande.montant', (d) => this.repondeur.montant(d));
     servir('commandes.client.a_commande', (d) => this.repondeur.aCommande(d));
     servir('commandes.commande.livraison', (d) => this.repondeur.livraison(d));
+    servir('commandes.utilisateur.en_cours', (d) => this.repondeur.enCours(d));
     await nc.flush();
   }
 

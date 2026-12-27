@@ -11,6 +11,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../livreur/champs_livreur.dart';
+import '../regles.dart';
 import 'bouton_google.dart';
 import 'cadre_auth.dart';
 
@@ -36,6 +37,7 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
   bool _enCours = false;
   bool _tente = false;
   bool _codeEnvoye = false;
+  bool _accord = false;
   String? _erreur;
   String? _info;
 
@@ -81,6 +83,10 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
     setState(() => _tente = true);
     if ([_erreurNom(l), _erreurEmail(l), _erreurTel(l)].any((e) => e != null) || !_roleValide(l)) {
       setState(() => _erreur = l.inscriptionFormulaireIncomplet);
+      return;
+    }
+    if (!_accord) {
+      setState(() => _erreur = l.accordManquant);
       return;
     }
     _executer(() async {
@@ -146,6 +152,10 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
     final telOk = _erreurTel(l) == null;
     if (!telOk || !_roleValide(l)) {
       setState(() => _erreur = l.inscriptionGoogleCompleter);
+      return;
+    }
+    if (!_accord) {
+      setState(() => _erreur = l.accordManquant);
       return;
     }
     final nom = _nom.text.trim();
@@ -295,6 +305,8 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
                 _ => l.inscriptionClientSuite,
               },
             ),
+            const SizedBox(height: Espace.e8),
+            CasesAccord(actif: !_codeEnvoye, onChange: (v) => setState(() => _accord = v)),
             const SizedBox(height: Espace.e16),
             if (_codeEnvoye) ...[
               TextField(

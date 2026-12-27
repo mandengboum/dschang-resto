@@ -313,17 +313,38 @@ class _CarteReservation extends ConsumerWidget {
             const SizedBox(height: Espace.e4),
             Text(r.note!, style: texte(13, couleur: Couleurs.gris)),
           ],
-          if (annulable) ...[
-            const SizedBox(height: Espace.e8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: TextButton.styleFrom(foregroundColor: Couleurs.pimentTexte, padding: EdgeInsets.zero),
-                onPressed: () => _annuler(context, ref),
-                child: Text(l.reservationAnnuler),
-              ),
+          if (r.clientNom != null) ...[
+            const SizedBox(height: Espace.e4),
+            Text(
+              [l.reservationAuNom(r.clientNom!), ?r.clientTelephone].join(' · '),
+              style: texte(13, couleur: Couleurs.gris),
             ),
           ],
+          if (r.table != null) ...[
+            const SizedBox(height: Espace.e8),
+            Text(l.reservationTable(r.table!), style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
+          ],
+          if (r.messageRestaurant != null) ...[
+            const SizedBox(height: Espace.e4),
+            Text(l.reservationMessageResto(r.messageRestaurant!), style: texte(14)),
+          ],
+          const SizedBox(height: Espace.e8),
+          Wrap(
+            spacing: Espace.e16,
+            children: [
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () => context.push('/client/restaurants/${r.restaurantId}'),
+                child: Text(l.reservationVoirResto),
+              ),
+              if (annulable)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Couleurs.pimentTexte, padding: EdgeInsets.zero),
+                  onPressed: () => _annuler(context, ref),
+                  child: Text(l.reservationAnnuler),
+                ),
+            ],
+          ),
         ],
       ),
     );

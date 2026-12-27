@@ -762,6 +762,46 @@ export class RestaurantsService {
   }
 
   /** Pour l'en-tête des rapports PDF (sprint 2), quel que soit le statut du restaurant. */
+  /** Comptes → Restaurants : restaurants d'un propriétaire (avant la suppression de son compte). */
+  async restaurantsDe(utilisateurId: string) {
+    const { rows } = await this.base.query<{ id: string }>(
+      'SELECT id FROM restaurants WHERE proprietaire_id = $1 ORDER BY cree_le',
+      [utilisateurId],
+    );
+    return { restaurantIds: rows.map((r) => r.id) };
+  }
+
+  /**
+   * Compte supprimé : toutes ses images (photo de profil, pièces d'identité, photos des restaurants)
+   * sont effacées ; ses restaurants quittent la plateforme (`refuse`, statut final), sans responsable,
+   * papiers, compte d'encaissement ni contacts. Le nom reste pour les commandes déjà passées.
+   */
+  async surCompteSupprime(
+    e: Evenement<'comptes.utilisateur.supprime'>,
+  ): Promise<'applique' | 'doublon'> {
+    const id = e.donnees.utilisateurId;
+    if (!estUuid(e.id) || !estUuid(id)) throw new ErreurMetier('EVENEMENT_INVALIDE', 400);
+    return this.base.transaction(async (c) => {
+      const nouveau = await c.query(
+        'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
+        [e.id, e.sujet],
+      );
+      if (!nouveau.rowCount) return 'doublon';
+      await c.query('DELETE FROM images WHERE proprietaire_id = $1', [id]);
+      await c.query(
+        `UPDATE restaurants
+            SET statut = 'refuse', motif_statut = 'Compte du propriétaire supprimé',
+                telephone = '', whatsapp = NULL, email_contact = NULL, photos = '{}', logo_url = NULL,
+                responsable_nom = NULL, responsable_fonction = NULL, responsable_cni = NULL,
+                niu = NULL, rccm = NULL, momo_operateur = NULL, momo_numero = NULL,
+                momo_titulaire = NULL, modifie_le = now()
+          WHERE proprietaire_id = $1`,
+        [id],
+      );
+      return 'applique';
+    });
+  }
+
   async resumeInterne(restaurantId: string) {
     const l = await this.ligne(restaurantId);
     return { nom: l.nom, quartier: l.quartier, proprietaireId: l.proprietaire_id };

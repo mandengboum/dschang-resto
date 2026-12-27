@@ -1,6 +1,8 @@
 import { ErreurMetier } from './erreurs.js';
 import { estDateValide, versMinutes } from '../domaine/temps.js';
 
+/** Même format que le schéma `Telephone` du contrat. */
+const TELEPHONE = /^\+237[0-9]{9}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function estUuid(v: unknown): v is string {
@@ -33,6 +35,19 @@ export class Verificateur {
       this.champs[nom] = `entier entre ${min} et ${max} attendu`;
     }
     return n as number;
+  }
+
+  texte(nom: string, v: unknown, max: number): string {
+    if (typeof v !== 'string' || v.trim() === '' || v.length > max) {
+      this.champs[nom] = `texte de 1 à ${max} caractères attendu`;
+      return '';
+    }
+    return v.trim();
+  }
+
+  telephone(nom: string, v: unknown): string {
+    if (typeof v !== 'string' || !TELEPHONE.test(v)) this.champs[nom] = 'téléphone +237… attendu';
+    return v as string;
   }
 
   texteOptionnel(nom: string, v: unknown, max: number): string | undefined {

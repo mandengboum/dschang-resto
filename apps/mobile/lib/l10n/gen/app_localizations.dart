@@ -4138,6 +4138,324 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Version {version}'**
   String aProposVersion(String version);
+
+  /// No description provided for @reglesConditions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Conditions d\'utilisation'**
+  String get reglesConditions;
+
+  /// No description provided for @reglesConfidentialite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Politique de confidentialité'**
+  String get reglesConfidentialite;
+
+  /// No description provided for @reglesVersion.
+  ///
+  /// In fr, this message translates to:
+  /// **'Version du {date}'**
+  String reglesVersion(String date);
+
+  /// No description provided for @accordConditions.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'accepte les conditions d\'utilisation et j\'ai lu la politique de confidentialité.'**
+  String get accordConditions;
+
+  /// No description provided for @accordAge.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'ai 18 ans ou plus, ou l\'accord de mon parent ou tuteur.'**
+  String get accordAge;
+
+  /// No description provided for @accordManquant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cochez les deux cases pour créer votre compte.'**
+  String get accordManquant;
+
+  /// No description provided for @accordTitreCreation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Avant de créer votre compte'**
+  String get accordTitreCreation;
+
+  /// No description provided for @accordTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nos conditions d\'utilisation'**
+  String get accordTitre;
+
+  /// No description provided for @accordTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pour continuer, lisez et acceptez les conditions et la politique de confidentialité en vigueur.'**
+  String get accordTexte;
+
+  /// No description provided for @accordAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accepter et continuer'**
+  String get accordAction;
+
+  /// No description provided for @erreurConditions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Acceptez les conditions d\'utilisation en vigueur pour continuer.'**
+  String get erreurConditions;
+
+  /// No description provided for @suppressionTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer mon compte'**
+  String get suppressionTitre;
+
+  /// No description provided for @suppressionTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'La suppression est définitive. Vous pourrez créer un nouveau compte plus tard, mais rien ne sera récupéré.'**
+  String get suppressionTexte;
+
+  /// No description provided for @suppressionEfface.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce qui est effacé'**
+  String get suppressionEfface;
+
+  /// No description provided for @suppressionEffaceTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre nom, votre e-mail, votre téléphone, vos adresses, vos photos et papiers, vos notifications et le texte de vos avis. Vos réservations à venir sont annulées. Si vous avez un restaurant, il disparaît de l\'application avec ses photos et ses papiers.'**
+  String get suppressionEffaceTexte;
+
+  /// No description provided for @suppressionGarde.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce qui est gardé, sans votre nom'**
+  String get suppressionGarde;
+
+  /// No description provided for @suppressionGardeTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le montant, la date et le quartier des commandes et des livraisons, la date et le nombre de personnes des réservations, les notes données, et le numéro de paiement masqué. Ces lignes servent à la comptabilité des restaurants.'**
+  String get suppressionGardeTexte;
+
+  /// No description provided for @suppressionConnexion.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connectez-vous, puis revenez sur cette page depuis votre profil pour supprimer votre compte.'**
+  String get suppressionConnexion;
+
+  /// No description provided for @suppressionAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un compte administrateur ne se supprime pas ici. Un autre administrateur doit d\'abord lui retirer ce rôle.'**
+  String get suppressionAdmin;
+
+  /// No description provided for @suppressionConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer définitivement votre compte ?'**
+  String get suppressionConfirmer;
+
+  /// No description provided for @suppressionAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer définitivement'**
+  String get suppressionAction;
+
+  /// No description provided for @suppressionFaite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre compte est supprimé.'**
+  String get suppressionFaite;
+
+  /// No description provided for @erreurSuppressionEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une commande ou une livraison est encore en cours. Réessayez quand elle sera terminée.'**
+  String get erreurSuppressionEnCours;
+
+  /// No description provided for @reservationAutreDate.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autre date'**
+  String get reservationAutreDate;
+
+  /// No description provided for @reservationVosInfos.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos coordonnées'**
+  String get reservationVosInfos;
+
+  /// No description provided for @reservationVosInfosAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant les utilise pour vous accueillir et vous appeler en cas de besoin.'**
+  String get reservationVosInfosAide;
+
+  /// No description provided for @reservationNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservation au nom de'**
+  String get reservationNom;
+
+  /// No description provided for @reservationCompleterInfos.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez un nom et un numéro de téléphone valide.'**
+  String get reservationCompleterInfos;
+
+  /// No description provided for @reservationRapideAnniversaire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Anniversaire'**
+  String get reservationRapideAnniversaire;
+
+  /// No description provided for @reservationRapideBebe.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chaise bébé'**
+  String get reservationRapideBebe;
+
+  /// No description provided for @reservationRapideTerrasse.
+  ///
+  /// In fr, this message translates to:
+  /// **'En terrasse'**
+  String get reservationRapideTerrasse;
+
+  /// No description provided for @reservationRapideAcces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accès fauteuil roulant'**
+  String get reservationRapideAcces;
+
+  /// No description provided for @reservationTable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Table : {table}'**
+  String reservationTable(String table);
+
+  /// No description provided for @reservationMessageResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Message du restaurant : {message}'**
+  String reservationMessageResto(String message);
+
+  /// No description provided for @reservationAuNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au nom de {nom}'**
+  String reservationAuNom(String nom);
+
+  /// No description provided for @reservationVoirResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir le restaurant'**
+  String get reservationVoirResto;
+
+  /// No description provided for @restoReservationsBilan.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{Aucune réservation active} =1{1 réservation} other{{n} réservations}} · {personnes, plural, =0{0 personne} =1{1 personne} other{{personnes} personnes}}'**
+  String restoReservationsBilan(int n, int personnes);
+
+  /// No description provided for @restoReservationsAConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} à confirmer'**
+  String restoReservationsAConfirmer(int n);
+
+  /// No description provided for @restoPlacesPrises.
+  ///
+  /// In fr, this message translates to:
+  /// **'Places prises par heure'**
+  String get restoPlacesPrises;
+
+  /// No description provided for @restoAppelerClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Appeler {telephone}'**
+  String restoAppelerClient(String telephone);
+
+  /// No description provided for @restoConfirmerReservation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmer la réservation'**
+  String get restoConfirmerReservation;
+
+  /// No description provided for @restoRefuserReservation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refuser la réservation'**
+  String get restoRefuserReservation;
+
+  /// No description provided for @restoTableFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Table (facultatif)'**
+  String get restoTableFacultatif;
+
+  /// No description provided for @restoTableExemple.
+  ///
+  /// In fr, this message translates to:
+  /// **'ex. Table 4, terrasse'**
+  String get restoTableExemple;
+
+  /// No description provided for @restoMessageFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Message au client (facultatif)'**
+  String get restoMessageFacultatif;
+
+  /// No description provided for @restoRefusComplet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nous sommes complets à cette heure.'**
+  String get restoRefusComplet;
+
+  /// No description provided for @restoRefusFerme.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant est fermé ce jour-là.'**
+  String get restoRefusFerme;
+
+  /// No description provided for @restoRefusAutreHeure.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez une autre heure, s\'il vous plaît.'**
+  String get restoRefusAutreHeure;
+
+  /// No description provided for @restoPlacesParCreneau.
+  ///
+  /// In fr, this message translates to:
+  /// **'Places par créneau'**
+  String get restoPlacesParCreneau;
+
+  /// No description provided for @restoPlacesParCreneauAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nombre total de personnes que vous pouvez accueillir à la même heure.'**
+  String get restoPlacesParCreneauAide;
+
+  /// No description provided for @restoPlacesErreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez un nombre de places d\'au moins 1.'**
+  String get restoPlacesErreur;
+
+  /// No description provided for @restoDureeCreneau.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un créneau toutes les'**
+  String get restoDureeCreneau;
+
+  /// No description provided for @restoMinutes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} minutes'**
+  String restoMinutes(int n);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

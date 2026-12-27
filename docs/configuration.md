@@ -212,12 +212,18 @@ Pour ne pas tout retaper, les mettre dans un fichier `apps/mobile/config.json` (
 
 ## App Flutter : réel ou démo
 
-| Variable (`--dart-define`)          | Rôle                                                                                                                  |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`                           | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)   |
-| `CARTE_TUILES_URL`                  | fond de carte. Absente : tuiles publiques OpenStreetMap, gratuites et sans clé                                        |
-| `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP` | contacts affichés dans « Aide » et « À propos ». Absents : la rubrique « Nous contacter » est masquée                 |
-| `GOOGLE_CLIENT_ID`                  | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif |
+| Variable (`--dart-define`)             | Rôle                                                                                                                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                              | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)                                                                 |
+| `CARTE_TUILES_URL`                     | fond de carte. Absente : tuiles publiques OpenStreetMap, gratuites et sans clé                                                                                                      |
+| `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP`    | contacts affichés dans « Aide », « À propos » et les règles. Absents : la rubrique « Nous contacter » est masquée                                                                   |
+| `EXPLOITANT_NOM`, `EXPLOITANT_ADRESSE` | qui exploite l'application, affiché dans les conditions d'utilisation et la politique de confidentialité. Absents : la ligne n'apparaît pas. **À remplir avant d'ouvrir au public** |
+| `GOOGLE_CLIENT_ID`                     | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif                                                               |
+
+**Conditions et confidentialité** : textes dans `apps/mobile/lib/ecrans/regles_textes.dart`. Après un changement qui
+touche les droits ou les données, augmenter `versionConditions` (`apps/mobile/lib/api/modeles.dart`) et
+`VERSION_CONDITIONS` (`packages/contracts/src/common.ts`) ensemble : l'accord est alors redemandé à chaque compte. Pages
+publiques à donner aux magasins d'applications : `/#/confidentialite` et `/#/suppression-compte`.
 
 **Site en ligne (GitHub Pages)** : saisir ces variables dans le dépôt, _Settings > Secrets and variables > Actions >
 Variables_, puis relancer le workflow « pages ». Elles sont lisibles par tout visiteur du site : y mettre une clé de

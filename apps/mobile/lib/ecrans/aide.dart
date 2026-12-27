@@ -64,7 +64,7 @@ List<QuestionAide> questionsCompte(AppLocalizations l) => [
   (l.aidePositionQ, l.aidePositionR),
 ];
 
-/// Lignes « Aide » et « À propos », dans le profil de chaque espace.
+/// Lignes « Aide », « À propos », règles et suppression du compte, dans le profil de chaque espace.
 class LiensAide extends StatelessWidget {
   const LiensAide({super.key, required this.espace});
   final Role espace;
@@ -74,22 +74,41 @@ class LiensAide extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: Espace.e24),
-      child: _Cadre(
+      child: CadreLiens(
         enfants: [
-          _Lien(
+          LienInfo(
             icone: Icons.help_outline_rounded,
             libelle: l.aideTitre,
             onTap: () => context.push('/${espace.valeur}/aide'),
           ),
-          _Lien(
+          LienInfo(
             icone: Icons.info_outline_rounded,
             libelle: l.aProposTitre,
             onTap: () => context.push('/${espace.valeur}/a-propos'),
+          ),
+          ...liensRegles(context),
+          LienInfo(
+            icone: Icons.person_remove_outlined,
+            libelle: l.suppressionTitre,
+            onTap: () => context.push('/suppression-compte'),
           ),
         ],
       ),
     );
   }
+}
+
+/// Liens vers les conditions d'utilisation et la politique de confidentialité.
+List<Widget> liensRegles(BuildContext context) {
+  final l = AppLocalizations.of(context);
+  return [
+    LienInfo(icone: Icons.gavel_rounded, libelle: l.reglesConditions, onTap: () => context.push('/conditions')),
+    LienInfo(
+      icone: Icons.privacy_tip_outlined,
+      libelle: l.reglesConfidentialite,
+      onTap: () => context.push('/confidentialite'),
+    ),
+  ];
 }
 
 /// Aide : questions fréquentes de l'espace, puis du compte.
@@ -101,7 +120,7 @@ class EcranAide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return _Page(
+    return PageInfo(
       intitule: l.aideTitre,
       enfants: [
         _Questions(questionsEspace(l, espace)),
@@ -123,7 +142,7 @@ class EcranAPropos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return _Page(
+    return PageInfo(
       intitule: l.aProposTitre,
       enfants: [
         Container(
@@ -143,14 +162,15 @@ class EcranAPropos extends StatelessWidget {
         const SizedBox(height: Espace.e12),
         Text(l.aProposRoles, style: texte(15)),
         const SizedBox(height: Espace.e24),
-        _Cadre(
+        CadreLiens(
           enfants: [
-            _Lien(
+            ...liensRegles(context),
+            LienInfo(
               icone: Icons.map_outlined,
               libelle: l.aProposCarte,
               onTap: () => unawaited(launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'))),
             ),
-            _Lien(
+            LienInfo(
               icone: Icons.description_outlined,
               libelle: l.aProposLicences,
               onTap: () => showLicensePage(context: context, applicationName: l.nomApp, applicationVersion: versionApp),
@@ -163,8 +183,9 @@ class EcranAPropos extends StatelessWidget {
   }
 }
 
-class _Page extends StatelessWidget {
-  const _Page({required this.intitule, required this.enfants});
+/// Page d'information : en-tête avec retour et contenu défilant, à largeur de lecture.
+class PageInfo extends StatelessWidget {
+  const PageInfo({super.key, required this.intitule, required this.enfants});
   final String intitule;
   final List<Widget> enfants;
 
@@ -201,7 +222,7 @@ class _Questions extends StatelessWidget {
   final List<QuestionAide> questions;
 
   @override
-  Widget build(BuildContext context) => _Cadre(
+  Widget build(BuildContext context) => CadreLiens(
     enfants: [
       for (final (question, reponse) in questions)
         ExpansionTile(
@@ -232,16 +253,16 @@ class _Contact extends StatelessWidget {
         const SizedBox(height: Espace.e24),
         Text(l.aideContact, style: texte(15, graisse: 700)),
         const SizedBox(height: Espace.e8),
-        _Cadre(
+        CadreLiens(
           enfants: [
             if (contact.whatsapp.isNotEmpty)
-              _Lien(
+              LienInfo(
                 icone: Icons.chat_outlined,
                 libelle: 'WhatsApp · ${contact.whatsapp}',
                 onTap: () => unawaited(launchUrl(contact.lienWhatsapp, mode: LaunchMode.externalApplication)),
               ),
             if (contact.email.isNotEmpty)
-              _Lien(
+              LienInfo(
                 icone: Icons.mail_outline_rounded,
                 libelle: contact.email,
                 onTap: () => unawaited(launchUrl(contact.lienEmail)),
@@ -253,8 +274,8 @@ class _Contact extends StatelessWidget {
   }
 }
 
-class _Cadre extends StatelessWidget {
-  const _Cadre({required this.enfants});
+class CadreLiens extends StatelessWidget {
+  const CadreLiens({super.key, required this.enfants});
   final List<Widget> enfants;
 
   @override
@@ -278,8 +299,8 @@ class _Cadre extends StatelessWidget {
   );
 }
 
-class _Lien extends StatelessWidget {
-  const _Lien({required this.icone, required this.libelle, required this.onTap});
+class LienInfo extends StatelessWidget {
+  const LienInfo({super.key, required this.icone, required this.libelle, required this.onTap});
   final IconData icone;
   final String libelle;
   final VoidCallback onTap;

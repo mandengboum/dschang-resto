@@ -13,6 +13,14 @@ export interface Utilisateur {
   quartier?: string;
   /** Adresse ou point de repère habituel (« face pharmacie du Marché A »). */
   adresse?: string;
+  /** Dernière version des conditions acceptée ; absente si la personne n'a pas encore donné son accord. */
+  conditionsVersion?: string;
+}
+
+/** Accord donné aux conditions d'utilisation et à la politique de confidentialité. */
+export interface AccordConditions {
+  version: string;
+  le: Date;
 }
 
 /** Champs du profil modifiables par l'utilisateur ; `null` efface un champ facultatif. */
@@ -33,6 +41,7 @@ export interface NouvelUtilisateur extends Utilisateur {
   hashMotDePasse?: string;
   /** Identifiant Google (`sub` du jeton) d'un compte créé ou lié par « Continuer avec Google ». */
   googleSub?: string;
+  conditions?: AccordConditions;
 }
 
 /** Vue admin d'un compte (`UtilisateurAdmin` du contrat). */
@@ -61,6 +70,13 @@ export interface DepotUtilisateurs {
    * Lève `ErreurMetier` EMAIL_DEJA_UTILISE / TELEPHONE_DEJA_UTILISE en cas de doublon.
    */
   creer(u: NouvelUtilisateur, evenement: Evenement<'comptes.utilisateur.cree'>): Promise<void>;
+  /** Enregistre l'accord aux conditions ; `null` si l'utilisateur est inconnu. */
+  accepterConditions(id: string, accord: AccordConditions): Promise<Utilisateur | null>;
+  /**
+   * Efface le compte et ses jetons, et écrit `comptes.utilisateur.supprime` dans l'outbox,
+   * dans la même transaction. `false` si l'utilisateur est inconnu.
+   */
+  supprimer(id: string, evenement: Evenement<'comptes.utilisateur.supprime'>): Promise<boolean>;
   /** Lève `ErreurMetier` TELEPHONE_DEJA_UTILISE si le numéro appartient à un autre compte. */
   modifier(id: string, champs: ChampsProfil): Promise<Utilisateur | null>;
   /**
@@ -93,6 +109,14 @@ export interface DepotUtilisateurs {
   changerStatut(id: string, statut: StatutCompte, motif?: string): Promise<UtilisateurAdmin | null>;
 }
 export const DEPOT_UTILISATEURS = Symbol('DEPOT_UTILISATEURS');
+
+/** Ce que les autres services disent d'un utilisateur avant la suppression de son compte. */
+export interface ActiviteUtilisateur {
+  restaurantsDe(utilisateurId: string): Promise<string[]>;
+  /** Commandes non terminées où il est client ou livreur, ou qui concernent ses restaurants. */
+  commandesEnCours(utilisateurId: string, restaurantIds: string[]): Promise<number>;
+}
+export const ACTIVITE_UTILISATEUR = Symbol('ACTIVITE_UTILISATEUR');
 
 export interface JetonRafraichissement {
   id: string;

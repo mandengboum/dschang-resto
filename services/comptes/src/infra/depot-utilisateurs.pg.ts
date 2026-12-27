@@ -3,6 +3,7 @@ import type pg from 'pg';
 import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import type {
+  AccordConditions,
   ChampsProfil,
   DepotUtilisateurs,
   FiltresComptes,
@@ -24,10 +25,11 @@ interface Ligne {
   photo_url: string | null;
   quartier: string | null;
   adresse: string | null;
+  conditions_version: string | null;
 }
 
 const COLONNES =
-  'id, nom, telephone, email, hash_mot_de_passe, roles, langue, photo_url, quartier, adresse';
+  'id, nom, telephone, email, hash_mot_de_passe, roles, langue, photo_url, quartier, adresse, conditions_version';
 
 function versUtilisateur(l: Ligne): UtilisateurAvecSecret {
   return {
@@ -40,6 +42,7 @@ function versUtilisateur(l: Ligne): UtilisateurAvecSecret {
     ...(l.photo_url && { photoUrl: l.photo_url }),
     ...(l.quartier && { quartier: l.quartier }),
     ...(l.adresse && { adresse: l.adresse }),
+    ...(l.conditions_version && { conditionsVersion: l.conditions_version }),
     ...(l.hash_mot_de_passe && { hashMotDePasse: l.hash_mot_de_passe }),
   };
 }
@@ -104,8 +107,9 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
       await client.query('BEGIN');
       await client.query(
         `INSERT INTO utilisateurs
-           (id, nom, telephone, email, hash_mot_de_passe, roles, langue, google_sub, photo_url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           (id, nom, telephone, email, hash_mot_de_passe, roles, langue, google_sub, photo_url,
+            conditions_version, conditions_acceptees_le)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           u.id,
           u.nom,
@@ -116,6 +120,8 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
           u.langue,
           u.googleSub ?? null,
           u.photoUrl ?? null,
+          u.conditions?.version ?? null,
+          u.conditions?.le ?? null,
         ],
       );
       await client.query('INSERT INTO outbox (id, sujet, enveloppe) VALUES ($1, $2, $3)', [
@@ -133,6 +139,39 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
       if (err.code === '23505' && err.constraint === 'utilisateurs_telephone_key') {
         throw new ErreurMetier('TELEPHONE_DEJA_UTILISE');
       }
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  async accepterConditions(id: string, accord: AccordConditions) {
+    return sansSecret(
+      await this.un(
+        `UPDATE utilisateurs
+            SET conditions_version = $2, conditions_acceptees_le = $3, modifie_le = now()
+          WHERE id = $1 RETURNING ${COLONNES}`,
+        [id, accord.version, accord.le],
+      ),
+    );
+  }
+
+  async supprimer(id: string, evenement: Evenement<'comptes.utilisateur.supprime'>) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Les jetons de rafraîchissement partent avec le compte (ON DELETE CASCADE).
+      const { rowCount } = await client.query('DELETE FROM utilisateurs WHERE id = $1', [id]);
+      if (rowCount)
+        await client.query('INSERT INTO outbox (id, sujet, enveloppe) VALUES ($1, $2, $3)', [
+          evenement.id,
+          evenement.sujet,
+          evenement,
+        ]);
+      await client.query('COMMIT');
+      return rowCount === 1;
+    } catch (e) {
+      await client.query('ROLLBACK');
       throw e;
     } finally {
       client.release();

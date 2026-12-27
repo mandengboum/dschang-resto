@@ -55,6 +55,8 @@ export class ReservationsController {
           date: v.date('date', c.date),
           heure: v.heure('heure', c.heure),
           personnes: v.entier('personnes', c.personnes, 1, 50),
+          clientNom: v.texte('clientNom', c.clientNom, 100),
+          clientTelephone: v.telephone('clientTelephone', c.clientTelephone),
           note: v.texteOptionnel('note', c.note, 300),
         };
         v.verifier();
@@ -85,8 +87,18 @@ export class ReservationsController {
     if (!estStatut(statut)) {
       throw new ErreurMetier('VALIDATION', { champs: { statut: 'statut de réservation attendu' } });
     }
+    const v = new Verificateur();
+    const table = v.texteOptionnel('table', corps?.table, 30)?.trim();
+    const message = v.texteOptionnel('message', corps?.message, 300)?.trim();
+    v.verifier();
     res.status(200);
-    return this.service.changerStatut(identite, reservationId, statut, correlation(req));
+    return this.service.changerStatut(
+      identite,
+      reservationId,
+      statut,
+      { ...(table ? { table } : {}), ...(message ? { message } : {}) },
+      correlation(req),
+    );
   }
 
   @Get('restaurants/:restaurantId/reservations')

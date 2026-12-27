@@ -36,6 +36,10 @@ enum Langue with ValeurApi {
   static Langue depuis(Object? v) => _enum(values, v);
 }
 
+/// Version en vigueur des conditions et de la politique de confidentialité (textes dans `ecrans/regles.dart`).
+/// Même valeur que `VERSION_CONDITIONS` côté serveur : la changer redemande l'accord de tout le monde.
+const versionConditions = '2026-12-27';
+
 class Utilisateur {
   const Utilisateur({
     required this.id,
@@ -47,6 +51,7 @@ class Utilisateur {
     this.photoUrl,
     this.quartier,
     this.adresse,
+    this.conditionsVersion,
   });
 
   final String id;
@@ -63,6 +68,9 @@ class Utilisateur {
   final String? quartier;
   final String? adresse;
 
+  /// Dernière version des conditions acceptée ; `null` si l'accord n'a pas été donné.
+  final String? conditionsVersion;
+
   factory Utilisateur.fromJson(Json j) => Utilisateur(
     id: j['id'] as String,
     nom: j['nom'] as String,
@@ -73,6 +81,7 @@ class Utilisateur {
     photoUrl: j['photoUrl'] as String?,
     quartier: j['quartier'] as String?,
     adresse: j['adresse'] as String?,
+    conditionsVersion: j['conditionsVersion'] as String?,
   );
 
   Json toJson() => _sansNuls({
@@ -85,6 +94,7 @@ class Utilisateur {
     'photoUrl': photoUrl,
     'quartier': quartier,
     'adresse': adresse,
+    'conditionsVersion': conditionsVersion,
   });
 
   /// Copie modifiée (mode démo) ; les champs absents restent inchangés.
@@ -96,6 +106,7 @@ class Utilisateur {
     String? photoUrl,
     String? quartier,
     String? adresse,
+    String? conditionsVersion,
   }) => Utilisateur(
     id: id,
     nom: nom ?? this.nom,
@@ -106,6 +117,7 @@ class Utilisateur {
     photoUrl: photoUrl ?? this.photoUrl,
     quartier: quartier ?? this.quartier,
     adresse: adresse ?? this.adresse,
+    conditionsVersion: conditionsVersion ?? this.conditionsVersion,
   );
 
   /// Rôle qui détermine l'espace ouvert à la connexion (admin > restaurateur > livreur > client).
@@ -761,16 +773,29 @@ class ReservationSaisie {
     required this.date,
     required this.heure,
     required this.personnes,
+    required this.clientNom,
+    required this.clientTelephone,
     this.note,
   });
   final String restaurantId;
   final String date; // AAAA-MM-JJ
   final String heure; // HH:mm
   final int personnes;
+
+  /// Au nom de qui, et à quel numéro le restaurant peut joindre le client.
+  final String clientNom;
+  final String clientTelephone;
   final String? note;
 
-  Json toJson() =>
-      _sansNuls({'restaurantId': restaurantId, 'date': date, 'heure': heure, 'personnes': personnes, 'note': note});
+  Json toJson() => _sansNuls({
+    'restaurantId': restaurantId,
+    'date': date,
+    'heure': heure,
+    'personnes': personnes,
+    'clientNom': clientNom,
+    'clientTelephone': clientTelephone,
+    'note': note,
+  });
 }
 
 class Reservation {
@@ -784,7 +809,10 @@ class Reservation {
     required this.statut,
     this.restaurantNom,
     this.clientNom,
+    this.clientTelephone,
     this.note,
+    this.table,
+    this.messageRestaurant,
     this.creeLe,
   });
 
@@ -797,8 +825,34 @@ class Reservation {
   final StatutReservation statut;
   final String? restaurantNom;
   final String? clientNom;
+  final String? clientTelephone;
   final String? note;
+
+  /// Table attribuée et message, donnés par le restaurant avec sa réponse.
+  final String? table;
+  final String? messageRestaurant;
   final DateTime? creeLe;
+
+  /// Places encore occupées sur le créneau.
+  bool get active => statut == StatutReservation.demandee || statut == StatutReservation.confirmee;
+
+  /// Copie avec la réponse du restaurant ou l'annulation du client.
+  Reservation avecStatut(StatutReservation statut, {String? table, String? message}) => Reservation(
+    id: id,
+    restaurantId: restaurantId,
+    clientId: clientId,
+    date: date,
+    heure: heure,
+    personnes: personnes,
+    statut: statut,
+    restaurantNom: restaurantNom,
+    clientNom: clientNom,
+    clientTelephone: clientTelephone,
+    note: note,
+    table: table ?? this.table,
+    messageRestaurant: message ?? messageRestaurant,
+    creeLe: creeLe,
+  );
 
   factory Reservation.fromJson(Json j) => Reservation(
     id: j['id'] as String,
@@ -810,7 +864,10 @@ class Reservation {
     statut: StatutReservation.depuis(j['statut']),
     restaurantNom: j['restaurantNom'] as String?,
     clientNom: j['clientNom'] as String?,
+    clientTelephone: j['clientTelephone'] as String?,
     note: j['note'] as String?,
+    table: j['table'] as String?,
+    messageRestaurant: j['messageRestaurant'] as String?,
     creeLe: _opt(j['creeLe'], (v) => DateTime.parse(v as String)),
   );
 }

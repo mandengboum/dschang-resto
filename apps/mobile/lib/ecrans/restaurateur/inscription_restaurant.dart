@@ -144,6 +144,9 @@ class FormulaireRestaurant extends ConsumerStatefulWidget {
   ConsumerState<FormulaireRestaurant> createState() => _EtatFormulaireRestaurant();
 }
 
+/// Durées de créneau acceptées par le serveur, en minutes.
+const _dureesCreneau = [30, 60, 90, 120];
+
 class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   late final _nom = TextEditingController(text: widget.existant?.nom);
   late final _adresse = TextEditingController(text: widget.existant?.adresse);
@@ -158,6 +161,15 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   late bool _livraison = widget.existant?.services.livraison ?? true;
   late bool _emporter = widget.existant?.services.emporter ?? true;
   late bool _reservation = widget.existant?.services.reservation ?? false;
+  // Un restaurant qui ne prenait pas de réservations a 0 place : on propose alors 20.
+  late final _places = TextEditingController(
+    text:
+        '${switch (widget.existant?.services.placesParCreneau) {
+          final n? when n > 0 => n,
+          _ => 20,
+        }}',
+  );
+  late int _duree = widget.existant?.services.dureeCreneauMinutes ?? 60;
   late int _ouverture = _heure(widget.existant?.horaires.firstOrNull?.ouverture, 8);
   late int _fermeture = _heure(widget.existant?.horaires.firstOrNull?.fermeture, 22);
   // Photos : la première de la galerie sert de couverture.
@@ -192,6 +204,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
       _description,
       _tel,
       _frais,
+      _places,
       _whatsapp,
       _emailResto,
       _respNom,
@@ -219,6 +232,10 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
       setState(() => _erreur = l.restoFormulaireIncomplet);
       return;
     }
+    if (_reservation && (int.tryParse(_places.text.trim()) ?? 0) < 1) {
+      setState(() => _erreur = l.restoPlacesErreur);
+      return;
+    }
     if (_erreurWhatsapp(l) != null || _erreurEmailResto(l) != null || _erreurMomo(l) != null) {
       setState(() => _erreur = l.restoFormulaireFormats);
       return;
@@ -243,7 +260,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
         'reservation': _reservation,
         'fraisLivraison': _livraison ? (int.tryParse(_frais.text.trim()) ?? 0) : 0,
         if (_livraison) 'zoneLivraison': [_quartier],
-        if (_reservation) 'placesParCreneau': widget.existant?.services.placesParCreneau ?? 20,
+        if (_reservation) ...{'placesParCreneau': int.parse(_places.text.trim()), 'dureeCreneauMinutes': _duree},
       },
       'photos': _photos,
       'logoUrl': _logo,
@@ -442,6 +459,25 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
           value: _reservation,
           onChanged: (v) => setState(() => _reservation = v),
         ),
+        if (_reservation) ...[
+          TextField(
+            controller: _places,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: l.restoPlacesParCreneau,
+              helperText: l.restoPlacesParCreneauAide,
+              helperMaxLines: 2,
+            ),
+          ),
+          const SizedBox(height: Espace.e12),
+          DropdownButtonFormField<int>(
+            initialValue: _duree,
+            decoration: InputDecoration(labelText: l.restoDureeCreneau),
+            items: [for (final d in _dureesCreneau) DropdownMenuItem(value: d, child: Text(l.restoMinutes(d)))],
+            onChanged: (v) => setState(() => _duree = v ?? _duree),
+          ),
+          const SizedBox(height: Espace.e8),
+        ],
         _section(l.restoSectionPhotos, aide: l.restoPhotosAide),
         Wrap(
           spacing: Espace.e12,

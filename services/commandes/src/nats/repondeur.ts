@@ -38,6 +38,16 @@ export class RepondeurRequetes {
     return { total: commande.total, modePaiement: commande.modePaiement, statut: commande.statut };
   }
 
+  /** Comptes → Commandes : une suppression de compte attend la fin de ces commandes. */
+  async enCours(
+    requete: Partial<RequetesInternes['commandes.utilisateur.en_cours']['requete']>,
+  ): Promise<ReponseInterne<'commandes.utilisateur.en_cours'>> {
+    const ids = requete?.restaurantIds;
+    if (!estUuid(requete?.utilisateurId) || !Array.isArray(ids) || !ids.every(estUuid))
+      return INVALIDE;
+    return { enCours: await this.depot.compterEnCours(requete.utilisateurId, ids) };
+  }
+
   /** Avis → Commandes : le client a-t-il une commande `livree` ou `servie` dans ce restaurant ? */
   async aCommande(
     requete: Partial<RequetesInternes['commandes.client.a_commande']['requete']>,

@@ -64,8 +64,10 @@ paths:
                   enum: [client, restaurateur]
                   default: client
                   description: Pris en compte seulement à la création du compte
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '401': { $ref: '#/components/responses/Erreur' }
   /auth/email/demande:
     post:
@@ -111,8 +113,10 @@ paths:
                   enum: [client, restaurateur]
                   default: client
                   description: Pris en compte seulement à la création du compte
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '401': { $ref: '#/components/responses/Erreur' }
         '403': { $ref: '#/components/responses/Erreur' }
   /auth/google:
@@ -136,8 +140,10 @@ paths:
                   enum: [client, restaurateur]
                   default: client
                   description: Pris en compte seulement à la création du compte
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '401': { $ref: '#/components/responses/Erreur' }
         '403': { $ref: '#/components/responses/Erreur' }
         '503': { $ref: '#/components/responses/Erreur' }
@@ -163,8 +169,10 @@ paths:
                   type: string
                   enum: [client, restaurateur]
                   default: client
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
       responses:
         '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
         '409': { $ref: '#/components/responses/Erreur' }
   /auth/connexion:
     post:
@@ -253,6 +261,38 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Utilisateur' }
+    delete:
+      operationId: supprimerMonCompte
+      tags: [comptes]
+      summary: Supprime le compte connecté et fait effacer ses données par chaque service
+      description: |
+        Sans retour possible. Refusé (409 SUPPRESSION_IMPOSSIBLE) tant qu'une commande ou une livraison est
+        en cours, et pour un compte administrateur ; `details.raison` vaut `commandes_en_cours` ou `administrateur`.
+      responses:
+        '204': { description: Compte supprimé }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '503': { $ref: '#/components/responses/Erreur' }
+  /moi/conditions:
+    post:
+      operationId: accepterConditions
+      tags: [comptes]
+      summary: Accepte les conditions en vigueur (compte sans accord, ou accord à une version précédente)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conditionsVersion]
+              properties:
+                conditionsVersion: { $ref: '#/components/schemas/VersionConditions' }
+      responses:
+        '200':
+          description: Profil avec la version acceptée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Utilisateur' }
+        '400': { $ref: '#/components/responses/Erreur' }
   /moi/roles:
     post:
       operationId: ajouterMonRole
@@ -667,12 +707,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [restaurantId, date, heure, personnes]
+              required: [restaurantId, date, heure, personnes, clientNom, clientTelephone]
               properties:
                 restaurantId: { type: string, format: uuid }
                 date: { type: string, format: date }
                 heure: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
                 personnes: { type: integer, minimum: 1, maximum: 50 }
+                clientNom: { type: string, maxLength: 100, description: Nom donné à l'accueil }
+                clientTelephone: { $ref: '#/components/schemas/Telephone' }
                 note: { type: string, maxLength: 300 }
       responses:
         '201':
@@ -711,6 +753,16 @@ paths:
               required: [statut]
               properties:
                 statut: { $ref: '#/components/schemas/StatutReservation' }
+                table:
+                  {
+                    type: string,
+                    maxLength: 30,
+                    description: Table attribuée (restaurant seulement),
+                  }
+                message:
+                  type: string
+                  maxLength: 300
+                  description: Message du restaurant au client (restaurant seulement)
       responses:
         '200':
           description: Réservation mise à jour
@@ -1651,6 +1703,16 @@ components:
         photoUrl: { $ref: '#/components/schemas/Photo' }
         quartier: { type: string, description: Quartier habituel (code) }
         adresse: { type: string, description: Adresse ou point de repère habituel }
+        conditionsVersion:
+          type: string
+          description: Dernière version des conditions acceptée ; absente si l'accord n'a pas été donné
+    VersionConditions:
+      type: string
+      maxLength: 20
+      description: |
+        Version des conditions d'utilisation et de la politique de confidentialité acceptée par la personne
+        (`VERSION_CONDITIONS`). Exigée pour créer un compte : sinon 400 CONDITIONS_REQUISES. Ignorée pour une connexion.
+      examples: ['2026-12-27']
     Photo:
       type: string
       description: URL https, ou image envoyée par POST /images (/api/v1/images/{id})
@@ -1882,10 +1944,13 @@ components:
         restaurantNom: { type: string }
         clientId: { type: string, format: uuid }
         clientNom: { type: string }
+        clientTelephone: { $ref: '#/components/schemas/Telephone' }
         date: { type: string, format: date }
         heure: { type: string }
         personnes: { type: integer }
-        note: { type: string }
+        note: { type: string, description: Demande particulière du client }
+        table: { type: string, description: Table attribuée par le restaurant }
+        messageRestaurant: { type: string }
         statut: { $ref: '#/components/schemas/StatutReservation' }
         creeLe: { type: string, format: date-time }
     Paiement:

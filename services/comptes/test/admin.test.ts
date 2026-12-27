@@ -1,5 +1,6 @@
 import { after, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { VERSION_CONDITIONS } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { monterEnMemoire } from './montage.js';
@@ -19,7 +20,7 @@ after(async () => m?.app.close());
 async function inscrire(email: string, nom: string, role = 'client') {
   const r = await http()
     .post('/auth/inscription')
-    .send({ email, motDePasse: 'motdepasse-1', nom, role });
+    .send({ email, motDePasse: 'motdepasse-1', nom, conditionsVersion: VERSION_CONDITIONS, role });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body as { utilisateur: { id: string }; jetonRafraichissement: string };
 }
@@ -108,9 +109,12 @@ describe('admin : comptes', () => {
 
   test("connexion par SMS d'un compte suspendu refusée", async () => {
     await http().post('/auth/otp/demande').send({ telephone: '+237690000009' });
-    const cree = await http()
-      .post('/auth/otp/verification')
-      .send({ telephone: '+237690000009', code: m.sms.dernierCode(), nom: 'Joël' });
+    const cree = await http().post('/auth/otp/verification').send({
+      telephone: '+237690000009',
+      code: m.sms.dernierCode(),
+      nom: 'Joël',
+      conditionsVersion: VERSION_CONDITIONS,
+    });
     await http()
       .post(`/admin/utilisateurs/${cree.body.utilisateur.id}/statut`)
       .set(commeAdmin)

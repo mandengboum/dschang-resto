@@ -10,6 +10,7 @@ import '../theme/tokens.g.dart';
 import '../ui/composants.dart';
 import 'auth/bouton_google.dart';
 import 'auth/cadre_auth.dart';
+import 'regles.dart';
 
 /// Connexion. Par défaut : « Continuer avec Google » ou un code à 6 chiffres reçu par e-mail
 /// (le compte client se crée au premier passage). Autres moyens : code par SMS, ou mot de passe
@@ -65,6 +66,17 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
       if (mounted) setState(() => _enCours = false);
     }
   }
+
+  /// Connexion qui crée le compte au premier passage : si le serveur demande l'accord aux conditions,
+  /// le recueille puis relance [connecter] avec la version acceptée.
+  Future<void> _connecterAvecAccord(Future<void> Function(String? conditionsVersion) connecter) => _executer(() async {
+    try {
+      await connecter(null);
+    } on ErreurApi catch (e) {
+      if (e.code != 'CONDITIONS_REQUISES' || !mounted) rethrow;
+      if (await demanderAccord(context)) await connecter(versionConditions);
+    }
+  });
 
   void _changerMode(_Mode m) => setState(() {
     _mode = m;
@@ -138,11 +150,11 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
     final nom = _nomRequis ? _nom.text.trim() : null;
     final session = ref.read(sessionProvider.notifier);
     if (_mode == _Mode.codeEmail) {
-      _executer(() => session.connecterCodeEmail(_email.text.trim(), code, nom: nom));
+      _connecterAvecAccord((v) => session.connecterCodeEmail(_email.text.trim(), code, nom: nom, conditionsVersion: v));
     } else {
       final tel = normaliserTelephone(_tel.text);
       if (tel == null) return;
-      _executer(() => session.connecterSms(tel, code, nom: nom));
+      _connecterAvecAccord((v) => session.connecterSms(tel, code, nom: nom, conditionsVersion: v));
     }
   }
 
@@ -264,7 +276,7 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
             const SizedBox(height: Espace.e20),
             BoutonGoogle(
               actif: !_enCours,
-              onJeton: (j) => _executer(() => session.connecterGoogle(j)),
+              onJeton: (j) => _connecterAvecAccord((v) => session.connecterGoogle(j, conditionsVersion: v)),
               onErreur: (e) => setState(() => _erreur = messageErreur(l, e)),
             ),
             const SeparateurOu(),
@@ -302,6 +314,8 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
               children: [
                 TextButton(onPressed: () => context.push('/aide'), child: Text(l.aideTitre)),
                 TextButton(onPressed: () => context.push('/a-propos'), child: Text(l.aProposTitre)),
+                TextButton(onPressed: () => context.push('/conditions'), child: Text(l.reglesConditions)),
+                TextButton(onPressed: () => context.push('/confidentialite'), child: Text(l.reglesConfidentialite)),
               ],
             ),
             if (modeDemo) ...[

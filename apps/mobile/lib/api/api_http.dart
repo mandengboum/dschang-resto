@@ -90,10 +90,22 @@ class ApiHttp implements ApiDschang {
       _appel(() => _dio.post('auth/otp/demande', data: {'telephone': telephone}), (_) {});
 
   @override
-  Future<Session> verifierCodeSms(String telephone, String code, {String? nom, Role? role}) => _appel(
+  Future<Session> verifierCodeSms(
+    String telephone,
+    String code, {
+    String? nom,
+    Role? role,
+    String? conditionsVersion,
+  }) => _appel(
     () => _dio.post(
       'auth/otp/verification',
-      data: _sansNuls({'telephone': telephone, 'code': code, 'nom': nom, 'role': role?.valeur}),
+      data: _sansNuls({
+        'telephone': telephone,
+        'code': code,
+        'nom': nom,
+        'role': role?.valeur,
+        'conditionsVersion': conditionsVersion,
+      }),
     ),
     (d) => Session.fromJson(d as Json),
   );
@@ -105,6 +117,7 @@ class ApiHttp implements ApiDschang {
     required String nom,
     String? telephone,
     Role? role,
+    String? conditionsVersion,
   }) => _appel(
     () => _dio.post(
       'auth/inscription',
@@ -114,6 +127,7 @@ class ApiHttp implements ApiDschang {
         'nom': nom,
         'telephone': telephone,
         'role': role?.valeur,
+        'conditionsVersion': conditionsVersion,
       }),
     ),
     (d) => Session.fromJson(d as Json),
@@ -130,17 +144,34 @@ class ApiHttp implements ApiDschang {
       _appel(() => _dio.post('auth/email/demande', data: {'email': email}), (_) {});
 
   @override
-  Future<Session> verifierCodeEmail(String email, String code, {String? nom, String? telephone, Role? role}) => _appel(
+  Future<Session> verifierCodeEmail(
+    String email,
+    String code, {
+    String? nom,
+    String? telephone,
+    Role? role,
+    String? conditionsVersion,
+  }) => _appel(
     () => _dio.post(
       'auth/email/verification',
-      data: _sansNuls({'email': email, 'code': code, 'nom': nom, 'telephone': telephone, 'role': role?.valeur}),
+      data: _sansNuls({
+        'email': email,
+        'code': code,
+        'nom': nom,
+        'telephone': telephone,
+        'role': role?.valeur,
+        'conditionsVersion': conditionsVersion,
+      }),
     ),
     (d) => Session.fromJson(d as Json),
   );
 
   @override
-  Future<Session> connecterGoogle(String idToken, {Role? role}) => _appel(
-    () => _dio.post('auth/google', data: _sansNuls({'idToken': idToken, 'role': role?.valeur})),
+  Future<Session> connecterGoogle(String idToken, {Role? role, String? conditionsVersion}) => _appel(
+    () => _dio.post(
+      'auth/google',
+      data: _sansNuls({'idToken': idToken, 'role': role?.valeur, 'conditionsVersion': conditionsVersion}),
+    ),
     (d) => Session.fromJson(d as Json),
   );
 
@@ -179,6 +210,15 @@ class ApiHttp implements ApiDschang {
     ),
     (d) => Utilisateur.fromJson(d as Json),
   );
+
+  @override
+  Future<Utilisateur> accepterConditions(String conditionsVersion) => _appel(
+    () => _dio.post('moi/conditions', data: {'conditionsVersion': conditionsVersion}),
+    (d) => Utilisateur.fromJson(d as Json),
+  );
+
+  @override
+  Future<void> supprimerMonCompte() => _appel(() => _dio.delete('moi'), (_) {});
 
   @override
   Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false}) => _appel(
@@ -419,8 +459,16 @@ class ApiHttp implements ApiDschang {
       _appel(() => _dio.get('reservations'), (d) => _tableau(d, Reservation.fromJson));
 
   @override
-  Future<Reservation> changerStatutReservation(String reservationId, StatutReservation statut) => _appel(
-    () => _dio.post('reservations/$reservationId/statut', data: {'statut': statut.valeur}),
+  Future<Reservation> changerStatutReservation(
+    String reservationId,
+    StatutReservation statut, {
+    String? table,
+    String? message,
+  }) => _appel(
+    () => _dio.post(
+      'reservations/$reservationId/statut',
+      data: _sansNuls({'statut': statut.valeur, 'table': table, 'message': message}),
+    ),
     (d) => Reservation.fromJson(d as Json),
   );
 

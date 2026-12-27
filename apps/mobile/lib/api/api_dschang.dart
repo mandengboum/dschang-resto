@@ -15,24 +15,33 @@ import 'modeles_sprint2.dart';
 abstract interface class ApiDschang {
   // Comptes
   Future<void> demanderCodeSms(String telephone);
-  Future<Session> verifierCodeSms(String telephone, String code, {String? nom, Role? role});
+  Future<Session> verifierCodeSms(String telephone, String code, {String? nom, Role? role, String? conditionsVersion});
   Future<Session> inscrire({
     required String email,
     required String motDePasse,
     required String nom,
     String? telephone,
     Role? role,
+    String? conditionsVersion,
   });
   Future<Session> connecter(String email, String motDePasse);
 
   /// Code de connexion à 6 chiffres envoyé par e-mail (moyen principal, sauf pour l'admin).
   Future<void> demanderCodeEmail(String email);
 
-  /// Vérifie le code ; crée le compte au premier passage (erreur NOM_REQUIS tant que [nom] manque).
-  Future<Session> verifierCodeEmail(String email, String code, {String? nom, String? telephone, Role? role});
+  /// Vérifie le code ; crée le compte au premier passage (erreur NOM_REQUIS tant que [nom] manque, puis
+  /// CONDITIONS_REQUISES tant que [conditionsVersion], la version acceptée, manque).
+  Future<Session> verifierCodeEmail(
+    String email,
+    String code, {
+    String? nom,
+    String? telephone,
+    Role? role,
+    String? conditionsVersion,
+  });
 
   /// « Continuer avec Google » : [idToken] est le jeton d'identité renvoyé par Google.
-  Future<Session> connecterGoogle(String idToken, {Role? role});
+  Future<Session> connecterGoogle(String idToken, {Role? role, String? conditionsVersion});
   Future<Session> rafraichirSession(String jetonRafraichissement);
   Future<void> deconnecter(String jetonRafraichissement);
   Future<Utilisateur> lireProfil();
@@ -44,6 +53,13 @@ abstract interface class ApiDschang {
     String? quartier,
     String? adresse,
   });
+
+  /// Accepte les conditions en vigueur ; [conditionsVersion] est la version montrée à la personne.
+  Future<Utilisateur> accepterConditions(String conditionsVersion);
+
+  /// Supprime le compte connecté et ses données, sans retour possible. SUPPRESSION_IMPOSSIBLE tant
+  /// qu'une commande ou une livraison est en cours, ou pour un compte administrateur.
+  Future<void> supprimerMonCompte();
 
   /// Envoie une photo (JPEG, PNG ou WebP, 2 Mo max) ; renvoie l'adresse à mettre dans `photos`,
   /// `logoUrl` ou `photoUrl`. [privee] : pièce d'identité, visible du propriétaire et de l'admin.
@@ -95,7 +111,12 @@ abstract interface class ApiDschang {
   Future<List<Creneau>> listerCreneaux(String restaurantId, {required String date, int personnes = 2});
   Future<Reservation> reserver(ReservationSaisie saisie, {required String cleIdempotence});
   Future<List<Reservation>> listerMesReservations();
-  Future<Reservation> changerStatutReservation(String reservationId, StatutReservation statut);
+  Future<Reservation> changerStatutReservation(
+    String reservationId,
+    StatutReservation statut, {
+    String? table,
+    String? message,
+  });
   Future<List<Reservation>> listerReservationsRestaurant(String restaurantId, {String? date});
 
   // Paiements

@@ -335,9 +335,14 @@ class ApiSimulee implements ApiDschang {
         langue: Langue.fr,
         telephone: '+237690123441',
         email: '${role.valeur}@dschangsaveurs.cm',
+        conditionsVersion: versionConditions,
       ),
     );
   }
+
+  /// Comme le serveur : aucun compte ne se crée sans accord à la version en vigueur.
+  static String _accord(String? version) =>
+      version == versionConditions ? version! : throw const ErreurApi('CONDITIONS_REQUISES', statutHttp: 400);
 
   Role _roleDepuisEmail(String email) {
     final debut = email.split('@').first.toLowerCase();
@@ -348,7 +353,13 @@ class ApiSimulee implements ApiDschang {
   Future<void> demanderCodeSms(String telephone) => _attendre(() {});
 
   @override
-  Future<Session> verifierCodeSms(String telephone, String code, {String? nom, Role? role}) => _attendre(() {
+  Future<Session> verifierCodeSms(
+    String telephone,
+    String code, {
+    String? nom,
+    Role? role,
+    String? conditionsVersion,
+  }) => _attendre(() {
     if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
     final s = sessionDemo(role ?? Role.client);
     return s;
@@ -361,6 +372,7 @@ class ApiSimulee implements ApiDschang {
     required String nom,
     String? telephone,
     Role? role,
+    String? conditionsVersion,
   }) => _attendre(
     () => _ouvrir(
       Utilisateur(
@@ -371,6 +383,7 @@ class ApiSimulee implements ApiDschang {
         langue: Langue.fr,
         email: email,
         telephone: telephone,
+        conditionsVersion: _accord(conditionsVersion),
       ),
     ),
   );
@@ -390,31 +403,38 @@ class ApiSimulee implements ApiDschang {
   final _comptesEmail = <String, Utilisateur>{};
 
   @override
-  Future<Session> verifierCodeEmail(String email, String code, {String? nom, String? telephone, Role? role}) =>
-      _attendre(() {
-        if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
-        final cle = email.trim().toLowerCase();
-        if (cle == 'admin@gmail.com') throw const ErreurApi('MOT_DE_PASSE_REQUIS', statutHttp: 403);
-        final existant = _comptesEmail[cle];
-        if (existant != null) return _ouvrir(existant);
-        // Adresses de démo « client@dschangsaveurs.cm », « livreur@dschangsaveurs.cm »… : comptes de démo existants.
-        if (cle.endsWith('@dschangsaveurs.cm')) return sessionDemo(_roleDepuisEmail(cle));
-        if (nom == null || nom.trim().isEmpty) throw const ErreurApi('NOM_REQUIS', statutHttp: 400);
-        final u = Utilisateur(
-          id: _uuid.v4(),
-          nom: nom,
-          roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
-          langue: Langue.fr,
-          email: cle,
-          telephone: telephone,
-        );
-        _comptesEmail[cle] = u;
-        return _ouvrir(u);
-      });
+  Future<Session> verifierCodeEmail(
+    String email,
+    String code, {
+    String? nom,
+    String? telephone,
+    Role? role,
+    String? conditionsVersion,
+  }) => _attendre(() {
+    if (code != '123456') throw const ErreurApi('CODE_INVALIDE', statutHttp: 401);
+    final cle = email.trim().toLowerCase();
+    if (cle == 'admin@gmail.com') throw const ErreurApi('MOT_DE_PASSE_REQUIS', statutHttp: 403);
+    final existant = _comptesEmail[cle];
+    if (existant != null) return _ouvrir(existant);
+    // Adresses de démo « client@dschangsaveurs.cm », « livreur@dschangsaveurs.cm »… : comptes de démo existants.
+    if (cle.endsWith('@dschangsaveurs.cm')) return sessionDemo(_roleDepuisEmail(cle));
+    if (nom == null || nom.trim().isEmpty) throw const ErreurApi('NOM_REQUIS', statutHttp: 400);
+    final u = Utilisateur(
+      id: _uuid.v4(),
+      nom: nom,
+      roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
+      langue: Langue.fr,
+      email: cle,
+      telephone: telephone,
+      conditionsVersion: _accord(conditionsVersion),
+    );
+    _comptesEmail[cle] = u;
+    return _ouvrir(u);
+  });
 
   /// Démo : tout jeton Google ouvre un compte client « Utilisateur Google » (créé au premier passage).
   @override
-  Future<Session> connecterGoogle(String idToken, {Role? role}) => _attendre(() {
+  Future<Session> connecterGoogle(String idToken, {Role? role, String? conditionsVersion}) => _attendre(() {
     const cle = 'google@dschangsaveurs.cm';
     final u =
         _comptesEmail[cle] ??
@@ -424,6 +444,7 @@ class ApiSimulee implements ApiDschang {
           roles: role == Role.restaurateur ? const [Role.client, Role.restaurateur] : const [Role.client],
           langue: Langue.fr,
           email: cle,
+          conditionsVersion: _accord(conditionsVersion),
         );
     _comptesEmail[cle] = u;
     return _ouvrir(u);
@@ -465,6 +486,21 @@ class ApiSimulee implements ApiDschang {
     return _utilisateur = u;
   });
 
+  @override
+  Future<Utilisateur> accepterConditions(String conditionsVersion) =>
+      _attendre(() => _utilisateur = _moi.avec(conditionsVersion: _accord(conditionsVersion)));
+
+  @override
+  Future<void> supprimerMonCompte() => _attendre(() {
+    final u = _moi;
+    refus(String raison) => ErreurApi('SUPPRESSION_IMPOSSIBLE', statutHttp: 409, details: {'raison': raison});
+    if (u.roles.contains(Role.admin)) throw refus('administrateur');
+    if (_commandes.values.any((c) => c.clientId == u.id && !c.statut.estFinal)) throw refus('commandes_en_cours');
+    _comptesEmail.remove(u.email);
+    _reservations.removeWhere((_, r) => r.clientId == u.id);
+    _utilisateur = null;
+  });
+
   /// Démo : l'image reste dans l'app, sous forme d'adresse `data:` (rien n'est envoyé).
   @override
   Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false}) => _attendre(() {
@@ -485,16 +521,7 @@ class ApiSimulee implements ApiDschang {
   Future<Session> ajouterMonRole(Role role) => _attendre(() {
     if (role != Role.client && role != Role.restaurateur) throw const ErreurApi('VALIDATION', statutHttp: 400);
     final u = _moi;
-    return _ouvrir(
-      Utilisateur(
-        id: u.id,
-        nom: u.nom,
-        roles: [...u.roles, if (!u.roles.contains(role)) role],
-        langue: u.langue,
-        telephone: u.telephone,
-        email: u.email,
-      ),
-    );
+    return _ouvrir(u.avec(roles: [...u.roles, if (!u.roles.contains(role)) role]));
   });
 
   // -------------------------------------------------------- restaurants
@@ -910,6 +937,8 @@ class ApiSimulee implements ApiDschang {
         date: saisie.date,
         heure: saisie.heure,
         personnes: saisie.personnes,
+        clientNom: saisie.clientNom,
+        clientTelephone: saisie.clientTelephone,
         note: saisie.note,
         statut: StatutReservation.demandee,
         creeLe: DateTime.now().toUtc(),
@@ -919,18 +948,7 @@ class ApiSimulee implements ApiDschang {
       Timer(const Duration(seconds: 5), () {
         final r = _reservations[res.id];
         if (r != null && r.statut == StatutReservation.demandee) {
-          _reservations[res.id] = Reservation(
-            id: r.id,
-            restaurantId: r.restaurantId,
-            restaurantNom: r.restaurantNom,
-            clientId: r.clientId,
-            date: r.date,
-            heure: r.heure,
-            personnes: r.personnes,
-            note: r.note,
-            statut: StatutReservation.confirmee,
-            creeLe: r.creeLe,
-          );
+          _reservations[res.id] = r.avecStatut(StatutReservation.confirmee, table: 'Table 4');
         }
       });
       return res;
@@ -942,21 +960,14 @@ class ApiSimulee implements ApiDschang {
       _attendre(() => _reservations.values.where((r) => r.clientId == _moi.id).toList());
 
   @override
-  Future<Reservation> changerStatutReservation(String reservationId, StatutReservation statut) => _attendre(() {
+  Future<Reservation> changerStatutReservation(
+    String reservationId,
+    StatutReservation statut, {
+    String? table,
+    String? message,
+  }) => _attendre(() {
     final r = _reservations[reservationId] ?? (throw const ErreurApi('RESERVATION_INTROUVABLE', statutHttp: 404));
-    return _reservations[r.id] = Reservation(
-      id: r.id,
-      restaurantId: r.restaurantId,
-      restaurantNom: r.restaurantNom,
-      clientId: r.clientId,
-      date: r.date,
-      heure: r.heure,
-      personnes: r.personnes,
-      note: r.note,
-      clientNom: r.clientNom,
-      statut: statut,
-      creeLe: r.creeLe,
-    );
+    return _reservations[r.id] = r.avecStatut(statut, table: table, message: message);
   });
 
   @override
@@ -1170,14 +1181,7 @@ class ApiSimulee implements ApiDschang {
     final u = _moi;
     if (_livreurs.containsKey(u.id)) throw const ErreurApi('LIVREUR_DEJA_INSCRIT', statutHttp: 409);
     if (!u.roles.contains(Role.livreur)) {
-      _utilisateur = Utilisateur(
-        id: u.id,
-        nom: u.nom,
-        roles: [...u.roles, Role.livreur],
-        langue: u.langue,
-        telephone: u.telephone,
-        email: u.email,
-      );
+      _utilisateur = u.avec(roles: [...u.roles, Role.livreur]);
     }
     return _livreurs[u.id] = Livreur(
       id: u.id,
@@ -1803,6 +1807,7 @@ class ApiSimulee implements ApiDschang {
         restaurantNom: _restaurants[mama]!.nom,
         clientId: 'c0000000-0000-4000-8000-00000000002$i',
         clientNom: nom,
+        clientTelephone: '+23769000002$i',
         date: date,
         heure: heure,
         personnes: pers,

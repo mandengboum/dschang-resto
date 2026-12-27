@@ -1,16 +1,25 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
+import {
+  VERSION_CONDITIONS,
+  type Evenement,
+  type Langue,
+  type Role,
+  type StatutCompte,
+} from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import { HORLOGE, type Horloge } from '../commun/horloge.js';
 import { CodesEmailService } from './codes-email.service.js';
 import { CodesSmsService } from './codes-sms.service.js';
 import { JetonsService, type Session } from './jetons.service.js';
 import {
+  ACTIVITE_UTILISATEUR,
   DEPOT_JETONS,
   DEPOT_UTILISATEURS,
   VERIFICATEUR_GOOGLE,
+  type AccordConditions,
+  type ActiviteUtilisateur,
   type ChampsProfil,
   type DepotJetons,
   type DepotUtilisateurs,
@@ -42,6 +51,7 @@ export class ComptesService {
     @Inject(DEPOT_JETONS) private readonly depotJetons: DepotJetons,
     private readonly codesEmail: CodesEmailService,
     @Inject(VERIFICATEUR_GOOGLE) private readonly google: VerificateurGoogle,
+    @Inject(ACTIVITE_UTILISATEUR) private readonly activite: ActiviteUtilisateur,
   ) {
     this.hashFactice = bcrypt.hashSync('mot-de-passe-factice', coutBcrypt);
   }
@@ -52,7 +62,13 @@ export class ComptesService {
 
   /** Vérifie le code SMS ; crée le compte au premier passage (nom requis, rôle facultatif). */
   async verifierCode(
-    entree: { telephone: string; code: string; nom?: string; role: 'client' | 'restaurateur' },
+    entree: {
+      telephone: string;
+      code: string;
+      nom?: string;
+      role: 'client' | 'restaurateur';
+      conditionsVersion?: string;
+    },
     ctx: Contexte,
   ): Promise<Session> {
     await this.codes.verifier(entree.telephone, entree.code);
@@ -61,7 +77,12 @@ export class ComptesService {
       // Le code reste valable : l'app redemande le nom puis renvoie le même code.
       if (!entree.nom) throw new ErreurMetier('NOM_REQUIS');
       utilisateur = await this.creer(
-        { nom: entree.nom, telephone: entree.telephone, roles: rolesInitiaux(entree.role) },
+        {
+          nom: entree.nom,
+          telephone: entree.telephone,
+          roles: rolesInitiaux(entree.role),
+          conditions: this.accord(entree.conditionsVersion),
+        },
         ctx,
       );
     }
@@ -91,6 +112,7 @@ export class ComptesService {
       nom?: string;
       telephone?: string;
       role: 'client' | 'restaurateur';
+      conditionsVersion?: string;
     },
     ctx: Contexte,
   ): Promise<Session> {
@@ -106,6 +128,7 @@ export class ComptesService {
           email: entree.email,
           telephone: entree.telephone,
           roles: rolesInitiaux(entree.role),
+          conditions: this.accord(entree.conditionsVersion),
         },
         ctx,
       );
@@ -120,7 +143,7 @@ export class ComptesService {
    * Google puis par e-mail (vérifié par Google, le compte est alors lié), sinon le crée.
    */
   async connecterGoogle(
-    entree: { idToken: string; role: 'client' | 'restaurateur' },
+    entree: { idToken: string; role: 'client' | 'restaurateur'; conditionsVersion?: string },
     ctx: Contexte,
   ): Promise<Session> {
     const g = await this.google.verifier(entree.idToken);
@@ -141,6 +164,7 @@ export class ComptesService {
           email: g.email,
           roles: rolesInitiaux(entree.role),
           googleSub: g.sub,
+          conditions: this.accord(entree.conditionsVersion),
           ...(g.photoUrl && { photoUrl: g.photoUrl }),
         },
         ctx,
@@ -162,9 +186,11 @@ export class ComptesService {
       nom: string;
       telephone?: string;
       role: 'client' | 'restaurateur';
+      conditionsVersion?: string;
     },
     ctx: Contexte,
   ): Promise<Session> {
+    const conditions = this.accord(entree.conditionsVersion);
     const hashMotDePasse = await bcrypt.hash(entree.motDePasse, this.coutBcrypt);
     const utilisateur = await this.creer(
       {
@@ -173,6 +199,7 @@ export class ComptesService {
         telephone: entree.telephone,
         roles: rolesInitiaux(entree.role),
         hashMotDePasse,
+        conditions,
       },
       ctx,
     );
@@ -207,6 +234,44 @@ export class ComptesService {
     const u = await this.utilisateurs.modifier(utilisateurId, champs);
     if (!u) throw new ErreurMetier('JETON_INVALIDE');
     return u;
+  }
+
+  /** Accord valable seulement pour la version en vigueur ; sinon l'app doit la montrer de nouveau. */
+  private accord(version: string | undefined): AccordConditions {
+    if (version !== VERSION_CONDITIONS)
+      throw new ErreurMetier('CONDITIONS_REQUISES', { version: VERSION_CONDITIONS });
+    return { version, le: this.horloge.maintenant() };
+  }
+
+  /** POST /moi/conditions. */
+  async accepterConditions(utilisateurId: string, version?: string): Promise<Utilisateur> {
+    const u = await this.utilisateurs.accepterConditions(utilisateurId, this.accord(version));
+    if (!u) throw new ErreurMetier('JETON_INVALIDE');
+    return u;
+  }
+
+  /**
+   * DELETE /moi : efface le compte. Refusé tant qu'une commande ou une livraison est en cours, et
+   * pour un administrateur (son rôle se retire d'abord par un autre administrateur). Le jeton
+   * d'accès déjà émis reste valable 15 min au plus, sans pouvoir être renouvelé.
+   */
+  async supprimerMonCompte(utilisateurId: string, correlationId?: string): Promise<void> {
+    const u = await this.utilisateurs.parId(utilisateurId);
+    if (!u) throw new ErreurMetier('JETON_INVALIDE');
+    if (u.roles.includes('admin'))
+      throw new ErreurMetier('SUPPRESSION_IMPOSSIBLE', { raison: 'administrateur' });
+    const restaurantIds = await this.activite.restaurantsDe(utilisateurId);
+    const enCours = await this.activite.commandesEnCours(utilisateurId, restaurantIds);
+    if (enCours > 0)
+      throw new ErreurMetier('SUPPRESSION_IMPOSSIBLE', { raison: 'commandes_en_cours', enCours });
+    await this.utilisateurs.supprimer(utilisateurId, {
+      id: randomUUID(),
+      sujet: 'comptes.utilisateur.supprime',
+      version: 1,
+      produitLe: this.horloge.maintenant().toISOString(),
+      ...(correlationId && { correlationId }),
+      donnees: { utilisateurId, restaurantIds },
+    });
   }
 
   /**
@@ -347,6 +412,8 @@ export class ComptesService {
       hashMotDePasse?: string;
       googleSub?: string;
       photoUrl?: string;
+      /** Absent pour un compte créé par un tiers (livreur ajouté par un restaurant) : demandé à la connexion. */
+      conditions?: AccordConditions;
     },
     ctx: Contexte,
   ): Promise<Utilisateur> {
@@ -358,6 +425,7 @@ export class ComptesService {
       ...(donnees.telephone && { telephone: donnees.telephone }),
       ...(donnees.email && { email: donnees.email }),
       ...(donnees.photoUrl && { photoUrl: donnees.photoUrl }),
+      ...(donnees.conditions && { conditionsVersion: donnees.conditions.version }),
     };
     const evenement: Evenement<'comptes.utilisateur.cree'> = {
       id: randomUUID(),
@@ -369,8 +437,6 @@ export class ComptesService {
         utilisateurId: utilisateur.id,
         roles: utilisateur.roles,
         langue: utilisateur.langue,
-        ...(utilisateur.telephone && { telephone: utilisateur.telephone }),
-        ...(utilisateur.email && { email: utilisateur.email }),
       },
     };
     await this.utilisateurs.creer(
@@ -378,6 +444,7 @@ export class ComptesService {
         ...utilisateur,
         hashMotDePasse: donnees.hashMotDePasse,
         ...(donnees.googleSub && { googleSub: donnees.googleSub }),
+        ...(donnees.conditions && { conditions: donnees.conditions }),
       },
       evenement,
     );
