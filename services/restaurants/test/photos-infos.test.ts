@@ -162,6 +162,23 @@ describe('informations du restaurant (responsable, papiers, encaissement)', () =
     assert.equal(e.body.whatsapp, undefined);
   });
 
+  test('« NA » quand le restaurant n’a pas de registre du commerce', async () => {
+    for (const saisi of ['NA', 'na', 'N/A', 'N', ' non ', 'Néant']) {
+      const r = await http()
+        .patch(`/restaurants/${DEMO.mamaNdole}`)
+        .set(PROPRIO_DEMO)
+        .send({ infosLegales: { rccm: saisi } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.infosLegales.rccm, 'NA');
+    }
+    const k = await http()
+      .patch(`/restaurants/${DEMO.mamaNdole}`)
+      .set(PROPRIO_DEMO)
+      .send({ infosLegales: { rccm: 'RC' } });
+    assert.equal(k.status, 400);
+    assert.equal(k.body.details.champs['infosLegales.rccm'], 'FORMAT_INVALIDE');
+  });
+
   test('à l’inscription d’un nouveau restaurant', async () => {
     const r = await http()
       .post('/restaurants')

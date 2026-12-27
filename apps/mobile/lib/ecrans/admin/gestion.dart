@@ -116,6 +116,18 @@ class _EtatRestaurantsAdmin extends ConsumerState<EcranRestaurantsAdmin> {
                                   ]),
                                   if (r.adresse != null) Text(r.adresse!, style: texte(13, couleur: Couleurs.gris)),
                                   if (r.telephone != null) Text(r.telephone!, style: texte(13, couleur: Couleurs.gris)),
+                                  Text(
+                                    switch (r.rccm) {
+                                      null => l.adminRccmVide,
+                                      'NA' => l.adminRccmNa,
+                                      final v => l.adminRccm(v),
+                                    },
+                                    style: texte(
+                                      13,
+                                      graisse: r.rccm == 'NA' ? 600 : 400,
+                                      couleur: r.rccm == 'NA' ? Couleurs.pimentTexte : Couleurs.gris,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
