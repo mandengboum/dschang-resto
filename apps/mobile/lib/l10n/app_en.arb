@@ -805,7 +805,12 @@
   "ventesCommissions": "Platform commissions",
   "ventesDontRemboursees": "of which refunded orders",
   "ventesRembourse": "Refunded to customers",
-  "ventesNetAide": "Completed sales minus commissions. When a paid order is declined or cancelled, the customer is refunded in full and the commission remains payable by the restaurant.",
+  "ventesNetAide": "Completed sales minus commissions. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.",
   "restoRefusPayee": "This order is already paid. The customer will be refunded {montant} and the platform commission will remain payable by you.",
-  "suiviRemboursementEnCours": "Refund of {montant} in progress to your Mobile Money."
+  "suiviRemboursementEnCours": "Refund of {montant} in progress to your Mobile Money.",
+  "suiviAnnuler": "Cancel the order",
+  "suiviAnnulerTitre": "Cancel this order?",
+  "suiviAnnulerTexte": "It is free until the restaurant accepts it. If you paid by Mobile Money, you are refunded in full.",
+  "suiviGarder": "Keep the order",
+  "suiviAnnuleeMotif": "Cancelled by the customer"
 }

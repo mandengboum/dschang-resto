@@ -1260,9 +1260,14 @@
   "ventesCommissions": "Commissions de la plateforme",
   "ventesDontRemboursees": "dont commandes remboursées",
   "ventesRembourse": "Remboursé aux clients",
-  "ventesNetAide": "Ventes terminées moins commissions. Quand une commande payée est refusée ou annulée, le client est remboursé en entier et la commission reste à la charge du restaurant.",
+  "ventesNetAide": "Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S'il annule avant votre acceptation, vous ne payez rien.",
   "restoRefusPayee": "Cette commande est déjà payée. Le client sera remboursé de {montant} et la commission de la plateforme restera à votre charge.",
   "@restoRefusPayee": {"placeholders": {"montant": {"type": "String"}}},
   "suiviRemboursementEnCours": "Remboursement de {montant} en cours sur votre Mobile Money.",
-  "@suiviRemboursementEnCours": {"placeholders": {"montant": {"type": "String"}}}
+  "@suiviRemboursementEnCours": {"placeholders": {"montant": {"type": "String"}}},
+  "suiviAnnuler": "Annuler la commande",
+  "suiviAnnulerTitre": "Annuler cette commande ?",
+  "suiviAnnulerTexte": "C'est gratuit tant que le restaurant ne l'a pas acceptée. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.",
+  "suiviGarder": "Garder la commande",
+  "suiviAnnuleeMotif": "Annulée par le client"
 }

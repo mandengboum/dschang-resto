@@ -2514,7 +2514,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ventesNetAide =>
-      'Completed sales minus commissions. When a paid order is declined or cancelled, the customer is refunded in full and the commission remains payable by the restaurant.';
+      'Completed sales minus commissions. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.';
 
   @override
   String restoRefusPayee(String montant) {
@@ -2525,4 +2525,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String suiviRemboursementEnCours(String montant) {
     return 'Refund of $montant in progress to your Mobile Money.';
   }
+
+  @override
+  String get suiviAnnuler => 'Cancel the order';
+
+  @override
+  String get suiviAnnulerTitre => 'Cancel this order?';
+
+  @override
+  String get suiviAnnulerTexte =>
+      'It is free until the restaurant accepts it. If you paid by Mobile Money, you are refunded in full.';
+
+  @override
+  String get suiviGarder => 'Keep the order';
+
+  @override
+  String get suiviAnnuleeMotif => 'Cancelled by the customer';
 }

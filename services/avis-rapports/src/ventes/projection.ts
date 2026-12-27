@@ -157,17 +157,19 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
           'SELECT statut FROM ventes_commandes WHERE commande_id = $1 FOR UPDATE',
           [d.commandeId],
         );
+        const parClient = d.nouveau === 'annulee' && d.parUtilisateurId === d.clientId;
         if (!rows[0]) {
           await c.query(
-            `INSERT INTO ventes_commandes (commande_id, restaurant_id, client_id, mode, statut, cree_le)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [d.commandeId, d.restaurantId, d.clientId, d.mode, d.nouveau, le],
+            `INSERT INTO ventes_commandes (commande_id, restaurant_id, client_id, mode, statut, cree_le,
+               annulee_par_client)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [d.commandeId, d.restaurantId, d.clientId, d.mode, d.nouveau, le, parClient],
           );
         } else if (!estTerminal(rows[0].statut)) {
-          await c.query('UPDATE ventes_commandes SET statut = $2 WHERE commande_id = $1', [
-            d.commandeId,
-            d.nouveau,
-          ]);
+          await c.query(
+            'UPDATE ventes_commandes SET statut = $2, annulee_par_client = $3 WHERE commande_id = $1',
+            [d.commandeId, d.nouveau, parClient],
+          );
         }
         return;
       }

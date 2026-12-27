@@ -63,6 +63,7 @@ describe('vue de lecture des ventes et statistiques', () => {
       restaurantId?: string;
       fraisLivraison?: number;
       modePaiement?: 'especes' | 'mobile_money';
+      par?: string;
     } = {},
   ): Promise<string> {
     const commandeId = randomUUID();
@@ -112,7 +113,7 @@ describe('vue de lecture des ventes et statistiques', () => {
             mode,
             ancien,
             nouveau,
-            parUtilisateurId: PROPRIETAIRE,
+            parUtilisateurId: options.par ?? PROPRIETAIRE,
           },
           le,
         ),
@@ -245,7 +246,7 @@ describe('vue de lecture des ventes et statistiques', () => {
     assert.equal(refuse.status, 403);
   });
 
-  test('commande payée puis annulée : commission gardée, à la charge du restaurant', async () => {
+  test('commande payée puis annulée par le restaurant : commission gardée, à la charge du restaurant', async () => {
     const plat = (prixUnitaire: number) => [
       { platId: NDOLE, nom: 'Ndolé', prixUnitaire, quantite: 1 },
     ];
@@ -287,6 +288,30 @@ describe('vue de lecture des ventes et statistiques', () => {
       [annulee],
     );
     assert.equal(rows[0].statut_paiement, 'rembourse');
+  });
+
+  test('commande payée puis annulée par le client : remboursée, sans commission', async () => {
+    const commandeId = await commande(
+      '2026-12-15T10:00:00Z',
+      'annulee',
+      [{ platId: NDOLE, nom: 'Ndolé', prixUnitaire: 4000, quantite: 1 }],
+      { modePaiement: 'mobile_money', mode: 'emporter', par: CLIENT },
+    );
+    for (const nouveau of ['reussi', 'rembourse'] as const)
+      await appliquer(
+        evenement('commandes.commande.paiement_change', {
+          commandeId,
+          restaurantId: RESTAURANT,
+          clientId: CLIENT,
+          ancien: 'en_attente',
+          nouveau,
+        }),
+      );
+    const s = (await stats('2026-12-15', '2026-12-15')).body;
+    assert.equal(s.remboursements, 4000);
+    assert.equal(s.commissions, 0);
+    assert.equal(s.commissionsRemboursements, 0);
+    assert.equal(s.net, 0);
   });
 
   test('note moyenne des avis publiés pendant la période', async () => {

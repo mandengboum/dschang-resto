@@ -2203,8 +2203,8 @@ components:
           type: integer
           description: >-
             Commissions de la plateforme (FCFA) : commandes terminées, et commandes payées par Mobile Money
-            puis refusées ou annulées (le client est remboursé en entier, le restaurant garde la commission à
-            sa charge)
+            puis refusées ou annulées par le restaurant (le client est remboursé en entier, le restaurant garde la commission à
+            sa charge). Aucune commission si le client annule avant l'acceptation
         commissionsRemboursements:
           type: integer
           description: Part de `commissions` prise sur les commandes remboursées

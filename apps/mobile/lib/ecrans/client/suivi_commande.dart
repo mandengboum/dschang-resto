@@ -270,6 +270,7 @@ class _Feuille extends ConsumerWidget {
         if (suitLivreur(c)) ...[_CodeRemise(commande: c), _LigneLivreur(commande: c)],
         const SizedBox(height: Espace.e16),
         _EncartPaiement(commande: c),
+        if (c.statut == StatutCommande.recue) _BoutonAnnuler(commande: c),
         const SizedBox(height: Espace.e16),
         Row(
           children: [
@@ -299,6 +300,47 @@ class _Feuille extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Annulation gratuite, possible tant que le restaurant n'a pas accepté la commande.
+class _BoutonAnnuler extends ConsumerWidget {
+  const _BoutonAnnuler({required this.commande});
+  final Commande commande;
+
+  Future<void> _annuler(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final messager = ScaffoldMessenger.of(context);
+    final api = ref.read(apiProvider);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l.suiviAnnulerTitre),
+        content: Text(l.suiviAnnulerTexte),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text(l.suiviGarder)),
+          FilledButton(onPressed: () => Navigator.of(c).pop(true), child: Text(l.suiviAnnuler)),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      // Le nouveau statut arrive par le flux de suivi.
+      await api.changerStatutCommande(commande.id, StatutCommande.annulee, motif: l.suiviAnnuleeMotif);
+    } catch (e) {
+      messager
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(messageErreur(l, e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Center(
+    child: TextButton(
+      style: TextButton.styleFrom(foregroundColor: Couleurs.pimentTexte),
+      onPressed: () => _annuler(context, ref),
+      child: Text(AppLocalizations.of(context).suiviAnnuler),
+    ),
+  );
 }
 
 class _EncartPaiement extends StatelessWidget {

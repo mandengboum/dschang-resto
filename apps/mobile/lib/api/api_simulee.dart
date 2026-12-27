@@ -2089,10 +2089,12 @@ class ApiSimulee implements ApiDschang {
     }
     int commission(Iterable<Commande> x) => x.fold(0, (s, c) => s + c.sousTotal * 5 ~/ 100);
     final remboursees = periode.where((c) => c.statutPaiement == StatutPaiementCommande.rembourse);
-    final commissions = commission(l) + commission(remboursees);
+    // Annulée par le client avant acceptation : remboursée sans commission.
+    final refusees = remboursees.where((c) => c.statut != StatutCommande.annulee);
+    final commissions = commission(l) + commission(refusees);
     return Statistiques(
       commissions: commissions,
-      commissionsRemboursements: commission(remboursees),
+      commissionsRemboursements: commission(refusees),
       remboursements: remboursees.fold(0, (s, c) => s + c.total),
       net: ca - commissions,
       du: du,

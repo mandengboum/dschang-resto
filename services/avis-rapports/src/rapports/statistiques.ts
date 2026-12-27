@@ -28,7 +28,7 @@ export interface Statistiques {
   platsLesPlusVendus: { platId: string; nom: string; quantite: number; chiffreAffaires: number }[];
   reservations: number;
   noteMoyenne?: number;
-  /** Commissions de la plateforme : commandes terminées, et commandes remboursées au client. */
+  /** Commissions de la plateforme : commandes terminées, et commandes payées puis refusées ou annulées par le restaurant. */
   commissions: number;
   /** Part de `commissions` prise sur les commandes remboursées, à la charge du restaurant. */
   commissionsRemboursements: number;
@@ -50,8 +50,9 @@ export interface Statistiques {
  * - `reservations` : réservations dont la date tombe dans la période, hors refusées et annulées.
  * - `noteMoyenne` : avis publiés pendant la période (absent s'il n'y en a aucun).
  * - `commissions` : la plateforme garde sa commission sur les commandes terminées et sur celles payées par
- *   Mobile Money puis refusées ou annulées. Le client est alors remboursé en entier et le restaurant
- *   supporte cette commission (`commissionsRemboursements`, déduite de son `net`).
+ *   Mobile Money puis refusées ou annulées par le restaurant. Le client est alors remboursé en entier et
+ *   le restaurant supporte cette commission (`commissionsRemboursements`, déduite de son `net`). Annulée
+ *   par le client avant acceptation, une commande est remboursée sans commission.
  * - Admin : `restaurantsActifs` = restaurants ayant reçu au moins une commande.
  */
 @Injectable()
@@ -77,7 +78,7 @@ export class CalculStatistiques {
         `SELECT statut, mode, count(*) AS n,
                 COALESCE(sum(sous_total) FILTER (WHERE statut = ANY($4)), 0) AS montant,
                 COALESCE(sum(commission) FILTER (WHERE statut = ANY($4)), 0) AS commission,
-                COALESCE(sum(commission) FILTER (WHERE ${REMBOURSEE}), 0) AS commission_remboursee,
+                COALESCE(sum(commission) FILTER (WHERE ${REMBOURSEE} AND NOT annulee_par_client), 0) AS commission_remboursee,
                 COALESCE(sum(total) FILTER (WHERE ${REMBOURSEE}), 0) AS rembourse
          FROM ventes_commandes WHERE ${filtre}
          GROUP BY statut, mode`,

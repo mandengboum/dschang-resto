@@ -2543,7 +2543,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ventesNetAide =>
-      'Ventes terminées moins commissions. Quand une commande payée est refusée ou annulée, le client est remboursé en entier et la commission reste à la charge du restaurant.';
+      'Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.';
 
   @override
   String restoRefusPayee(String montant) {
@@ -2554,4 +2554,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String suiviRemboursementEnCours(String montant) {
     return 'Remboursement de $montant en cours sur votre Mobile Money.';
   }
+
+  @override
+  String get suiviAnnuler => 'Annuler la commande';
+
+  @override
+  String get suiviAnnulerTitre => 'Annuler cette commande ?';
+
+  @override
+  String get suiviAnnulerTexte =>
+      'C\'est gratuit tant que le restaurant ne l\'a pas acceptée. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.';
+
+  @override
+  String get suiviGarder => 'Garder la commande';
+
+  @override
+  String get suiviAnnuleeMotif => 'Annulée par le client';
 }

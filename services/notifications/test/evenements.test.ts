@@ -133,7 +133,7 @@ describe('routage des événements vers les destinataires', () => {
     );
   });
 
-  test('commande remboursée : le client et le restaurateur, qui garde la commission à sa charge', async () => {
+  test('commande remboursée : le client et le restaurateur sont prévenus', async () => {
     await ctx.traitement.traiter(
       evt('commandes.commande.paiement_change', {
         commandeId: randomUUID(),

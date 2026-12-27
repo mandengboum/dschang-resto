@@ -122,6 +122,32 @@ void main() {
     await fermer(t);
   });
 
+  testWidgets('annule sa commande tant que le restaurant ne l\'a pas acceptée', (t) async {
+    await lancer(t);
+    await t.tap(find.text('Chez Mama Ngo').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('À emporter'));
+    await t.pumpAndSettle();
+    await t.tap(ajouter('Achu sauce jaune'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Voir le panier'));
+    await t.pumpAndSettle();
+    await t.tap(texte('Payer 2 000 FCFA'));
+    await t.pumpAndSettle();
+    final annuler = find.text('Annuler la commande');
+    await t.ensureVisible(annuler);
+    await t.pumpAndSettle();
+    await t.tap(annuler);
+    await t.pumpAndSettle();
+    expect(find.text('Annuler cette commande ?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Annuler la commande'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Annulée par le client'), findsOneWidget);
+    expect(annuler, findsNothing);
+    await t.pump(const Duration(seconds: 4));
+    await fermer(t);
+  });
+
   testWidgets('recherche par plat insensible aux accents', (t) async {
     await lancer(t);
     await t.tap(find.text('Recherche'));

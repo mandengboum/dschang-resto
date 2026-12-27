@@ -4586,7 +4586,7 @@ abstract class AppLocalizations {
   /// No description provided for @ventesNetAide.
   ///
   /// In fr, this message translates to:
-  /// **'Ventes terminées moins commissions. Quand une commande payée est refusée ou annulée, le client est remboursé en entier et la commission reste à la charge du restaurant.'**
+  /// **'Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.'**
   String get ventesNetAide;
 
   /// No description provided for @restoRefusPayee.
@@ -4600,6 +4600,36 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Remboursement de {montant} en cours sur votre Mobile Money.'**
   String suiviRemboursementEnCours(String montant);
+
+  /// No description provided for @suiviAnnuler.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler la commande'**
+  String get suiviAnnuler;
+
+  /// No description provided for @suiviAnnulerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler cette commande ?'**
+  String get suiviAnnulerTitre;
+
+  /// No description provided for @suiviAnnulerTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'C\'est gratuit tant que le restaurant ne l\'a pas acceptée. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.'**
+  String get suiviAnnulerTexte;
+
+  /// No description provided for @suiviGarder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Garder la commande'**
+  String get suiviGarder;
+
+  /// No description provided for @suiviAnnuleeMotif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annulée par le client'**
+  String get suiviAnnuleeMotif;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

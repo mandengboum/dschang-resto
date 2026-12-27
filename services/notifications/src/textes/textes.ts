@@ -144,13 +144,11 @@ export function composer(g: Gabarit, langue: Langue): Message {
       return fr
         ? {
             titre: 'Commande remboursée',
-            texte:
-              'Le client a été remboursé. La commission de la plateforme reste à votre charge.',
+            texte: 'Le client a été remboursé en entier. Le détail est dans vos ventes.',
           }
         : {
             titre: 'Order refunded',
-            texte:
-              'The customer has been refunded. The platform commission remains payable by you.',
+            texte: 'The customer has been refunded in full. Details are in your sales.',
           };
     case 'reservation_nouvelle': {
       const quand = `${dateLisible(g.date, langue)} ${fr ? 'à' : 'at'} ${g.heure}`;

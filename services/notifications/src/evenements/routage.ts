@@ -111,7 +111,7 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
       if (!type) return [];
       const restaurant = await nomDe(ctx, d.restaurantId);
       return [
-        // Le restaurant supporte le remboursement et la commission de la plateforme : il est prévenu.
+        // Le restaurant est prévenu aussi : le remboursement change ses ventes.
         ...(type === 'paiement_rembourse'
           ? await pourProprietaire(
               d.restaurantId,
