@@ -676,6 +676,9 @@
       }
     }
   },
+  "suiviCodeRemise": "Your handover code",
+  "suiviCodeRemiseAide": "Give it to the courier only once you have received your order.",
+  "suiviCodeRemiseAttente": "Loading the code. Check your connection if it does not appear.",
   "suiviLivreurAttente": "The courier's location will show here once they share it.",
   "repereVous": "You",
   "repereLivreur": "Courier",

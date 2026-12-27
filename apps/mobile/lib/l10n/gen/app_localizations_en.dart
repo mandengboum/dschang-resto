@@ -2072,6 +2072,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get suiviCodeRemise => 'Your handover code';
+
+  @override
+  String get suiviCodeRemiseAide => 'Give it to the courier only once you have received your order.';
+
+  @override
+  String get suiviCodeRemiseAttente => 'Loading the code. Check your connection if it does not appear.';
+
+  @override
   String get suiviLivreurAttente => 'The courier\'s location will show here once they share it.';
 
   @override

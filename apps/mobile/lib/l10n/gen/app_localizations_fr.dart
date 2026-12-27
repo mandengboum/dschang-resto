@@ -2089,6 +2089,15 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get suiviCodeRemise => 'Votre code de remise';
+
+  @override
+  String get suiviCodeRemiseAide => 'Donnez-le au livreur seulement quand vous avez reçu votre commande.';
+
+  @override
+  String get suiviCodeRemiseAttente => 'Chargement du code. Vérifiez votre connexion s\'il ne s\'affiche pas.';
+
+  @override
   String get suiviLivreurAttente => 'La position du livreur s\'affichera ici dès qu\'il la partage.';
 
   @override

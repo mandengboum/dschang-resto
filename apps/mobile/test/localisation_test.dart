@@ -190,6 +190,17 @@ void main() {
     await t.pump();
     expect(find.textContaining('Position du livreur à'), findsOneWidget);
     expect(parLibelle('Livreur'), findsOneWidget);
+
+    // Le client lit le code que le livreur devra saisir ; il disparaît une fois la commande livrée.
+    final code = find.byKey(const Key('code-remise-client'));
+    final k = (await t.runAsync(() => api.lireCourseCommande(c.id)))!;
+    expect(t.widget<Text>(code).data, k.codeRemise);
+    for (var i = 0; i < 10 && code.evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(seconds: 2));
+      await t.pump();
+    }
+    expect(code, findsNothing);
+    expect(find.text('Commande livrée'), findsOneWidget);
     await fermer(t);
   });
 

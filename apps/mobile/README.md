@@ -31,6 +31,7 @@ Gratuit et sans clé : GPS de l'appareil (`geolocator`), fond de carte OpenStree
 - **Restaurants proches** (`/client/carte`) : carte et liste triée par distance, calculée sur l'appareil. Un restaurant y apparaît quand son propriétaire a placé son repère dans « Mon restaurant ».
 - **Adresse de livraison** : repère facultatif, placé à la main ou avec « Ma position ».
 - **Suivi** : le livreur partage sa position pendant la course (au plus un envoi toutes les 10 s, app ouverte seulement) ; le client la relit toutes les 10 s.
+- **Code de remise** : le client lit dans le suivi le code à 4 chiffres que le livreur saisit pour confirmer la livraison.
 - La ligne pointillée est à vol d'oiseau : aucun service d'itinéraire n'est utilisé.
 
 Les tuiles de `tile.openstreetmap.org` sont offertes sans garantie de service, et l'accès peut être retiré à une app commerciale ([règles](https://operations.osmfoundation.org/policies/tiles/)). Garder la mention « © OpenStreetMap », ne pas précharger de zones. Pour changer de fournisseur : `--dart-define=CARTE_TUILES_URL=https://.../{z}/{x}/{y}.png` (adapter alors la mention de crédit).

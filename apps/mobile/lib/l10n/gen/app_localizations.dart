@@ -3809,6 +3809,24 @@ abstract class AppLocalizations {
   /// **'Position du livreur à {heure}'**
   String suiviLivreurSurCarte(String heure);
 
+  /// No description provided for @suiviCodeRemise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre code de remise'**
+  String get suiviCodeRemise;
+
+  /// No description provided for @suiviCodeRemiseAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donnez-le au livreur seulement quand vous avez reçu votre commande.'**
+  String get suiviCodeRemiseAide;
+
+  /// No description provided for @suiviCodeRemiseAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chargement du code. Vérifiez votre connexion s\'il ne s\'affiche pas.'**
+  String get suiviCodeRemiseAttente;
+
   /// No description provided for @suiviLivreurAttente.
   ///
   /// In fr, this message translates to:

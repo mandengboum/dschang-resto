@@ -267,7 +267,7 @@ class _Feuille extends ConsumerWidget {
             ],
           ),
         ],
-        if (suitLivreur(c)) _LigneLivreur(commande: c),
+        if (suitLivreur(c)) ...[_CodeRemise(commande: c), _LigneLivreur(commande: c)],
         const SizedBox(height: Espace.e16),
         _EncartPaiement(commande: c),
         const SizedBox(height: Espace.e16),
@@ -351,6 +351,53 @@ class _CarteSuivi extends ConsumerWidget {
         if (livreur != null) repereLivreur(l, livreur),
       ],
       trajet: trajet.contains(null) ? const [] : trajet.nonNulls.toList(),
+    );
+  }
+}
+
+/// Code à 4 chiffres que le client donne au livreur, qui en a besoin pour confirmer la remise.
+/// Seul le client le reçoit du serveur, et seulement tant que la course n'est pas terminée.
+class _CodeRemise extends ConsumerWidget {
+  const _CodeRemise({required this.commande});
+  final Commande commande;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final code = ref.watch(courseSuivieProvider(commande.id)).value?.codeRemise;
+    // Avant le départ du livreur, un code pas encore reçu ne gêne personne.
+    if (code == null && commande.statut != StatutCommande.enRoute) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: Espace.e16),
+      padding: const EdgeInsets.symmetric(vertical: Espace.e14, horizontal: Espace.e16),
+      decoration: BoxDecoration(color: Couleurs.indigoClair, borderRadius: BorderRadius.circular(Rayons.bouton)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.suiviCodeRemise, style: texte(15, graisse: 700)),
+                const SizedBox(height: 2),
+                Text(
+                  code == null ? l.suiviCodeRemiseAttente : l.suiviCodeRemiseAide,
+                  style: texte(13, couleur: Couleurs.gris),
+                ),
+              ],
+            ),
+          ),
+          if (code != null) ...[
+            const SizedBox(width: Espace.e12),
+            // Lu chiffre par chiffre par un lecteur d'écran.
+            Text(
+              code,
+              key: const Key('code-remise-client'),
+              semanticsLabel: code.split('').join(' '),
+              style: titre(28, couleur: Couleurs.indigo, espacement: 4),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
