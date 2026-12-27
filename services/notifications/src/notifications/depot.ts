@@ -194,7 +194,10 @@ export class DepotNotifications {
        ON CONFLICT (id) DO UPDATE SET
          roles = ARRAY(SELECT DISTINCT unnest(utilisateurs.roles || EXCLUDED.roles) ORDER BY 1),
          langue = COALESCE(EXCLUDED.langue, utilisateurs.langue),
-         maj_le = now()`,
+         maj_le = now()
+       -- L'app relit la boîte toutes les 20 s : pas d'écriture quand rien ne change.
+       WHERE NOT utilisateurs.roles @> EXCLUDED.roles
+          OR (EXCLUDED.langue IS NOT NULL AND EXCLUDED.langue IS DISTINCT FROM utilisateurs.langue)`,
       [id, [...roles].sort(), langue ?? null],
     );
   }
@@ -206,6 +209,13 @@ export class DepotNotifications {
        ON CONFLICT (id) DO UPDATE SET roles = EXCLUDED.roles, maj_le = now()`,
       [id, [...new Set(roles)].sort()],
     );
+  }
+
+  async admins(): Promise<string[]> {
+    const { rows } = await this.base.pool.query<{ id: string }>(
+      "SELECT id FROM utilisateurs WHERE roles @> ARRAY['admin']",
+    );
+    return rows.map((r) => r.id);
   }
 
   async langueConnue(id: string): Promise<Langue | null> {

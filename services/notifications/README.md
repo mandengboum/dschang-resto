@@ -27,7 +27,13 @@ Un consommateur JetStream durable par flux (`notifications-<flux>`), filtré sur
 | `livraisons.course.statut_change` (proposee)                           | livreur                                          | `course_proposee`                                  |
 | `livraisons.collaboration.demandee`                                    | restaurateur                                     | `collaboration_demandee`                           |
 | `livraisons.collaboration.acceptee/refusee`                            | livreur                                          | `collaboration_decidee`                            |
+| `livraisons.course.statut_change` (refus ou abandon du livreur)        | restaurateur                                     | `course_refusee`                                   |
+| `livraisons.livreur.inscrit` (indépendant)                             | admins connus                                    | `livreur_a_valider`                                |
+| `livraisons.livreur.statut_change` (valide, refuse, suspendu)          | livreur                                          | `livreur_decide`                                   |
+| `restaurants.restaurant.soumis`                                        | admins connus                                    | `restaurant_a_valider`                             |
+| `restaurants.restaurant.valide/refuse/suspendu`                        | restaurateur                                     | `restaurant_decide`                                |
 | `avis.avis.publie`                                                     | restaurateur                                     | `avis_publie`                                      |
+| `avis.reponse.publiee`                                                 | client                                           | `avis_reponse`                                     |
 | `notifications.annonce.publiee`                                        | utilisateurs connus de la cible                  | `annonce`                                          |
 | rappel programmé                                                       | client, 2 h avant le créneau                     | `reservation_rappel`                               |
 

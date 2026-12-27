@@ -13,6 +13,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import 'composants.dart';
 import 'logo.dart';
+import 'notifications.dart';
 
 /// Largeur à partir de laquelle l'app prend une mise en page de site web
 /// (barre de navigation en haut, contenu centré) au lieu de la barre d'onglets du bas.
@@ -233,6 +234,8 @@ class BarreSiteWeb extends ConsumerWidget {
                         ),
                         const SizedBox(width: Espace.e12),
                       ],
+                      BoutonNotifications(espace: espace, taille: 44, fond: Couleurs.brume),
+                      const SizedBox(width: Espace.e12),
                       if (u != null && u.roles.length > 1) ...[
                         SelecteurEspace(actuel: espace, roles: u.roles),
                         const SizedBox(width: Espace.e12),

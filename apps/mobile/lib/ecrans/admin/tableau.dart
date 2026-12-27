@@ -8,6 +8,8 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/adaptatif.dart';
+import '../../ui/notifications.dart';
 import '../client/onglets_a_venir.dart' show couleursStatutCommande;
 import '../connexion.dart';
 import '../pro/commun_pro.dart';
@@ -67,7 +69,16 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
           fond: Couleurs.indigoNuit,
           surtitre: l.adminEspace,
           intitule: l.adminTableauTitre,
-          action: const BasculeLangue(),
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const BasculeLangue(),
+              if (!estLarge(context)) ...[
+                const SizedBox(width: Espace.e8),
+                const BoutonNotifications(espace: Role.admin),
+              ],
+            ],
+          ),
           bas: Wrap(
             spacing: Espace.e8,
             children: [

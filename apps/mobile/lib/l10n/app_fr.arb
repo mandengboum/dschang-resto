@@ -1072,5 +1072,42 @@
         "type": "String"
       }
     }
+  },
+  "notificationsToutLire": "Tout marquer comme lu",
+  "notificationsAujourdhui": "Aujourd'hui",
+  "notificationsHier": "Hier",
+  "notificationsPlusTot": "Plus tôt",
+  "notificationsInstant": "À l'instant",
+  "notificationsVide": "Aucune notification",
+  "notificationsVideAide": "Vos commandes, réservations et annonces apparaîtront ici.",
+  "notificationsNonLue": "Non lue",
+  "notificationsAlertesTitre": "Être prévenu dans le navigateur",
+  "notificationsAlertesAide": "Recevez une alerte même quand vous regardez un autre onglet.",
+  "notificationsAlertesActiver": "Activer les alertes",
+  "notificationsAlertesActivees": "Alertes activées sur ce navigateur.",
+  "notificationsAlertesRefusees": "Les alertes sont bloquées pour ce site. Vous pouvez les autoriser dans les réglages du navigateur.",
+  "notificationsNombre": "{n, plural, =1{1 notification non lue} other{{n} notifications non lues}}",
+  "@notificationsNombre": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsIlYA": "Il y a {n} min",
+  "@notificationsIlYA": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsNouvelles": "{n} nouvelles notifications",
+  "@notificationsNouvelles": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   }
 }

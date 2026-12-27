@@ -50,6 +50,7 @@ export class TraitementEvenements {
     const ctx: ContexteRoutage = {
       restaurant: (id) => this.resolveur.restaurant(id),
       reservation: (id) => this.depot.reservation(id),
+      admins: () => this.depot.admins(),
     };
     const intentions = await router(e, ctx);
     const langues = new Map<string, Langue>();

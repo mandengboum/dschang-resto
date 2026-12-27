@@ -210,6 +210,14 @@ Pour ne pas tout retaper, les mettre dans un fichier `apps/mobile/config.json` (
 | `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID` | build de l'app   | l'app ne demande pas l'autorisation et n'enregistre pas d'appareil ; la boîte de notifications marche quand même |
 | `FIREBASE_VAPID_KEY`                                                               | build web        | pas de push dans le navigateur                                                                                   |
 
+### Ce qui marche sans Firebase
+
+Tant que l'app ou le site est ouvert, la boîte est relue toutes les 20 s : pastille sur la cloche, bannière à
+l'arrivée et, sur ordinateur, alerte du navigateur si l'onglet est en arrière-plan (bouton « Activer les alertes » de
+l'écran Notifications). Firebase, gratuit lui aussi, est nécessaire pour être prévenu **app ou site fermé**.
+
+Pour le push web, lancer aussi `dart run tool/config_firebase_web.dart` dans `apps/mobile` avant le build.
+
 ## App Flutter : réel ou démo
 
 | Variable (`--dart-define`) | Rôle                                                                                                                  |
