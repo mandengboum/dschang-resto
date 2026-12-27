@@ -52,6 +52,9 @@ final apiProvider = Provider<ApiDschang>((ref) {
 
 bool get modeDemo => urlApi.isEmpty;
 
+/// Seul code accepté par [ApiSimulee].
+const codeSansServeur = '123456';
+
 /// Notifications push : actives seulement avec une vraie passerelle et la configuration Firebase.
 final enregistreurAppareilProvider = Provider<EnregistreurAppareil>((ref) {
   const config = ConfigFirebase();
@@ -115,24 +118,28 @@ class ControleurSession extends Notifier<EtatSession> {
 
   Future<void> connecter(String email, String motDePasse) async => _ouvrir(await _api.connecter(email, motDePasse));
 
-  /// Connexion par SMS ; au premier passage le serveur exige [nom] (erreur NOM_REQUIS) et crée un compte client.
-  Future<void> connecterSms(String telephone, String code, {String? nom}) async =>
-      _ouvrir(await _api.verifierCodeSms(telephone, code, nom: nom));
+  /// Connexion par SMS ; au premier passage le serveur exige [nom] (erreur NOM_REQUIS) puis
+  /// l'accord aux conditions (CONDITIONS_REQUISES), et crée un compte client.
+  Future<void> connecterSms(String telephone, String code, {String? nom, String? conditionsVersion}) async =>
+      _ouvrir(await _api.verifierCodeSms(telephone, code, nom: nom, conditionsVersion: conditionsVersion));
 
   /// Code de connexion envoyé par e-mail (moyen principal de connexion).
   Future<void> demanderCodeEmail(String email) => _api.demanderCodeEmail(email);
 
-  /// Connexion avec le code reçu par e-mail ; au premier passage le serveur exige [nom] (NOM_REQUIS).
-  Future<void> connecterCodeEmail(String email, String code, {String? nom}) async =>
-      _ouvrir(await _api.verifierCodeEmail(email, code, nom: nom));
+  /// Connexion avec le code reçu par e-mail ; au premier passage le serveur exige [nom] (NOM_REQUIS)
+  /// puis l'accord aux conditions (CONDITIONS_REQUISES).
+  Future<void> connecterCodeEmail(String email, String code, {String? nom, String? conditionsVersion}) async =>
+      _ouvrir(await _api.verifierCodeEmail(email, code, nom: nom, conditionsVersion: conditionsVersion));
 
   /// « Continuer avec Google » depuis l'écran de connexion (compte client créé au premier passage).
-  Future<void> connecterGoogle(String idToken) async => _ouvrir(await _api.connecterGoogle(idToken));
+  Future<void> connecterGoogle(String idToken, {String? conditionsVersion}) async =>
+      _ouvrir(await _api.connecterGoogle(idToken, conditionsVersion: conditionsVersion));
 
   /// Crée un compte client, restaurateur ou livreur (jamais admin), par code e-mail ([email] et
   /// [code]) ou par Google ([jetonGoogle]), puis lance [completer] avec la session déjà ouverte côté
   /// serveur (photos à envoyer, profil livreur, quartier du client…). La session est ensuite
-  /// renouvelée pour porter les nouveaux rôles et le profil à jour.
+  /// renouvelée pour porter les nouveaux rôles et le profil à jour. À n'appeler qu'une fois les
+  /// conditions acceptées à l'écran : l'accord part avec la création.
   Future<void> creerCompte({
     required Role role,
     String? email,
@@ -145,8 +152,15 @@ class ControleurSession extends Notifier<EtatSession> {
     if (role == Role.admin) throw ArgumentError('Un compte admin ne se crée pas depuis l\'app');
     final base = role == Role.restaurateur ? Role.restaurateur : Role.client;
     final s = jetonGoogle != null
-        ? await _api.connecterGoogle(jetonGoogle, role: base)
-        : await _api.verifierCodeEmail(email!, code!, nom: nom, telephone: telephone, role: base);
+        ? await _api.connecterGoogle(jetonGoogle, role: base, conditionsVersion: versionConditions)
+        : await _api.verifierCodeEmail(
+            email!,
+            code!,
+            nom: nom,
+            telephone: telephone,
+            role: base,
+            conditionsVersion: versionConditions,
+          );
     if (completer == null) return _ouvrir(s);
     _enPreparation = s;
     try {
@@ -182,6 +196,15 @@ class ControleurSession extends Notifier<EtatSession> {
     );
     state = EtatSession(session: n, chargee: true);
     if (!modeDemo) await _stockage.ecrire(n);
+  }
+
+  /// Accepte les conditions en vigueur pour un compte déjà ouvert.
+  Future<void> accepterConditions() async => majUtilisateur(await _api.accepterConditions(versionConditions));
+
+  /// Supprime le compte et ses données, puis ferme la session de l'appareil.
+  Future<void> supprimerCompte() async {
+    await _api.supprimerMonCompte();
+    await _fermer();
   }
 
   /// Mode démo : session simulée pour le rôle choisi.

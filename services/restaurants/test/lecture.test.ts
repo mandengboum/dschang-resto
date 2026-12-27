@@ -42,6 +42,7 @@ describe('GET /restaurants : filtres', () => {
     assert.equal(mama.prixMoyen, 2250); // (2500 + 2000 + 2000 + 2500) / 4
     assert.equal(mama.services.delaiPreparationMinutes, 25);
     assert.equal(mama.ouvertMaintenant, true);
+    assert.deepEqual(mama.position, { lat: 5.4469, lng: 10.0533 }, 'pour la carte de l’app');
     const p2 = await http().get('/restaurants?taillePage=2&page=3');
     assert.equal(p2.body.elements.length, 1);
     assert.equal(p2.body.total, 5);

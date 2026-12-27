@@ -1,4 +1,5 @@
 import type { INestApplicationContext } from '@nestjs/common';
+import { VERSION_CONDITIONS } from '@resto/contracts';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { ComptesService } from '../domaine/comptes.service.js';
@@ -19,6 +20,8 @@ export async function creerComptesDemo(app: INestApplicationContext, journal = c
         telephone: c.telephone,
         roles: c.roles,
         hashMotDePasse: await bcrypt.hash(c.motDePasse, 10),
+        // Personnes fictives : rien à leur demander.
+        conditions: { version: VERSION_CONDITIONS, le: new Date() },
       },
       { langue: 'fr' },
     );

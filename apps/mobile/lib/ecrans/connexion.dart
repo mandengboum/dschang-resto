@@ -10,6 +10,7 @@ import '../theme/tokens.g.dart';
 import '../ui/composants.dart';
 import 'auth/bouton_google.dart';
 import 'auth/cadre_auth.dart';
+import 'regles.dart';
 
 /// Connexion. Par défaut : « Continuer avec Google » ou un code à 6 chiffres reçu par e-mail
 /// (le compte client se crée au premier passage). Autres moyens : code par SMS, ou mot de passe
@@ -66,6 +67,17 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
     }
   }
 
+  /// Connexion qui crée le compte au premier passage : si le serveur demande l'accord aux conditions,
+  /// le recueille puis relance [connecter] avec la version acceptée.
+  Future<void> _connecterAvecAccord(Future<void> Function(String? conditionsVersion) connecter) => _executer(() async {
+    try {
+      await connecter(null);
+    } on ErreurApi catch (e) {
+      if (e.code != 'CONDITIONS_REQUISES' || !mounted) rethrow;
+      if (await demanderAccord(context)) await connecter(versionConditions);
+    }
+  });
+
   void _changerMode(_Mode m) => setState(() {
     _mode = m;
     _codeEnvoye = false;
@@ -84,6 +96,13 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
     _executer(() => ref.read(sessionProvider.notifier).connecter(_email.text.trim(), _mdp.text));
   }
 
+  /// Sans serveur, aucun message ne part : le code est rempli au lieu d'annoncer un envoi.
+  String _annoncerCode(String envoye) {
+    if (!modeDemo) return envoye;
+    _code.text = codeSansServeur;
+    return AppLocalizations.of(context).connexionCodeRempli;
+  }
+
   void _demanderCode() {
     final l = AppLocalizations.of(context);
     if (_mode == _Mode.codeEmail) {
@@ -97,7 +116,7 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
         if (!mounted) return;
         setState(() {
           _codeEnvoye = true;
-          _info = modeDemo ? l.connexionCodeDemo : l.connexionCodeEmailEnvoye(email);
+          _info = _annoncerCode(l.connexionCodeEmailEnvoye(email));
         });
       });
       return;
@@ -112,7 +131,7 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
       if (!mounted) return;
       setState(() {
         _codeEnvoye = true;
-        _info = modeDemo ? l.connexionCodeDemo : l.connexionCodeEnvoye(tel);
+        _info = _annoncerCode(l.connexionCodeEnvoye(tel));
       });
     });
   }
@@ -131,11 +150,11 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
     final nom = _nomRequis ? _nom.text.trim() : null;
     final session = ref.read(sessionProvider.notifier);
     if (_mode == _Mode.codeEmail) {
-      _executer(() => session.connecterCodeEmail(_email.text.trim(), code, nom: nom));
+      _connecterAvecAccord((v) => session.connecterCodeEmail(_email.text.trim(), code, nom: nom, conditionsVersion: v));
     } else {
       final tel = normaliserTelephone(_tel.text);
       if (tel == null) return;
-      _executer(() => session.connecterSms(tel, code, nom: nom));
+      _connecterAvecAccord((v) => session.connecterSms(tel, code, nom: nom, conditionsVersion: v));
     }
   }
 
@@ -257,7 +276,7 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
             const SizedBox(height: Espace.e20),
             BoutonGoogle(
               actif: !_enCours,
-              onJeton: (j) => _executer(() => session.connecterGoogle(j)),
+              onJeton: (j) => _connecterAvecAccord((v) => session.connecterGoogle(j, conditionsVersion: v)),
               onErreur: (e) => setState(() => _erreur = messageErreur(l, e)),
             ),
             const SeparateurOu(),
@@ -290,6 +309,15 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
                 ),
               ],
             ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                TextButton(onPressed: () => context.push('/aide'), child: Text(l.aideTitre)),
+                TextButton(onPressed: () => context.push('/a-propos'), child: Text(l.aProposTitre)),
+                TextButton(onPressed: () => context.push('/conditions'), child: Text(l.reglesConditions)),
+                TextButton(onPressed: () => context.push('/confidentialite'), child: Text(l.reglesConfidentialite)),
+              ],
+            ),
             if (modeDemo) ...[
               const SizedBox(height: Espace.e24),
               Container(
@@ -301,9 +329,9 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l.modeDemo, style: titre(Typo.sousTitre, graisse: 600)),
+                    Text(l.accesRapide, style: titre(Typo.sousTitre, graisse: 600)),
                     const SizedBox(height: Espace.e4),
-                    Text(l.modeDemoAide, style: texte(13, couleur: Couleurs.encre)),
+                    Text(l.accesRapideAide, style: texte(13, couleur: Couleurs.encre)),
                     const SizedBox(height: Espace.e12),
                     Wrap(
                       spacing: Espace.e8,

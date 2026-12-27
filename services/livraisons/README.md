@@ -20,6 +20,7 @@ Livreurs du restaurant et indépendants, collaborations, courses avec code de re
 | GET     | `/commandes/{id}/course`                     | client (avec `codeRemise`), livreur de la course, restaurateur, admin |
 | POST    | `/courses/{id}/attribution`                  | restaurateur propriétaire ou admin                                    |
 | POST    | `/courses/{id}/statut`                       | livreur de la course ; restaurateur (`a_attribuer` : retirer)         |
+| PUT     | `/courses/{id}/position`                     | livreur de la course (`acceptee` ou `recuperee`)                      |
 | POST    | `/courses/{id}/code/reinitialisation`        | restaurateur propriétaire ou admin                                    |
 | GET     | `/admin/livreurs?statut`                     | admin                                                                 |
 | POST    | `/admin/livreurs/{id}/decision`              | admin                                                                 |
@@ -47,6 +48,9 @@ Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIV
 - **Code de remise** : 4 chiffres tirés au hasard, conservés chiffrés AES-256-GCM (`LIVRAISONS_CLE_CODE`, lié à l'id
   de la course). Lisible en clair par le client seulement, tant que la course est en cours. 5 essais (422
   `CODE_REMISE_INVALIDE` avec `details.essaisRestants`), puis 429 `TROP_D_ESSAIS_CODE` jusqu'à la réinitialisation.
+- **Position du livreur** : l'app du livreur l'envoie pendant la course ; `Course.positionLivreur` la montre au client et
+  au restaurateur, qui relisent la course (pas d'événement NATS). Seule la dernière est gardée, sans trace, et elle est
+  effacée dès que la course est livrée, annulée ou rendue.
 - **Gains** : somme des frais de livraison des courses `livree` du livreur, par restaurant, sur des dates locales
   (Africa/Douala) ; `especesEncaissees` vaut le montant déclaré à la remise, sinon `aEncaisser` pour les espèces.
 - **Événements** : `livraisons.livreur.*`, `livraisons.collaboration.*`, `livraisons.course.statut_change`, écrits dans

@@ -4,11 +4,14 @@ import 'package:dschang_saveurs/app.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/composants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'tuiles_vides.dart';
 
 /// Texte exact, en traitant les espaces insécables comme des espaces.
 Finder texte(String attendu) => find.byWidgetPredicate((w) {
@@ -35,6 +38,7 @@ void main() {
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
           preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
         ],
         child: const AppDschang(),
       ),
@@ -118,6 +122,32 @@ void main() {
     await fermer(t);
   });
 
+  testWidgets('annule sa commande tant que le restaurant ne l\'a pas acceptée', (t) async {
+    await lancer(t);
+    await t.tap(find.text('Chez Mama Ngo').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('À emporter'));
+    await t.pumpAndSettle();
+    await t.tap(ajouter('Achu sauce jaune'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Voir le panier'));
+    await t.pumpAndSettle();
+    await t.tap(texte('Payer 2 000 FCFA'));
+    await t.pumpAndSettle();
+    final annuler = find.text('Annuler la commande');
+    await t.ensureVisible(annuler);
+    await t.pumpAndSettle();
+    await t.tap(annuler);
+    await t.pumpAndSettle();
+    expect(find.text('Annuler cette commande ?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Annuler la commande'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Annulée par le client'), findsOneWidget);
+    expect(annuler, findsNothing);
+    await t.pump(const Duration(seconds: 4));
+    await fermer(t);
+  });
+
   testWidgets('recherche par plat insensible aux accents', (t) async {
     await lancer(t);
     await t.tap(find.text('Recherche'));
@@ -174,12 +204,17 @@ void main() {
         date: demain.toIso8601String().substring(0, 10),
         heure: '20:00',
         personnes: 4,
+        clientNom: 'Ange K.',
+        clientTelephone: '+237690123441',
       ),
       cleIdempotence: 'test-reservation',
     );
     expect(r.statut, StatutReservation.demandee);
     await Future<void>.delayed(const Duration(seconds: 6));
-    expect((await api.listerMesReservations()).single.statut, StatutReservation.confirmee);
+    final confirmee = (await api.listerMesReservations()).single;
+    expect(confirmee.statut, StatutReservation.confirmee);
+    expect(confirmee.clientTelephone, '+237690123441');
+    expect(confirmee.table, 'Table 4');
     await api.changerStatutReservation(r.id, StatutReservation.annulee);
     expect((await api.listerMesReservations()).single.statut, StatutReservation.annulee);
   });

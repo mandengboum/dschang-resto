@@ -169,8 +169,7 @@ Future<Uint8List> genererRapportDemo(
             (t('Note moyenne des avis', 'Average review rating'), '${stats.noteMoyenne} / 5'),
           if (stats.restaurantsActifs != null)
             (t('Restaurants actifs', 'Active restaurants'), '${stats.restaurantsActifs}'),
-          if (stats.commissions != null)
-            (t('Commissions de la plateforme', 'Platform commissions'), montant(stats.commissions!)),
+          (t('Commissions de la plateforme', 'Platform commissions'), montant(stats.commissions)),
         ])
           ligne([libelle, valeur], const [7, 3]),
         section(t('Par mode', 'By order type')),

@@ -32,7 +32,10 @@ describe(
       // Le DROP DATABASE … WITH (FORCE) final coupe les connexions inactives : erreur attendue.
       pool.on('error', () => {});
       const dossier = join(__dirname, '..', '..', 'migrations');
-      assert.deepEqual(await migrer(pool, dossier), ['001_paiements.sql']);
+      assert.deepEqual(await migrer(pool, dossier), [
+        '001_paiements.sql',
+        '002_remboursements.sql',
+      ]);
       assert.deepEqual(await migrer(pool, dossier), [], 'migrations rejouables sans effet');
       depot = new DepotPostgres(pool);
     });
@@ -129,6 +132,56 @@ describe(
         (x) => x.id,
       );
       assert.ok(ids.includes(p.id));
+    });
+
+    test('remboursement : ouvert une fois, réservé, repris après échec, terminé avec événement', async () => {
+      const p = paiement();
+      await depot.creer(p, initie(p));
+      await depot.clore(p.commandeId);
+      await depot.clore(p.commandeId);
+      const dans = (ms: number) => new Date(Date.now() + ms);
+      const mien = async () =>
+        (await depot.prendreRemboursements(dans(60_000), 50)).filter((r) => r.paiement.id === p.id);
+      assert.equal((await mien()).length, 0, 'pas encore payé');
+      await depot.finaliser(p.id, { statut: 'reussi', referenceAgregateur: 'REF' }, reussi);
+
+      const pris = await Promise.all([mien(), mien()]);
+      assert.equal(pris.flat().length, 1, 'une seule instance le prend');
+      const premier = pris.flat()[0]!;
+      assert.equal(premier.paiement.montant, 4500);
+      assert.equal(premier.essais, 1);
+      assert.equal(premier.referenceAgregateur, undefined);
+
+      await depot.remboursementEnvoye(p.id, 'R-1');
+      await depot.reporterRemboursement(p.id, { prochainEssai: dans(-1000) });
+      const [envoye] = await mien();
+      assert.equal(envoye!.referenceAgregateur, 'R-1');
+      assert.equal(envoye!.referenceId, premier.referenceId);
+
+      const nouvelleReference = randomUUID();
+      await depot.reporterRemboursement(p.id, {
+        prochainEssai: dans(-1000),
+        raison: 'refusé',
+        nouvelleReference,
+      });
+      const [repris] = await mien();
+      assert.equal(repris!.referenceId, nouvelleReference);
+      assert.equal(repris!.referenceAgregateur, undefined);
+
+      const rembourse = (x: PaiementEnregistre): Evenement =>
+        evenement('paiements.paiement.rembourse', {
+          paiementId: x.id,
+          commandeId: x.commandeId,
+          montant: x.montant,
+          operateur: x.operateur,
+        });
+      assert.equal(await depot.terminerRemboursement(p.id, rembourse), true);
+      assert.equal(await depot.terminerRemboursement(p.id, rembourse), false);
+      assert.equal((await depot.lire(p.id))!.statut, 'rembourse');
+      const n = await pool.query(
+        `SELECT count(*)::int AS n FROM outbox WHERE sujet = 'paiements.paiement.rembourse'`,
+      );
+      assert.equal(n.rows[0].n, 1);
     });
   },
 );

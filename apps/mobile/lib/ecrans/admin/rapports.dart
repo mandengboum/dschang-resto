@@ -98,7 +98,11 @@ class _EtatRapportsAdmin extends ConsumerState<EcranRapportsAdmin> {
                       const SizedBox(height: Espace.e8),
                       _ligne(l.adminTuileCommandes, '${s.commandes}'),
                       _ligne(l.proChiffreAffaires, formaterXaf(context, s.chiffreAffaires)),
-                      _ligne(l.adminTuileCommissions, formaterXaf(context, s.commissions ?? 0)),
+                      _ligne(l.adminTuileCommissions, formaterXaf(context, s.commissions)),
+                      if (s.remboursements > 0) ...[
+                        _ligne(l.ventesDontRemboursees, formaterXaf(context, s.commissionsRemboursements)),
+                        _ligne(l.ventesRembourse, formaterXaf(context, s.remboursements)),
+                      ],
                       _ligne(l.adminReservations, '${s.reservations}'),
                     ],
                   ),

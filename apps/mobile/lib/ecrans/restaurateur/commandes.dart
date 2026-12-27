@@ -156,6 +156,10 @@ class CarteCommandeResto extends ConsumerWidget {
       context,
       intitule: l.restoRefuserTitre(commande.numero),
       rapides: [l.restoMotifRupture, l.restoMotifTropDeCommandes, l.restoMotifFermeture],
+      avertissement:
+          commande.modePaiement == ModePaiement.mobileMoney && commande.statutPaiement == StatutPaiementCommande.reussi
+          ? l.restoRefusPayee(formaterXaf(context, commande.total))
+          : null,
     );
     if (motif != null && context.mounted) await _statut(context, ref, StatutCommande.refusee, motif: motif);
   }

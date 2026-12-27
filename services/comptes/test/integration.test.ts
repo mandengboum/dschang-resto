@@ -5,7 +5,7 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 import { connect } from '@nats-io/transport-node';
 import { jetstreamManager } from '@nats-io/jetstream';
-import { FLUX, type Evenement, type Role } from '@resto/contracts';
+import { FLUX, sujetsDuFlux, type Evenement, type Role } from '@resto/contracts';
 import { StockageCodesRedis } from '../src/infra/codes.redis.js';
 import { DepotJetonsPg } from '../src/infra/depot-jetons.pg.js';
 import { DepotUtilisateursPg } from '../src/infra/depot-utilisateurs.pg.js';
@@ -58,7 +58,12 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   }
 
   test('migrations appliquées une seule fois', async () => {
-    assert.deepEqual(await migrer(pool), ['001_initial', '002_statut_compte', '003_profil_google']);
+    assert.deepEqual(await migrer(pool), [
+      '001_initial',
+      '002_statut_compte',
+      '003_profil_google',
+      '004_conditions',
+    ]);
     assert.deepEqual(await migrer(pool), []);
   });
 
@@ -210,6 +215,56 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     assert.equal(await depot.changerStatut(randomUUID(), 'actif'), null);
   });
 
+  test('admin : modification, contacts en double, Google détaché si l’e-mail change', async () => {
+    const depot = new DepotUtilisateursPg(pool);
+    const creer = async (champs: { telephone?: string; email?: string; googleSub?: string }) => {
+      const id = randomUUID();
+      await depot.creer(
+        { id, nom: 'À modifier', roles: ['client'], langue: 'fr', ...champs },
+        {
+          id: randomUUID(),
+          sujet: 'comptes.utilisateur.cree',
+          version: 1,
+          produitLe: new Date().toISOString(),
+          donnees: { utilisateurId: id, roles: ['client'], langue: 'fr' },
+        },
+      );
+      return id;
+    };
+    const autre = await creer({ telephone: '+237699000001', email: 'pris@exemple.cm' });
+    const sub = randomUUID();
+    const id = await creer({ email: 'avant@exemple.cm', googleSub: sub });
+
+    const nomme = await depot.modifierAdmin(id, { nom: 'Nouveau nom', email: 'avant@exemple.cm' });
+    assert.equal(nomme?.nom, 'Nouveau nom');
+    assert.equal(nomme?.langue, 'fr');
+    assert.equal((await depot.parGoogle(sub))?.id, id, 'même e-mail : lien Google gardé');
+
+    const change = await depot.modifierAdmin(id, {
+      email: 'apres@exemple.cm',
+      telephone: '+237699000002',
+    });
+    assert.equal(change?.email, 'apres@exemple.cm');
+    assert.equal(change?.telephone, '+237699000002');
+    assert.equal(await depot.parGoogle(sub), null);
+
+    const code = (c: string) => ({ code: c });
+    await assert.rejects(
+      depot.modifierAdmin(id, { email: 'pris@exemple.cm' }),
+      code('EMAIL_DEJA_UTILISE'),
+    );
+    await assert.rejects(
+      depot.modifierAdmin(id, { telephone: '+237699000001' }),
+      code('TELEPHONE_DEJA_UTILISE'),
+    );
+    await assert.rejects(
+      depot.modifierAdmin(id, { email: null, telephone: null }),
+      code('VALIDATION'),
+    );
+    assert.equal(await depot.modifierAdmin(randomUUID(), { nom: 'X' }), null);
+    await pool.query('DELETE FROM utilisateurs WHERE id = ANY($1)', [[id, autre]]);
+  });
+
   test('un jeton de rafraîchissement ne se consomme qu’une fois, même en parallèle', async () => {
     const u = randomUUID();
     await new DepotUtilisateursPg(pool).creer(
@@ -233,6 +288,49 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       await pool.query('SELECT revoque_le FROM jetons_rafraichissement WHERE id = $1', [id])
     ).rows;
     assert.ok(revoque_le);
+  });
+
+  test('accord aux conditions enregistré, puis suppression : compte et jetons effacés', async () => {
+    const depot = new DepotUtilisateursPg(pool);
+    const id = randomUUID();
+    await depot.creer(
+      { id, nom: 'A', email: `${id}@ex.cm`, roles: ['client'], langue: 'fr' },
+      evenement(id),
+    );
+    assert.equal((await depot.parId(id))?.conditionsVersion, undefined);
+    const accord = { version: '2026-12-27', le: new Date('2026-12-27T10:00:00Z') };
+    assert.equal((await depot.accepterConditions(id, accord))?.conditionsVersion, '2026-12-27');
+    await new DepotJetonsPg(pool).enregistrer({
+      id: randomUUID(),
+      utilisateurId: id,
+      familleId: randomUUID(),
+      hash: randomUUID(),
+      expireLe: new Date(Date.now() + 1e6),
+    });
+    const e = {
+      id: randomUUID(),
+      sujet: 'comptes.utilisateur.supprime' as const,
+      version: 1 as const,
+      produitLe: new Date().toISOString(),
+      donnees: { utilisateurId: id, restaurantIds: [] },
+    };
+    assert.equal(await depot.supprimer(id, e), true);
+    assert.equal(await depot.supprimer(id, { ...e, id: randomUUID() }), false);
+    assert.equal(await depot.parId(id), null);
+    const compter = async (sql: string) =>
+      Number((await pool.query<{ n: string }>(sql, [id])).rows[0]!.n);
+    assert.equal(
+      await compter(
+        'SELECT count(*) AS n FROM jetons_rafraichissement WHERE utilisateur_id = $1::uuid',
+      ),
+      0,
+    );
+    assert.equal(
+      await compter(
+        "SELECT count(*) AS n FROM outbox WHERE sujet = 'comptes.utilisateur.supprime' AND enveloppe->'donnees'->>'utilisateurId' = $1::text",
+      ),
+      1,
+    );
   });
 
   test('Redis : code avec TTL de 5 min, essais comptés, fenêtre d’envoi de 15 min', async () => {
@@ -272,6 +370,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         {} as never,
         { maintenant: () => new Date() },
         4,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,
@@ -330,10 +429,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       try {
         await publieur.onApplicationBootstrap();
         const info = await jsm.streams.info(FLUX.COMPTES);
-        assert.deepEqual(info.config.subjects, [
-          'comptes.utilisateur.cree',
-          'comptes.utilisateur.roles_modifies',
-        ]);
+        assert.deepEqual(info.config.subjects, sujetsDuFlux(FLUX.COMPTES));
         assert.equal(info.state.messages, 0);
       } finally {
         await publieur.onModuleDestroy();
@@ -356,10 +452,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         const nc = await connect({ servers: process.env.NATS_URL });
         const jsm = await jetstreamManager(nc);
         const info = await jsm.streams.info(FLUX.COMPTES);
-        assert.deepEqual(info.config.subjects, [
-          'comptes.utilisateur.cree',
-          'comptes.utilisateur.roles_modifies',
-        ]);
+        assert.deepEqual(info.config.subjects, sujetsDuFlux(FLUX.COMPTES));
         const publies = (await pool.query('SELECT id FROM outbox WHERE publie_le IS NOT NULL'))
           .rows;
         assert.ok(publies.length >= 3);

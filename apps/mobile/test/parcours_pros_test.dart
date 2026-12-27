@@ -9,6 +9,7 @@ import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/photos.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'inscription_test.dart' show SelecteurPhotoFactice;
+import 'tuiles_vides.dart';
 
 /// Polices réelles : les largeurs de texte sont celles d'un téléphone (la police de test par défaut est bien plus large).
 Future<void> chargerPolice(String famille, String fichier) async {
@@ -46,6 +48,7 @@ void main() {
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
           preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
           enregistreurFichiersProvider.overrideWithValue(fichiers),
           selecteurPhotoProvider.overrideWithValue(SelecteurPhotoFactice()),
         ],
@@ -168,16 +171,31 @@ void main() {
       await lancer(t, 'Restaurateur');
       await onglet(t, 'Réservations');
       expect(find.text('Rodrigue T.'), findsOneWidget);
-      await t.tap(find.text('Confirmer').first);
+      expect(find.textContaining('à confirmer'), findsOneWidget);
+      expect(find.textContaining('Appeler +237'), findsWidgets);
+      final confirmer = find.text('Confirmer').first;
+      await t.ensureVisible(confirmer);
+      await t.pumpAndSettle();
+      await t.tap(confirmer);
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextField, 'Table (facultatif)'), 'Terrasse 2');
+      await t.enterText(find.widgetWithText(TextField, 'Message au client (facultatif)'), 'À ce soir !');
+      await t.tap(find.widgetWithText(ElevatedButton, 'Confirmer la réservation'));
       await t.pumpAndSettle();
       final resa = await appel(t, () => api.listerReservationsRestaurant(ApiSimulee.restaurantDemo));
-      expect(resa.firstWhere((r) => r.clientNom == 'Rodrigue T.').statut, StatutReservation.confirmee);
+      final rodrigue = resa.firstWhere((r) => r.clientNom == 'Rodrigue T.');
+      expect(rodrigue.statut, StatutReservation.confirmee);
+      expect(rodrigue.table, 'Terrasse 2');
+      expect(rodrigue.messageRestaurant, 'À ce soir !');
+      expect(find.text('Table : Terrasse 2'), findsOneWidget);
 
       await onglet(t, 'Stats');
       expect(find.text('Ventes'), findsOneWidget);
       expect(find.text("Chiffre d'affaires"), findsOneWidget);
-      expect(find.text('Plats les plus vendus'), findsOneWidget);
-      await t.ensureVisible(find.text('Télécharger le rapport PDF'));
+      expect(find.text('Net pour le restaurant'), findsOneWidget);
+      final page = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Plats les plus vendus'), 200, scrollable: page);
+      await t.scrollUntilVisible(find.text('Télécharger le rapport PDF'), 200, scrollable: page);
       await t.pumpAndSettle();
       await t.tap(find.text('Télécharger le rapport PDF'));
       await t.pumpAndSettle();
@@ -193,6 +211,7 @@ void main() {
       await lancer(t, 'Restaurateur');
       await t.tap(find.bySemanticsLabel('Profil'));
       await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.text('Se déconnecter'), 300, scrollable: find.byType(Scrollable).last);
       await t.tap(find.text('Se déconnecter'));
       await t.pumpAndSettle();
       expect(find.text('Connexion'), findsOneWidget);
@@ -359,6 +378,44 @@ void main() {
       await fermer(t);
     });
 
+    testWidgets('crée, modifie puis supprime un compte', (t) async {
+      await lancer(t, 'Administrateur');
+      await onglet(t, 'Comptes');
+      Future<void> saisir(String champ, String valeur) => t.enterText(find.widgetWithText(TextField, champ), valeur);
+      Finder bouton(String nom) =>
+          find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, nom));
+
+      await t.tap(find.text('Créer un compte'));
+      await t.pumpAndSettle();
+      await saisir('Nom complet', 'Zoé Essai');
+      await t.tap(bouton('Créer un compte'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Indiquez un téléphone ou un e-mail'), findsOneWidget);
+      await saisir('Téléphone', '650 98 87 76');
+      await t.tap(bouton('Créer un compte'));
+      await t.pumpAndSettle();
+      expect(find.text('Compte de Zoé Essai créé.'), findsOneWidget);
+
+      await t.enterText(find.widgetWithText(TextField, 'Rechercher un compte'), 'zoé');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Modifier le compte'));
+      await t.pumpAndSettle();
+      await saisir('E-mail', 'zoe@exemple.cm');
+      await t.tap(bouton('Enregistrer'));
+      await t.pumpAndSettle();
+      expect(find.text('zoe@exemple.cm'), findsOneWidget);
+
+      await t.tap(find.byTooltip('Supprimer le compte'));
+      await t.pumpAndSettle();
+      expect(find.text('Supprimer le compte de Zoé Essai ?'), findsOneWidget);
+      await t.tap(bouton('Supprimer définitivement'));
+      await t.pumpAndSettle();
+      final p = await appel(t, () => api.listerUtilisateursAdmin(q: 'zoé'));
+      expect(p.total, 0);
+      await fermer(t);
+    });
+
     testWidgets('ouvre toutes les commandes depuis le tableau, filtre et lit le détail', (t) async {
       await lancer(t, 'Administrateur');
       await t.tap(find.text('Voir tout'));
@@ -440,11 +497,31 @@ void main() {
       final semaine = await api.lireStatistiquesGlobales(du: il7, au: auj);
       expect(semaine.commandes, greaterThan(jour.commandes));
       expect(semaine.parJour, hasLength(7));
-      expect(semaine.commissions, semaine.chiffreAffaires * 10 ~/ 100);
+      expect(semaine.commissions, inInclusiveRange(1, semaine.chiffreAffaires * 5 ~/ 100));
+      expect(semaine.net, semaine.chiffreAffaires - semaine.commissions);
       await expectLater(
         api.lireStatistiquesGlobales(du: auj, au: il7),
         throwsA(isA<ErreurApi>().having((e) => e.code, 'code', 'PERIODE_INVALIDE')),
       );
+    });
+
+    test('refuser une commande payée rembourse le client et garde la commission', () async {
+      final api = ApiSimulee(latence: Duration.zero)..sessionDemo(Role.admin);
+      final auj = DateTime.now().toIso8601String().substring(0, 10);
+      final payee = (await api.listerCommandesAdmin(taillePage: 100)).elements.firstWhere(
+        (c) =>
+            !c.statut.estFinal &&
+            c.modePaiement == ModePaiement.mobileMoney &&
+            c.statutPaiement == StatutPaiementCommande.reussi &&
+            c.creeLe.toLocal().toIso8601String().startsWith(auj),
+      );
+      final avant = await api.lireStatistiquesGlobales(du: auj, au: auj);
+      final c = await api.changerStatutCommande(payee.id, StatutCommande.refusee, motif: 'Rupture');
+      expect(c.statutPaiement, StatutPaiementCommande.rembourse);
+      final apres = await api.lireStatistiquesGlobales(du: auj, au: auj);
+      expect(apres.remboursements - avant.remboursements, payee.total);
+      expect(apres.commissions, avant.commissions);
+      expect(apres.chiffreAffaires, avant.chiffreAffaires - payee.total);
     });
 
     test('un refus ou une suspension sans motif est rejeté', () async {

@@ -20,7 +20,7 @@ import {
 } from './outils.js';
 
 const evenement = (
-  sujet: 'paiements.paiement.reussi' | 'paiements.paiement.echoue',
+  sujet: EvenementPaiement['sujet'],
   commandeId: string,
   id = randomUUID(),
 ): EvenementPaiement =>
@@ -164,6 +164,18 @@ describe('requêtes internes et événements de paiement', () => {
     assert.equal(await paiements.traiter(evenement('paiements.paiement.reussi', c.id)), 'applique');
     assert.equal(await paiements.traiter(evenement('paiements.paiement.echoue', c.id)), 'ignore');
     assert.equal(await statutPaiement(c.id), 'reussi');
+  });
+
+  test('remboursement : remplace un paiement réussi, et plus rien ne le remplace', async () => {
+    const c = await commander();
+    await paiements.traiter(evenement('paiements.paiement.reussi', c.id));
+    assert.equal(
+      await paiements.traiter(evenement('paiements.paiement.rembourse', c.id)),
+      'applique',
+    );
+    assert.equal(await paiements.traiter(evenement('paiements.paiement.reussi', c.id)), 'ignore');
+    assert.equal(await paiements.traiter(evenement('paiements.paiement.echoue', c.id)), 'ignore');
+    assert.equal(await statutPaiement(c.id), 'rembourse');
   });
 
   test('commande inconnue ou en espèces : événement ignoré', async () => {

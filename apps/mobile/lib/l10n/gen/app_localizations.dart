@@ -131,18 +131,6 @@ abstract class AppLocalizations {
   /// **'Se déconnecter'**
   String get actionSeDeconnecter;
 
-  /// No description provided for @modeDemo.
-  ///
-  /// In fr, this message translates to:
-  /// **'Mode démo (données simulées)'**
-  String get modeDemo;
-
-  /// No description provided for @modeDemoAide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Choisissez un rôle pour parcourir l\'application sans serveur.'**
-  String get modeDemoAide;
-
   /// No description provided for @roleClient.
   ///
   /// In fr, this message translates to:
@@ -920,7 +908,7 @@ abstract class AppLocalizations {
   /// No description provided for @suiviPaiementRembourse.
   ///
   /// In fr, this message translates to:
-  /// **'Paiement remboursé.'**
+  /// **'Paiement remboursé en entier sur votre Mobile Money.'**
   String get suiviPaiementRembourse;
 
   /// No description provided for @suiviPaiementEspeces.
@@ -1265,12 +1253,6 @@ abstract class AppLocalizations {
   /// **'{jour} à {heure} · {personnes, plural, =1{1 personne} other{{personnes} personnes}}'**
   String reservationLigne(String jour, String heure, int personnes);
 
-  /// No description provided for @profilModeDemoAide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur et aucun argent n\'est débité. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.'**
-  String get profilModeDemoAide;
-
   /// No description provided for @profilTelephone.
   ///
   /// In fr, this message translates to:
@@ -1432,12 +1414,6 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Télécharger le rapport PDF'**
   String get proTelechargerRapport;
-
-  /// No description provided for @proModeDemoAide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.'**
-  String get proModeDemoAide;
 
   /// No description provided for @restoEspace.
   ///
@@ -2891,12 +2867,6 @@ abstract class AppLocalizations {
   /// **'Avec Google ou un code reçu par e-mail.'**
   String get connexionAide;
 
-  /// No description provided for @connexionCodeDemo.
-  ///
-  /// In fr, this message translates to:
-  /// **'Mode démo : le code est 123456.'**
-  String get connexionCodeDemo;
-
   /// No description provided for @connexionCodeEnvoye.
   ///
   /// In fr, this message translates to:
@@ -3658,6 +3628,1008 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Travailler avec {nom}'**
   String travaillerDemandeTitre(String nom);
+
+  /// No description provided for @carteTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurants proches'**
+  String get carteTitre;
+
+  /// No description provided for @carteVoirCarte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir sur la carte'**
+  String get carteVoirCarte;
+
+  /// No description provided for @carteMaPosition.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ma position'**
+  String get carteMaPosition;
+
+  /// No description provided for @carteAucunRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun restaurant n\'a encore indiqué sa position sur la carte.'**
+  String get carteAucunRestaurant;
+
+  /// No description provided for @carteAideDistances.
+  ///
+  /// In fr, this message translates to:
+  /// **'Touchez « Ma position » pour voir les distances.'**
+  String get carteAideDistances;
+
+  /// No description provided for @carteHorsZone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes loin de Dschang : la carte reste centrée sur la ville.'**
+  String get carteHorsZone;
+
+  /// No description provided for @carteAttribution.
+  ///
+  /// In fr, this message translates to:
+  /// **'© OpenStreetMap'**
+  String get carteAttribution;
+
+  /// No description provided for @distanceMetres.
+  ///
+  /// In fr, this message translates to:
+  /// **'{metres} m'**
+  String distanceMetres(String metres);
+
+  /// No description provided for @distanceKm.
+  ///
+  /// In fr, this message translates to:
+  /// **'{km} km'**
+  String distanceKm(String km);
+
+  /// No description provided for @localisationDesactivee.
+  ///
+  /// In fr, this message translates to:
+  /// **'La localisation est coupée. Activez-la dans les réglages du téléphone.'**
+  String get localisationDesactivee;
+
+  /// No description provided for @localisationRefusee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans votre autorisation, l\'app ne peut pas vous situer.'**
+  String get localisationRefusee;
+
+  /// No description provided for @localisationBloquee.
+  ///
+  /// In fr, this message translates to:
+  /// **'La localisation est bloquée pour l\'app. Autorisez-la dans les réglages.'**
+  String get localisationBloquee;
+
+  /// No description provided for @localisationIndisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position introuvable. Réessayez à l\'extérieur ou placez le repère à la main.'**
+  String get localisationIndisponible;
+
+  /// No description provided for @actionOuvrirReglages.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réglages'**
+  String get actionOuvrirReglages;
+
+  /// No description provided for @positionLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position sur la carte (facultatif)'**
+  String get positionLivraison;
+
+  /// No description provided for @positionLivraisonAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aide le livreur à vous trouver.'**
+  String get positionLivraisonAide;
+
+  /// No description provided for @positionResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position sur la carte'**
+  String get positionResto;
+
+  /// No description provided for @positionRestoAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pour apparaître parmi les restaurants proches.'**
+  String get positionRestoAide;
+
+  /// No description provided for @positionChoisie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position enregistrée'**
+  String get positionChoisie;
+
+  /// No description provided for @positionPlacer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Placer'**
+  String get positionPlacer;
+
+  /// No description provided for @positionChoisirTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Placer le repère'**
+  String get positionChoisirTitre;
+
+  /// No description provided for @positionChoisirAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Déplacez la carte pour mettre le repère au bon endroit.'**
+  String get positionChoisirAide;
+
+  /// No description provided for @positionConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmer cette position'**
+  String get positionConfirmer;
+
+  /// No description provided for @actionRetirer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer'**
+  String get actionRetirer;
+
+  /// No description provided for @suiviLivreurSurCarte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position du livreur à {heure}'**
+  String suiviLivreurSurCarte(String heure);
+
+  /// No description provided for @suiviCodeRemise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre code de remise'**
+  String get suiviCodeRemise;
+
+  /// No description provided for @suiviCodeRemiseAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donnez-le au livreur seulement quand vous avez reçu votre commande.'**
+  String get suiviCodeRemiseAide;
+
+  /// No description provided for @suiviCodeRemiseAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chargement du code. Vérifiez votre connexion s\'il ne s\'affiche pas.'**
+  String get suiviCodeRemiseAttente;
+
+  /// No description provided for @suiviLivreurAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'La position du livreur s\'affichera ici dès qu\'il la partage.'**
+  String get suiviLivreurAttente;
+
+  /// No description provided for @repereVous.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous'**
+  String get repereVous;
+
+  /// No description provided for @repereLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livreur'**
+  String get repereLivreur;
+
+  /// No description provided for @repereClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client'**
+  String get repereClient;
+
+  /// No description provided for @partageActif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client voit votre position pendant cette course, tant que l\'app reste ouverte.'**
+  String get partageActif;
+
+  /// No description provided for @partageInactif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre position n\'est pas partagée avec le client.'**
+  String get partageInactif;
+
+  /// No description provided for @partageActiver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Partager'**
+  String get partageActiver;
+
+  /// No description provided for @aideTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aide'**
+  String get aideTitre;
+
+  /// No description provided for @aideCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte et confidentialité'**
+  String get aideCompte;
+
+  /// No description provided for @aideContact.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nous contacter'**
+  String get aideContact;
+
+  /// No description provided for @aideCommanderQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment commander ?'**
+  String get aideCommanderQ;
+
+  /// No description provided for @aideCommanderR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrez un restaurant, ajoutez des plats au panier, puis choisissez la livraison, le retrait ou le service sur place, selon ce que le restaurant propose.'**
+  String get aideCommanderR;
+
+  /// No description provided for @aidePayerQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment payer ?'**
+  String get aidePayerQ;
+
+  /// No description provided for @aidePayerR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.'**
+  String get aidePayerR;
+
+  /// No description provided for @aideSuivreQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Où en est ma commande ?'**
+  String get aideSuivreQ;
+
+  /// No description provided for @aideSuivreR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrez l\'onglet Commandes puis votre commande. Le suivi montre chaque étape et, quand le livreur la partage, sa position sur la carte.'**
+  String get aideSuivreR;
+
+  /// No description provided for @aideCodeQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'À quoi sert le code de remise ?'**
+  String get aideCodeQ;
+
+  /// No description provided for @aideCodeR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce code à 4 chiffres s\'affiche dans le suivi d\'une livraison. Donnez-le au livreur seulement quand vous avez votre commande : il confirme qu\'elle vous a bien été remise.'**
+  String get aideCodeR;
+
+  /// No description provided for @aideReserverQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment réserver ou annuler une table ?'**
+  String get aideReserverQ;
+
+  /// No description provided for @aideReserverR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrez la fiche d\'un restaurant qui accepte les réservations, puis choisissez la date, l\'heure et le nombre de personnes. Pour annuler, ouvrez l\'onglet Réservations.'**
+  String get aideReserverR;
+
+  /// No description provided for @aideProchesQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment trouver un restaurant proche ?'**
+  String get aideProchesQ;
+
+  /// No description provided for @aideProchesR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Touchez l\'icône de carte sur l\'accueil, puis « Ma position ». Les restaurants sont triés du plus proche au plus éloigné.'**
+  String get aideProchesR;
+
+  /// No description provided for @aideRestoValidationQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quand mon restaurant sera-t-il visible ?'**
+  String get aideRestoValidationQ;
+
+  /// No description provided for @aideRestoValidationR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dès qu\'un administrateur l\'a validé. En attendant, vous pouvez déjà préparer votre carte et vos photos.'**
+  String get aideRestoValidationR;
+
+  /// No description provided for @aideRestoCarteQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment modifier ma carte ?'**
+  String get aideRestoCarteQ;
+
+  /// No description provided for @aideRestoCarteR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans l\'onglet Carte, ajoutez, modifiez ou supprimez un plat, avec son prix et sa photo.'**
+  String get aideRestoCarteR;
+
+  /// No description provided for @aideRestoPositionQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment apparaître sur la carte de la ville ?'**
+  String get aideRestoPositionQ;
+
+  /// No description provided for @aideRestoPositionR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrez la fiche de votre restaurant depuis votre profil et placez son repère à son emplacement exact.'**
+  String get aideRestoPositionR;
+
+  /// No description provided for @aideRestoLivreurQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment travailler avec un livreur ?'**
+  String get aideRestoLivreurQ;
+
+  /// No description provided for @aideRestoLivreurR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les demandes des livreurs arrivent dans l\'onglet Livreurs. Acceptez-les, puis confiez-leur vos commandes en livraison.'**
+  String get aideRestoLivreurR;
+
+  /// No description provided for @aideLivreurValidationQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quand puis-je commencer ?'**
+  String get aideLivreurValidationQ;
+
+  /// No description provided for @aideLivreurValidationR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dès qu\'un administrateur a validé votre dossier. Passez ensuite en ligne pour recevoir des courses.'**
+  String get aideLivreurValidationR;
+
+  /// No description provided for @aideLivreurRestaurantQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment travailler avec un restaurant ?'**
+  String get aideLivreurRestaurantQ;
+
+  /// No description provided for @aideLivreurRestaurantR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Depuis votre profil, envoyez une demande au restaurant de votre choix. Il l\'accepte ou la refuse.'**
+  String get aideLivreurRestaurantR;
+
+  /// No description provided for @aideLivreurPositionQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client voit-il ma position ?'**
+  String get aideLivreurPositionQ;
+
+  /// No description provided for @aideLivreurPositionR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Seulement si vous touchez « Partager » pendant une course, et tant que l\'app reste ouverte. La position est effacée à la fin de la course.'**
+  String get aideLivreurPositionR;
+
+  /// No description provided for @aideLivreurCodeQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment confirmer une livraison ?'**
+  String get aideLivreurCodeQ;
+
+  /// No description provided for @aideLivreurCodeR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remettez la commande, demandez au client son code à 4 chiffres, puis saisissez-le dans la course. Le client le trouve dans le suivi de sa commande.'**
+  String get aideLivreurCodeR;
+
+  /// No description provided for @aideAdminValiderQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment valider un restaurant ou un livreur ?'**
+  String get aideAdminValiderQ;
+
+  /// No description provided for @aideAdminValiderR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrez Restaurants, ou Comptes puis Livreurs, vérifiez le dossier, puis validez-le ou refusez-le avec un motif.'**
+  String get aideAdminValiderR;
+
+  /// No description provided for @aideAdminRolesQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment changer les rôles d\'un compte ?'**
+  String get aideAdminRolesQ;
+
+  /// No description provided for @aideAdminRolesR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans Comptes, cherchez la personne, puis touchez Rôles.'**
+  String get aideAdminRolesR;
+
+  /// No description provided for @aideConnexionQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Je n\'ai pas reçu mon code de connexion'**
+  String get aideConnexionQ;
+
+  /// No description provided for @aideConnexionR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vérifiez l\'adresse saisie et le dossier des courriers indésirables, puis demandez un nouveau code. Un code reçu par e-mail est valable 10 minutes.'**
+  String get aideConnexionR;
+
+  /// No description provided for @aideLangueQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment changer la langue ?'**
+  String get aideLangueQ;
+
+  /// No description provided for @aideLangueR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans votre profil, touchez FR ou EN.'**
+  String get aideLangueR;
+
+  /// No description provided for @aidePositionQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Que faites-vous de ma position ?'**
+  String get aidePositionQ;
+
+  /// No description provided for @aidePositionR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Elle sert à calculer les distances sur votre appareil. Elle n\'est envoyée que si vous l\'ajoutez à une adresse de livraison ou si vous la partagez pendant une course.'**
+  String get aidePositionR;
+
+  /// No description provided for @aProposTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'À propos de l\'application'**
+  String get aProposTitre;
+
+  /// No description provided for @aProposTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dschang Saveurs réunit les restaurants de Dschang dans une seule application : commander, se faire livrer, retirer sur place ou réserver une table.'**
+  String get aProposTexte;
+
+  /// No description provided for @aProposRoles.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les restaurateurs y gèrent leur carte et leurs commandes, et les livreurs leurs courses.'**
+  String get aProposRoles;
+
+  /// No description provided for @aProposCarte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Carte : © contributeurs OpenStreetMap'**
+  String get aProposCarte;
+
+  /// No description provided for @aProposLicences.
+  ///
+  /// In fr, this message translates to:
+  /// **'Licences des logiciels utilisés'**
+  String get aProposLicences;
+
+  /// No description provided for @connexionCodeRempli.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le code a été rempli pour vous. Touchez le bouton pour continuer.'**
+  String get connexionCodeRempli;
+
+  /// No description provided for @accesRapide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accès rapide'**
+  String get accesRapide;
+
+  /// No description provided for @accesRapideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez un espace à découvrir.'**
+  String get accesRapideAide;
+
+  /// No description provided for @aProposVersion.
+  ///
+  /// In fr, this message translates to:
+  /// **'Version {version}'**
+  String aProposVersion(String version);
+
+  /// No description provided for @reglesConditions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Conditions d\'utilisation'**
+  String get reglesConditions;
+
+  /// No description provided for @reglesConfidentialite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Politique de confidentialité'**
+  String get reglesConfidentialite;
+
+  /// No description provided for @reglesVersion.
+  ///
+  /// In fr, this message translates to:
+  /// **'Version du {date}'**
+  String reglesVersion(String date);
+
+  /// No description provided for @accordConditions.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'accepte les conditions d\'utilisation et j\'ai lu la politique de confidentialité.'**
+  String get accordConditions;
+
+  /// No description provided for @accordAge.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'ai 18 ans ou plus, ou l\'accord de mon parent ou tuteur.'**
+  String get accordAge;
+
+  /// No description provided for @accordManquant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cochez les deux cases pour créer votre compte.'**
+  String get accordManquant;
+
+  /// No description provided for @accordTitreCreation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Avant de créer votre compte'**
+  String get accordTitreCreation;
+
+  /// No description provided for @accordTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nos conditions d\'utilisation'**
+  String get accordTitre;
+
+  /// No description provided for @accordTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pour continuer, lisez et acceptez les conditions et la politique de confidentialité en vigueur.'**
+  String get accordTexte;
+
+  /// No description provided for @accordAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accepter et continuer'**
+  String get accordAction;
+
+  /// No description provided for @erreurConditions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Acceptez les conditions d\'utilisation en vigueur pour continuer.'**
+  String get erreurConditions;
+
+  /// No description provided for @suppressionTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer mon compte'**
+  String get suppressionTitre;
+
+  /// No description provided for @suppressionTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'La suppression est définitive. Vous pourrez créer un nouveau compte plus tard, mais rien ne sera récupéré.'**
+  String get suppressionTexte;
+
+  /// No description provided for @suppressionEfface.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce qui est effacé'**
+  String get suppressionEfface;
+
+  /// No description provided for @suppressionEffaceTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre nom, votre e-mail, votre téléphone, vos adresses, vos photos et papiers, vos notifications et le texte de vos avis. Vos réservations à venir sont annulées. Si vous avez un restaurant, il disparaît de l\'application avec ses photos et ses papiers.'**
+  String get suppressionEffaceTexte;
+
+  /// No description provided for @suppressionGarde.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce qui est gardé, sans votre nom'**
+  String get suppressionGarde;
+
+  /// No description provided for @suppressionGardeTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le montant, la date et le quartier des commandes et des livraisons, la date et le nombre de personnes des réservations, les notes données, et le numéro de paiement masqué. Ces lignes servent à la comptabilité des restaurants.'**
+  String get suppressionGardeTexte;
+
+  /// No description provided for @suppressionConnexion.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connectez-vous, puis revenez sur cette page depuis votre profil pour supprimer votre compte.'**
+  String get suppressionConnexion;
+
+  /// No description provided for @suppressionAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un compte administrateur ne se supprime pas ici. Un autre administrateur doit d\'abord lui retirer ce rôle.'**
+  String get suppressionAdmin;
+
+  /// No description provided for @suppressionConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer définitivement votre compte ?'**
+  String get suppressionConfirmer;
+
+  /// No description provided for @suppressionAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer définitivement'**
+  String get suppressionAction;
+
+  /// No description provided for @suppressionFaite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre compte est supprimé.'**
+  String get suppressionFaite;
+
+  /// No description provided for @erreurSuppressionEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une commande ou une livraison est encore en cours. Réessayez quand elle sera terminée.'**
+  String get erreurSuppressionEnCours;
+
+  /// No description provided for @reservationAutreDate.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autre date'**
+  String get reservationAutreDate;
+
+  /// No description provided for @reservationVosInfos.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos coordonnées'**
+  String get reservationVosInfos;
+
+  /// No description provided for @reservationVosInfosAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant les utilise pour vous accueillir et vous appeler en cas de besoin.'**
+  String get reservationVosInfosAide;
+
+  /// No description provided for @reservationNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservation au nom de'**
+  String get reservationNom;
+
+  /// No description provided for @reservationCompleterInfos.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez un nom et un numéro de téléphone valide.'**
+  String get reservationCompleterInfos;
+
+  /// No description provided for @reservationRapideAnniversaire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Anniversaire'**
+  String get reservationRapideAnniversaire;
+
+  /// No description provided for @reservationRapideBebe.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chaise bébé'**
+  String get reservationRapideBebe;
+
+  /// No description provided for @reservationRapideTerrasse.
+  ///
+  /// In fr, this message translates to:
+  /// **'En terrasse'**
+  String get reservationRapideTerrasse;
+
+  /// No description provided for @reservationRapideAcces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accès fauteuil roulant'**
+  String get reservationRapideAcces;
+
+  /// No description provided for @reservationTable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Table : {table}'**
+  String reservationTable(String table);
+
+  /// No description provided for @reservationMessageResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Message du restaurant : {message}'**
+  String reservationMessageResto(String message);
+
+  /// No description provided for @reservationAuNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au nom de {nom}'**
+  String reservationAuNom(String nom);
+
+  /// No description provided for @reservationVoirResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir le restaurant'**
+  String get reservationVoirResto;
+
+  /// No description provided for @restoReservationsBilan.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{Aucune réservation active} =1{1 réservation} other{{n} réservations}} · {personnes, plural, =0{0 personne} =1{1 personne} other{{personnes} personnes}}'**
+  String restoReservationsBilan(int n, int personnes);
+
+  /// No description provided for @restoReservationsAConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} à confirmer'**
+  String restoReservationsAConfirmer(int n);
+
+  /// No description provided for @restoPlacesPrises.
+  ///
+  /// In fr, this message translates to:
+  /// **'Places prises par heure'**
+  String get restoPlacesPrises;
+
+  /// No description provided for @restoAppelerClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Appeler {telephone}'**
+  String restoAppelerClient(String telephone);
+
+  /// No description provided for @restoConfirmerReservation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmer la réservation'**
+  String get restoConfirmerReservation;
+
+  /// No description provided for @restoRefuserReservation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refuser la réservation'**
+  String get restoRefuserReservation;
+
+  /// No description provided for @restoTableFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Table (facultatif)'**
+  String get restoTableFacultatif;
+
+  /// No description provided for @restoTableExemple.
+  ///
+  /// In fr, this message translates to:
+  /// **'ex. Table 4, terrasse'**
+  String get restoTableExemple;
+
+  /// No description provided for @restoMessageFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Message au client (facultatif)'**
+  String get restoMessageFacultatif;
+
+  /// No description provided for @restoRefusComplet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nous sommes complets à cette heure.'**
+  String get restoRefusComplet;
+
+  /// No description provided for @restoRefusFerme.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant est fermé ce jour-là.'**
+  String get restoRefusFerme;
+
+  /// No description provided for @restoRefusAutreHeure.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez une autre heure, s\'il vous plaît.'**
+  String get restoRefusAutreHeure;
+
+  /// No description provided for @restoPlacesParCreneau.
+  ///
+  /// In fr, this message translates to:
+  /// **'Places par créneau'**
+  String get restoPlacesParCreneau;
+
+  /// No description provided for @restoPlacesParCreneauAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nombre total de personnes que vous pouvez accueillir à la même heure.'**
+  String get restoPlacesParCreneauAide;
+
+  /// No description provided for @restoPlacesErreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez un nombre de places d\'au moins 1.'**
+  String get restoPlacesErreur;
+
+  /// No description provided for @restoDureeCreneau.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un créneau toutes les'**
+  String get restoDureeCreneau;
+
+  /// No description provided for @restoMinutes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} minutes'**
+  String restoMinutes(int n);
+
+  /// No description provided for @adminCreerCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer un compte'**
+  String get adminCreerCompte;
+
+  /// No description provided for @adminModifierCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier le compte'**
+  String get adminModifierCompte;
+
+  /// No description provided for @adminSupprimerCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer le compte'**
+  String get adminSupprimerCompte;
+
+  /// No description provided for @adminCompteCree.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte de {nom} créé.'**
+  String adminCompteCree(String nom);
+
+  /// No description provided for @adminCompteModifie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte mis à jour.'**
+  String get adminCompteModifie;
+
+  /// No description provided for @adminCompteSupprime.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte supprimé.'**
+  String get adminCompteSupprime;
+
+  /// No description provided for @adminCompteNomRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez le nom de la personne.'**
+  String get adminCompteNomRequis;
+
+  /// No description provided for @adminCompteContactRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez un téléphone ou un e-mail : il sert à se connecter.'**
+  String get adminCompteContactRequis;
+
+  /// No description provided for @adminCompteAdminEmail.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur a besoin d\'un e-mail pour se connecter.'**
+  String get adminCompteAdminEmail;
+
+  /// No description provided for @adminCompteAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'La personne se connecte avec un code reçu sur ce téléphone ou cet e-mail, puis accepte elle-même les conditions.'**
+  String get adminCompteAide;
+
+  /// No description provided for @adminCompteAideAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur se connecte avec son e-mail et ce mot de passe.'**
+  String get adminCompteAideAdmin;
+
+  /// No description provided for @adminCompteModifierAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer le téléphone ou l\'e-mail déconnecte la personne : elle se reconnecte avec le nouveau contact.'**
+  String get adminCompteModifierAide;
+
+  /// No description provided for @adminSupprimerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer le compte de {nom} ?'**
+  String adminSupprimerTitre(String nom);
+
+  /// No description provided for @adminSupprimerTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.'**
+  String get adminSupprimerTexte;
+
+  /// No description provided for @adminSupprimerResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Son restaurant disparaît aussi de l\'application, avec ses photos et ses papiers.'**
+  String get adminSupprimerResto;
+
+  /// No description provided for @adminSupprimerAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirez d\'abord le rôle administrateur de ce compte, puis supprimez-le.'**
+  String get adminSupprimerAdmin;
+
+  /// No description provided for @adminRembourseLigne.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursé aux clients : {montant}. Commissions gardées sur ces commandes : {commission}.'**
+  String adminRembourseLigne(String montant, String commission);
+
+  /// No description provided for @ventesNet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Net pour le restaurant'**
+  String get ventesNet;
+
+  /// No description provided for @ventesCommissions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commissions de la plateforme'**
+  String get ventesCommissions;
+
+  /// No description provided for @ventesDontRemboursees.
+  ///
+  /// In fr, this message translates to:
+  /// **'dont commandes remboursées'**
+  String get ventesDontRemboursees;
+
+  /// No description provided for @ventesRembourse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursé aux clients'**
+  String get ventesRembourse;
+
+  /// No description provided for @ventesNetAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.'**
+  String get ventesNetAide;
+
+  /// No description provided for @restoRefusPayee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette commande est déjà payée. Le client sera remboursé de {montant} et la commission de la plateforme restera à votre charge.'**
+  String restoRefusPayee(String montant);
+
+  /// No description provided for @suiviRemboursementEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursement de {montant} en cours sur votre Mobile Money.'**
+  String suiviRemboursementEnCours(String montant);
+
+  /// No description provided for @suiviAnnuler.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler la commande'**
+  String get suiviAnnuler;
+
+  /// No description provided for @suiviAnnulerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler cette commande ?'**
+  String get suiviAnnulerTitre;
+
+  /// No description provided for @suiviAnnulerTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'C\'est gratuit tant que le restaurant ne l\'a pas acceptée. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.'**
+  String get suiviAnnulerTexte;
+
+  /// No description provided for @suiviGarder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Garder la commande'**
+  String get suiviGarder;
+
+  /// No description provided for @suiviAnnuleeMotif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annulée par le client'**
+  String get suiviAnnuleeMotif;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -3,18 +3,30 @@ import type { HeureLocale, IsoDate, StatutReservation } from '@resto/contracts';
 import type pg from 'pg';
 import { Base } from '../db/base.js';
 
-/** Objet `Reservation` de l'OpenAPI. `clientNom` reste absent au sprint 1. */
+/** Objet `Reservation` de l'OpenAPI. */
 export interface Reservation {
   id: string;
   restaurantId: string;
   restaurantNom: string;
   clientId: string;
+  /** Nom et téléphone donnés pour cette réservation ; absents si le compte du client est supprimé. */
+  clientNom?: string;
+  clientTelephone?: string;
   date: IsoDate;
   heure: HeureLocale;
   personnes: number;
   note?: string;
+  /** Table attribuée et message, donnés par le restaurant avec sa réponse. */
+  table?: string;
+  messageRestaurant?: string;
   statut: StatutReservation;
   creeLe: string;
+}
+
+/** Ce que le restaurant ajoute en répondant à une demande. */
+export interface ReponseRestaurant {
+  table?: string;
+  message?: string;
 }
 
 interface Ligne {
@@ -26,12 +38,17 @@ interface Ligne {
   heure: string;
   personnes: number;
   note: string | null;
+  contact_nom: string | null;
+  contact_telephone: string | null;
+  table_attribuee: string | null;
+  message_restaurant: string | null;
   statut: StatutReservation;
   cree_le: Date;
 }
 
 const COLONNES =
-  'id, restaurant_id, restaurant_nom, client_id, date, heure, personnes, note, statut, cree_le';
+  'id, restaurant_id, restaurant_nom, client_id, contact_nom, contact_telephone, date, heure, personnes, ' +
+  'note, table_attribuee, message_restaurant, statut, cree_le';
 
 function versReservation(l: Ligne): Reservation {
   return {
@@ -39,10 +56,14 @@ function versReservation(l: Ligne): Reservation {
     restaurantId: l.restaurant_id,
     restaurantNom: l.restaurant_nom,
     clientId: l.client_id,
+    ...(l.contact_nom !== null ? { clientNom: l.contact_nom } : {}),
+    ...(l.contact_telephone !== null ? { clientTelephone: l.contact_telephone } : {}),
     date: l.date,
     heure: l.heure,
     personnes: l.personnes,
     ...(l.note !== null ? { note: l.note } : {}),
+    ...(l.table_attribuee !== null ? { table: l.table_attribuee } : {}),
+    ...(l.message_restaurant !== null ? { messageRestaurant: l.message_restaurant } : {}),
     statut: l.statut,
     creeLe: l.cree_le.toISOString(),
   };
@@ -102,8 +123,9 @@ export class DepotReservations {
 
   async inserer(c: pg.PoolClient, r: Omit<Reservation, 'creeLe'>): Promise<Reservation> {
     const { rows } = await c.query<Ligne>(
-      `INSERT INTO reservations (id, restaurant_id, restaurant_nom, client_id, date, heure, personnes, note, statut)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLONNES}`,
+      `INSERT INTO reservations (id, restaurant_id, restaurant_nom, client_id, date, heure, personnes, note, statut,
+         contact_nom, contact_telephone)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${COLONNES}`,
       [
         r.id,
         r.restaurantId,
@@ -114,6 +136,8 @@ export class DepotReservations {
         r.personnes,
         r.note ?? null,
         r.statut,
+        r.clientNom ?? null,
+        r.clientTelephone ?? null,
       ],
     );
     return versReservation(rows[0]!);
@@ -131,10 +155,14 @@ export class DepotReservations {
     c: pg.PoolClient,
     id: string,
     statut: StatutReservation,
+    reponse: ReponseRestaurant = {},
   ): Promise<Reservation> {
     const { rows } = await c.query<Ligne>(
-      `UPDATE reservations SET statut = $2, modifie_le = now() WHERE id = $1 RETURNING ${COLONNES}`,
-      [id, statut],
+      `UPDATE reservations
+       SET statut = $2, table_attribuee = COALESCE($3, table_attribuee),
+           message_restaurant = COALESCE($4, message_restaurant), modifie_le = now()
+       WHERE id = $1 RETURNING ${COLONNES}`,
+      [id, statut, reponse.table ?? null, reponse.message ?? null],
     );
     return versReservation(rows[0]!);
   }
@@ -149,6 +177,41 @@ export class DepotReservations {
     await c.query(
       'INSERT INTO historique_statuts (reservation_id, ancien, nouveau, par_utilisateur_id) VALUES ($1, $2, $3, $4)',
       [reservationId, ancien, nouveau, parUtilisateurId],
+    );
+  }
+
+  /** Marque un événement reçu comme traité ; `false` s'il l'était déjà (règle 6). */
+  async marquerTraite(c: pg.PoolClient, id: string, sujet: string): Promise<boolean> {
+    const { rowCount } = await c.query(
+      'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [id, sujet],
+    );
+    return rowCount === 1;
+  }
+
+  /** Réservations demandées ou confirmées, à partir de `date`, d'un client ou de restaurants. */
+  async aVenir(
+    c: pg.PoolClient,
+    clientId: string,
+    restaurantIds: readonly string[],
+    date: IsoDate,
+  ): Promise<Reservation[]> {
+    const { rows } = await c.query<Ligne>(
+      `SELECT ${COLONNES} FROM reservations
+       WHERE (client_id = $1 OR restaurant_id = ANY ($2::uuid[])) AND date >= $3
+         AND statut IN ('demandee', 'confirmee')
+       ORDER BY date, heure FOR UPDATE`,
+      [clientId, restaurantIds, date],
+    );
+    return rows.map(versReservation);
+  }
+
+  /** Compte supprimé : ses réservations restent dans l'historique du restaurant, sans contact ni note. */
+  async anonymiserClient(c: pg.PoolClient, clientId: string): Promise<void> {
+    await c.query(
+      `UPDATE reservations SET contact_nom = NULL, contact_telephone = NULL, note = NULL
+       WHERE client_id = $1`,
+      [clientId],
     );
   }
 

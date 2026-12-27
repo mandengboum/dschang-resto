@@ -214,6 +214,13 @@ class _EtatRecherche extends ConsumerState<EcranRecherche> {
                         ),
                       ),
                     ),
+                    const SizedBox(width: Espace.e8),
+                    BoutonIcone(
+                      icone: Icons.map_outlined,
+                      libelle: l.carteVoirCarte,
+                      fond: Couleurs.brume,
+                      onPressed: () => context.push('/client/carte'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: Espace.e14),

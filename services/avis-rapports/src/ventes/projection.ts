@@ -21,8 +21,12 @@ export const SUJETS_RESERVATIONS = [
   'reservations.reservation.statut_change',
 ] as const;
 
+export const SUJETS_COMPTES = ['comptes.utilisateur.supprime'] as const;
+
 export type EvenementVentes = Evenement<
-  (typeof SUJETS_COMMANDES)[number] | (typeof SUJETS_RESERVATIONS)[number]
+  | (typeof SUJETS_COMMANDES)[number]
+  | (typeof SUJETS_RESERVATIONS)[number]
+  | (typeof SUJETS_COMPTES)[number]
 >;
 
 /** Au-delà, une commande sans lignes (introuvable chez Commandes) n'est plus relue. */
@@ -95,6 +99,15 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
   private async appliquerDans(c: pg.PoolClient, e: EvenementVentes): Promise<void> {
     const le = e.produitLe;
     switch (e.sujet) {
+      // Compte supprimé : la note reste dans la moyenne du restaurant, sans nom ni commentaire.
+      case 'comptes.utilisateur.supprime': {
+        const d = (e as Evenement<'comptes.utilisateur.supprime'>).donnees;
+        await c.query(
+          'UPDATE avis SET client_nom = NULL, commentaire = NULL, modifie_le = now() WHERE client_id = $1',
+          [d.utilisateurId],
+        );
+        break;
+      }
       case 'commandes.commande.creee': {
         const d = (e as Evenement<'commandes.commande.creee'>).donnees;
         await c.query(
@@ -144,26 +157,29 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
           'SELECT statut FROM ventes_commandes WHERE commande_id = $1 FOR UPDATE',
           [d.commandeId],
         );
+        const parClient = d.nouveau === 'annulee' && d.parUtilisateurId === d.clientId;
         if (!rows[0]) {
           await c.query(
-            `INSERT INTO ventes_commandes (commande_id, restaurant_id, client_id, mode, statut, cree_le)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [d.commandeId, d.restaurantId, d.clientId, d.mode, d.nouveau, le],
+            `INSERT INTO ventes_commandes (commande_id, restaurant_id, client_id, mode, statut, cree_le,
+               annulee_par_client)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [d.commandeId, d.restaurantId, d.clientId, d.mode, d.nouveau, le, parClient],
           );
         } else if (!estTerminal(rows[0].statut)) {
-          await c.query('UPDATE ventes_commandes SET statut = $2 WHERE commande_id = $1', [
-            d.commandeId,
-            d.nouveau,
-          ]);
+          await c.query(
+            'UPDATE ventes_commandes SET statut = $2, annulee_par_client = $3 WHERE commande_id = $1',
+            [d.commandeId, d.nouveau, parClient],
+          );
         }
         return;
       }
       case 'commandes.commande.paiement_change': {
         const d = (e as Evenement<'commandes.commande.paiement_change'>).donnees;
-        // Un paiement réussi n'est jamais écrasé (même règle que Commandes).
+        // Un paiement réussi n'est écrasé que par son remboursement (même règle que Commandes).
         await c.query(
           `UPDATE ventes_commandes SET statut_paiement = $2
-           WHERE commande_id = $1 AND statut_paiement IS DISTINCT FROM 'reussi'`,
+           WHERE commande_id = $1 AND statut_paiement IS DISTINCT FROM 'rembourse'
+             AND (statut_paiement IS DISTINCT FROM 'reussi' OR $2 = 'rembourse')`,
           [d.commandeId, d.nouveau],
         );
         return;

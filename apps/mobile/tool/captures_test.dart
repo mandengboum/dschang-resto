@@ -9,6 +9,7 @@ import 'package:dschang_saveurs/ecrans/chargement.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/composants.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../test/tuiles_vides.dart';
 
 Future<void> chargerPolice(String famille, String fichier) async {
   final l = FontLoader(famille)..addFont(Future.value(ByteData.sublistView(File(fichier).readAsBytesSync())));
@@ -52,6 +55,7 @@ Future<void> demarrer(WidgetTester t) async {
           apiProvider.overrideWithValue(ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1))),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
           preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
         ],
         child: const AppDschang(),
       ),

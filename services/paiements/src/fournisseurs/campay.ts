@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type {
   DemandePaiement,
+  DemandeRemboursement,
   EnTetes,
   FournisseurPaiement,
   NotificationPaiement,
@@ -88,6 +89,34 @@ export class Campay implements FournisseurPaiement {
     return statut === 'echoue'
       ? { statut, raison: chaine(c.reason) ?? 'REFUS_OPERATEUR' }
       : { statut };
+  }
+
+  /**
+   * CamPay n'a pas de route de remboursement : c'est un retrait (`POST /api/withdraw/`) vers le numéro
+   * qui a payé, relu chez CamPay car nous ne le conservons pas. `external_reference` est idempotente.
+   * Les retraits par API doivent être autorisés dans les réglages de l'application CamPay.
+   */
+  async rembourser(d: DemandeRemboursement) {
+    const origine = await this.appel(
+      'GET',
+      `/api/transaction/${encodeURIComponent(d.referencePaiement)}/`,
+    );
+    const numero = chaine(origine.phone_number)?.replace(/^\+/, '');
+    if (!numero || !/^237[0-9]{9}$/.test(numero))
+      throw new Error('CamPay : numéro du payeur introuvable');
+    const corps = await this.appel('POST', '/api/withdraw/', {
+      amount: String(d.montant),
+      to: numero,
+      description: `Remboursement Dschang Saveurs ${d.remboursementId.slice(0, 8)}`,
+      external_reference: d.remboursementId,
+    });
+    const reference = chaine(corps.reference);
+    if (!reference) throw new Error('CamPay : retrait sans référence');
+    return { referenceAgregateur: reference };
+  }
+
+  lireStatutRemboursement(referenceAgregateur: string) {
+    return this.lireStatut(referenceAgregateur);
   }
 
   private async appel(

@@ -133,6 +133,20 @@ describe('routage des événements vers les destinataires', () => {
     );
   });
 
+  test('commande remboursée : le client et le restaurateur sont prévenus', async () => {
+    await ctx.traitement.traiter(
+      evt('commandes.commande.paiement_change', {
+        commandeId: randomUUID(),
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        ancien: 'reussi',
+        nouveau: 'rembourse',
+      }),
+    );
+    assert.equal((await boite(ctx.base, CLIENT))[0]!.type, 'paiement_rembourse');
+    assert.equal((await boite(ctx.base, PROPRIETAIRE))[0]!.type, 'commande_remboursee');
+  });
+
   test('réservation créée : restaurateur ; confirmée ou refusée : client', async () => {
     const reservationId = randomUUID();
     await ctx.traitement.traiter(

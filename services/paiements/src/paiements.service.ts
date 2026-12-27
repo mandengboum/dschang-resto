@@ -22,6 +22,11 @@ export interface SaisiePaiement {
 /** Au-delà, un paiement resté `en_attente` est déclaré échoué. */
 export const DELAI_EXPIRATION_MS = 15 * 60 * 1000;
 
+/** Temps laissé à une instance pour traiter un remboursement avant qu'une autre le reprenne. */
+const RESERVATION_MS = 2 * 60_000;
+const REPORT_MIN_MS = 30_000;
+const REPORT_MAX_MS = 6 * 60 * 60_000;
+
 export class PaiementsService {
   private readonly logger = new Logger('Paiements');
 
@@ -170,6 +175,73 @@ export class PaiementsService {
         }
       } catch (e) {
         this.logger.warn(`Rattrapage ${p.id} : ${(e as Error).message}`);
+      }
+    }
+  }
+
+  /** Commande refusée ou annulée : le client est remboursé en entier s'il a payé. */
+  async commandeClose(commandeId: Uuid) {
+    await this.depot.clore(commandeId);
+    await this.traiterRemboursements();
+  }
+
+  /**
+   * Envoie les remboursements dus et relit ceux qui sont partis. Un remboursement n'est jamais
+   * abandonné : après un refus ou une panne il est retenté, de plus en plus tard (6 h au plus).
+   * Le montant est toujours le total payé ; la commission de la plateforme n'intervient pas ici,
+   * elle reste due par le restaurant (voir Avis et rapports).
+   */
+  async traiterRemboursements(maintenant = new Date()) {
+    const pris = await this.depot.prendreRemboursements(
+      new Date(maintenant.getTime() + RESERVATION_MS),
+      20,
+    );
+    for (const r of pris) {
+      const p = r.paiement;
+      const report = () =>
+        new Date(
+          maintenant.getTime() + Math.min(REPORT_MIN_MS * 2 ** (r.essais - 1), REPORT_MAX_MS),
+        );
+      try {
+        const f = this.fournisseurs.get(p.fournisseur);
+        if (!f || !p.referenceAgregateur) throw new Error('fournisseur ou référence manquants');
+        let reference = r.referenceAgregateur;
+        if (!reference) {
+          reference = (
+            await f.rembourser({
+              remboursementId: r.referenceId,
+              referencePaiement: p.referenceAgregateur,
+              montant: p.montant,
+            })
+          ).referenceAgregateur;
+          await this.depot.remboursementEnvoye(p.id, reference);
+        }
+        const s = await f.lireStatutRemboursement(reference);
+        if (s.statut === 'reussi') {
+          await this.depot.terminerRemboursement(p.id, (x) =>
+            evenement('paiements.paiement.rembourse', {
+              paiementId: x.id,
+              commandeId: x.commandeId,
+              montant: x.montant,
+              operateur: x.operateur,
+            }),
+          );
+        } else if (s.statut === 'echoue') {
+          this.logger.error(`Remboursement ${p.id} refusé : ${s.raison ?? 'ECHEC'}, à retenter`);
+          await this.depot.reporterRemboursement(p.id, {
+            prochainEssai: report(),
+            raison: s.raison ?? 'ECHEC',
+            nouvelleReference: randomUUID(),
+          });
+        } else {
+          await this.depot.reporterRemboursement(p.id, { prochainEssai: report() });
+        }
+      } catch (e) {
+        this.logger.error(`Remboursement ${p.id} : ${(e as Error).message}, à retenter`);
+        await this.depot.reporterRemboursement(p.id, {
+          prochainEssai: report(),
+          raison: (e as Error).message.slice(0, 300),
+        });
       }
     }
   }

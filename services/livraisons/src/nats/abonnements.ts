@@ -12,11 +12,11 @@ import { CoursesService } from '../metier/courses.service.js';
 import { ConnexionNats } from './connexion.js';
 import { RepondeurRequetes } from './repondeur.js';
 
-const CONSOMMATEUR_COMMANDES = 'livraisons-commandes';
 export const SUJETS_COMMANDES = [
   'commandes.commande.creee',
   'commandes.commande.statut_change',
 ] as const;
+export const SUJETS_COMPTE = ['comptes.utilisateur.supprime'] as const;
 const REESSAI_MS = 5_000;
 
 /** Aiguille un événement de Commandes vers la règle qui le traite. */
@@ -35,14 +35,15 @@ export async function traiterEvenementCommande(
 
 /**
  * Branche Livraisons sur NATS : répond aux requêtes internes (`livraisons.restaurant.livreurs`,
- * `livraisons.course.lire`) et consomme `commandes.commande.creee/statut_change` par un consommateur
- * JetStream durable. Tout est retenté en arrière-plan tant que NATS ou le flux COMMANDES manquent.
+ * `livraisons.course.lire`) et consomme `commandes.commande.creee/statut_change` et
+ * `comptes.utilisateur.supprime` par des consommateurs JetStream durables. Tout est retenté en
+ * arrière-plan tant que NATS ou les flux de ces services manquent.
  */
 @Injectable()
 export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger('Abonnements');
   private abonnements: Subscription[] = [];
-  private messages?: ConsumerMessages;
+  private messages: ConsumerMessages[] = [];
   private minuteries: NodeJS.Timeout[] = [];
   private arret = false;
 
@@ -54,14 +55,23 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
 
   onApplicationBootstrap() {
     void this.reessayer('requêtes internes', () => this.repondre());
-    void this.reessayer('consommateur des commandes', () => this.consommerCommandes());
+    void this.reessayer('consommateur des commandes', () =>
+      this.consommer(FLUX.COMMANDES, 'livraisons-commandes', SUJETS_COMMANDES, (e) =>
+        traiterEvenementCommande(this.courses, e),
+      ),
+    );
+    void this.reessayer('consommateur des comptes supprimés', () =>
+      this.consommer(FLUX.COMPTES, 'livraisons-comptes', SUJETS_COMPTE, (e) =>
+        this.courses.surCompteSupprime(e as Evenement<'comptes.utilisateur.supprime'>),
+      ),
+    );
   }
 
   async onApplicationShutdown() {
     this.arret = true;
     this.minuteries.forEach(clearTimeout);
     this.abonnements.forEach((a) => a.unsubscribe());
-    await this.messages?.close().catch(() => undefined);
+    await Promise.all(this.messages.map((m) => m.close().catch(() => undefined)));
   }
 
   private async reessayer(nom: string, action: () => Promise<void>): Promise<void> {
@@ -106,25 +116,31 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     await nc.flush();
   }
 
-  private async consommerCommandes() {
+  /** Consommateur durable sur un flux publié par un autre service ; retenté tant que le flux manque. */
+  private async consommer(
+    flux: (typeof FLUX)[keyof typeof FLUX],
+    durable: string,
+    sujets: readonly string[],
+    traiter: (e: Evenement) => Promise<unknown>,
+  ) {
     const nc = await this.nats.obtenir();
     const jsm = await jetstreamManager(nc);
-    // Le flux COMMANDES est créé par le service Commandes ; tant qu'il manque, on retente.
-    await jsm.streams.info(FLUX.COMMANDES);
+    await jsm.streams.info(flux);
     try {
-      await jsm.consumers.info(FLUX.COMMANDES, CONSOMMATEUR_COMMANDES);
+      await jsm.consumers.info(flux, durable);
     } catch {
-      await jsm.consumers.add(FLUX.COMMANDES, {
-        durable_name: CONSOMMATEUR_COMMANDES,
+      await jsm.consumers.add(flux, {
+        durable_name: durable,
         ack_policy: AckPolicy.Explicit,
         deliver_policy: DeliverPolicy.All,
-        filter_subjects: [...SUJETS_COMMANDES],
+        filter_subjects: [...sujets],
       });
     }
-    const consommateur = await jetstream(nc).consumers.get(FLUX.COMMANDES, CONSOMMATEUR_COMMANDES);
-    this.messages = await consommateur.consume();
+    const consommateur = await jetstream(nc).consumers.get(flux, durable);
+    const messages = await consommateur.consume();
+    this.messages.push(messages);
     void (async () => {
-      for await (const m of this.messages!) {
+      for await (const m of messages) {
         let e: Evenement;
         try {
           e = m.json<Evenement>();
@@ -134,7 +150,7 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
           continue;
         }
         try {
-          await traiterEvenementCommande(this.courses, e);
+          await traiter(e);
           m.ack();
         } catch (err) {
           this.logger.warn(`${m.subject} : ${(err as Error).message} ; renvoi plus tard`);

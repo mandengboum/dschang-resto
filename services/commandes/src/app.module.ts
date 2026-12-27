@@ -13,6 +13,7 @@ import { Idempotence } from './idempotence/idempotence.js';
 import { MAGASIN_IDEMPOTENCE } from './idempotence/magasin.js';
 import { MagasinIdempotenceRedis } from './idempotence/magasin-redis.js';
 import { TraitementCourses } from './livraisons/traitement-courses.js';
+import { TraitementSuppressions } from './comptes/traitement-suppressions.js';
 import { AbonnementsNats } from './nats/abonnements.js';
 import { ConnexionNats } from './nats/connexion.js';
 import { RepondeurRequetes } from './nats/repondeur.js';
@@ -36,6 +37,7 @@ import { SourceRestaurantsNats } from './restaurants/source-restaurants-nats.js'
     RepondeurRequetes,
     TraitementPaiements,
     TraitementCourses,
+    TraitementSuppressions,
     AbonnementsNats,
   ],
 })
