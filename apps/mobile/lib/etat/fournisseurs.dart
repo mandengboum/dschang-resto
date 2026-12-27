@@ -52,6 +52,9 @@ final apiProvider = Provider<ApiDschang>((ref) {
 
 bool get modeDemo => urlApi.isEmpty;
 
+/// Seul code accepté par [ApiSimulee].
+const codeSansServeur = '123456';
+
 /// Notifications push : actives seulement avec une vraie passerelle et la configuration Firebase.
 final enregistreurAppareilProvider = Provider<EnregistreurAppareil>((ref) {
   const config = ConfigFirebase();

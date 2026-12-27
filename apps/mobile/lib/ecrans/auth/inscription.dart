@@ -88,7 +88,9 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
       if (!mounted) return;
       setState(() {
         _codeEnvoye = true;
-        _info = modeDemo ? l.connexionCodeDemo : l.connexionCodeEmailEnvoye(_email.text.trim());
+        // Sans serveur, aucun message ne part : le code est rempli au lieu d'annoncer un envoi.
+        if (modeDemo) _code.text = codeSansServeur;
+        _info = modeDemo ? l.connexionCodeRempli : l.connexionCodeEmailEnvoye(_email.text.trim());
       });
     });
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'api/modeles.dart';
+import 'ecrans/aide.dart';
 import 'ecrans/auth/inscription.dart';
 import 'ecrans/chargement.dart';
 import 'ecrans/client/accueil.dart';
@@ -44,9 +45,13 @@ Role? roleDuChemin(String chemin) => espaceDuChemin(chemin);
 /// Pages ouvertes sans être connecté.
 const pagesPubliques = {'/connexion', '/inscription'};
 
+/// Pages d'information, ouvertes à tous, connectés ou non.
+const pagesInfo = {'/aide', '/a-propos'};
+
 /// Décide où envoyer l'utilisateur selon sa session et son rôle.
 String? redirection(EtatSession etat, String chemin) {
   if (!etat.chargee) return chemin == '/chargement' ? null : '/chargement';
+  if (pagesInfo.contains(chemin)) return null;
   final u = etat.utilisateur;
   if (u == null) return pagesPubliques.contains(chemin) ? null : '/connexion';
   if (pagesPubliques.contains(chemin) || chemin == '/chargement' || chemin == '/') {
@@ -79,9 +84,21 @@ final routeurProvider = Provider<GoRouter>((ref) {
         path: '/inscription',
         builder: (_, s) => EcranInscription(roleInitial: roleDepuisParametre(s.uri.queryParameters['role'])),
       ),
+      GoRoute(
+        path: '/aide',
+        builder: (_, _) => const EcranAide(espace: Role.client),
+      ),
+      GoRoute(path: '/a-propos', builder: (_, _) => const EcranAPropos()),
       ShellRoute(
         builder: (_, s, enfant) => CadreEspace(chemin: s.uri.path, child: enfant),
         routes: [
+          for (final r in Role.values) ...[
+            GoRoute(
+              path: '/${r.valeur}/aide',
+              builder: (_, _) => EcranAide(espace: r),
+            ),
+            GoRoute(path: '/${r.valeur}/a-propos', builder: (_, _) => const EcranAPropos()),
+          ],
           GoRoute(path: '/devenir-livreur', builder: (_, _) => const EcranDevenirLivreur()),
           StatefulShellRoute.indexedStack(
             builder: (_, _, coquille) => CoquilleClient(coquille: coquille),

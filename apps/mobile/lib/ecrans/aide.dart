@@ -1,0 +1,294 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../api/modeles.dart';
+import '../l10n/gen/app_localizations.dart';
+import '../theme/tokens.g.dart';
+import '../ui/composants.dart';
+import '../ui/logo.dart';
+
+/// Version affichée dans « À propos » ; un test vérifie qu'elle suit `pubspec.yaml`.
+const versionApp = '0.1.0';
+
+/// Contacts de l'assistance, fournis au build (`--dart-define=SUPPORT_EMAIL=…`).
+/// Vides : la rubrique « Nous contacter » n'apparaît pas.
+class ContactAssistance {
+  const ContactAssistance({
+    this.email = const String.fromEnvironment('SUPPORT_EMAIL'),
+    this.whatsapp = const String.fromEnvironment('SUPPORT_WHATSAPP'),
+  });
+  final String email;
+
+  /// Numéro international, par exemple `+237…`.
+  final String whatsapp;
+
+  bool get renseigne => email.isNotEmpty || whatsapp.isNotEmpty;
+  Uri get lienEmail => Uri(scheme: 'mailto', path: email);
+  Uri get lienWhatsapp => Uri.https('wa.me', '/${whatsapp.replaceAll(RegExp('[^0-9]'), '')}');
+}
+
+/// Question et réponse de l'aide.
+typedef QuestionAide = (String question, String reponse);
+
+/// Questions propres à un espace, puis celles qui concernent tous les comptes.
+List<QuestionAide> questionsEspace(AppLocalizations l, Role r) => switch (r) {
+  Role.client => [
+    (l.aideCommanderQ, l.aideCommanderR),
+    (l.aidePayerQ, l.aidePayerR),
+    (l.aideSuivreQ, l.aideSuivreR),
+    (l.aideCodeQ, l.aideCodeR),
+    (l.aideReserverQ, l.aideReserverR),
+    (l.aideProchesQ, l.aideProchesR),
+  ],
+  Role.restaurateur => [
+    (l.aideRestoValidationQ, l.aideRestoValidationR),
+    (l.aideRestoCarteQ, l.aideRestoCarteR),
+    (l.aideRestoPositionQ, l.aideRestoPositionR),
+    (l.aideRestoLivreurQ, l.aideRestoLivreurR),
+  ],
+  Role.livreur => [
+    (l.aideLivreurValidationQ, l.aideLivreurValidationR),
+    (l.aideLivreurRestaurantQ, l.aideLivreurRestaurantR),
+    (l.aideLivreurPositionQ, l.aideLivreurPositionR),
+    (l.aideLivreurCodeQ, l.aideLivreurCodeR),
+  ],
+  Role.admin => [(l.aideAdminValiderQ, l.aideAdminValiderR), (l.aideAdminRolesQ, l.aideAdminRolesR)],
+};
+
+List<QuestionAide> questionsCompte(AppLocalizations l) => [
+  (l.aideConnexionQ, l.aideConnexionR),
+  (l.aideLangueQ, l.aideLangueR),
+  (l.aidePositionQ, l.aidePositionR),
+];
+
+/// Lignes « Aide » et « À propos », dans le profil de chaque espace.
+class LiensAide extends StatelessWidget {
+  const LiensAide({super.key, required this.espace});
+  final Role espace;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Espace.e24),
+      child: _Cadre(
+        enfants: [
+          _Lien(
+            icone: Icons.help_outline_rounded,
+            libelle: l.aideTitre,
+            onTap: () => context.push('/${espace.valeur}/aide'),
+          ),
+          _Lien(
+            icone: Icons.info_outline_rounded,
+            libelle: l.aProposTitre,
+            onTap: () => context.push('/${espace.valeur}/a-propos'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aide : questions fréquentes de l'espace, puis du compte.
+class EcranAide extends StatelessWidget {
+  const EcranAide({super.key, required this.espace, this.contact = const ContactAssistance()});
+  final Role espace;
+  final ContactAssistance contact;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return _Page(
+      intitule: l.aideTitre,
+      enfants: [
+        _Questions(questionsEspace(l, espace)),
+        const SizedBox(height: Espace.e24),
+        Text(l.aideCompte, style: texte(15, graisse: 700)),
+        const SizedBox(height: Espace.e8),
+        _Questions(questionsCompte(l)),
+        _Contact(contact),
+      ],
+    );
+  }
+}
+
+/// À propos : présentation, version, crédits et licences.
+class EcranAPropos extends StatelessWidget {
+  const EcranAPropos({super.key, this.contact = const ContactAssistance()});
+  final ContactAssistance contact;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return _Page(
+      intitule: l.aProposTitre,
+      enfants: [
+        Container(
+          padding: const EdgeInsets.all(Espace.e20),
+          decoration: BoxDecoration(color: Couleurs.indigo, borderRadius: BorderRadius.circular(Rayons.carte)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const LogoComplet(surIndigo: true, tailleIcone: 44),
+              const SizedBox(height: Espace.e12),
+              Text(l.aProposVersion(versionApp), style: texte(13, couleur: texteSurIndigo)),
+            ],
+          ),
+        ),
+        const SizedBox(height: Espace.e20),
+        Text(l.aProposTexte, style: texte(15)),
+        const SizedBox(height: Espace.e12),
+        Text(l.aProposRoles, style: texte(15)),
+        const SizedBox(height: Espace.e24),
+        _Cadre(
+          enfants: [
+            _Lien(
+              icone: Icons.map_outlined,
+              libelle: l.aProposCarte,
+              onTap: () => unawaited(launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'))),
+            ),
+            _Lien(
+              icone: Icons.description_outlined,
+              libelle: l.aProposLicences,
+              onTap: () => showLicensePage(context: context, applicationName: l.nomApp, applicationVersion: versionApp),
+            ),
+          ],
+        ),
+        _Contact(contact),
+      ],
+    );
+  }
+}
+
+class _Page extends StatelessWidget {
+  const _Page({required this.intitule, required this.enfants});
+  final String intitule;
+  final List<Widget> enfants;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Couleurs.blanc,
+    body: Center(
+      child: ConstrainedBox(
+        // Lignes de texte lisibles sur grand écran.
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          children: [
+            EnTeteSimple(intitule: intitule),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  Espace.e16,
+                  Espace.e8,
+                  Espace.e16,
+                  Espace.e24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: enfants,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Questions extends StatelessWidget {
+  const _Questions(this.questions);
+  final List<QuestionAide> questions;
+
+  @override
+  Widget build(BuildContext context) => _Cadre(
+    enfants: [
+      for (final (question, reponse) in questions)
+        ExpansionTile(
+          title: Text(question, style: texte(15, graisse: 600)),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          iconColor: Couleurs.indigo,
+          collapsedIconColor: Couleurs.gris,
+          childrenPadding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [Text(reponse, style: texte(14, couleur: Couleurs.gris))],
+        ),
+    ],
+  );
+}
+
+class _Contact extends StatelessWidget {
+  const _Contact(this.contact);
+  final ContactAssistance contact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!contact.renseigne) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: Espace.e24),
+        Text(l.aideContact, style: texte(15, graisse: 700)),
+        const SizedBox(height: Espace.e8),
+        _Cadre(
+          enfants: [
+            if (contact.whatsapp.isNotEmpty)
+              _Lien(
+                icone: Icons.chat_outlined,
+                libelle: 'WhatsApp · ${contact.whatsapp}',
+                onTap: () => unawaited(launchUrl(contact.lienWhatsapp, mode: LaunchMode.externalApplication)),
+              ),
+            if (contact.email.isNotEmpty)
+              _Lien(
+                icone: Icons.mail_outline_rounded,
+                libelle: contact.email,
+                onTap: () => unawaited(launchUrl(contact.lienEmail)),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Cadre extends StatelessWidget {
+  const _Cadre({required this.enfants});
+  final List<Widget> enfants;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      border: Border.all(color: Couleurs.ligne),
+      borderRadius: BorderRadius.circular(Rayons.carte),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Material(
+      color: Couleurs.blanc,
+      child: Column(
+        children: [
+          for (var i = 0; i < enfants.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: Espace.e16, endIndent: Espace.e16),
+            enfants[i],
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _Lien extends StatelessWidget {
+  const _Lien({required this.icone, required this.libelle, required this.onTap});
+  final IconData icone;
+  final String libelle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icone, color: Couleurs.indigo),
+    title: Text(libelle, style: texte(15, graisse: 600)),
+    trailing: const Icon(Icons.chevron_right_rounded),
+    onTap: onTap,
+  );
+}

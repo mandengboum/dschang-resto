@@ -99,7 +99,7 @@ void main() {
   /// Demande le code (démo : 123456), le saisit et crée le compte.
   Future<void> validerParCode(WidgetTester t) async {
     await toucher(t, find.text('Recevoir mon code'));
-    expect(find.text('Mode démo : le code est 123456.'), findsOneWidget);
+    expect(find.text('Le code a été rempli pour vous. Touchez le bouton pour continuer.'), findsOneWidget);
     await saisir(t, 'Code reçu par e-mail', '123456');
     await toucher(t, find.text('Créer mon compte'));
   }
@@ -125,7 +125,7 @@ void main() {
     // Champs vides : les erreurs s'affichent sous les champs, aucun code n'est envoyé.
     await toucher(t, find.text('Recevoir mon code'));
     expect(find.text('Complétez les champs obligatoires avant de continuer.'), findsOneWidget);
-    expect(find.text('Mode démo : le code est 123456.'), findsNothing);
+    expect(find.text('Le code a été rempli pour vous. Touchez le bouton pour continuer.'), findsNothing);
 
     await remplirCompte(t);
     await saisir(t, 'Adresse ou repère (facultatif)', 'Derrière la poste');
@@ -233,7 +233,7 @@ void main() {
     await lancer(t);
     await saisir(t, 'E-mail', 'nouveau@exemple.cm');
     await toucher(t, find.text('Recevoir mon code'));
-    expect(find.text('Mode démo : le code est 123456.'), findsOneWidget);
+    expect(find.text('Le code a été rempli pour vous. Touchez le bouton pour continuer.'), findsOneWidget);
     await saisir(t, 'Code reçu par e-mail', '123456');
     await toucher(t, find.text('Se connecter'));
     // Compte inconnu : le nom est demandé avant de le créer.
@@ -269,7 +269,7 @@ void main() {
     await toucher(t, find.text('Par SMS'));
     await saisir(t, 'Téléphone', '690123441');
     await toucher(t, find.text('Recevoir le code par SMS'));
-    expect(find.text('Mode démo : le code est 123456.'), findsOneWidget);
+    expect(find.text('Le code a été rempli pour vous. Touchez le bouton pour continuer.'), findsOneWidget);
     await saisir(t, 'Code reçu par SMS (6 chiffres)', '000000');
     await toucher(t, find.text('Se connecter'));
     expect(find.text('Code incorrect ou expiré.'), findsOneWidget);

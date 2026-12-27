@@ -31,12 +31,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionSeDeconnecter => 'Sign out';
 
   @override
-  String get modeDemo => 'Demo mode (simulated data)';
-
-  @override
-  String get modeDemoAide => 'Pick a role to explore the app without a server.';
-
-  @override
   String get roleClient => 'Customer';
 
   @override
@@ -658,10 +652,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get profilModeDemoAide =>
-      'Restaurants, orders, bookings and Mobile Money payment are simulated on this phone. Nothing is sent to a server and no money is taken. Your language, cart and chosen space are kept; demo data starts fresh at each launch.';
-
-  @override
   String get profilTelephone => 'Phone';
 
   @override
@@ -760,10 +750,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proTelechargerRapport => 'Download the PDF report';
-
-  @override
-  String get proModeDemoAide =>
-      'Orders, deliveries and accounts in this space are simulated on this phone. Nothing is sent to a server. Your language, cart and chosen space are kept; demo data starts fresh at each launch.';
 
   @override
   String get restoEspace => 'Restaurant area';
@@ -1576,9 +1562,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connexionAide => 'With Google or a code sent by email.';
 
   @override
-  String get connexionCodeDemo => 'Demo mode: the code is 123456.';
-
-  @override
   String connexionCodeEnvoye(String telephone) {
     return 'Code sent to $telephone. It is valid for 5 minutes.';
   }
@@ -2100,4 +2083,173 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get partageActiver => 'Share';
+
+  @override
+  String get aideTitre => 'Help';
+
+  @override
+  String get aideCompte => 'Account and privacy';
+
+  @override
+  String get aideContact => 'Contact us';
+
+  @override
+  String get aideCommanderQ => 'How do I order?';
+
+  @override
+  String get aideCommanderR =>
+      'Open a restaurant, add dishes to your cart, then choose delivery, pickup or eating in, depending on what the restaurant offers.';
+
+  @override
+  String get aidePayerQ => 'How do I pay?';
+
+  @override
+  String get aidePayerR =>
+      'With MTN Mobile Money, Orange Money or cash. With Mobile Money, confirm the payment on your phone with your PIN. Never share your PIN with anyone.';
+
+  @override
+  String get aideSuivreQ => 'Where is my order?';
+
+  @override
+  String get aideSuivreR =>
+      'Open the Orders tab, then your order. Tracking shows each step and, when the courier shares it, their location on the map.';
+
+  @override
+  String get aideCodeQ => 'What is the handover code for?';
+
+  @override
+  String get aideCodeR =>
+      'This 4-digit code appears in the tracking of a delivery. Give it to the courier only once you have your order: it confirms that you received it.';
+
+  @override
+  String get aideReserverQ => 'How do I book or cancel a table?';
+
+  @override
+  String get aideReserverR =>
+      'Open a restaurant that takes bookings, then choose the date, time and number of people. To cancel, open the Bookings tab.';
+
+  @override
+  String get aideProchesQ => 'How do I find a restaurant nearby?';
+
+  @override
+  String get aideProchesR =>
+      'Tap the map icon on the home page, then “My location”. Restaurants are sorted from nearest to farthest.';
+
+  @override
+  String get aideRestoValidationQ => 'When will my restaurant be visible?';
+
+  @override
+  String get aideRestoValidationR =>
+      'As soon as an administrator approves it. In the meantime you can already prepare your menu and photos.';
+
+  @override
+  String get aideRestoCarteQ => 'How do I edit my menu?';
+
+  @override
+  String get aideRestoCarteR => 'In the Menu tab, add, edit or delete a dish, with its price and photo.';
+
+  @override
+  String get aideRestoPositionQ => 'How do I appear on the city map?';
+
+  @override
+  String get aideRestoPositionR =>
+      'Open your restaurant page from your profile and place its marker at its exact location.';
+
+  @override
+  String get aideRestoLivreurQ => 'How do I work with a courier?';
+
+  @override
+  String get aideRestoLivreurR =>
+      'Courier requests arrive in the Couriers tab. Accept them, then assign your delivery orders to them.';
+
+  @override
+  String get aideLivreurValidationQ => 'When can I start?';
+
+  @override
+  String get aideLivreurValidationR =>
+      'As soon as an administrator approves your file. Then go online to receive deliveries.';
+
+  @override
+  String get aideLivreurRestaurantQ => 'How do I work with a restaurant?';
+
+  @override
+  String get aideLivreurRestaurantR =>
+      'From your profile, send a request to the restaurant of your choice. It accepts or declines.';
+
+  @override
+  String get aideLivreurPositionQ => 'Can the customer see my location?';
+
+  @override
+  String get aideLivreurPositionR =>
+      'Only if you tap “Share” during a delivery, and while the app stays open. The location is erased when the delivery ends.';
+
+  @override
+  String get aideLivreurCodeQ => 'How do I confirm a delivery?';
+
+  @override
+  String get aideLivreurCodeR =>
+      'Hand over the order, ask the customer for their 4-digit code, then enter it in the delivery. The customer finds it in their order tracking.';
+
+  @override
+  String get aideAdminValiderQ => 'How do I approve a restaurant or a courier?';
+
+  @override
+  String get aideAdminValiderR =>
+      'Open Restaurants, or Accounts then Couriers, check the file, then approve it or decline it with a reason.';
+
+  @override
+  String get aideAdminRolesQ => 'How do I change an account\'s roles?';
+
+  @override
+  String get aideAdminRolesR => 'In Accounts, find the person, then tap Roles.';
+
+  @override
+  String get aideConnexionQ => 'I did not receive my sign-in code';
+
+  @override
+  String get aideConnexionR =>
+      'Check the address you entered and your spam folder, then request a new code. A code sent by email is valid for 10 minutes.';
+
+  @override
+  String get aideLangueQ => 'How do I change the language?';
+
+  @override
+  String get aideLangueR => 'In your profile, tap FR or EN.';
+
+  @override
+  String get aidePositionQ => 'What do you do with my location?';
+
+  @override
+  String get aidePositionR =>
+      'It is used to work out distances on your device. It is sent only if you add it to a delivery address or share it during a delivery.';
+
+  @override
+  String get aProposTitre => 'About the app';
+
+  @override
+  String get aProposTexte =>
+      'Dschang Saveurs brings the restaurants of Dschang together in one app: order, get it delivered, pick it up or book a table.';
+
+  @override
+  String get aProposRoles => 'Restaurant owners manage their menu and orders in it, and couriers their deliveries.';
+
+  @override
+  String get aProposCarte => 'Map: © OpenStreetMap contributors';
+
+  @override
+  String get aProposLicences => 'Software licences';
+
+  @override
+  String get connexionCodeRempli => 'The code has been filled in for you. Tap the button to continue.';
+
+  @override
+  String get accesRapide => 'Quick access';
+
+  @override
+  String get accesRapideAide => 'Choose a space to explore.';
+
+  @override
+  String aProposVersion(String version) {
+    return 'Version $version';
+  }
 }

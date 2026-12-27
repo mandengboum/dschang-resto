@@ -1,6 +1,8 @@
 {
   "API_URL": "http://localhost:3000/api/v1",
   "CARTE_TUILES_URL": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "SUPPORT_EMAIL": "",
+  "SUPPORT_WHATSAPP": "",
   "FIREBASE_API_KEY": "",
   "FIREBASE_APP_ID": "",
   "FIREBASE_SENDER_ID": "",

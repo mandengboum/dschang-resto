@@ -12,11 +12,11 @@ flutter run -d chrome                                             # données sim
 flutter run -d chrome --dart-define=API_URL=http://localhost:3000/api/v1   # passerelle réelle
 ```
 
-Sans `API_URL`, l'app tourne sur `ApiSimulee` : l'écran de connexion propose un bouton par rôle.
+Sans `API_URL`, l'app tourne sur `ApiSimulee` : l'écran de connexion propose un accès rapide par rôle et le code de connexion est rempli tout seul. Aucun texte ne signale que les données sont simulées : ne pas donner cette version à de vrais clients.
 
 ## Démo en ligne
 
-À chaque push sur `main`, le workflow `.github/workflows/pages.yml` construit la version web sans `API_URL`
+À chaque push sur `main`, le workflow `.github/workflows/pages.yml` construit la version web avec les variables du dépôt (voir `docs/configuration.md`) ; sans `API_URL`
 (données simulées) et la publie sur https://mandengboum.github.io/dschang-resto/. Il faut avoir choisi une fois
 Settings > Pages > Source: GitHub Actions.
 
@@ -37,6 +37,10 @@ Gratuit et sans clé : GPS de l'appareil (`geolocator`), fond de carte OpenStree
 Les tuiles de `tile.openstreetmap.org` sont offertes sans garantie de service, et l'accès peut être retiré à une app commerciale ([règles](https://operations.osmfoundation.org/policies/tiles/)). Garder la mention « © OpenStreetMap », ne pas précharger de zones. Pour changer de fournisseur : `--dart-define=CARTE_TUILES_URL=https://.../{z}/{x}/{y}.png` (adapter alors la mention de crédit).
 
 Sur le web, le navigateur ne donne la position qu'en HTTPS ou sur `localhost`.
+
+## Aide et À propos
+
+`lib/ecrans/aide.dart`, ouverts depuis le profil de chaque espace et depuis la connexion. La rubrique « Nous contacter » apparaît quand `SUPPORT_EMAIL` ou `SUPPORT_WHATSAPP` (numéro international) est fourni au build. La version affichée (`versionApp`) suit `pubspec.yaml`, un test le vérifie.
 
 ## Organisation
 

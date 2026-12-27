@@ -31,12 +31,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get actionSeDeconnecter => 'Se déconnecter';
 
   @override
-  String get modeDemo => 'Mode démo (données simulées)';
-
-  @override
-  String get modeDemoAide => 'Choisissez un rôle pour parcourir l\'application sans serveur.';
-
-  @override
   String get roleClient => 'Client';
 
   @override
@@ -668,10 +662,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get profilModeDemoAide =>
-      'Les restaurants, les commandes, les réservations et le paiement Mobile Money sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur et aucun argent n\'est débité. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.';
-
-  @override
   String get profilTelephone => 'Téléphone';
 
   @override
@@ -771,10 +761,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proTelechargerRapport => 'Télécharger le rapport PDF';
-
-  @override
-  String get proModeDemoAide =>
-      'Les commandes, les courses et les comptes de cet espace sont simulés sur ce téléphone. Rien n\'est envoyé à un serveur. La langue, le panier et l\'espace choisi sont gardés ; les données de démo repartent de zéro à chaque lancement.';
 
   @override
   String get restoEspace => 'Espace restaurateur';
@@ -1588,9 +1574,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get connexionAide => 'Avec Google ou un code reçu par e-mail.';
 
   @override
-  String get connexionCodeDemo => 'Mode démo : le code est 123456.';
-
-  @override
   String connexionCodeEnvoye(String telephone) {
     return 'Code envoyé au $telephone. Il est valable 5 minutes.';
   }
@@ -2117,4 +2100,174 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get partageActiver => 'Partager';
+
+  @override
+  String get aideTitre => 'Aide';
+
+  @override
+  String get aideCompte => 'Compte et confidentialité';
+
+  @override
+  String get aideContact => 'Nous contacter';
+
+  @override
+  String get aideCommanderQ => 'Comment commander ?';
+
+  @override
+  String get aideCommanderR =>
+      'Ouvrez un restaurant, ajoutez des plats au panier, puis choisissez la livraison, le retrait ou le service sur place, selon ce que le restaurant propose.';
+
+  @override
+  String get aidePayerQ => 'Comment payer ?';
+
+  @override
+  String get aidePayerR =>
+      'Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.';
+
+  @override
+  String get aideSuivreQ => 'Où en est ma commande ?';
+
+  @override
+  String get aideSuivreR =>
+      'Ouvrez l\'onglet Commandes puis votre commande. Le suivi montre chaque étape et, quand le livreur la partage, sa position sur la carte.';
+
+  @override
+  String get aideCodeQ => 'À quoi sert le code de remise ?';
+
+  @override
+  String get aideCodeR =>
+      'Ce code à 4 chiffres s\'affiche dans le suivi d\'une livraison. Donnez-le au livreur seulement quand vous avez votre commande : il confirme qu\'elle vous a bien été remise.';
+
+  @override
+  String get aideReserverQ => 'Comment réserver ou annuler une table ?';
+
+  @override
+  String get aideReserverR =>
+      'Ouvrez la fiche d\'un restaurant qui accepte les réservations, puis choisissez la date, l\'heure et le nombre de personnes. Pour annuler, ouvrez l\'onglet Réservations.';
+
+  @override
+  String get aideProchesQ => 'Comment trouver un restaurant proche ?';
+
+  @override
+  String get aideProchesR =>
+      'Touchez l\'icône de carte sur l\'accueil, puis « Ma position ». Les restaurants sont triés du plus proche au plus éloigné.';
+
+  @override
+  String get aideRestoValidationQ => 'Quand mon restaurant sera-t-il visible ?';
+
+  @override
+  String get aideRestoValidationR =>
+      'Dès qu\'un administrateur l\'a validé. En attendant, vous pouvez déjà préparer votre carte et vos photos.';
+
+  @override
+  String get aideRestoCarteQ => 'Comment modifier ma carte ?';
+
+  @override
+  String get aideRestoCarteR =>
+      'Dans l\'onglet Carte, ajoutez, modifiez ou supprimez un plat, avec son prix et sa photo.';
+
+  @override
+  String get aideRestoPositionQ => 'Comment apparaître sur la carte de la ville ?';
+
+  @override
+  String get aideRestoPositionR =>
+      'Ouvrez la fiche de votre restaurant depuis votre profil et placez son repère à son emplacement exact.';
+
+  @override
+  String get aideRestoLivreurQ => 'Comment travailler avec un livreur ?';
+
+  @override
+  String get aideRestoLivreurR =>
+      'Les demandes des livreurs arrivent dans l\'onglet Livreurs. Acceptez-les, puis confiez-leur vos commandes en livraison.';
+
+  @override
+  String get aideLivreurValidationQ => 'Quand puis-je commencer ?';
+
+  @override
+  String get aideLivreurValidationR =>
+      'Dès qu\'un administrateur a validé votre dossier. Passez ensuite en ligne pour recevoir des courses.';
+
+  @override
+  String get aideLivreurRestaurantQ => 'Comment travailler avec un restaurant ?';
+
+  @override
+  String get aideLivreurRestaurantR =>
+      'Depuis votre profil, envoyez une demande au restaurant de votre choix. Il l\'accepte ou la refuse.';
+
+  @override
+  String get aideLivreurPositionQ => 'Le client voit-il ma position ?';
+
+  @override
+  String get aideLivreurPositionR =>
+      'Seulement si vous touchez « Partager » pendant une course, et tant que l\'app reste ouverte. La position est effacée à la fin de la course.';
+
+  @override
+  String get aideLivreurCodeQ => 'Comment confirmer une livraison ?';
+
+  @override
+  String get aideLivreurCodeR =>
+      'Remettez la commande, demandez au client son code à 4 chiffres, puis saisissez-le dans la course. Le client le trouve dans le suivi de sa commande.';
+
+  @override
+  String get aideAdminValiderQ => 'Comment valider un restaurant ou un livreur ?';
+
+  @override
+  String get aideAdminValiderR =>
+      'Ouvrez Restaurants, ou Comptes puis Livreurs, vérifiez le dossier, puis validez-le ou refusez-le avec un motif.';
+
+  @override
+  String get aideAdminRolesQ => 'Comment changer les rôles d\'un compte ?';
+
+  @override
+  String get aideAdminRolesR => 'Dans Comptes, cherchez la personne, puis touchez Rôles.';
+
+  @override
+  String get aideConnexionQ => 'Je n\'ai pas reçu mon code de connexion';
+
+  @override
+  String get aideConnexionR =>
+      'Vérifiez l\'adresse saisie et le dossier des courriers indésirables, puis demandez un nouveau code. Un code reçu par e-mail est valable 10 minutes.';
+
+  @override
+  String get aideLangueQ => 'Comment changer la langue ?';
+
+  @override
+  String get aideLangueR => 'Dans votre profil, touchez FR ou EN.';
+
+  @override
+  String get aidePositionQ => 'Que faites-vous de ma position ?';
+
+  @override
+  String get aidePositionR =>
+      'Elle sert à calculer les distances sur votre appareil. Elle n\'est envoyée que si vous l\'ajoutez à une adresse de livraison ou si vous la partagez pendant une course.';
+
+  @override
+  String get aProposTitre => 'À propos de l\'application';
+
+  @override
+  String get aProposTexte =>
+      'Dschang Saveurs réunit les restaurants de Dschang dans une seule application : commander, se faire livrer, retirer sur place ou réserver une table.';
+
+  @override
+  String get aProposRoles => 'Les restaurateurs y gèrent leur carte et leurs commandes, et les livreurs leurs courses.';
+
+  @override
+  String get aProposCarte => 'Carte : © contributeurs OpenStreetMap';
+
+  @override
+  String get aProposLicences => 'Licences des logiciels utilisés';
+
+  @override
+  String get connexionCodeRempli => 'Le code a été rempli pour vous. Touchez le bouton pour continuer.';
+
+  @override
+  String get accesRapide => 'Accès rapide';
+
+  @override
+  String get accesRapideAide => 'Choisissez un espace à découvrir.';
+
+  @override
+  String aProposVersion(String version) {
+    return 'Version $version';
+  }
 }

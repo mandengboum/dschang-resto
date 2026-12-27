@@ -84,6 +84,13 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
     _executer(() => ref.read(sessionProvider.notifier).connecter(_email.text.trim(), _mdp.text));
   }
 
+  /// Sans serveur, aucun message ne part : le code est rempli au lieu d'annoncer un envoi.
+  String _annoncerCode(String envoye) {
+    if (!modeDemo) return envoye;
+    _code.text = codeSansServeur;
+    return AppLocalizations.of(context).connexionCodeRempli;
+  }
+
   void _demanderCode() {
     final l = AppLocalizations.of(context);
     if (_mode == _Mode.codeEmail) {
@@ -97,7 +104,7 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
         if (!mounted) return;
         setState(() {
           _codeEnvoye = true;
-          _info = modeDemo ? l.connexionCodeDemo : l.connexionCodeEmailEnvoye(email);
+          _info = _annoncerCode(l.connexionCodeEmailEnvoye(email));
         });
       });
       return;
@@ -112,7 +119,7 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
       if (!mounted) return;
       setState(() {
         _codeEnvoye = true;
-        _info = modeDemo ? l.connexionCodeDemo : l.connexionCodeEnvoye(tel);
+        _info = _annoncerCode(l.connexionCodeEnvoye(tel));
       });
     });
   }
@@ -290,6 +297,13 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
                 ),
               ],
             ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                TextButton(onPressed: () => context.push('/aide'), child: Text(l.aideTitre)),
+                TextButton(onPressed: () => context.push('/a-propos'), child: Text(l.aProposTitre)),
+              ],
+            ),
             if (modeDemo) ...[
               const SizedBox(height: Espace.e24),
               Container(
@@ -301,9 +315,9 @@ class _EtatConnexion extends ConsumerState<EcranConnexion> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l.modeDemo, style: titre(Typo.sousTitre, graisse: 600)),
+                    Text(l.accesRapide, style: titre(Typo.sousTitre, graisse: 600)),
                     const SizedBox(height: Espace.e4),
-                    Text(l.modeDemoAide, style: texte(13, couleur: Couleurs.encre)),
+                    Text(l.accesRapideAide, style: texte(13, couleur: Couleurs.encre)),
                     const SizedBox(height: Espace.e12),
                     Wrap(
                       spacing: Espace.e8,

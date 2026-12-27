@@ -13,6 +13,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../aide.dart';
 import '../compte.dart';
 import '../connexion.dart';
 
@@ -603,7 +604,7 @@ String nomRapport(String sujet, ({String du, String au}) b) {
   return 'rapport-${propre.isEmpty ? 'dschang' : propre}-${b.du}_${b.au}.pdf';
 }
 
-/// Profil commun des pros : nom, téléphone, mode démo, langue, déconnexion, et des lignes propres au rôle.
+/// Profil commun des pros : nom, téléphone, aide, langue, déconnexion, et des lignes propres au rôle.
 class ProfilPro extends ConsumerWidget {
   const ProfilPro({super.key, this.lignes = const [], this.sansTitre = false});
   final List<Widget> lignes;
@@ -623,24 +624,7 @@ class ProfilPro extends ConsumerWidget {
             children: [
               SectionCompte(espace: espaceCourant(context, u)),
               ...lignes,
-              if (modeDemo) ...[
-                Container(
-                  padding: const EdgeInsets.all(Espace.e14),
-                  decoration: BoxDecoration(
-                    color: Couleurs.safranClair,
-                    borderRadius: BorderRadius.circular(Rayons.carte),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.modeDemo, style: texte(15, graisse: 700)),
-                      const SizedBox(height: Espace.e4),
-                      Text(l.proModeDemoAide, style: texte(14)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: Espace.e24),
-              ],
+              LiensAide(espace: espaceCourant(context, u)),
               Row(
                 children: [
                   Expanded(child: Text(l.langue, style: texte(15, graisse: 600))),

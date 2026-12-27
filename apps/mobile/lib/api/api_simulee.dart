@@ -334,7 +334,7 @@ class ApiSimulee implements ApiDschang {
         roles: [role],
         langue: Langue.fr,
         telephone: '+237690123441',
-        email: '${role.valeur}@demo.cm',
+        email: '${role.valeur}@dschangsaveurs.cm',
       ),
     );
   }
@@ -397,8 +397,8 @@ class ApiSimulee implements ApiDschang {
         if (cle == 'admin@gmail.com') throw const ErreurApi('MOT_DE_PASSE_REQUIS', statutHttp: 403);
         final existant = _comptesEmail[cle];
         if (existant != null) return _ouvrir(existant);
-        // Adresses de démo « client@demo.cm », « livreur@demo.cm »… : comptes de démo existants.
-        if (cle.endsWith('@demo.cm')) return sessionDemo(_roleDepuisEmail(cle));
+        // Adresses de démo « client@dschangsaveurs.cm », « livreur@dschangsaveurs.cm »… : comptes de démo existants.
+        if (cle.endsWith('@dschangsaveurs.cm')) return sessionDemo(_roleDepuisEmail(cle));
         if (nom == null || nom.trim().isEmpty) throw const ErreurApi('NOM_REQUIS', statutHttp: 400);
         final u = Utilisateur(
           id: _uuid.v4(),
@@ -415,7 +415,7 @@ class ApiSimulee implements ApiDschang {
   /// Démo : tout jeton Google ouvre un compte client « Utilisateur Google » (créé au premier passage).
   @override
   Future<Session> connecterGoogle(String idToken, {Role? role}) => _attendre(() {
-    const cle = 'google@demo.cm';
+    const cle = 'google@dschangsaveurs.cm';
     final u =
         _comptesEmail[cle] ??
         Utilisateur(

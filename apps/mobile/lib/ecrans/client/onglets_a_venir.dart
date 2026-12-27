@@ -7,6 +7,7 @@ import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../aide.dart';
 import '../compte.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
@@ -342,21 +343,7 @@ class OngletProfil extends ConsumerWidget {
         padding: const EdgeInsets.all(Espace.e16),
         children: [
           const SectionCompte(espace: Role.client),
-          if (modeDemo) ...[
-            Container(
-              padding: const EdgeInsets.all(Espace.e14),
-              decoration: BoxDecoration(color: Couleurs.safranClair, borderRadius: BorderRadius.circular(Rayons.carte)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.modeDemo, style: texte(15, graisse: 700)),
-                  const SizedBox(height: Espace.e4),
-                  Text(l.profilModeDemoAide, style: texte(14)),
-                ],
-              ),
-            ),
-            const SizedBox(height: Espace.e24),
-          ],
+          const LiensAide(espace: Role.client),
           Row(
             children: [
               Expanded(child: Text(l.langue, style: texte(15, graisse: 600))),
