@@ -1,7 +1,9 @@
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import request from 'supertest';
+import { imageUtilisable } from '../src/rapports/image.js';
 import { genererRapportPdf } from '../src/rapports/pdf.js';
 import { CalculStatistiques } from '../src/rapports/statistiques.js';
 import {
@@ -37,6 +39,41 @@ const binaire = (res: request.Response, fin: (e: Error | null, b?: Buffer) => vo
   res.on('data', (c: Buffer) => morceaux.push(c));
   res.on('end', () => fin(null, Buffer.concat(morceaux)));
 };
+
+// PNG valide de 1 × 1 pixel transparent.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+const imagesDans = (pdf: Buffer) => pdf.toString('latin1').match(/\/Subtype \/Image/g)?.length ?? 0;
+
+describe('image du restaurant dans le PDF', () => {
+  test('PNG valide accepté ; image abîmée, WebP ou bombe de décompression refusés', () => {
+    assert.equal(imageUtilisable(PNG), true);
+    assert.equal(imageUtilisable(PNG.subarray(0, 45)), false, 'tronquée');
+    const abimee = Buffer.from(PNG);
+    abimee.fill(0xff, 41, 54);
+    assert.equal(imageUtilisable(abimee), false, 'pixels illisibles');
+    assert.equal(imageUtilisable(Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1')), false);
+    assert.equal(
+      imageUtilisable(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)])),
+      false,
+      'faux JPEG',
+    );
+    const idat = deflateSync(Buffer.alloc(5_000_000));
+    const taille = Buffer.alloc(4);
+    taille.writeUInt32BE(idat.length);
+    const bombe = Buffer.concat([
+      PNG.subarray(0, 33),
+      taille,
+      Buffer.from('IDAT'),
+      idat,
+      Buffer.alloc(4),
+      PNG.subarray(-12),
+    ]);
+    assert.equal(imageUtilisable(bombe), false, 'plus de pixels que ses dimensions');
+  });
+});
 
 describe('rapports PDF', () => {
   let ctx: Contexte;
@@ -132,6 +169,77 @@ describe('rapports PDF', () => {
     }
   });
 
+  test('personnalisé par restaurant, provenance de la plateforme sur chaque page', async () => {
+    const stats = await ctx.app
+      .get(CalculStatistiques)
+      .calculer({ du: '2026-10-01', au: '2026-12-31' }, RESTAURANT);
+    const generer = (nom: string, plus: object, langue: 'fr' | 'en') =>
+      genererRapportPdf(
+        stats,
+        {
+          restaurant: {
+            nom,
+            quartier: 'marche-a',
+            quartierLibelle: { fr: 'Marché A', en: 'Market A' },
+            cuisines: [{ fr: 'Camerounaise', en: 'Cameroonian' }],
+            adresse: 'En face de la pharmacie',
+            telephone: '+237677000001',
+            email: 'contact@exemple.cm',
+            ...plus,
+          },
+          genereLe: new Date(),
+        },
+        langue,
+        { compresser: false },
+      );
+
+    const mama = await generer('Chez Mama Dschang', { logo: PNG }, 'fr');
+    const texte = textePdf(mama);
+    for (const attendu of [
+      'Chez Mama Dschang',
+      'Camerounaise',
+      'En face de la pharmacie, Marché A',
+      '+237 677 00 00 01  |  contact@exemple.cm',
+    ])
+      assert.ok(texte.includes(attendu), `« ${attendu} » absent de :\n${texte}`);
+    assert.ok(imagesDans(mama) > 0, 'logo dessiné');
+
+    const pages = Number(/Page 1 \/ (\d+)/.exec(texte)![1]);
+    assert.ok(pages > 1);
+    const pied = 'Rapport tiré de la plateforme Dschang Saveurs - Chez Mama Dschang';
+    assert.equal(texte.split(pied).length - 1, pages, 'provenance au pied de chaque page');
+
+    const autre = await generer('Le Foléré', {}, 'en');
+    const texteAutre = textePdf(autre);
+    assert.ok(texteAutre.includes('Report generated from the Dschang Saveurs platform'));
+    assert.ok(texteAutre.includes('Cameroonian'));
+    assert.ok(texteAutre.split('\n').includes('LF'), 'initiales sans logo ni photo');
+    assert.ok(!texteAutre.includes('Mama'));
+    assert.equal(imagesDans(autre), 0);
+  });
+
+  test('logo illisible : la photo de couverture le remplace ; sans image, le rapport sort quand même', async () => {
+    const resume = ctx.sources.restaurants.get(RESTAURANT)!;
+    const lire = async () =>
+      (
+        await http()
+          .get(`/restaurants/${RESTAURANT}/rapport.pdf?du=2026-12-01&au=2026-12-31`)
+          .set(en(PROPRIETAIRE, 'restaurateur'))
+          .buffer(true)
+          .parse(binaire)
+      ).body as Buffer;
+    ctx.sources.restaurants.set(RESTAURANT, { ...resume, logoUrl: 'logo', photoUrl: 'photo' });
+    try {
+      assert.equal(imagesDans(await lire()), 0);
+      ctx.sources.images.set('logo', Buffer.from('abîmé'));
+      ctx.sources.images.set('photo', PNG);
+      assert.ok(imagesDans(await lire()) > 0);
+    } finally {
+      ctx.sources.restaurants.set(RESTAURANT, resume);
+      ctx.sources.images.clear();
+    }
+  });
+
   test('366 jours : un PDF de plusieurs pages', async () => {
     const stats = await ctx.app
       .get(CalculStatistiques)
@@ -154,7 +262,10 @@ describe('rapports PDF', () => {
       .parse(binaire);
     assert.equal(res.status, 200);
     assert.equal(res.headers['content-type'], 'application/pdf');
-    assert.match(res.headers['content-disposition']!, /rapport-2026-12-01-2026-12-31\.pdf/);
+    assert.match(
+      res.headers['content-disposition']!,
+      /"rapport-chez-mama-dschang-2026-12-01-2026-12-31\.pdf"/,
+    );
     assert.equal((res.body as Buffer).subarray(0, 5).toString(), '%PDF-');
 
     const autre = await http()

@@ -56,8 +56,13 @@ Construite uniquement depuis les événements (jamais la base Commandes), par de
 - `platsLesPlusVendus` : 10 premiers par quantité, commandes terminées. `reservations` : date dans la période, hors
   refusées et annulées. `noteMoyenne` : avis publiés pendant la période (absent s'il n'y en a pas).
 - Admin : `restaurantsActifs` (restaurants ayant reçu au moins une commande) et `commissions` (commandes terminées).
-- PDF généré par pdfkit (libre, polices standard), en français ou en anglais selon `Accept-Language` : en-tête
-  (`restaurants.restaurant.resume`), période, totaux, par mode, plats les plus vendus, tableau par jour, pages numérotées.
+- PDF généré par pdfkit (libre, polices standard), en français ou en anglais selon `Accept-Language` : totaux, par mode,
+  plats les plus vendus, tableau par jour, pages numérotées.
+- **Personnalisé par restaurant** (`restaurants.restaurant.resume`) : bandeau avec logo, nom, cuisines, adresse, quartier,
+  téléphone et e-mail ; nom du restaurant dans le nom du fichier. Sans logo utilisable, la photo de couverture ; sinon les
+  initiales. Images JPEG et PNG de la plateforme seulement (`restaurants.image.lire`) : une adresse extérieure n'est jamais
+  téléchargée, et une image illisible ou en WebP n'empêche pas le rapport.
+- **Provenance** : « Rapport tiré de la plateforme Dschang Saveurs », avec l'icône, en tête et au pied de chaque page.
 
 ## Variables
 
