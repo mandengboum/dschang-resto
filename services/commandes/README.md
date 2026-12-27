@@ -47,13 +47,10 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
   Course attribuée (proposée, acceptée, récupérée, livrée) : le restaurateur ne fait plus `en_route`/`livree`
   lui-même (409 `TRANSITION_INTERDITE`, `details.raison` = `course_attribuee`) ; sans course attribuée (livreur hors
   application), il les garde. Livrée ainsi par le restaurateur, une commande en espèces passe aussi à `reussi`.
+- **Remboursement** : une commande Mobile Money payée puis refusée ou annulée est remboursée par Paiements ;
+  `paiements.paiement.rembourse` fait passer `statutPaiement` de `reussi` à `rembourse`, définitif.
 - **Idempotence** : `Idempotency-Key` (UUID) obligatoire sur `POST /commandes`, par utilisateur, réponse conservée 24 h
   dans Redis. Clé absente : 400 `IDEMPOTENCY_KEY_REQUISE` ; même clé avec un autre corps : 409 `IDEMPOTENCE_CONFLIT`.
-
-## À faire (sprint 3)
-
-- Une commande Mobile Money payée (`statutPaiement` `reussi`) puis refusée ou annulée devra être remboursée
-  (demande au service Paiements, puis `statutPaiement` `rembourse`). Rien n'est fait au sprint 1.
 
 ## Variables
 

@@ -54,6 +54,10 @@ export function email(corps: Corps): string {
   return v.trim().toLowerCase();
 }
 
+export function emailEffacable(corps: Corps): string | null | undefined {
+  return effacable(corps, 'email', () => email(corps));
+}
+
 export function motDePasse(corps: Corps, longueurMin: number): string {
   const v = corps.motDePasse;
   // bcrypt ne prend en compte que 72 octets : au-delà, on refuse plutôt que de tronquer en silence.

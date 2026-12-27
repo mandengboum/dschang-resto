@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import {
@@ -20,6 +20,7 @@ import {
   VERIFICATEUR_GOOGLE,
   type AccordConditions,
   type ActiviteUtilisateur,
+  type ChampsAdmin,
   type ChampsProfil,
   type DepotJetons,
   type DepotUtilisateurs,
@@ -39,6 +40,7 @@ export interface Contexte {
 
 @Injectable()
 export class ComptesService {
+  private readonly logger = new Logger('Comptes');
   /** Hash factice : une connexion sur un e-mail inconnu coûte autant qu'une vraie (pas d'énumération). */
   private readonly hashFactice: string;
 
@@ -260,6 +262,10 @@ export class ComptesService {
     if (!u) throw new ErreurMetier('JETON_INVALIDE');
     if (u.roles.includes('admin'))
       throw new ErreurMetier('SUPPRESSION_IMPOSSIBLE', { raison: 'administrateur' });
+    await this.effacer(utilisateurId, correlationId);
+  }
+
+  private async effacer(utilisateurId: string, correlationId?: string): Promise<void> {
     const restaurantIds = await this.activite.restaurantsDe(utilisateurId);
     const enCours = await this.activite.commandesEnCours(utilisateurId, restaurantIds);
     if (enCours > 0)
@@ -324,6 +330,80 @@ export class ComptesService {
     if (!roles.includes('admin')) throw new ErreurMetier('ROLE_REQUIS', { roles: ['admin'] });
     const { elements, total } = await this.utilisateurs.lister(filtres, page, taillePage);
     return { elements, page, taillePage, total };
+  }
+
+  /**
+   * POST /admin/utilisateurs : la personne se connecte ensuite avec un code reçu par SMS ou par
+   * e-mail, et accepte elle-même les conditions. Un compte administrateur n'a pas de code : il lui
+   * faut un e-mail et un mot de passe.
+   */
+  async creerAdmin(
+    admin: { roles: Role[] },
+    entree: {
+      nom: string;
+      telephone?: string;
+      email?: string;
+      roles: Role[];
+      motDePasse?: string;
+    },
+    ctx: Contexte,
+  ): Promise<UtilisateurAdmin> {
+    if (!admin.roles.includes('admin')) throw new ErreurMetier('ROLE_REQUIS', { roles: ['admin'] });
+    if (!entree.telephone && !entree.email)
+      throw new ErreurMetier('VALIDATION', { champ: 'telephone' });
+    if (entree.roles.includes('admin')) {
+      if (!entree.email) throw new ErreurMetier('VALIDATION', { champ: 'email' });
+      if (!entree.motDePasse) throw new ErreurMetier('VALIDATION', { champ: 'motDePasse' });
+    }
+    const { motDePasse, ...compte } = entree;
+    const u = await this.creer(
+      {
+        ...compte,
+        ...(motDePasse && { hashMotDePasse: await bcrypt.hash(motDePasse, this.coutBcrypt) }),
+      },
+      ctx,
+    );
+    return { ...u, statut: 'actif', creeLe: this.horloge.maintenant().toISOString() };
+  }
+
+  /**
+   * PATCH /admin/utilisateurs/{id}. Le téléphone et l'e-mail servent à se connecter : s'ils changent,
+   * les sessions ouvertes sont fermées (15 min au plus). Un administrateur garde toujours un e-mail.
+   */
+  async modifierAdmin(
+    admin: { utilisateurId: string; roles: Role[] },
+    cible: string,
+    champs: ChampsAdmin,
+  ): Promise<UtilisateurAdmin> {
+    if (!admin.roles.includes('admin')) throw new ErreurMetier('ROLE_REQUIS', { roles: ['admin'] });
+    const avant = await this.utilisateurs.parId(cible);
+    if (!avant) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    if (champs.email === null && avant.roles.includes('admin'))
+      throw new ErreurMetier('VALIDATION', { champ: 'email' });
+    const u = await this.utilisateurs.modifierAdmin(cible, champs);
+    if (!u) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    const contactChange = u.email !== avant.email || u.telephone !== avant.telephone;
+    if (contactChange && cible !== admin.utilisateurId)
+      await this.depotJetons.revoquerUtilisateur(cible, this.horloge.maintenant());
+    return u;
+  }
+
+  /**
+   * DELETE /admin/utilisateurs/{id} : mêmes effets et mêmes refus que la suppression par la personne
+   * elle-même. Un compte administrateur, le sien compris, perd d'abord son rôle.
+   */
+  async supprimerAdmin(
+    admin: { utilisateurId: string; roles: Role[] },
+    cible: string,
+    correlationId?: string,
+  ): Promise<void> {
+    if (!admin.roles.includes('admin')) throw new ErreurMetier('ROLE_REQUIS', { roles: ['admin'] });
+    const u = await this.utilisateurs.parId(cible);
+    if (!u) throw new ErreurMetier('UTILISATEUR_INTROUVABLE');
+    if (u.roles.includes('admin') || cible === admin.utilisateurId)
+      throw new ErreurMetier('SUPPRESSION_IMPOSSIBLE', { raison: 'administrateur' });
+    await this.effacer(cible, correlationId);
+    this.logger.log(`Compte ${cible} supprimé par l'administrateur ${admin.utilisateurId}`);
   }
 
   /**

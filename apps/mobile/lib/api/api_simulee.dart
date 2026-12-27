@@ -827,7 +827,12 @@ class ApiSimulee implements ApiDschang {
   Future<Commande> changerStatutCommande(String commandeId, StatutCommande statut, {String? motif}) => _attendre(() {
     final c = _commande(commandeId);
     if (c.statut.estFinal) throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
-    return _avecStatut(c, statut, motif: motif);
+    // Commande payée puis refusée ou annulée : le client est remboursé.
+    final rembourser =
+        (statut == StatutCommande.refusee || statut == StatutCommande.annulee) &&
+        c.statutPaiement == StatutPaiementCommande.reussi &&
+        c.modePaiement == ModePaiement.mobileMoney;
+    return _avecStatut(c, statut, motif: motif, paiement: rembourser ? StatutPaiementCommande.rembourse : null);
   });
 
   @override
@@ -1124,6 +1129,77 @@ class ApiSimulee implements ApiDschang {
             .toList()
           ..sort((a, b) => b.creeLe.compareTo(a.creeLe));
     return _paginer(l, page, taillePage);
+  });
+
+  void _contactLibre(String? id, String? telephone, String? email) {
+    if (telephone == null && email == null) {
+      throw const ErreurApi('VALIDATION', statutHttp: 400, details: {'champ': 'telephone'});
+    }
+    for (final c in _comptes.values.where((c) => c.id != id)) {
+      if (email != null && c.utilisateur.email == email) throw const ErreurApi('EMAIL_DEJA_UTILISE', statutHttp: 409);
+      if (telephone != null && c.utilisateur.telephone == telephone) {
+        throw const ErreurApi('TELEPHONE_DEJA_UTILISE', statutHttp: 409);
+      }
+    }
+  }
+
+  @override
+  Future<UtilisateurAdmin> creerUtilisateurAdmin({
+    required String nom,
+    required List<Role> roles,
+    required Langue langue,
+    String? telephone,
+    String? email,
+    String? motDePasse,
+  }) => _attendre(() {
+    _contactLibre(null, telephone, email);
+    if (roles.isEmpty || (roles.contains(Role.admin) && (email == null || motDePasse == null))) {
+      throw const ErreurApi('VALIDATION', statutHttp: 400);
+    }
+    final id = _uuid.v4();
+    return _comptes[id] = UtilisateurAdmin(
+      utilisateur: Utilisateur(id: id, nom: nom, roles: roles, langue: langue, telephone: telephone, email: email),
+      statut: StatutCompte.actif,
+      creeLe: DateTime.now().toUtc(),
+    );
+  });
+
+  @override
+  Future<UtilisateurAdmin> modifierUtilisateurAdmin(
+    String utilisateurId, {
+    required String nom,
+    required Langue langue,
+    required String? telephone,
+    required String? email,
+  }) => _attendre(() {
+    final c = _comptes[utilisateurId] ?? (throw const ErreurApi('UTILISATEUR_INTROUVABLE', statutHttp: 404));
+    _contactLibre(utilisateurId, telephone, email);
+    final u = c.utilisateur;
+    return _comptes[utilisateurId] = UtilisateurAdmin(
+      utilisateur: Utilisateur(
+        id: u.id,
+        nom: nom,
+        roles: u.roles,
+        langue: langue,
+        telephone: telephone,
+        email: email,
+        photoUrl: u.photoUrl,
+        quartier: u.quartier,
+        adresse: u.adresse,
+        conditionsVersion: u.conditionsVersion,
+      ),
+      statut: c.statut,
+      creeLe: c.creeLe,
+    );
+  });
+
+  @override
+  Future<void> supprimerUtilisateurAdmin(String utilisateurId) => _attendre(() {
+    final c = _comptes[utilisateurId] ?? (throw const ErreurApi('UTILISATEUR_INTROUVABLE', statutHttp: 404));
+    refus(String raison) => ErreurApi('SUPPRESSION_IMPOSSIBLE', statutHttp: 409, details: {'raison': raison});
+    if (c.utilisateur.roles.contains(Role.admin)) throw refus('administrateur');
+    if (_commandes.values.any((x) => x.clientId == c.id && !x.statut.estFinal)) throw refus('commandes_en_cours');
+    _comptes.remove(utilisateurId);
   });
 
   @override
@@ -2011,7 +2087,14 @@ class ApiSimulee implements ApiDschang {
         );
       }
     }
+    int commission(Iterable<Commande> x) => x.fold(0, (s, c) => s + c.sousTotal * 5 ~/ 100);
+    final remboursees = periode.where((c) => c.statutPaiement == StatutPaiementCommande.rembourse);
+    final commissions = commission(l) + commission(remboursees);
     return Statistiques(
+      commissions: commissions,
+      commissionsRemboursements: commission(remboursees),
+      remboursements: remboursees.fold(0, (s, c) => s + c.total),
+      net: ca - commissions,
       du: du,
       au: au,
       commandes: l.length,
@@ -2049,7 +2132,10 @@ class ApiSimulee implements ApiDschang {
       platsLesPlusVendus: s.platsLesPlusVendus,
       reservations: s.reservations,
       restaurantsActifs: _valides.length,
-      commissions: s.chiffreAffaires * 10 ~/ 100,
+      commissions: s.commissions,
+      commissionsRemboursements: s.commissionsRemboursements,
+      remboursements: s.remboursements,
+      net: s.net,
     );
   });
 

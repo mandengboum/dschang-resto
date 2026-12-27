@@ -212,4 +212,101 @@ describe('moi : devenir restaurateur', () => {
       assert.equal((await http().post('/moi/roles').set(qui).send({ role })).status, 400);
     assert.equal((await http().post('/moi/roles').send({ role: 'client' })).status, 401);
   });
+
+  const creer = (corps: object, entetes: Record<string, string> = commeAdmin) =>
+    http().post('/admin/utilisateurs').set(entetes).send(corps);
+
+  test('création : contact requis, sans accord aux conditions ; doublon refusé', async () => {
+    const r = await creer({ nom: 'Paul Kamga', telephone: '+237690120123', roles: ['livreur'] });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.statut, 'actif');
+    assert.deepEqual(r.body.roles, ['livreur']);
+    assert.equal(r.body.conditionsVersion, undefined, 'la personne les acceptera elle-même');
+    assert.equal(m.utilisateurs.outbox.at(-1)!.sujet, 'comptes.utilisateur.cree');
+
+    const double = await creer({ nom: 'Autre', telephone: '+237690120123', roles: ['client'] });
+    assert.equal(double.body.code, 'TELEPHONE_DEJA_UTILISE');
+    const sansContact = await creer({ nom: 'Autre', roles: ['client'] });
+    assert.equal(sansContact.status, 400);
+    assert.equal((await creer({ nom: 'Autre', email: 'a@b.cm', roles: [] })).status, 400);
+  });
+
+  test('création d’un administrateur : e-mail et mot de passe requis, puis connexion', async () => {
+    const base = { nom: 'Bureau', roles: ['client', 'admin'] };
+    const motDePasse = 'motdepasse-admin';
+    const sansEmail = await creer({ ...base, telephone: '+237690120124', motDePasse });
+    assert.deepEqual(sansEmail.body.details, { champ: 'email' });
+    const sansMdp = await creer({ ...base, email: 'bureau@exemple.cm' });
+    assert.deepEqual(sansMdp.body.details, { champ: 'motDePasse' });
+    const r = await creer({ ...base, email: 'Bureau@exemple.cm', motDePasse });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.ok(!JSON.stringify(r.body).includes('otDePasse'), 'ni mot de passe ni hash');
+    const c = await http().post('/auth/connexion').send({ email: 'bureau@exemple.cm', motDePasse });
+    assert.equal(c.status, 200);
+  });
+
+  test('modification : champs envoyés seulement ; changer le contact ferme les sessions', async () => {
+    const a = await inscrire('awa@exemple.cm', 'Awa');
+    const modifier = (corps: object) =>
+      http().patch(`/admin/utilisateurs/${a.utilisateur.id}`).set(commeAdmin).send(corps);
+    const renouveler = (jetonRafraichissement: string) =>
+      http().post('/auth/rafraichir').send({ jetonRafraichissement });
+
+    const nom = await modifier({ nom: 'Awa Tchoumi', langue: 'en' });
+    assert.equal(nom.status, 200, JSON.stringify(nom.body));
+    assert.equal(nom.body.nom, 'Awa Tchoumi');
+    assert.equal(nom.body.email, 'awa@exemple.cm');
+    const r1 = await renouveler(a.jetonRafraichissement);
+    assert.equal(r1.status, 200, 'un nouveau nom ne déconnecte pas');
+
+    assert.equal((await modifier({ email: null })).status, 400, 'il faut garder un contact');
+    const tel = await modifier({ telephone: '+237690120125' });
+    assert.equal(tel.body.telephone, '+237690120125');
+    assert.equal((await renouveler(r1.body.jetonRafraichissement)).status, 401);
+    assert.equal((await modifier({ telephone: '690' })).status, 400);
+  });
+
+  test('suppression : effacé partout, sauf commande en cours ou administrateur', async () => {
+    const a = await inscrire('awa@exemple.cm', 'Awa');
+    const supprimer = (id: string, entetes: Record<string, string> = commeAdmin) =>
+      http().delete(`/admin/utilisateurs/${id}`).set(entetes);
+
+    m.activite.enCours = 1;
+    const occupe = await supprimer(a.utilisateur.id);
+    assert.equal(occupe.status, 409);
+    assert.equal(occupe.body.details.raison, 'commandes_en_cours');
+    m.activite.enCours = 0;
+    m.activite.restaurants = [randomUUID()];
+    assert.equal((await supprimer(a.utilisateur.id)).status, 204);
+    const e = m.utilisateurs.outbox.at(-1)!;
+    assert.equal(e.sujet, 'comptes.utilisateur.supprime');
+    assert.deepEqual(e.donnees, {
+      utilisateurId: a.utilisateur.id,
+      restaurantIds: m.activite.restaurants,
+    });
+    assert.equal((await supprimer(a.utilisateur.id)).status, 404);
+
+    const autre = await creer({
+      nom: 'Bureau',
+      email: 'bureau@exemple.cm',
+      roles: ['admin'],
+      motDePasse: 'motdepasse-admin',
+    });
+    const refus = await supprimer(autre.body.id);
+    assert.equal(refus.status, 409);
+    assert.equal(refus.body.details.raison, 'administrateur');
+  });
+
+  test('créer, modifier, supprimer : réservés à l’admin', async () => {
+    const a = await inscrire('awa@exemple.cm', 'Awa');
+    const client = { 'x-utilisateur-id': a.utilisateur.id, 'x-roles': 'client,restaurateur' };
+    const url = `/admin/utilisateurs/${a.utilisateur.id}`;
+    assert.equal(
+      (await creer({ nom: 'X', email: 'x@exemple.cm', roles: ['client'] }, client)).status,
+      403,
+    );
+    assert.equal((await http().patch(url).set(client).send({ nom: 'X' })).status, 403);
+    assert.equal((await http().delete(url).set(client)).status, 403);
+    assert.equal((await http().delete(url)).status, 401);
+  });
 });

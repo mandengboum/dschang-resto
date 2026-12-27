@@ -40,7 +40,7 @@ describe('declarerFlux', { skip: URL_NATS ? false : 'ni TEST_NATS_URL ni NATS_UR
     assert.deepEqual((await jsm.streams.info(nom)).config.subjects, complets);
   });
 
-  test('flux PAIEMENTS réel : présent après la déclaration, avec les trois sujets exacts', async () => {
+  test('flux PAIEMENTS réel : présent après la déclaration, avec ses sujets exacts', async () => {
     await declarerFlux(nc);
     const info = await (await jetstreamManager(nc)).streams.info(FLUX.PAIEMENTS);
     assert.deepEqual(

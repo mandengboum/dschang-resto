@@ -4,6 +4,7 @@ import type { Horloge } from '../src/commun/horloge.js';
 import type {
   AccordConditions,
   ActiviteUtilisateur,
+  ChampsAdmin,
   ChampsProfil,
   DepotJetons,
   EnvoyeurEmail,
@@ -130,6 +131,25 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     if (!this.utilisateurs.delete(id)) return false;
     this.outbox.push(e);
     return true;
+  }
+  async modifierAdmin(id: string, champs: ChampsAdmin) {
+    const avant = this.utilisateurs.get(id);
+    if (!avant) return null;
+    const { email, ...reste } = champs;
+    if (email && [...this.utilisateurs.values()].some((x) => x.id !== id && x.email === email))
+      throw new ErreurMetier('EMAIL_DEJA_UTILISE');
+    await this.modifier(id, reste);
+    const u = this.utilisateurs.get(id)!;
+    if (email !== undefined && email !== avant.email) {
+      if (email) u.email = email;
+      else delete u.email;
+      for (const [sub, uid] of this.google) if (uid === id) this.google.delete(sub);
+    }
+    if (!u.email && !u.telephone) {
+      this.utilisateurs.set(id, avant);
+      throw new ErreurMetier('VALIDATION', { champ: 'telephone' });
+    }
+    return this.admin(id);
   }
   async modifier(id: string, champs: ChampsProfil) {
     const u = this.utilisateurs.get(id);

@@ -477,7 +477,10 @@ class Statistiques {
     this.reservations = 0,
     this.noteMoyenne,
     this.restaurantsActifs,
-    this.commissions,
+    this.commissions = 0,
+    this.commissionsRemboursements = 0,
+    this.remboursements = 0,
+    this.net = 0,
   });
 
   final String? du;
@@ -496,7 +499,17 @@ class Statistiques {
 
   /// Tableau de bord global (admin) seulement.
   final int? restaurantsActifs;
-  final int? commissions;
+
+  /// Commissions de la plateforme, y compris celles des commandes remboursées au client, qui restent
+  /// à la charge du restaurant ([commissionsRemboursements]).
+  final int commissions;
+  final int commissionsRemboursements;
+
+  /// Sommes rendues ou à rendre aux clients.
+  final int remboursements;
+
+  /// Chiffre d'affaires moins [commissions].
+  final int net;
 
   factory Statistiques.fromJson(Json j) => Statistiques(
     du: j['du'] as String?,
@@ -511,7 +524,10 @@ class Statistiques {
     reservations: j['reservations'] as int? ?? 0,
     noteMoyenne: (j['noteMoyenne'] as num?)?.toDouble(),
     restaurantsActifs: j['restaurantsActifs'] as int?,
-    commissions: j['commissions'] as int?,
+    commissions: j['commissions'] as int? ?? 0,
+    commissionsRemboursements: j['commissionsRemboursements'] as int? ?? 0,
+    remboursements: j['remboursements'] as int? ?? 0,
+    net: j['net'] as int? ?? 0,
   );
 }
 

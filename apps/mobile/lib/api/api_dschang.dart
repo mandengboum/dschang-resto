@@ -139,6 +139,28 @@ abstract interface class ApiDschang {
     int taillePage = 20,
   });
 
+  /// La personne se connecte ensuite avec un code. [motDePasse] est requis pour le rôle admin.
+  Future<UtilisateurAdmin> creerUtilisateurAdmin({
+    required String nom,
+    required List<Role> roles,
+    required Langue langue,
+    String? telephone,
+    String? email,
+    String? motDePasse,
+  });
+
+  /// Remplace ces quatre champs ; un contact nul est effacé (il en faut au moins un).
+  Future<UtilisateurAdmin> modifierUtilisateurAdmin(
+    String utilisateurId, {
+    required String nom,
+    required Langue langue,
+    required String? telephone,
+    required String? email,
+  });
+
+  /// Suppression définitive, avec les mêmes refus que [supprimerMonCompte].
+  Future<void> supprimerUtilisateurAdmin(String utilisateurId);
+
   /// [motif] est requis pour une suspension.
   Future<UtilisateurAdmin> changerStatutUtilisateur(String utilisateurId, StatutCompte statut, {String? motif});
 

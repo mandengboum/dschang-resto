@@ -71,8 +71,8 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
   (
     'Refus et remboursement',
     [
-      "Si une commande déjà payée est refusée ou n'est pas livrée, la somme payée vous est due. Le remboursement est traité par l'assistance, sur le numéro Mobile Money utilisé pour le paiement.",
-      'Il n\'est pas encore automatique : écrivez à l\'assistance avec le numéro de la commande.',
+      "Si une commande payée par Mobile Money est refusée ou annulée, vous êtes remboursé en entier, livraison comprise, sur le numéro qui a payé. La demande part automatiquement ; le délai dépend ensuite de l'opérateur.",
+      "Si une commande payée n'est pas livrée ou pose un problème, écrivez à l'assistance avec son numéro.",
     ],
   ),
   (
@@ -87,7 +87,7 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
     [
       'La réservation est gratuite. Elle est ferme quand le restaurant la confirme dans l\'application.',
       "Votre nom, votre téléphone, l'heure, le nombre de personnes et votre demande sont transmis au restaurant.",
-      "Prévenez ou annulez dès que possible si vous ne venez pas. Le restaurant peut noter une absence et attribuer la table à quelqu'un d'autre en cas de retard.",
+      "Vous pouvez l'annuler gratuitement depuis l'application, même après la confirmation. Faites-le dès que possible si vous ne venez pas. Le restaurant peut noter une absence et attribuer la table à quelqu'un d'autre en cas de retard.",
     ],
   ),
   (
@@ -95,6 +95,7 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
     [
       "Le restaurant est autorisé à exercer, donne des informations exactes et respecte les règles d'hygiène, de prix et d'impôts qui s'appliquent à son activité.",
       "Chaque restaurant est vérifié par un administrateur avant d'apparaître. Il peut être refusé ou suspendu si les informations sont fausses ou si les règles ne sont pas respectées.",
+      "La plateforme prend une commission sur chaque commande. Quand une commande déjà payée est refusée ou annulée, le client est remboursé en entier et cette commission reste à la charge du restaurant.",
       'Les coordonnées des clients servent uniquement à préparer, livrer ou accueillir. Il est interdit de les réutiliser pour de la publicité ou de les donner à quelqu\'un d\'autre.',
     ],
   ),
@@ -246,8 +247,8 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
   (
     'Declined orders and refunds',
     [
-      'If an order you have paid for is declined or not delivered, the amount paid is owed to you. The refund is handled by support, to the Mobile Money number used for the payment.',
-      'It is not automatic yet: write to support with the order number.',
+      'If an order paid by Mobile Money is declined or cancelled, you are refunded in full, delivery included, to the number that paid. The request is sent automatically; the time it takes then depends on the operator.',
+      'If a paid order is not delivered or has a problem, write to support with its number.',
     ],
   ),
   (
@@ -262,7 +263,7 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
     [
       'Booking is free. It is firm once the restaurant confirms it in the app.',
       'Your name, phone number, time, number of people and request are sent to the restaurant.',
-      'Let the restaurant know or cancel as soon as possible if you are not coming. The restaurant may record a no-show and give the table to someone else if you are late.',
+      'You can cancel it free of charge from the app, even after it is confirmed. Do so as soon as possible if you are not coming. The restaurant may record a no-show and give the table to someone else if you are late.',
     ],
   ),
   (
@@ -270,6 +271,7 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
     [
       'The restaurant is authorised to operate, gives accurate information and follows the hygiene, pricing and tax rules that apply to its business.',
       'Each restaurant is checked by an administrator before it appears. It may be declined or suspended if the information is false or the rules are not followed.',
+      'The platform takes a commission on each order. When a paid order is declined or cancelled, the customer is refunded in full and this commission remains payable by the restaurant.',
       "Customers' details are used only to prepare, deliver or welcome. They must not be reused for advertising or given to anyone else.",
     ],
   ),

@@ -101,7 +101,12 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - Une commande Mobile Money non payée reste `recue` et le restaurateur la voit. Il ne peut l'accepter qu'une fois le paiement `reussi`, sinon 409 `PAIEMENT_EN_ATTENTE`.
 - Le restaurateur peut annuler une commande `acceptee`, avec un motif. Le client ne peut annuler qu'une commande `recue`.
 - Quand un événement de Paiements change `statutPaiement`, Commandes publie `commandes.commande.paiement_change`, que la passerelle relaie en SSE comme les autres événements `commandes.*`.
-- Remboursements (commande Mobile Money payée puis annulée ou refusée) : sprint 3.
+- Commande Mobile Money payée puis refusée ou annulée : Paiements rembourse le client en entier, livraison comprise
+  (consommateur `paiements-commandes` sur `commandes.commande.statut_change`), puis publie
+  `paiements.paiement.rembourse` ; Commandes passe `statutPaiement` à `rembourse`.
+- La plateforme garde sa commission (5 % du sous-total) sur une commande remboursée ; elle est à la charge du
+  restaurant. Avis et rapports la compte dans `commissions` et la déduit du `net` du restaurant. Le reversement de ce
+  net au restaurant n'est pas automatisé.
 - Flux SSE : la passerelle relit la commande complète par la requête `commandes.commande.lire` à chaque événement. Les événements restent légers.
 - Le filtre `date` s'applique en heure locale (Africa/Douala).
 

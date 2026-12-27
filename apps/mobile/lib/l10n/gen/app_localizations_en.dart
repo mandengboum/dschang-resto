@@ -457,7 +457,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get suiviPaiementEnAttente => 'Payment pending: approve the request on your phone.';
 
   @override
-  String get suiviPaiementRembourse => 'Payment refunded.';
+  String get suiviPaiementRembourse => 'Payment refunded in full to your Mobile Money.';
 
   @override
   String suiviPaiementEspeces(String montant) {
@@ -2438,5 +2438,91 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String restoMinutes(int n) {
     return '$n minutes';
+  }
+
+  @override
+  String get adminCreerCompte => 'Create an account';
+
+  @override
+  String get adminModifierCompte => 'Edit account';
+
+  @override
+  String get adminSupprimerCompte => 'Delete account';
+
+  @override
+  String adminCompteCree(String nom) {
+    return 'Account created for $nom.';
+  }
+
+  @override
+  String get adminCompteModifie => 'Account updated.';
+
+  @override
+  String get adminCompteSupprime => 'Account deleted.';
+
+  @override
+  String get adminCompteNomRequis => 'Enter the person\'s name.';
+
+  @override
+  String get adminCompteContactRequis => 'Enter a phone number or an e-mail: it is used to sign in.';
+
+  @override
+  String get adminCompteAdminEmail => 'An administrator needs an e-mail to sign in.';
+
+  @override
+  String get adminCompteAide =>
+      'The person signs in with a code sent to this phone or e-mail, then accepts the terms themselves.';
+
+  @override
+  String get adminCompteAideAdmin => 'An administrator signs in with their e-mail and this password.';
+
+  @override
+  String get adminCompteModifierAide =>
+      'Changing the phone number or e-mail signs the person out: they sign in again with the new contact.';
+
+  @override
+  String adminSupprimerTitre(String nom) {
+    return 'Delete the account of $nom?';
+  }
+
+  @override
+  String get adminSupprimerTexte =>
+      'This is permanent. The name, contact details, addresses, photos, documents and review texts are erased, and upcoming bookings are cancelled. Amounts and dates remain, without a name, for accounting. To block an account without erasing anything, suspend it.';
+
+  @override
+  String get adminSupprimerResto => 'Their restaurant also disappears from the app, with its photos and documents.';
+
+  @override
+  String get adminSupprimerAdmin => 'First remove the administrator role from this account, then delete it.';
+
+  @override
+  String adminRembourseLigne(String montant, String commission) {
+    return 'Refunded to customers: $montant. Commissions kept on these orders: $commission.';
+  }
+
+  @override
+  String get ventesNet => 'Net for the restaurant';
+
+  @override
+  String get ventesCommissions => 'Platform commissions';
+
+  @override
+  String get ventesDontRemboursees => 'of which refunded orders';
+
+  @override
+  String get ventesRembourse => 'Refunded to customers';
+
+  @override
+  String get ventesNetAide =>
+      'Completed sales minus commissions. When a paid order is declined or cancelled, the customer is refunded in full and the commission remains payable by the restaurant.';
+
+  @override
+  String restoRefusPayee(String montant) {
+    return 'This order is already paid. The customer will be refunded $montant and the platform commission will remain payable by you.';
+  }
+
+  @override
+  String suiviRemboursementEnCours(String montant) {
+    return 'Refund of $montant in progress to your Mobile Money.';
   }
 }

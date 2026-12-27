@@ -908,7 +908,7 @@ abstract class AppLocalizations {
   /// No description provided for @suiviPaiementRembourse.
   ///
   /// In fr, this message translates to:
-  /// **'Paiement remboursé.'**
+  /// **'Paiement remboursé en entier sur votre Mobile Money.'**
   String get suiviPaiementRembourse;
 
   /// No description provided for @suiviPaiementEspeces.
@@ -4456,6 +4456,150 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'{n} minutes'**
   String restoMinutes(int n);
+
+  /// No description provided for @adminCreerCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer un compte'**
+  String get adminCreerCompte;
+
+  /// No description provided for @adminModifierCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier le compte'**
+  String get adminModifierCompte;
+
+  /// No description provided for @adminSupprimerCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer le compte'**
+  String get adminSupprimerCompte;
+
+  /// No description provided for @adminCompteCree.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte de {nom} créé.'**
+  String adminCompteCree(String nom);
+
+  /// No description provided for @adminCompteModifie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte mis à jour.'**
+  String get adminCompteModifie;
+
+  /// No description provided for @adminCompteSupprime.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte supprimé.'**
+  String get adminCompteSupprime;
+
+  /// No description provided for @adminCompteNomRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez le nom de la personne.'**
+  String get adminCompteNomRequis;
+
+  /// No description provided for @adminCompteContactRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Indiquez un téléphone ou un e-mail : il sert à se connecter.'**
+  String get adminCompteContactRequis;
+
+  /// No description provided for @adminCompteAdminEmail.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur a besoin d\'un e-mail pour se connecter.'**
+  String get adminCompteAdminEmail;
+
+  /// No description provided for @adminCompteAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'La personne se connecte avec un code reçu sur ce téléphone ou cet e-mail, puis accepte elle-même les conditions.'**
+  String get adminCompteAide;
+
+  /// No description provided for @adminCompteAideAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur se connecte avec son e-mail et ce mot de passe.'**
+  String get adminCompteAideAdmin;
+
+  /// No description provided for @adminCompteModifierAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer le téléphone ou l\'e-mail déconnecte la personne : elle se reconnecte avec le nouveau contact.'**
+  String get adminCompteModifierAide;
+
+  /// No description provided for @adminSupprimerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer le compte de {nom} ?'**
+  String adminSupprimerTitre(String nom);
+
+  /// No description provided for @adminSupprimerTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.'**
+  String get adminSupprimerTexte;
+
+  /// No description provided for @adminSupprimerResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Son restaurant disparaît aussi de l\'application, avec ses photos et ses papiers.'**
+  String get adminSupprimerResto;
+
+  /// No description provided for @adminSupprimerAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirez d\'abord le rôle administrateur de ce compte, puis supprimez-le.'**
+  String get adminSupprimerAdmin;
+
+  /// No description provided for @adminRembourseLigne.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursé aux clients : {montant}. Commissions gardées sur ces commandes : {commission}.'**
+  String adminRembourseLigne(String montant, String commission);
+
+  /// No description provided for @ventesNet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Net pour le restaurant'**
+  String get ventesNet;
+
+  /// No description provided for @ventesCommissions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commissions de la plateforme'**
+  String get ventesCommissions;
+
+  /// No description provided for @ventesDontRemboursees.
+  ///
+  /// In fr, this message translates to:
+  /// **'dont commandes remboursées'**
+  String get ventesDontRemboursees;
+
+  /// No description provided for @ventesRembourse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursé aux clients'**
+  String get ventesRembourse;
+
+  /// No description provided for @ventesNetAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ventes terminées moins commissions. Quand une commande payée est refusée ou annulée, le client est remboursé en entier et la commission reste à la charge du restaurant.'**
+  String get ventesNetAide;
+
+  /// No description provided for @restoRefusPayee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette commande est déjà payée. Le client sera remboursé de {montant} et la commission de la plateforme restera à votre charge.'**
+  String restoRefusPayee(String montant);
+
+  /// No description provided for @suiviRemboursementEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursement de {montant} en cours sur votre Mobile Money.'**
+  String suiviRemboursementEnCours(String montant);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

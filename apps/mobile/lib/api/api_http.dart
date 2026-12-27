@@ -529,6 +529,48 @@ class ApiHttp implements ApiDschang {
   );
 
   @override
+  Future<UtilisateurAdmin> creerUtilisateurAdmin({
+    required String nom,
+    required List<Role> roles,
+    required Langue langue,
+    String? telephone,
+    String? email,
+    String? motDePasse,
+  }) => _appel(
+    () => _dio.post(
+      'admin/utilisateurs',
+      data: _sansNuls({
+        'nom': nom,
+        'roles': roles.map((r) => r.valeur).toList(),
+        'langue': langue.valeur,
+        'telephone': telephone,
+        'email': email,
+        'motDePasse': motDePasse,
+      }),
+    ),
+    (d) => UtilisateurAdmin.fromJson(d as Json),
+  );
+
+  @override
+  Future<UtilisateurAdmin> modifierUtilisateurAdmin(
+    String utilisateurId, {
+    required String nom,
+    required Langue langue,
+    required String? telephone,
+    required String? email,
+  }) => _appel(
+    () => _dio.patch(
+      'admin/utilisateurs/$utilisateurId',
+      data: {'nom': nom, 'langue': langue.valeur, 'telephone': telephone, 'email': email},
+    ),
+    (d) => UtilisateurAdmin.fromJson(d as Json),
+  );
+
+  @override
+  Future<void> supprimerUtilisateurAdmin(String utilisateurId) =>
+      _appel(() => _dio.delete('admin/utilisateurs/$utilisateurId'), (_) {});
+
+  @override
   Future<UtilisateurAdmin> changerStatutUtilisateur(String utilisateurId, StatutCompte statut, {String? motif}) =>
       _appel(
         () => _dio.post(

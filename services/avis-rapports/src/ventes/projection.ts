@@ -173,10 +173,11 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
       }
       case 'commandes.commande.paiement_change': {
         const d = (e as Evenement<'commandes.commande.paiement_change'>).donnees;
-        // Un paiement réussi n'est jamais écrasé (même règle que Commandes).
+        // Un paiement réussi n'est écrasé que par son remboursement (même règle que Commandes).
         await c.query(
           `UPDATE ventes_commandes SET statut_paiement = $2
-           WHERE commande_id = $1 AND statut_paiement IS DISTINCT FROM 'reussi'`,
+           WHERE commande_id = $1 AND statut_paiement IS DISTINCT FROM 'rembourse'
+             AND (statut_paiement IS DISTINCT FROM 'reussi' OR $2 = 'rembourse')`,
           [d.commandeId, d.nouveau],
         );
         return;

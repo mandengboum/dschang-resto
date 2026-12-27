@@ -414,7 +414,12 @@ Future<bool> executer(BuildContext context, Future<void> Function() action, {Str
 }
 
 /// Demande un motif (refus, suspension) dans une feuille, avec des motifs rapides.
-Future<String?> demanderMotif(BuildContext context, {required String intitule, List<String> rapides = const []}) {
+Future<String?> demanderMotif(
+  BuildContext context, {
+  required String intitule,
+  List<String> rapides = const [],
+  String? avertissement,
+}) {
   final l = AppLocalizations.of(context);
   // Une barre de message encore affichée masquerait le bouton de la feuille.
   ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
@@ -432,6 +437,10 @@ Future<String?> demanderMotif(BuildContext context, {required String intitule, L
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(intitule, style: titre(Typo.section)),
+              if (avertissement != null) ...[
+                const SizedBox(height: Espace.e8),
+                Text(avertissement, style: texte(14, couleur: Couleurs.pimentTexte)),
+              ],
               const SizedBox(height: Espace.e12),
               if (rapides.isNotEmpty)
                 Wrap(

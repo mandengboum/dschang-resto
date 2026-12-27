@@ -4,6 +4,7 @@ import type { Evenement, Langue, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import type {
   AccordConditions,
+  ChampsAdmin,
   ChampsProfil,
   DepotUtilisateurs,
   FiltresComptes,
@@ -55,6 +56,17 @@ interface LigneAdmin extends Ligne {
 function versAdmin(l: LigneAdmin): UtilisateurAdmin {
   const { hashMotDePasse: _, ...u } = versUtilisateur(l);
   return { ...u, statut: l.statut, creeLe: l.cree_le.toISOString() };
+}
+
+/** Doublon de contact, ou compte laissé sans téléphone ni e-mail ; toute autre erreur est rendue telle quelle. */
+function erreurContact(e: unknown): unknown {
+  const err = e as { code?: string; constraint?: string };
+  if (err.code === '23505' && err.constraint === 'utilisateurs_email_key')
+    return new ErreurMetier('EMAIL_DEJA_UTILISE');
+  if (err.code === '23505' && err.constraint === 'utilisateurs_telephone_key')
+    return new ErreurMetier('TELEPHONE_DEJA_UTILISE');
+  if (err.code === '23514') return new ErreurMetier('VALIDATION', { champ: 'telephone' });
+  return e;
 }
 
 const COLONNES_ADMIN = `${COLONNES}, statut, cree_le`;
@@ -132,14 +144,7 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
       await client.query('COMMIT');
     } catch (e) {
       await client.query('ROLLBACK');
-      const err = e as { code?: string; constraint?: string };
-      if (err.code === '23505' && err.constraint === 'utilisateurs_email_key') {
-        throw new ErreurMetier('EMAIL_DEJA_UTILISE');
-      }
-      if (err.code === '23505' && err.constraint === 'utilisateurs_telephone_key') {
-        throw new ErreurMetier('TELEPHONE_DEJA_UTILISE');
-      }
-      throw e;
+      throw erreurContact(e);
     } finally {
       client.release();
     }
@@ -202,12 +207,35 @@ export class DepotUtilisateursPg implements DepotUtilisateurs {
         ),
       );
     } catch (e) {
-      const err = e as { code?: string; constraint?: string };
-      if (err.code === '23505' && err.constraint === 'utilisateurs_telephone_key')
-        throw new ErreurMetier('TELEPHONE_DEJA_UTILISE');
-      // Un compte doit garder un téléphone ou un e-mail.
-      if (err.code === '23514') throw new ErreurMetier('VALIDATION', { champ: 'telephone' });
-      throw e;
+      throw erreurContact(e);
+    }
+  }
+
+  async modifierAdmin(id: string, c: ChampsAdmin) {
+    try {
+      const { rows } = await this.pool.query<LigneAdmin>(
+        `UPDATE utilisateurs SET
+            nom = COALESCE($2, nom),
+            langue = COALESCE($3, langue),
+            telephone = CASE WHEN $4 THEN $5 ELSE telephone END,
+            google_sub = CASE WHEN $6 AND email IS DISTINCT FROM $7 THEN NULL ELSE google_sub END,
+            email = CASE WHEN $6 THEN $7 ELSE email END,
+            modifie_le = now()
+          WHERE id = $1
+      RETURNING ${COLONNES_ADMIN}`,
+        [
+          id,
+          c.nom ?? null,
+          c.langue ?? null,
+          c.telephone !== undefined,
+          c.telephone ?? null,
+          c.email !== undefined,
+          c.email ?? null,
+        ],
+      );
+      return rows[0] ? versAdmin(rows[0]) : null;
+    } catch (e) {
+      throw erreurContact(e);
     }
   }
 

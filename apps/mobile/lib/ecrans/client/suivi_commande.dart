@@ -308,7 +308,13 @@ class _EncartPaiement extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final close = commande.statut == StatutCommande.refusee || commande.statut == StatutCommande.annulee;
     final (texteEncart, fond, couleur) = switch (commande.statutPaiement) {
+      StatutPaiementCommande.reussi when close => (
+        l.suiviRemboursementEnCours(formaterXaf(context, commande.total)),
+        Couleurs.safranClair,
+        const Color(0xFF6B4E00),
+      ),
       StatutPaiementCommande.reussi => (l.suiviPaiementReussi, Couleurs.feuilleClair, Couleurs.feuilleTexte),
       StatutPaiementCommande.enAttente => (l.suiviPaiementEnAttente, Couleurs.safranClair, const Color(0xFF6B4E00)),
       StatutPaiementCommande.echoue => (l.erreurPaiementEchoue, Couleurs.pimentClair, Couleurs.pimentTexte),

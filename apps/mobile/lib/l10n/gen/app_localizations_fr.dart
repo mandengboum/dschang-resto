@@ -457,7 +457,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get suiviPaiementEnAttente => 'Paiement en attente : validez la demande sur votre téléphone.';
 
   @override
-  String get suiviPaiementRembourse => 'Paiement remboursé.';
+  String get suiviPaiementRembourse => 'Paiement remboursé en entier sur votre Mobile Money.';
 
   @override
   String suiviPaiementEspeces(String montant) {
@@ -2467,5 +2467,91 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String restoMinutes(int n) {
     return '$n minutes';
+  }
+
+  @override
+  String get adminCreerCompte => 'Créer un compte';
+
+  @override
+  String get adminModifierCompte => 'Modifier le compte';
+
+  @override
+  String get adminSupprimerCompte => 'Supprimer le compte';
+
+  @override
+  String adminCompteCree(String nom) {
+    return 'Compte de $nom créé.';
+  }
+
+  @override
+  String get adminCompteModifie => 'Compte mis à jour.';
+
+  @override
+  String get adminCompteSupprime => 'Compte supprimé.';
+
+  @override
+  String get adminCompteNomRequis => 'Indiquez le nom de la personne.';
+
+  @override
+  String get adminCompteContactRequis => 'Indiquez un téléphone ou un e-mail : il sert à se connecter.';
+
+  @override
+  String get adminCompteAdminEmail => 'Un administrateur a besoin d\'un e-mail pour se connecter.';
+
+  @override
+  String get adminCompteAide =>
+      'La personne se connecte avec un code reçu sur ce téléphone ou cet e-mail, puis accepte elle-même les conditions.';
+
+  @override
+  String get adminCompteAideAdmin => 'Un administrateur se connecte avec son e-mail et ce mot de passe.';
+
+  @override
+  String get adminCompteModifierAide =>
+      'Changer le téléphone ou l\'e-mail déconnecte la personne : elle se reconnecte avec le nouveau contact.';
+
+  @override
+  String adminSupprimerTitre(String nom) {
+    return 'Supprimer le compte de $nom ?';
+  }
+
+  @override
+  String get adminSupprimerTexte =>
+      'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.';
+
+  @override
+  String get adminSupprimerResto => 'Son restaurant disparaît aussi de l\'application, avec ses photos et ses papiers.';
+
+  @override
+  String get adminSupprimerAdmin => 'Retirez d\'abord le rôle administrateur de ce compte, puis supprimez-le.';
+
+  @override
+  String adminRembourseLigne(String montant, String commission) {
+    return 'Remboursé aux clients : $montant. Commissions gardées sur ces commandes : $commission.';
+  }
+
+  @override
+  String get ventesNet => 'Net pour le restaurant';
+
+  @override
+  String get ventesCommissions => 'Commissions de la plateforme';
+
+  @override
+  String get ventesDontRemboursees => 'dont commandes remboursées';
+
+  @override
+  String get ventesRembourse => 'Remboursé aux clients';
+
+  @override
+  String get ventesNetAide =>
+      'Ventes terminées moins commissions. Quand une commande payée est refusée ou annulée, le client est remboursé en entier et la commission reste à la charge du restaurant.';
+
+  @override
+  String restoRefusPayee(String montant) {
+    return 'Cette commande est déjà payée. Le client sera remboursé de $montant et la commission de la plateforme restera à votre charge.';
+  }
+
+  @override
+  String suiviRemboursementEnCours(String montant) {
+    return 'Remboursement de $montant en cours sur votre Mobile Money.';
   }
 }

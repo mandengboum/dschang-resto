@@ -27,7 +27,7 @@ const REESSAI_MS = 5_000;
 /**
  * Branche Commandes sur NATS : répond aux requêtes internes (`commandes.commande.lire`, `.montant`,
  * `commandes.client.a_commande`, `commandes.commande.livraison`, `commandes.utilisateur.en_cours`) et
- * consomme, par des consommateurs JetStream durables, `paiements.paiement.reussi/echoue`,
+ * consomme, par des consommateurs JetStream durables, `paiements.paiement.reussi/echoue/rembourse`,
  * `livraisons.course.statut_change` et `comptes.utilisateur.supprime`.
  * Tout est retenté en arrière-plan tant que NATS ou les flux de ces services n'existent pas.
  */
@@ -129,7 +129,11 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     const jsm = await jetstreamManager(nc);
     await jsm.streams.info(flux);
     try {
-      await jsm.consumers.info(flux, durable);
+      const { config } = await jsm.consumers.info(flux, durable);
+      // Consommateur créé par une version précédente : on lui ajoute les nouveaux sujets.
+      const actuels = config.filter_subjects ?? [config.filter_subject];
+      if (sujets.some((s) => !actuels.includes(s)))
+        await jsm.consumers.update(flux, durable, { filter_subjects: [...sujets] });
     } catch {
       await jsm.consumers.add(flux, {
         durable_name: durable,

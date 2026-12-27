@@ -22,6 +22,34 @@ export interface DepotPaiements {
     evenement: (p: PaiementEnregistre) => Evenement,
   ): Promise<boolean>;
   enAttenteDepuis(avant: Date, limite: number): Promise<PaiementEnregistre[]>;
+
+  /** Commande refusée ou annulée : son paiement réussi, présent ou à venir, sera remboursé. */
+  clore(commandeId: Uuid): Promise<void>;
+  /**
+   * Ouvre les remboursements dus, puis réserve ceux à traiter : `prochain_essai` est repoussé à
+   * `reserveJusque`, pour qu'une autre instance ne prenne pas le même.
+   */
+  prendreRemboursements(reserveJusque: Date, limite: number): Promise<Remboursement[]>;
+  /** Remboursement accepté par l'agrégateur, résultat à relire. */
+  remboursementEnvoye(paiementId: Uuid, referenceAgregateur: string): Promise<void>;
+  /** Essai raté ou encore en attente ; `nouvelleReference` après un échec confirmé par l'agrégateur. */
+  reporterRemboursement(
+    paiementId: Uuid,
+    report: { prochainEssai: Date; raison?: string; nouvelleReference?: Uuid },
+  ): Promise<void>;
+  /** Paiement `reussi` → `rembourse`, avec son événement. `false` si c'était déjà fait. */
+  terminerRemboursement(
+    paiementId: Uuid,
+    evenement: (p: PaiementEnregistre) => Evenement,
+  ): Promise<boolean>;
+}
+
+export interface Remboursement {
+  paiement: PaiementEnregistre;
+  referenceId: Uuid;
+  /** Présente quand l'agrégateur a déjà accepté la demande. */
+  referenceAgregateur?: string;
+  essais: number;
 }
 
 export class ConflitPaiementActif extends Error {}

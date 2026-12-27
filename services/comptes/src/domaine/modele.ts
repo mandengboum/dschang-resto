@@ -44,6 +44,14 @@ export interface NouvelUtilisateur extends Utilisateur {
   conditions?: AccordConditions;
 }
 
+/** Champs d'un compte modifiables par un administrateur ; `null` efface un moyen de contact. */
+export interface ChampsAdmin {
+  nom?: string;
+  langue?: Langue;
+  telephone?: string | null;
+  email?: string | null;
+}
+
 /** Vue admin d'un compte (`UtilisateurAdmin` du contrat). */
 export interface UtilisateurAdmin extends Utilisateur {
   statut: StatutCompte;
@@ -79,6 +87,12 @@ export interface DepotUtilisateurs {
   supprimer(id: string, evenement: Evenement<'comptes.utilisateur.supprime'>): Promise<boolean>;
   /** Lève `ErreurMetier` TELEPHONE_DEJA_UTILISE si le numéro appartient à un autre compte. */
   modifier(id: string, champs: ChampsProfil): Promise<Utilisateur | null>;
+  /**
+   * Modification par un administrateur. Si l'e-mail change, le compte Google lié est détaché : il
+   * donnerait sinon toujours accès. Lève EMAIL_DEJA_UTILISE / TELEPHONE_DEJA_UTILISE, ou VALIDATION
+   * s'il ne resterait ni téléphone ni e-mail.
+   */
+  modifierAdmin(id: string, champs: ChampsAdmin): Promise<UtilisateurAdmin | null>;
   /**
    * Ajoute un rôle et écrit `comptes.utilisateur.roles_modifies` dans l'outbox, dans la même transaction.
    * Renvoie les rôles après ajout, ou `null` si l'utilisateur est inconnu ou avait déjà ce rôle (rien n'est publié).

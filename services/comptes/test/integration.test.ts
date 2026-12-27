@@ -5,7 +5,7 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 import { connect } from '@nats-io/transport-node';
 import { jetstreamManager } from '@nats-io/jetstream';
-import { FLUX, type Evenement, type Role } from '@resto/contracts';
+import { FLUX, sujetsDuFlux, type Evenement, type Role } from '@resto/contracts';
 import { StockageCodesRedis } from '../src/infra/codes.redis.js';
 import { DepotJetonsPg } from '../src/infra/depot-jetons.pg.js';
 import { DepotUtilisateursPg } from '../src/infra/depot-utilisateurs.pg.js';
@@ -215,6 +215,56 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     assert.equal(await depot.changerStatut(randomUUID(), 'actif'), null);
   });
 
+  test('admin : modification, contacts en double, Google détaché si l’e-mail change', async () => {
+    const depot = new DepotUtilisateursPg(pool);
+    const creer = async (champs: { telephone?: string; email?: string; googleSub?: string }) => {
+      const id = randomUUID();
+      await depot.creer(
+        { id, nom: 'À modifier', roles: ['client'], langue: 'fr', ...champs },
+        {
+          id: randomUUID(),
+          sujet: 'comptes.utilisateur.cree',
+          version: 1,
+          produitLe: new Date().toISOString(),
+          donnees: { utilisateurId: id, roles: ['client'], langue: 'fr' },
+        },
+      );
+      return id;
+    };
+    const autre = await creer({ telephone: '+237699000001', email: 'pris@exemple.cm' });
+    const sub = randomUUID();
+    const id = await creer({ email: 'avant@exemple.cm', googleSub: sub });
+
+    const nomme = await depot.modifierAdmin(id, { nom: 'Nouveau nom', email: 'avant@exemple.cm' });
+    assert.equal(nomme?.nom, 'Nouveau nom');
+    assert.equal(nomme?.langue, 'fr');
+    assert.equal((await depot.parGoogle(sub))?.id, id, 'même e-mail : lien Google gardé');
+
+    const change = await depot.modifierAdmin(id, {
+      email: 'apres@exemple.cm',
+      telephone: '+237699000002',
+    });
+    assert.equal(change?.email, 'apres@exemple.cm');
+    assert.equal(change?.telephone, '+237699000002');
+    assert.equal(await depot.parGoogle(sub), null);
+
+    const code = (c: string) => ({ code: c });
+    await assert.rejects(
+      depot.modifierAdmin(id, { email: 'pris@exemple.cm' }),
+      code('EMAIL_DEJA_UTILISE'),
+    );
+    await assert.rejects(
+      depot.modifierAdmin(id, { telephone: '+237699000001' }),
+      code('TELEPHONE_DEJA_UTILISE'),
+    );
+    await assert.rejects(
+      depot.modifierAdmin(id, { email: null, telephone: null }),
+      code('VALIDATION'),
+    );
+    assert.equal(await depot.modifierAdmin(randomUUID(), { nom: 'X' }), null);
+    await pool.query('DELETE FROM utilisateurs WHERE id = ANY($1)', [[id, autre]]);
+  });
+
   test('un jeton de rafraîchissement ne se consomme qu’une fois, même en parallèle', async () => {
     const u = randomUUID();
     await new DepotUtilisateursPg(pool).creer(
@@ -379,10 +429,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       try {
         await publieur.onApplicationBootstrap();
         const info = await jsm.streams.info(FLUX.COMPTES);
-        assert.deepEqual(info.config.subjects, [
-          'comptes.utilisateur.cree',
-          'comptes.utilisateur.roles_modifies',
-        ]);
+        assert.deepEqual(info.config.subjects, sujetsDuFlux(FLUX.COMPTES));
         assert.equal(info.state.messages, 0);
       } finally {
         await publieur.onModuleDestroy();
@@ -405,10 +452,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         const nc = await connect({ servers: process.env.NATS_URL });
         const jsm = await jetstreamManager(nc);
         const info = await jsm.streams.info(FLUX.COMPTES);
-        assert.deepEqual(info.config.subjects, [
-          'comptes.utilisateur.cree',
-          'comptes.utilisateur.roles_modifies',
-        ]);
+        assert.deepEqual(info.config.subjects, sujetsDuFlux(FLUX.COMPTES));
         const publies = (await pool.query('SELECT id FROM outbox WHERE publie_le IS NOT NULL'))
           .rows;
         assert.ok(publies.length >= 3);

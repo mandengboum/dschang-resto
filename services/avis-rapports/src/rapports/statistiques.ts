@@ -10,6 +10,9 @@ export const STATUTS_TERMINES = ['livree', 'servie'] as const;
 /** Réservations qui ne comptent pas (jamais tenues). */
 export const RESERVATIONS_EXCLUES = ['refusee', 'annulee'] as const;
 export const NOMBRE_PLATS_CLASSEMENT = 10;
+/** Commande payée puis refusée ou annulée : remboursée, ou en cours de remboursement. */
+const REMBOURSEE = `statut IN ('refusee', 'annulee') AND statut_paiement IN ('reussi', 'rembourse')
+                  AND mode_paiement = 'mobile_money'`;
 const MODES: readonly ModeCommande[] = ['sur_place', 'emporter', 'livraison'];
 
 /** Objet `Statistiques` de l'OpenAPI (plus les champs admin). */
@@ -25,8 +28,15 @@ export interface Statistiques {
   platsLesPlusVendus: { platId: string; nom: string; quantite: number; chiffreAffaires: number }[];
   reservations: number;
   noteMoyenne?: number;
+  /** Commissions de la plateforme : commandes terminées, et commandes remboursées au client. */
+  commissions: number;
+  /** Part de `commissions` prise sur les commandes remboursées, à la charge du restaurant. */
+  commissionsRemboursements: number;
+  /** Sommes rendues ou à rendre aux clients (total payé, livraison comprise). */
+  remboursements: number;
+  /** Chiffre d'affaires moins commissions. */
+  net: number;
   restaurantsActifs?: number;
-  commissions?: number;
 }
 
 /**
@@ -39,8 +49,10 @@ export interface Statistiques {
  * - `panierMoyen` : chiffre d'affaires / commandes terminées, arrondi à l'inférieur.
  * - `reservations` : réservations dont la date tombe dans la période, hors refusées et annulées.
  * - `noteMoyenne` : avis publiés pendant la période (absent s'il n'y en a aucun).
- * - Admin : `restaurantsActifs` = restaurants ayant reçu au moins une commande ; `commissions` = commissions
- *   des commandes terminées.
+ * - `commissions` : la plateforme garde sa commission sur les commandes terminées et sur celles payées par
+ *   Mobile Money puis refusées ou annulées. Le client est alors remboursé en entier et le restaurant
+ *   supporte cette commission (`commissionsRemboursements`, déduite de son `net`).
+ * - Admin : `restaurantsActifs` = restaurants ayant reçu au moins une commande.
  */
 @Injectable()
 export class CalculStatistiques {
@@ -59,10 +71,14 @@ export class CalculStatistiques {
         n: string;
         montant: string;
         commission: string;
+        commission_remboursee: string;
+        rembourse: string;
       }>(
         `SELECT statut, mode, count(*) AS n,
                 COALESCE(sum(sous_total) FILTER (WHERE statut = ANY($4)), 0) AS montant,
-                COALESCE(sum(commission) FILTER (WHERE statut = ANY($4)), 0) AS commission
+                COALESCE(sum(commission) FILTER (WHERE statut = ANY($4)), 0) AS commission,
+                COALESCE(sum(commission) FILTER (WHERE ${REMBOURSEE}), 0) AS commission_remboursee,
+                COALESCE(sum(total) FILTER (WHERE ${REMBOURSEE}), 0) AS rembourse
          FROM ventes_commandes WHERE ${filtre}
          GROUP BY statut, mode`,
         [debut, fin, restaurantId, termines],
@@ -107,6 +123,8 @@ export class CalculStatistiques {
     let terminees = 0;
     let chiffreAffaires = 0;
     let commissions = 0;
+    let commissionsRemboursements = 0;
+    let remboursements = 0;
     const commandesParStatut: Record<string, number> = {};
     const parMode = Object.fromEntries(
       MODES.map((m) => [m, { nombre: 0, montant: 0 }]),
@@ -118,7 +136,9 @@ export class CalculStatistiques {
       commandesParStatut[r.statut] = (commandesParStatut[r.statut] ?? 0) + n;
       if ((STATUTS_TERMINES as readonly string[]).includes(r.statut)) terminees += n;
       chiffreAffaires += montant;
-      commissions += Number(r.commission);
+      commissions += Number(r.commission) + Number(r.commission_remboursee);
+      commissionsRemboursements += Number(r.commission_remboursee);
+      remboursements += Number(r.rembourse);
       const mode = parMode[r.mode];
       if (mode) {
         mode.nombre += n;
@@ -147,6 +167,10 @@ export class CalculStatistiques {
         chiffreAffaires: Number(p.montant),
       })),
       reservations: Number(reservations.rows[0]!.n),
+      commissions,
+      commissionsRemboursements,
+      remboursements,
+      net: chiffreAffaires - commissions,
     };
     if (note.rows[0]!.moyenne !== null) stats.noteMoyenne = arrondirMoyenne(note.rows[0]!.moyenne);
 
@@ -156,7 +180,6 @@ export class CalculStatistiques {
         [debut, fin],
       );
       stats.restaurantsActifs = Number(actifs.rows[0]!.n);
-      stats.commissions = commissions;
     }
     return stats;
   }

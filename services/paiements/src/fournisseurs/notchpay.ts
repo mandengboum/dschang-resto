@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type {
   DemandePaiement,
+  DemandeRemboursement,
   EnTetes,
   FournisseurPaiement,
   NotificationPaiement,
@@ -94,6 +95,36 @@ export class NotchPay implements FournisseurPaiement {
       : { statut };
   }
 
+  /**
+   * `POST /refunds`, somme rendue sur le moyen de paiement d'origine. La documentation ne promet pas
+   * d'idempotence : on reprend d'abord un remboursement déjà créé pour ce paiement et non échoué.
+   */
+  async rembourser(d: DemandeRemboursement) {
+    const paiement = encodeURIComponent(d.referencePaiement);
+    const existants = listeRemboursements(await this.appel('GET', `/payments/${paiement}/refunds`));
+    const deja = existants.find((r) => r.status !== 'failed');
+    const cree =
+      deja ??
+      (dansData(
+        await this.appel('POST', '/refunds', {
+          payment: d.referencePaiement,
+          amount: d.montant,
+          reason: 'Commande refusée ou annulée',
+          metadata: { remboursementId: d.remboursementId },
+        }),
+      ).refund as Record<string, unknown> | undefined);
+    const reference = chaine(cree?.id);
+    if (!reference) throw new Error('Notch Pay : remboursement sans identifiant');
+    return { referenceAgregateur: reference };
+  }
+
+  async lireStatutRemboursement(referenceAgregateur: string): Promise<StatutFournisseur> {
+    const c = await this.appel('GET', `/refunds/${encodeURIComponent(referenceAgregateur)}`);
+    const r = dansData(c).refund as Record<string, unknown> | undefined;
+    const statut = statutNotch(chaine(r?.status));
+    return statut === 'echoue' ? { statut, raison: 'NOTCHPAY_REFUND_FAILED' } : { statut };
+  }
+
   private appel(methode: string, chemin: string, corps?: unknown) {
     return appelJson(this.http, this.urlBase + chemin, {
       method: methode,
@@ -105,6 +136,19 @@ export class NotchPay implements FournisseurPaiement {
       ...(corps !== undefined ? { body: corps } : {}),
     });
   }
+}
+
+const dansData = (c: Record<string, unknown>) => (c.data ?? c) as Record<string, unknown>;
+
+/**
+ * La documentation ne montre pas la forme de cette liste. Si on ne la reconnaît pas, on n'envoie
+ * rien (erreur journalisée, nouvel essai) plutôt que de risquer un double remboursement.
+ */
+function listeRemboursements(c: Record<string, unknown>): Record<string, unknown>[] {
+  const d = dansData(c);
+  const liste = [d, d.refunds, d.items, c.refunds, c.items].find(Array.isArray);
+  if (!liste) throw new Error('Notch Pay : liste des remboursements illisible');
+  return liste as Record<string, unknown>[];
 }
 
 const canal = (operateur: string) => (operateur === 'orange' ? 'cm.orange' : 'cm.mtn');

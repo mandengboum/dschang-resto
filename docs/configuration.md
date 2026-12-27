@@ -160,6 +160,11 @@ CamPay peut appeler cette adresse en GET ou en POST ; les deux sont acceptés. L
 vérifiée avec `CAMPAY_CLE_WEBHOOK` : sans la bonne clé, le rappel est refusé (401) et le paiement est rattrapé par une
 lecture de statut toutes les 30 s.
 
+**Remboursements.** Une commande payée puis refusée ou annulée est remboursée automatiquement. Avec CamPay, c'est un
+retrait depuis votre solde : autorisez les retraits par API dans les réglages de l'application CamPay et gardez un solde
+suffisant. Avec Notch Pay, renseignez `NOTCHPAY_CLE_PRIVEE`. Tant que l'agrégateur refuse, la demande est retentée et
+l'erreur est dans les journaux du service Paiements.
+
 **Notch Pay (repli).** Compte sur <https://business.notchpay.co>, clés dans _Settings > API keys_. Adresse du webhook :
 `https://<passerelle>/api/v1/paiements/notifications/notchpay`. À vérifier en mode test avant la production : la
 documentation de Notch Pay varie d'une page à l'autre sur la forme des réponses ; le code lit les deux formes connues.

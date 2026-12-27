@@ -206,6 +206,13 @@ export interface ChargesUtiles {
     operateur: Operateur;
     raison: string;
   };
+  /** Commande payée puis refusée ou annulée : la somme entière a été rendue au client. */
+  'paiements.paiement.rembourse': {
+    paiementId: Uuid;
+    commandeId: Uuid;
+    montant: MontantXaf;
+    operateur: Operateur;
+  };
 }
 
 export type SujetEvenement = keyof ChargesUtiles;
@@ -237,6 +244,7 @@ export const SUJETS: readonly SujetEvenement[] = [
   'paiements.paiement.initie',
   'paiements.paiement.reussi',
   'paiements.paiement.echoue',
+  'paiements.paiement.rembourse',
   'livraisons.livreur.inscrit',
   'livraisons.livreur.statut_change',
   'livraisons.collaboration.demandee',
