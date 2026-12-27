@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -17,6 +17,7 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Commander, réserver et gérer les restaurants de Dschang.">
   <meta name="theme-color" content="#22307A">
@@ -44,16 +45,98 @@
 
   <title>Dschang Saveurs</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" href="assets/assets/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+
+  <!-- Écran affiché dès l'ouverture, pendant le téléchargement de l'application.
+       Même dessin que lib/ecrans/chargement.dart, pour un passage sans à-coup. -->
+  <style>
+    @font-face {
+      font-family: "Outfit Accueil";
+      src: url("assets/assets/fonts/Outfit.ttf") format("truetype");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    html, body { margin: 0; height: 100%; background: #22307A; }
+    #accueil {
+      position: fixed; inset: 0; z-index: 10;
+      display: grid; place-items: center;
+      background-color: #22307A;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='56' fill='none' stroke='%23fff' stroke-opacity='.08' stroke-width='1.6'%3E%3Cpath d='M0 14 14 0l14 14-14 14zM0 42l14 7 14-14'/%3E%3C/svg%3E");
+      transition: opacity .25s ease-out;
+    }
+    #accueil.fini { opacity: 0; pointer-events: none; }
+    #accueil .marque { display: flex; align-items: center; gap: 18px; }
+    #accueil .marque svg { width: 72px; height: 72px; }
+    #accueil .marque span { font: 800 30px/1.15 "Outfit Accueil", sans-serif; letter-spacing: -.9px; color: #fff; }
+    #accueil .attente { position: absolute; left: 0; right: 0; bottom: 64px; text-align: center; }
+    #accueil .losanges { width: 96px; height: 14px; fill: #FFB627; }
+    #accueil .losanges path { opacity: .25; animation: losange 1.4s ease-in-out infinite; }
+    #accueil .losanges path:nth-child(2) { animation-delay: .17s; }
+    #accueil .losanges path:nth-child(3) { animation-delay: .34s; }
+    #accueil .losanges path:nth-child(4) { animation-delay: .5s; }
+    #accueil .losanges path:nth-child(5) { animation-delay: .67s; }
+    #accueil p { position: absolute; left: 24px; right: 24px; top: 26px; margin: 0; color: #C9CFF2; font: 500 14px/1.4 system-ui, sans-serif; }
+    #accueil button {
+      margin-left: 8px; padding: 8px 14px; border: 0; border-radius: 12px; cursor: pointer;
+      background: #FFB627; color: #14162B; font: inherit; font-weight: 700;
+    }
+    @keyframes losange { 0%, 50%, 100% { opacity: .25; } 25% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      #accueil { transition: none; }
+      #accueil .losanges path { animation: none; opacity: .7; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="accueil">
+    <div class="marque" role="img" aria-label="Dschang Saveurs">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <path d="M40 34h30a46 46 0 0 1 0 92H40z" fill="#fff"/>
+        <path d="M60 58l12 22-12 22-12-22z" fill="#22307A"/>
+        <path d="M122 44v72M131 44v22a9 9 0 0 1-18 0V44" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/>
+      </svg>
+      <span aria-hidden="true">dschang saveurs</span>
+    </div>
+    <div class="attente">
+      <svg class="losanges" viewBox="0 0 96 14" aria-hidden="true">
+        <path d="M0 7l7-7 7 7-7 7z"/><path d="M20.5 7l7-7 7 7-7 7z"/><path d="M41 7l7-7 7 7-7 7z"/><path d="M61.5 7l7-7 7 7-7 7z"/><path d="M82 7l7-7 7 7-7 7z"/>
+      </svg>
+      <p role="status"></p>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var ecran = document.getElementById('accueil');
+      var message = ecran.querySelector('p');
+      var anglais = /^en/i.test(navigator.language || '');
+      var fini = false;
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+      // Connexion lente : on le dit, au lieu de laisser croire que le site est bloqué.
+      var lent = setTimeout(function () {
+        message.textContent = anglais
+          ? 'Your connection is slow. The site is still loading.'
+          : 'La connexion est lente. Le site continue de charger.';
+      }, 8000);
+
+      window.addEventListener('flutter-first-frame', function () {
+        fini = true;
+        clearTimeout(lent);
+        ecran.classList.add('fini');
+        setTimeout(function () { ecran.remove(); }, 300);
+      }, { once: true });
+
+      window.echecChargement = function () {
+        if (fini) return;
+        clearTimeout(lent);
+        ecran.querySelector('.losanges').style.visibility = 'hidden';
+        message.textContent = anglais ? 'The site could not load.' : 'Le site n\u2019a pas pu se charger.';
+        var bouton = document.createElement('button');
+        bouton.textContent = anglais ? 'Try again' : 'Réessayer';
+        bouton.onclick = function () { location.reload(); };
+        message.appendChild(bouton);
+      };
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async onerror="echecChargement()"></script>
 </body>
 </html>

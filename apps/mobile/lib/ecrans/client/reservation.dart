@@ -11,6 +11,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
 import '../auth/cadre_auth.dart' show normaliserTelephone;
 import 'commun_client.dart';
 
@@ -188,7 +189,7 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     return Scaffold(
       backgroundColor: Couleurs.blanc,
       body: fiche.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SqueletteListe(),
         error: (e, _) => SafeArea(
           child: BlocErreur(
             message: messageErreur(l, e),

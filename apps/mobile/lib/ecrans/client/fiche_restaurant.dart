@@ -8,7 +8,10 @@ import '../../etat/donnees_client.dart';
 import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../../ui/mouvement.dart';
+import '../../ui/squelettes.dart';
 import 'commun_client.dart';
 
 /// Ordre d'affichage des catégories de la carte.
@@ -56,7 +59,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
     return Scaffold(
       backgroundColor: Couleurs.blanc,
       body: fiche.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SqueletteFiche(),
         error: (e, _) => SafeArea(
           child: BlocErreur(
             message: messageErreur(l, e),
@@ -91,6 +94,139 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
     final panierIci = !panier.vide && panier.restaurant?.id == r.id;
     final haut = MediaQuery.paddingOf(context).top;
 
+    final large = estLarge(context);
+
+    final entete = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(r.nom, style: titre(26, espacement: -1))),
+            r.ouvertMaintenant
+                ? Etiquette(libelle: l.restaurantOuvert, fond: Couleurs.feuilleClair, couleur: Couleurs.feuilleTexte)
+                : Etiquette(libelle: l.restaurantFerme, fond: Couleurs.pimentClair, couleur: Couleurs.pimentTexte),
+          ],
+        ),
+        const SizedBox(height: Espace.e8),
+        Wrap(
+          spacing: Espace.e12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (r.noteMoyenne != null)
+              Note(valeur: r.noteMoyenne!, avis: r.nombreAvis == null ? null : l.nombreAvis(r.nombreAvis!)),
+            Meta([
+              if (r.cuisines.isNotEmpty) libelleDe(cat?.cuisines, r.cuisines.first, l.localeName),
+              libelleDe(cat?.quartiers, r.quartier, l.localeName),
+            ]),
+          ],
+        ),
+        const SizedBox(height: Espace.e14),
+        _BandeauInfos(restaurant: r),
+        const SizedBox(height: Espace.e14),
+        if (modes.length > 1) ...[
+          _SelecteurMode(modes: modes, actif: mode, onChoisir: (m) => ref.read(panierProvider.notifier).choisirMode(m)),
+          const SizedBox(height: Espace.e14),
+        ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final c in categories)
+                Padding(
+                  padding: const EdgeInsets.only(right: Espace.e20),
+                  child: InkWell(
+                    onTap: () => setState(() => _categorie = c),
+                    child: Column(
+                      children: [
+                        Text(
+                          libelleCategoriePlat(l, c),
+                          style: texte(
+                            15,
+                            graisse: c == active ? 700 : 500,
+                            couleur: c == active ? Couleurs.encre : Couleurs.gris,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        AnimatedContainer(
+                          duration: duree(context, Mouvement.moyen),
+                          curve: Mouvement.courbe,
+                          width: c == active ? 28 : 0,
+                          height: 3,
+                          decoration: BoxDecoration(color: Couleurs.safran, borderRadius: BorderRadius.circular(2)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Espace.e14),
+      ],
+    );
+
+    // Une colonne sur téléphone, deux à côté du panier sur grand écran.
+    final carte = FonduChangement(
+      cle: active ?? '',
+      child: GrilleAdaptative(
+        nombre: plats.length,
+        largeurMin: 340,
+        construire: (i, _) => _LignePlat(restaurant: r, plat: plats[i]),
+      ),
+    );
+
+    final retour = BoutonIcone(
+      icone: Icons.arrow_back_ios_new_rounded,
+      libelle: l.actionRetour,
+      onPressed: () => context.canPop() ? context.pop() : context.go('/client/accueil'),
+    );
+
+    Widget photo(double hauteur, {double rayon = 0}) => Visuel(
+      url: r.photoUrl,
+      largeur: double.infinity,
+      hauteur: hauteur,
+      rayon: rayon,
+      graine: r.nom,
+      icone: iconeCuisine(r.cuisines.firstOrNull),
+    );
+
+    if (large) {
+      const largeurPanier = 340.0;
+      return LayoutBuilder(
+        builder: (context, c) {
+          final bord = ((c.maxWidth - largeurContenuMax) / 2).clamp(0.0, double.infinity) + Espace.e24;
+          return Stack(
+            children: [
+              ListView(
+                padding: EdgeInsets.fromLTRB(bord, Espace.e24, bord + largeurPanier + Espace.e32, 48),
+                children: [
+                  Stack(
+                    children: [
+                      photo(300, rayon: Rayons.feuille),
+                      Positioned(left: Espace.e16, top: Espace.e16, child: retour),
+                    ],
+                  ),
+                  const SizedBox(height: Espace.e24),
+                  entete,
+                  carte,
+                ],
+              ),
+              // Le panier reste visible pendant qu'on parcourt la carte.
+              Positioned(
+                right: bord,
+                top: Espace.e24,
+                width: largeurPanier,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: c.maxHeight - 2 * Espace.e24),
+                  child: PanneauPanier(restaurant: r),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     return Stack(
       children: [
         CustomScrollView(
@@ -98,7 +234,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
             SliverToBoxAdapter(
               child: Stack(
                 children: [
-                  Visuel(url: r.photoUrl, largeur: double.infinity, hauteur: 280 + haut, graine: r.nom),
+                  photo(280 + haut),
                   Container(
                     margin: EdgeInsets.only(top: 244 + haut),
                     decoration: const BoxDecoration(
@@ -106,120 +242,35 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
                       borderRadius: BorderRadius.vertical(top: Radius.circular(Rayons.feuille)),
                     ),
                     padding: const EdgeInsets.fromLTRB(Espace.e16, 22, Espace.e16, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: Text(r.nom, style: titre(26, espacement: -1))),
-                            r.ouvertMaintenant
-                                ? Etiquette(
-                                    libelle: l.restaurantOuvert,
-                                    fond: Couleurs.feuilleClair,
-                                    couleur: Couleurs.feuilleTexte,
-                                  )
-                                : Etiquette(
-                                    libelle: l.restaurantFerme,
-                                    fond: Couleurs.pimentClair,
-                                    couleur: Couleurs.pimentTexte,
-                                  ),
-                          ],
-                        ),
-                        const SizedBox(height: Espace.e8),
-                        Wrap(
-                          spacing: Espace.e12,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (r.noteMoyenne != null)
-                              Note(
-                                valeur: r.noteMoyenne!,
-                                avis: r.nombreAvis == null ? null : l.nombreAvis(r.nombreAvis!),
-                              ),
-                            Meta([
-                              if (r.cuisines.isNotEmpty) libelleDe(cat?.cuisines, r.cuisines.first, l.localeName),
-                              libelleDe(cat?.quartiers, r.quartier, l.localeName),
-                            ]),
-                          ],
-                        ),
-                        const SizedBox(height: Espace.e14),
-                        _BandeauInfos(restaurant: r),
-                        const SizedBox(height: Espace.e14),
-                        if (modes.length > 1) ...[
-                          _SelecteurMode(
-                            modes: modes,
-                            actif: mode,
-                            onChoisir: (m) => ref.read(panierProvider.notifier).choisirMode(m),
-                          ),
-                          const SizedBox(height: Espace.e14),
-                        ],
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (final c in categories)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: Espace.e20),
-                                  child: InkWell(
-                                    onTap: () => setState(() => _categorie = c),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          libelleCategoriePlat(l, c),
-                                          style: texte(
-                                            15,
-                                            graisse: c == active ? 700 : 500,
-                                            couleur: c == active ? Couleurs.encre : Couleurs.gris,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Container(
-                                          width: 28,
-                                          height: 3,
-                                          decoration: BoxDecoration(
-                                            color: c == active ? Couleurs.safran : Colors.transparent,
-                                            borderRadius: BorderRadius.circular(2),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: Espace.e14),
-                      ],
-                    ),
+                    child: entete,
                   ),
                 ],
               ),
             ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, panierIci ? 100 : Espace.e24),
-              sliver: SliverList.separated(
-                itemCount: plats.length,
-                separatorBuilder: (_, _) => const SizedBox(height: Espace.e14),
-                itemBuilder: (_, i) => _LignePlat(restaurant: r, plat: plats[i]),
-              ),
+              sliver: SliverToBoxAdapter(child: carte),
             ),
           ],
         ),
+        Positioned(left: Espace.e16, top: haut + Espace.e8, child: retour),
         Positioned(
           left: Espace.e16,
-          top: haut + Espace.e8,
-          child: BoutonIcone(
-            icone: Icons.arrow_back_ios_new_rounded,
-            libelle: l.actionRetour,
-            onPressed: () => context.canPop() ? context.pop() : context.go('/client/accueil'),
+          right: Espace.e16,
+          bottom: Espace.e20 + MediaQuery.paddingOf(context).bottom,
+          child: AnimatedSwitcher(
+            duration: duree(context, Mouvement.moyen),
+            switchInCurve: Mouvement.courbe,
+            transitionBuilder: (enfant, a) => FadeTransition(
+              opacity: a,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, 0.6), end: Offset.zero).animate(a),
+                child: enfant,
+              ),
+            ),
+            child: panierIci ? BarrePanier(panier: panier) : const SizedBox.shrink(),
           ),
         ),
-        if (panierIci)
-          Positioned(
-            left: Espace.e16,
-            right: Espace.e16,
-            bottom: Espace.e20 + MediaQuery.paddingOf(context).bottom,
-            child: BarrePanier(panier: panier),
-          ),
       ],
     );
   }
@@ -354,7 +405,6 @@ class _LignePlat extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final p = plat;
-    final dispo = p.disponible && restaurant.ouvertMaintenant;
     final q = ref.watch(panierProvider.select((pa) => pa.restaurant?.id == restaurant.id ? pa.quantite(p.id) : 0));
 
     return Opacity(
@@ -384,22 +434,18 @@ class _LignePlat extends ConsumerWidget {
             height: 96,
             child: Stack(
               children: [
-                Visuel(url: p.photoUrl, largeur: 96, hauteur: 84, rayon: Rayons.champ, graine: p.nom),
+                Visuel(
+                  url: p.photoUrl,
+                  largeur: 96,
+                  hauteur: 84,
+                  rayon: Rayons.champ,
+                  graine: p.nom,
+                  icone: iconePlat(p.categorie),
+                ),
                 Positioned(
-                  right: 4,
+                  right: 0,
                   bottom: 0,
-                  child: q > 0
-                      ? Compteur(
-                          valeur: q,
-                          onMoins: () => ref.read(panierProvider.notifier).retirer(p.id),
-                          onPlus: q < quantiteMax
-                              ? () => ref.read(panierProvider.notifier).ajouter(restaurant, p)
-                              : null,
-                        )
-                      : BoutonAjouter(
-                          libelle: l.actionAjouterPlat(p.nom),
-                          onPressed: dispo ? () => ajouterAuPanier(context, ref, restaurant, p) : null,
-                        ),
+                  child: AjoutPanier(restaurant: restaurant, plat: p, quantite: q),
                 ),
               ],
             ),
@@ -437,7 +483,10 @@ class BarrePanier extends StatelessWidget {
                     height: 28,
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(color: Couleurs.encre, shape: BoxShape.circle),
-                    child: Text('${panier.nombre}', style: texte(13, graisse: 700, couleur: Couleurs.blanc)),
+                    child: Rebond(
+                      valeur: panier.nombre,
+                      child: Text('${panier.nombre}', style: texte(13, graisse: 700, couleur: Couleurs.blanc)),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Text(l.actionVoirPanier, style: texte(16, graisse: 700))),
@@ -446,6 +495,98 @@ class BarrePanier extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Panier affiché à côté de la carte sur grand écran, mis à jour à chaque ajout.
+class PanneauPanier extends ConsumerWidget {
+  const PanneauPanier({super.key, required this.restaurant});
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final panier = ref.watch(panierProvider);
+    final vide = panier.vide || panier.restaurant?.id != restaurant.id;
+
+    Widget montant(String libelle, int valeur, {bool gras = false}) => Padding(
+      padding: const EdgeInsets.only(top: Espace.e8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              libelle,
+              style: texte(gras ? 16 : 14, graisse: gras ? 700 : 400, couleur: gras ? Couleurs.encre : Couleurs.gris),
+            ),
+          ),
+          Text(formaterXaf(context, valeur), style: texte(gras ? 16 : 14, graisse: gras ? 700 : 500)),
+        ],
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(Espace.e20),
+      decoration: BoxDecoration(color: Couleurs.brume, borderRadius: BorderRadius.circular(Rayons.feuille)),
+      child: AnimatedSize(
+        duration: duree(context, Mouvement.moyen),
+        curve: Mouvement.courbe,
+        alignment: Alignment.topCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.panierTitre, style: titre(20)),
+            const SizedBox(height: Espace.e12),
+            if (vide) ...[
+              const SizedBox(height: Espace.e20),
+              const Icon(Icons.shopping_basket_outlined, size: 36, color: Couleurs.gris),
+              const SizedBox(height: Espace.e12),
+              Text(
+                l.panierVide,
+                textAlign: TextAlign.center,
+                style: texte(14, couleur: Couleurs.gris),
+              ),
+              const SizedBox(height: Espace.e20),
+            ] else ...[
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final li in panier.lignes)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: Espace.e8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(li.plat.nom, style: texte(14, graisse: 600)),
+                                  const SizedBox(height: 2),
+                                  Text(formaterXaf(context, li.total), style: texte(13, couleur: Couleurs.gris)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: Espace.e8),
+                            AjoutPanier(restaurant: restaurant, plat: li.plat, quantite: li.quantite),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Espace.e8),
+              const Divider(),
+              montant(l.panierSousTotal, panier.sousTotal),
+              if (panier.mode == ModeCommande.livraison) montant(l.panierLivraison, panier.fraisLivraison),
+              montant(l.panierTotal, panier.total, gras: true),
+              const SizedBox(height: Espace.e16),
+              FilledButton(onPressed: () => context.push('/client/panier'), child: Text(l.actionVoirPanier)),
+            ],
+          ],
         ),
       ),
     );

@@ -177,7 +177,16 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
             EnTeteSimple(intitule: l.panierTitre),
             Expanded(
               child: Center(
-                child: Text(l.panierVide, style: texte(15, couleur: Couleurs.gris)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.shopping_basket_outlined, size: 40, color: Couleurs.gris),
+                    const SizedBox(height: Espace.e12),
+                    Text(l.panierVide, style: texte(16, graisse: 700)),
+                    const SizedBox(height: Espace.e16),
+                    FilledButton(onPressed: () => context.go('/client/accueil'), child: Text(l.commandesExplorer)),
+                  ],
+                ),
               ),
             ),
           ],

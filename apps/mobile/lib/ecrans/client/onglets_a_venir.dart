@@ -11,6 +11,7 @@ import '../aide.dart';
 import '../compte.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
 import '../connexion.dart';
 
 /// Commandes du client, les plus récentes d'abord. Rechargées à chaque ouverture de l'onglet.
@@ -128,7 +129,7 @@ class OngletCommandes extends ConsumerWidget {
     return _Onglet(
       intitule: l.ongletCommandes,
       enfant: commandes.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SqueletteListe(),
         error: (e, _) =>
             BlocErreur(message: messageErreur(l, e), onReessayer: () => ref.invalidate(mesCommandesProvider)),
         data: (liste) {
@@ -230,7 +231,7 @@ class OngletReservations extends ConsumerWidget {
     return _Onglet(
       intitule: l.ongletReservations,
       enfant: reservations.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SqueletteListe(),
         error: (e, _) =>
             BlocErreur(message: messageErreur(l, e), onReessayer: () => ref.invalidate(mesReservationsProvider)),
         data: (liste) {
