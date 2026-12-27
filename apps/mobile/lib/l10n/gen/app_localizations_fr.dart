@@ -2005,4 +2005,107 @@ class AppLocalizationsFr extends AppLocalizations {
   String travaillerDemandeTitre(String nom) {
     return 'Travailler avec $nom';
   }
+
+  @override
+  String get carteTitre => 'Restaurants proches';
+
+  @override
+  String get carteVoirCarte => 'Voir sur la carte';
+
+  @override
+  String get carteMaPosition => 'Ma position';
+
+  @override
+  String get carteAucunRestaurant => 'Aucun restaurant n\'a encore indiqué sa position sur la carte.';
+
+  @override
+  String get carteAideDistances => 'Touchez « Ma position » pour voir les distances.';
+
+  @override
+  String get carteHorsZone => 'Vous êtes loin de Dschang : la carte reste centrée sur la ville.';
+
+  @override
+  String get carteAttribution => '© OpenStreetMap';
+
+  @override
+  String distanceMetres(String metres) {
+    return '$metres m';
+  }
+
+  @override
+  String distanceKm(String km) {
+    return '$km km';
+  }
+
+  @override
+  String get localisationDesactivee => 'La localisation est coupée. Activez-la dans les réglages du téléphone.';
+
+  @override
+  String get localisationRefusee => 'Sans votre autorisation, l\'app ne peut pas vous situer.';
+
+  @override
+  String get localisationBloquee => 'La localisation est bloquée pour l\'app. Autorisez-la dans les réglages.';
+
+  @override
+  String get localisationIndisponible =>
+      'Position introuvable. Réessayez à l\'extérieur ou placez le repère à la main.';
+
+  @override
+  String get actionOuvrirReglages => 'Réglages';
+
+  @override
+  String get positionLivraison => 'Position sur la carte (facultatif)';
+
+  @override
+  String get positionLivraisonAide => 'Aide le livreur à vous trouver.';
+
+  @override
+  String get positionResto => 'Position sur la carte';
+
+  @override
+  String get positionRestoAide => 'Pour apparaître parmi les restaurants proches.';
+
+  @override
+  String get positionChoisie => 'Position enregistrée';
+
+  @override
+  String get positionPlacer => 'Placer';
+
+  @override
+  String get positionChoisirTitre => 'Placer le repère';
+
+  @override
+  String get positionChoisirAide => 'Déplacez la carte pour mettre le repère au bon endroit.';
+
+  @override
+  String get positionConfirmer => 'Confirmer cette position';
+
+  @override
+  String get actionRetirer => 'Retirer';
+
+  @override
+  String suiviLivreurSurCarte(String heure) {
+    return 'Position du livreur à $heure';
+  }
+
+  @override
+  String get suiviLivreurAttente => 'La position du livreur s\'affichera ici dès qu\'il la partage.';
+
+  @override
+  String get repereVous => 'Vous';
+
+  @override
+  String get repereLivreur => 'Livreur';
+
+  @override
+  String get repereClient => 'Client';
+
+  @override
+  String get partageActif => 'Le client voit votre position pendant cette course, tant que l\'app reste ouverte.';
+
+  @override
+  String get partageInactif => 'Votre position n\'est pas partagée avec le client.';
+
+  @override
+  String get partageActiver => 'Partager';
 }

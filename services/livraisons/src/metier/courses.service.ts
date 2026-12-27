@@ -36,6 +36,7 @@ export interface CourseApi {
   indications?: string;
   telephoneClient?: string;
   position?: { lat: number; lng: number };
+  positionLivreur?: { lat: number; lng: number; le: string };
   aEncaisser: number;
   fraisLivraison: number;
   codeRemise?: string;
@@ -135,6 +136,7 @@ export class CoursesService {
             ...(l.position ? { position: l.position } : {}),
           }
         : {}),
+      ...(course.positionLivreur ? { positionLivreur: course.positionLivreur } : {}),
       aEncaisser: course.aEncaisser,
       fraisLivraison: course.fraisLivraison,
       ...(avecCode && CODE_UTILE.includes(course.statut)
@@ -426,6 +428,19 @@ export class CoursesService {
       throw new ErreurMetier('CODE_REMISE_INVALIDE', { essaisRestants: resultat.faux });
     }
     return this.versApi((await this.depot.lireCourse(courseId))!, false);
+  }
+
+  /**
+   * Livreur de la course : enregistre sa position GPS. Pas d'événement NATS : le client relit
+   * la course toutes les quelques secondes, le flux JetStream reste réservé aux statuts.
+   */
+  async envoyerPosition(identite: Identite, courseId: string, p: { lat: number; lng: number }) {
+    if (await this.depot.majPositionLivreur(courseId, identite.utilisateurId, p)) return;
+    const course = await this.depot.lireCourse(courseId);
+    if (!course || course.livreurId !== identite.utilisateurId) {
+      throw new ErreurMetier('COURSE_INTROUVABLE');
+    }
+    throw new ErreurMetier('TRANSITION_INTERDITE', { de: course.statut });
   }
 
   /**

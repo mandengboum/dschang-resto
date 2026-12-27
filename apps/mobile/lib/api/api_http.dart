@@ -631,6 +631,10 @@ class ApiHttp implements ApiDschang {
   );
 
   @override
+  Future<void> envoyerPositionCourse(String courseId, Position position) =>
+      _appel(() => _dio.put('courses/$courseId/position', data: position.toJson()), (_) {});
+
+  @override
   Future<Course> reinitialiserCodeRemise(String courseId) =>
       _appel(() => _dio.post('courses/$courseId/code/reinitialisation'), (d) => Course.fromJson(d as Json));
 

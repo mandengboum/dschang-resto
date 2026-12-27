@@ -135,6 +135,12 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 4. `livree` exige le code de remise à 4 chiffres, que seul le client voit (5 essais, puis 429). Livraisons publie la course `livree` ; Commandes passe la commande `livree` et, en espèces, `statutPaiement` → `reussi`.
 5. Le restaurateur garde les transitions manuelles `en_route`/`livree` pour une commande sans course attribuée (livreur hors application).
 
+### Localisation et carte
+
+- Solution gratuite et sans clé : GPS de l'appareil (`geolocator`) et fond de carte OpenStreetMap (`flutter_map`).
+- `RestaurantResume.position` place les restaurants sur la carte. Le tri par distance se fait dans l'app : la position du client n'est jamais envoyée au serveur, sauf s'il l'ajoute à son adresse de livraison (`livraison.position`).
+- `PUT /courses/{id}/position` : le livreur envoie sa position pendant la course seulement (`acceptee`, `recuperee`). Livraisons garde la dernière, sans trace, et l'efface à la fin. Le client relit `GET /commandes/{id}/course` toutes les 10 s ; aucun événement NATS n'est publié pour une position.
+
 ### Notifications
 
 - Push FCM (gratuit) ; la boîte `/notifications` garde tout. SMS seulement pour les codes de connexion (Comptes) au sprint 2.

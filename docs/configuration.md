@@ -215,6 +215,7 @@ Pour ne pas tout retaper, les mettre dans un fichier `apps/mobile/config.json` (
 | Variable (`--dart-define`) | Rôle                                                                                                                  |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `API_URL`                  | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)   |
+| `CARTE_TUILES_URL`         | fond de carte. Absente : tuiles publiques OpenStreetMap, gratuites et sans clé                                        |
 | `GOOGLE_CLIENT_ID`         | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif |
 
 En mode démo, le code e-mail est toujours `123456` ; `admin@gmail.com` demande le mot de passe, comme en vrai.

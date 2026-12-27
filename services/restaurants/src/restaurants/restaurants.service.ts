@@ -132,6 +132,9 @@ function resume(l: LigneRestaurant, maintenant: Date) {
     nombreAvis: l.nombre_avis,
     ouvertMaintenant: estOuvert(l.horaires, maintenant),
     services: services(l),
+    ...(l.position_lat !== null && l.position_lng !== null
+      ? { position: { lat: l.position_lat, lng: l.position_lng } }
+      : {}),
   };
 }
 
@@ -169,9 +172,6 @@ function complet(l: LigneRestaurant, maintenant: Date, prive = false) {
     telephone: l.telephone,
     photos: l.photos,
     horaires: l.horaires,
-    ...(l.position_lat !== null && l.position_lng !== null
-      ? { position: { lat: l.position_lat, lng: l.position_lng } }
-      : {}),
     statut: l.statut,
     proprietaireId: l.proprietaire_id,
   };

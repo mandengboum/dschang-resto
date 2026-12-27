@@ -3658,6 +3658,198 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Travailler avec {nom}'**
   String travaillerDemandeTitre(String nom);
+
+  /// No description provided for @carteTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurants proches'**
+  String get carteTitre;
+
+  /// No description provided for @carteVoirCarte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir sur la carte'**
+  String get carteVoirCarte;
+
+  /// No description provided for @carteMaPosition.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ma position'**
+  String get carteMaPosition;
+
+  /// No description provided for @carteAucunRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun restaurant n\'a encore indiqué sa position sur la carte.'**
+  String get carteAucunRestaurant;
+
+  /// No description provided for @carteAideDistances.
+  ///
+  /// In fr, this message translates to:
+  /// **'Touchez « Ma position » pour voir les distances.'**
+  String get carteAideDistances;
+
+  /// No description provided for @carteHorsZone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes loin de Dschang : la carte reste centrée sur la ville.'**
+  String get carteHorsZone;
+
+  /// No description provided for @carteAttribution.
+  ///
+  /// In fr, this message translates to:
+  /// **'© OpenStreetMap'**
+  String get carteAttribution;
+
+  /// No description provided for @distanceMetres.
+  ///
+  /// In fr, this message translates to:
+  /// **'{metres} m'**
+  String distanceMetres(String metres);
+
+  /// No description provided for @distanceKm.
+  ///
+  /// In fr, this message translates to:
+  /// **'{km} km'**
+  String distanceKm(String km);
+
+  /// No description provided for @localisationDesactivee.
+  ///
+  /// In fr, this message translates to:
+  /// **'La localisation est coupée. Activez-la dans les réglages du téléphone.'**
+  String get localisationDesactivee;
+
+  /// No description provided for @localisationRefusee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans votre autorisation, l\'app ne peut pas vous situer.'**
+  String get localisationRefusee;
+
+  /// No description provided for @localisationBloquee.
+  ///
+  /// In fr, this message translates to:
+  /// **'La localisation est bloquée pour l\'app. Autorisez-la dans les réglages.'**
+  String get localisationBloquee;
+
+  /// No description provided for @localisationIndisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position introuvable. Réessayez à l\'extérieur ou placez le repère à la main.'**
+  String get localisationIndisponible;
+
+  /// No description provided for @actionOuvrirReglages.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réglages'**
+  String get actionOuvrirReglages;
+
+  /// No description provided for @positionLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position sur la carte (facultatif)'**
+  String get positionLivraison;
+
+  /// No description provided for @positionLivraisonAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aide le livreur à vous trouver.'**
+  String get positionLivraisonAide;
+
+  /// No description provided for @positionResto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position sur la carte'**
+  String get positionResto;
+
+  /// No description provided for @positionRestoAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pour apparaître parmi les restaurants proches.'**
+  String get positionRestoAide;
+
+  /// No description provided for @positionChoisie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position enregistrée'**
+  String get positionChoisie;
+
+  /// No description provided for @positionPlacer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Placer'**
+  String get positionPlacer;
+
+  /// No description provided for @positionChoisirTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Placer le repère'**
+  String get positionChoisirTitre;
+
+  /// No description provided for @positionChoisirAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Déplacez la carte pour mettre le repère au bon endroit.'**
+  String get positionChoisirAide;
+
+  /// No description provided for @positionConfirmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmer cette position'**
+  String get positionConfirmer;
+
+  /// No description provided for @actionRetirer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer'**
+  String get actionRetirer;
+
+  /// No description provided for @suiviLivreurSurCarte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position du livreur à {heure}'**
+  String suiviLivreurSurCarte(String heure);
+
+  /// No description provided for @suiviLivreurAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'La position du livreur s\'affichera ici dès qu\'il la partage.'**
+  String get suiviLivreurAttente;
+
+  /// No description provided for @repereVous.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous'**
+  String get repereVous;
+
+  /// No description provided for @repereLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livreur'**
+  String get repereLivreur;
+
+  /// No description provided for @repereClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client'**
+  String get repereClient;
+
+  /// No description provided for @partageActif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client voit votre position pendant cette course, tant que l\'app reste ouverte.'**
+  String get partageActif;
+
+  /// No description provided for @partageInactif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre position n\'est pas partagée avec le client.'**
+  String get partageInactif;
+
+  /// No description provided for @partageActiver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Partager'**
+  String get partageActiver;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

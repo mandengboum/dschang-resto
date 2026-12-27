@@ -9,6 +9,7 @@ import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/photos.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'inscription_test.dart' show SelecteurPhotoFactice;
+import 'tuiles_vides.dart';
 
 /// Polices réelles : les largeurs de texte sont celles d'un téléphone (la police de test par défaut est bien plus large).
 Future<void> chargerPolice(String famille, String fichier) async {
@@ -46,6 +48,7 @@ void main() {
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
           preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
           enregistreurFichiersProvider.overrideWithValue(fichiers),
           selecteurPhotoProvider.overrideWithValue(SelecteurPhotoFactice()),
         ],

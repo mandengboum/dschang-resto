@@ -1072,5 +1072,58 @@
         "type": "String"
       }
     }
-  }
+  },
+  "carteTitre": "Restaurants proches",
+  "carteVoirCarte": "Voir sur la carte",
+  "carteMaPosition": "Ma position",
+  "carteAucunRestaurant": "Aucun restaurant n'a encore indiqué sa position sur la carte.",
+  "carteAideDistances": "Touchez « Ma position » pour voir les distances.",
+  "carteHorsZone": "Vous êtes loin de Dschang : la carte reste centrée sur la ville.",
+  "carteAttribution": "© OpenStreetMap",
+  "distanceMetres": "{metres} m",
+  "@distanceMetres": {
+    "placeholders": {
+      "metres": {
+        "type": "String"
+      }
+    }
+  },
+  "distanceKm": "{km} km",
+  "@distanceKm": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "localisationDesactivee": "La localisation est coupée. Activez-la dans les réglages du téléphone.",
+  "localisationRefusee": "Sans votre autorisation, l'app ne peut pas vous situer.",
+  "localisationBloquee": "La localisation est bloquée pour l'app. Autorisez-la dans les réglages.",
+  "localisationIndisponible": "Position introuvable. Réessayez à l'extérieur ou placez le repère à la main.",
+  "actionOuvrirReglages": "Réglages",
+  "positionLivraison": "Position sur la carte (facultatif)",
+  "positionLivraisonAide": "Aide le livreur à vous trouver.",
+  "positionResto": "Position sur la carte",
+  "positionRestoAide": "Pour apparaître parmi les restaurants proches.",
+  "positionChoisie": "Position enregistrée",
+  "positionPlacer": "Placer",
+  "positionChoisirTitre": "Placer le repère",
+  "positionChoisirAide": "Déplacez la carte pour mettre le repère au bon endroit.",
+  "positionConfirmer": "Confirmer cette position",
+  "actionRetirer": "Retirer",
+  "suiviLivreurSurCarte": "Position du livreur à {heure}",
+  "@suiviLivreurSurCarte": {
+    "placeholders": {
+      "heure": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviLivreurAttente": "La position du livreur s'affichera ici dès qu'il la partage.",
+  "repereVous": "Vous",
+  "repereLivreur": "Livreur",
+  "repereClient": "Client",
+  "partageActif": "Le client voit votre position pendant cette course, tant que l'app reste ouverte.",
+  "partageInactif": "Votre position n'est pas partagée avec le client.",
+  "partageActiver": "Partager"
 }

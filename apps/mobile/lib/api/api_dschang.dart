@@ -157,6 +157,9 @@ abstract interface class ApiDschang {
     String? codeRemise,
     int? especesEncaissees,
   });
+
+  /// Position GPS du livreur, envoyée pendant sa course ; le client la voit sur la carte du suivi.
+  Future<void> envoyerPositionCourse(String courseId, Position position);
   Future<Course> reinitialiserCodeRemise(String courseId);
 
   /// Flux temps réel de la course (événements `course`).

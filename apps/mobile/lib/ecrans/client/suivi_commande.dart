@@ -7,8 +7,10 @@ import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
 import '../../etat/donnees_client.dart';
 import '../../etat/fournisseurs.dart';
+import '../../etat/localisation.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/carte.dart';
 import '../../ui/composants.dart';
 
 /// Commande suivie en temps réel : état initial lu par `lireCommande`, puis chaque
@@ -50,7 +52,7 @@ int indexEtape(Commande c) {
   return i < 0 ? 0 : i;
 }
 
-/// Trajet moyen d'un livreur dans Dschang (estimation, en attendant la position réelle au sprint 2).
+/// Trajet moyen d'un livreur dans Dschang (estimation : la position GPS ne donne pas la durée du trajet).
 const minutesTrajet = 15;
 
 /// Minutes restantes estimées à partir du délai de préparation du restaurant
@@ -71,6 +73,10 @@ int? minutesRestantes(Commande c, int delaiPreparation) {
   return m == 0 ? null : m;
 }
 
+/// Vrai quand un livreur peut être en course : la position est alors relue régulièrement.
+bool suitLivreur(Commande c) =>
+    c.mode == ModeCommande.livraison && !c.statut.estFinal && c.statut != StatutCommande.recue;
+
 /// 05 · Suivi de commande.
 class EcranSuiviCommande extends ConsumerWidget {
   const EcranSuiviCommande({super.key, required this.commandeId});
@@ -86,7 +92,17 @@ class EcranSuiviCommande extends ConsumerWidget {
       backgroundColor: const Color(0xFFEEF0F5),
       body: Stack(
         children: [
-          const Positioned(left: 0, right: 0, top: 0, height: 460, child: _Carte()),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 460,
+            child: _CarteSuivi(
+              commande: suivi.value,
+              // Le bouton retour en haut, la feuille en bas (elle commence à 404).
+              marges: EdgeInsets.only(top: haut + 40, bottom: 56),
+            ),
+          ),
           Positioned(
             left: Espace.e16,
             top: haut + Espace.e8,
@@ -251,6 +267,7 @@ class _Feuille extends ConsumerWidget {
             ],
           ),
         ],
+        if (suitLivreur(c)) _LigneLivreur(commande: c),
         const SizedBox(height: Espace.e16),
         _EncartPaiement(commande: c),
         const SizedBox(height: Espace.e16),
@@ -310,67 +327,59 @@ class _EncartPaiement extends StatelessWidget {
   }
 }
 
-/// Plan stylisé du trajet (la position réelle du livreur arrive avec l'espace livreur, sprint 2).
-class _Carte extends StatelessWidget {
-  const _Carte();
+/// Carte du suivi : restaurant, adresse du client et, pendant la course, livreur.
+class _CarteSuivi extends ConsumerWidget {
+  const _CarteSuivi({required this.commande, required this.marges});
+  final Commande? commande;
+  final EdgeInsets marges;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: _PeintreCarte());
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final c = commande;
+    if (c == null) return CarteOsm(marges: marges);
+    final resto = ref.watch(restaurantProvider(c.restaurantId)).value?.position;
+    final client = c.mode == ModeCommande.livraison ? c.livraison?.position : null;
+    final livreur = suitLivreur(c) ? ref.watch(courseSuivieProvider(c.id)).value?.positionLivreur : null;
+    // Avant la récupération, le livreur va au restaurant ; ensuite, chez le client.
+    final trajet = c.statut == StatutCommande.enRoute ? [livreur ?? resto, client] : [resto, client];
+    return CarteOsm(
+      marges: marges,
+      reperes: [
+        if (resto != null) repereRestaurant(resto, c.restaurantNom ?? ''),
+        if (client != null) repereAdresse(client, l.repereVous),
+        if (livreur != null) repereLivreur(l, livreur),
+      ],
+      trajet: trajet.contains(null) ? const [] : trajet.nonNulls.toList(),
+    );
+  }
 }
 
-class _PeintreCarte extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 390, sy = size.height / 460;
-    canvas.scale(sx, sy);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 390, 460), Paint()..color = const Color(0xFFE9EDE6));
-    final route = Paint()
-      ..color = Couleurs.blanc
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(
-      Path()
-        ..moveTo(-10, 120)
-        ..cubicTo(80, 100, 160, 160, 240, 130)
-        ..cubicTo(320, 100, 360, 90, 400, 110),
-      route..strokeWidth = 18,
-    );
-    canvas.drawLine(const Offset(60, -10), const Offset(90, 470), route..strokeWidth = 14);
-    canvas.drawPath(
-      Path()
-        ..moveTo(300, -10)
-        ..cubicTo(280, 140, 320, 260, 290, 470),
-      route..strokeWidth = 14,
-    );
-    canvas.drawLine(const Offset(-10, 330), const Offset(400, 300), route..strokeWidth = 16);
-    final parc = Paint()..color = const Color(0xFFD7E4D0);
-    canvas.drawRRect(RRect.fromLTRBR(120, 170, 240, 260, const Radius.circular(10)), parc);
-    canvas.drawRRect(RRect.fromLTRBR(320, 150, 400, 270, const Radius.circular(10)), parc);
-    canvas.drawRRect(
-      RRect.fromLTRBR(0, 360, 70, 440, const Radius.circular(10)),
-      Paint()..color = const Color(0xFFDCE1EA),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(84, 380)
-        ..lineTo(80, 320)
-        ..cubicTo(150, 312, 220, 306, 296, 300)
-        ..lineTo(300, 230)
-        ..cubicTo(305, 180, 290, 150, 296, 118),
-      Paint()
-        ..color = Couleurs.indigo
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
-        ..strokeCap = StrokeCap.round,
-    );
-    void point(Offset o, Color c) {
-      canvas.drawCircle(o, 13, Paint()..color = Couleurs.blanc);
-      canvas.drawCircle(o, 9, Paint()..color = c);
-    }
+/// Sous les étapes : heure de la dernière position reçue, ou ce que le client peut attendre.
+class _LigneLivreur extends ConsumerWidget {
+  const _LigneLivreur({required this.commande});
+  final Commande commande;
 
-    point(const Offset(84, 380), Couleurs.piment);
-    point(const Offset(296, 118), Couleurs.indigo);
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final p = ref.watch(courseSuivieProvider(commande.id)).value?.positionLivreur;
+    return Padding(
+      padding: const EdgeInsets.only(top: Espace.e16),
+      child: Row(
+        children: [
+          Icon(Icons.delivery_dining_rounded, size: 20, color: p == null ? Couleurs.gris : Couleurs.indigo),
+          const SizedBox(width: Espace.e8),
+          Expanded(
+            child: Text(
+              p == null
+                  ? l.suiviLivreurAttente
+                  : l.suiviLivreurSurCarte(DateFormat.Hm(l.localeName).format(p.le.toLocal())),
+              style: texte(13, couleur: Couleurs.gris),
+            ),
+          ),
+        ],
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_PeintreCarte old) => false;
 }

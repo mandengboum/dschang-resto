@@ -4,11 +4,14 @@ import 'package:dschang_saveurs/app.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/composants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'tuiles_vides.dart';
 
 /// Texte exact, en traitant les espaces insécables comme des espaces.
 Finder texte(String attendu) => find.byWidgetPredicate((w) {
@@ -35,6 +38,7 @@ void main() {
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
           preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
         ],
         child: const AppDschang(),
       ),

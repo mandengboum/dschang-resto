@@ -264,6 +264,20 @@ enum StatutRestaurant with ValeurApi {
   static StatutRestaurant depuis(Object? v) => _enum(values, v);
 }
 
+/// Coordonnées GPS (WGS 84).
+class Position {
+  const Position(this.lat, this.lng);
+  final double lat;
+  final double lng;
+  factory Position.fromJson(Json j) => Position((j['lat'] as num).toDouble(), (j['lng'] as num).toDouble());
+  Json toJson() => {'lat': lat, 'lng': lng};
+
+  @override
+  bool operator ==(Object other) => other is Position && other.lat == lat && other.lng == lng;
+  @override
+  int get hashCode => Object.hash(lat, lng);
+}
+
 class RestaurantResume {
   const RestaurantResume({
     required this.id,
@@ -276,6 +290,7 @@ class RestaurantResume {
     this.prixMoyen,
     this.noteMoyenne,
     this.nombreAvis,
+    this.position,
   });
 
   final String id;
@@ -289,6 +304,9 @@ class RestaurantResume {
   final double? noteMoyenne;
   final int? nombreAvis;
 
+  /// Place du restaurant sur la carte ; absente tant que le restaurateur ne l'a pas indiquée.
+  final Position? position;
+
   factory RestaurantResume.fromJson(Json j) => RestaurantResume(
     id: j['id'] as String,
     nom: j['nom'] as String,
@@ -300,6 +318,7 @@ class RestaurantResume {
     prixMoyen: j['prixMoyen'] as int?,
     noteMoyenne: _opt(j['noteMoyenne'], (v) => (v as num).toDouble()),
     nombreAvis: j['nombreAvis'] as int?,
+    position: _opt(j['position'], (v) => Position.fromJson(v as Json)),
   );
 
   /// Champs du résumé seulement (pour garder le panier sur l'appareil).
@@ -314,6 +333,7 @@ class RestaurantResume {
     'prixMoyen': prixMoyen,
     'noteMoyenne': noteMoyenne,
     'nombreAvis': nombreAvis,
+    'position': position?.toJson(),
   });
 }
 
@@ -330,6 +350,7 @@ class Restaurant extends RestaurantResume {
     super.prixMoyen,
     super.noteMoyenne,
     super.nombreAvis,
+    super.position,
     this.description,
     this.adresse,
     this.telephone,
@@ -378,6 +399,7 @@ class Restaurant extends RestaurantResume {
       prixMoyen: r.prixMoyen,
       noteMoyenne: r.noteMoyenne,
       nombreAvis: r.nombreAvis,
+      position: r.position,
       description: j['description'] as String?,
       adresse: j['adresse'] as String?,
       telephone: j['telephone'] as String?,
@@ -548,14 +570,6 @@ enum StatutPaiementCommande with ValeurApi {
   @override
   final String valeur;
   static StatutPaiementCommande depuis(Object? v) => _enum(values, v);
-}
-
-class Position {
-  const Position(this.lat, this.lng);
-  final double lat;
-  final double lng;
-  factory Position.fromJson(Json j) => Position((j['lat'] as num).toDouble(), (j['lng'] as num).toDouble());
-  Json toJson() => {'lat': lat, 'lng': lng};
 }
 
 class AdresseLivraison {

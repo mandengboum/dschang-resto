@@ -1233,6 +1233,22 @@ paths:
               schema: { $ref: '#/components/schemas/Course' }
         '409': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/position:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    put:
+      tags: [livraisons]
+      operationId: envoyerPositionCourse
+      summary: Livreur de la course - envoyer sa position GPS (course acceptee ou recuperee seulement). Seule la dernière est gardée, puis effacée à la fin de la course.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Position' }
+      responses:
+        '204': { description: Position enregistrée }
+        '400': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /courses/{courseId}/code/reinitialisation:
     parameters: [{ $ref: '#/components/parameters/CourseId' }]
     post:
@@ -1668,6 +1684,13 @@ components:
         jour: { type: integer, minimum: 1, maximum: 7, description: 1 = lundi }
         ouverture: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
         fermeture: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+    Position:
+      type: object
+      description: Coordonnées GPS (WGS 84), en degrés
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
     Services:
       type: object
       description: Le service sur place est toujours proposé ; seuls livraison, emporter et réservation s'activent.
@@ -1699,6 +1722,7 @@ components:
         nombreAvis: { type: integer, minimum: 0 }
         ouvertMaintenant: { type: boolean }
         services: { $ref: '#/components/schemas/Services' }
+        position: { $ref: '#/components/schemas/Position' }
     RestaurantSaisie:
       type: object
       properties:
@@ -1718,9 +1742,7 @@ components:
         email: { type: string, format: email, description: E-mail de contact du restaurant }
         horaires: { type: array, items: { $ref: '#/components/schemas/Horaire' } }
         services: { $ref: '#/components/schemas/Services' }
-        position:
-          type: object
-          properties: { lat: { type: number }, lng: { type: number } }
+        position: { $ref: '#/components/schemas/Position' }
         responsable:
           type: object
           description: Réservé au propriétaire et à l'admin
@@ -1794,9 +1816,7 @@ components:
             adresse: { type: string }
             indications: { type: string }
             telephone: { $ref: '#/components/schemas/Telephone' }
-            position:
-              type: object
-              properties: { lat: { type: number }, lng: { type: number } }
+            position: { $ref: '#/components/schemas/Position' }
         table: { type: string, description: 'Numéro de table (mode sur_place)' }
     Commande:
       type: object
@@ -1953,9 +1973,15 @@ components:
         quartier: { type: string }
         indications: { type: string }
         telephoneClient: { $ref: '#/components/schemas/Telephone' }
-        position:
-          type: object
-          properties: { lat: { type: number }, lng: { type: number } }
+        position: { $ref: '#/components/schemas/Position' }
+        positionLivreur:
+          description: Dernière position envoyée par le livreur ; absente hors course acceptee ou recuperee
+          allOf:
+            - $ref: '#/components/schemas/Position'
+            - type: object
+              required: [le]
+              properties:
+                le: { type: string, format: date-time }
         aEncaisser: { $ref: '#/components/schemas/Montant' }
         fraisLivraison: { $ref: '#/components/schemas/Montant' }
         codeRemise: { type: string, description: Présent uniquement pour le client de la commande }

@@ -6,6 +6,7 @@ import 'api/modeles.dart';
 import 'ecrans/auth/inscription.dart';
 import 'ecrans/chargement.dart';
 import 'ecrans/client/accueil.dart';
+import 'ecrans/client/carte_restaurants.dart';
 import 'ecrans/client/coquille_client.dart';
 import 'ecrans/client/fiche_restaurant.dart';
 import 'ecrans/client/onglets_a_venir.dart';
@@ -120,6 +121,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          GoRoute(path: '/client/carte', builder: (_, _) => const EcranCarteRestaurants()),
           GoRoute(path: '/client/panier', builder: (_, _) => const EcranPanier()),
           GoRoute(
             path: '/client/commandes/:id/suivi',

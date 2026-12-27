@@ -629,5 +629,58 @@
         "type": "String"
       }
     }
-  }
+  },
+  "carteTitre": "Nearby restaurants",
+  "carteVoirCarte": "View on map",
+  "carteMaPosition": "My location",
+  "carteAucunRestaurant": "No restaurant has set its location on the map yet.",
+  "carteAideDistances": "Tap “My location” to see distances.",
+  "carteHorsZone": "You are far from Dschang: the map stays centred on the town.",
+  "carteAttribution": "© OpenStreetMap",
+  "distanceMetres": "{metres} m",
+  "@distanceMetres": {
+    "placeholders": {
+      "metres": {
+        "type": "String"
+      }
+    }
+  },
+  "distanceKm": "{km} km",
+  "@distanceKm": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "localisationDesactivee": "Location is turned off. Turn it on in your phone settings.",
+  "localisationRefusee": "Without your permission, the app cannot locate you.",
+  "localisationBloquee": "Location is blocked for the app. Allow it in the settings.",
+  "localisationIndisponible": "Location not found. Try again outdoors or place the pin by hand.",
+  "actionOuvrirReglages": "Settings",
+  "positionLivraison": "Location on the map (optional)",
+  "positionLivraisonAide": "Helps the courier find you.",
+  "positionResto": "Location on the map",
+  "positionRestoAide": "To appear among nearby restaurants.",
+  "positionChoisie": "Location saved",
+  "positionPlacer": "Place",
+  "positionChoisirTitre": "Place the pin",
+  "positionChoisirAide": "Move the map to put the pin in the right spot.",
+  "positionConfirmer": "Confirm this location",
+  "actionRetirer": "Remove",
+  "suiviLivreurSurCarte": "Courier's location at {heure}",
+  "@suiviLivreurSurCarte": {
+    "placeholders": {
+      "heure": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviLivreurAttente": "The courier's location will show here once they share it.",
+  "repereVous": "You",
+  "repereLivreur": "Courier",
+  "repereClient": "Customer",
+  "partageActif": "The customer sees your location during this delivery, as long as the app stays open.",
+  "partageInactif": "Your location is not shared with the customer.",
+  "partageActiver": "Share"
 }

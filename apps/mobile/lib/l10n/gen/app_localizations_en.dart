@@ -1989,4 +1989,106 @@ class AppLocalizationsEn extends AppLocalizations {
   String travaillerDemandeTitre(String nom) {
     return 'Work with $nom';
   }
+
+  @override
+  String get carteTitre => 'Nearby restaurants';
+
+  @override
+  String get carteVoirCarte => 'View on map';
+
+  @override
+  String get carteMaPosition => 'My location';
+
+  @override
+  String get carteAucunRestaurant => 'No restaurant has set its location on the map yet.';
+
+  @override
+  String get carteAideDistances => 'Tap “My location” to see distances.';
+
+  @override
+  String get carteHorsZone => 'You are far from Dschang: the map stays centred on the town.';
+
+  @override
+  String get carteAttribution => '© OpenStreetMap';
+
+  @override
+  String distanceMetres(String metres) {
+    return '$metres m';
+  }
+
+  @override
+  String distanceKm(String km) {
+    return '$km km';
+  }
+
+  @override
+  String get localisationDesactivee => 'Location is turned off. Turn it on in your phone settings.';
+
+  @override
+  String get localisationRefusee => 'Without your permission, the app cannot locate you.';
+
+  @override
+  String get localisationBloquee => 'Location is blocked for the app. Allow it in the settings.';
+
+  @override
+  String get localisationIndisponible => 'Location not found. Try again outdoors or place the pin by hand.';
+
+  @override
+  String get actionOuvrirReglages => 'Settings';
+
+  @override
+  String get positionLivraison => 'Location on the map (optional)';
+
+  @override
+  String get positionLivraisonAide => 'Helps the courier find you.';
+
+  @override
+  String get positionResto => 'Location on the map';
+
+  @override
+  String get positionRestoAide => 'To appear among nearby restaurants.';
+
+  @override
+  String get positionChoisie => 'Location saved';
+
+  @override
+  String get positionPlacer => 'Place';
+
+  @override
+  String get positionChoisirTitre => 'Place the pin';
+
+  @override
+  String get positionChoisirAide => 'Move the map to put the pin in the right spot.';
+
+  @override
+  String get positionConfirmer => 'Confirm this location';
+
+  @override
+  String get actionRetirer => 'Remove';
+
+  @override
+  String suiviLivreurSurCarte(String heure) {
+    return 'Courier\'s location at $heure';
+  }
+
+  @override
+  String get suiviLivreurAttente => 'The courier\'s location will show here once they share it.';
+
+  @override
+  String get repereVous => 'You';
+
+  @override
+  String get repereLivreur => 'Courier';
+
+  @override
+  String get repereClient => 'Customer';
+
+  @override
+  String get partageActif => 'The customer sees your location during this delivery, as long as the app stays open.';
+
+  @override
+  String get partageInactif => 'Your location is not shared with the customer.';
+
+  @override
+  String get partageActiver => 'Share';
 }
