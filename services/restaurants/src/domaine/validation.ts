@@ -9,6 +9,8 @@ export interface SaisieRestaurant {
   telephone?: string;
   cuisines?: string[];
   photos?: string[];
+  /** Vidéo de présentation, facultative ; `null` la retire. */
+  videoId?: string | null;
   horaires?: Plage[];
   services?: SaisieServices;
   position?: { lat: number; lng: number } | null;
@@ -54,7 +56,7 @@ export interface SaisieServices {
   delaiPreparationMinutes?: number;
 }
 
-export const CATEGORIES_PLAT = ['entree', 'plat', 'boisson', 'dessert'] as const;
+export const CATEGORIES_PLAT = ['entree', 'plat', 'grillades', 'boisson', 'dessert'] as const;
 export type CategoriePlat = (typeof CATEGORIES_PLAT)[number];
 
 export interface SaisiePlat {
@@ -73,6 +75,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Image servie par la plateforme (POST /images). */
 export const IMAGE_PLATEFORME =
   /^\/api\/v1\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Vidéo servie par la plateforme (POST /videos) : aucune adresse extérieure n'est acceptée. */
+const VIDEO_PLATEFORME =
+  /^\/api\/v1\/videos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 /** NIU : une lettre suivie de 12 chiffres et d'une lettre (format DGI), tolérant aux espaces saisis. */
 const NIU = /^[A-Z0-9]{10,20}$/;
 const RCCM = /^[A-Z0-9/ -]{6,40}$/i;
@@ -172,6 +177,15 @@ export function validerRestaurant(corps: unknown, creation: boolean): Resultat<S
     else {
       const photos = corps.photos.map((p) => v.url('photos', p));
       if (photos.every((p): p is string => !!p)) s.photos = photos;
+    }
+  }
+
+  if (corps.videoUrl !== undefined) {
+    if (corps.videoUrl === null || corps.videoUrl === '') s.videoId = null;
+    else {
+      const m = typeof corps.videoUrl === 'string' ? VIDEO_PLATEFORME.exec(corps.videoUrl) : null;
+      if (m) s.videoId = m[1]!.toLowerCase();
+      else v.ko('videoUrl', 'URL_ATTENDUE');
     }
   }
 

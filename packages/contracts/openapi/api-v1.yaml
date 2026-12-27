@@ -324,6 +324,55 @@ paths:
             image/png: {}
             image/webp: {}
         '404': { $ref: '#/components/responses/Erreur' }
+  /videos:
+    post:
+      operationId: envoyerVideo
+      tags: [restaurants]
+      summary: Envoie la vidéo de présentation d'un restaurant (20 Mo max, rôle restaurateur ou admin) ; renvoie son adresse à mettre dans videoUrl
+      requestBody:
+        required: true
+        description: Fichier brut, sans encodage
+        content:
+          video/mp4: { schema: { type: string, format: binary } }
+          video/quicktime: { schema: { type: string, format: binary } }
+          video/webm: { schema: { type: string, format: binary } }
+      responses:
+        '201':
+          description: Vidéo enregistrée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, url]
+                properties:
+                  id: { type: string, format: uuid }
+                  url: { $ref: '#/components/schemas/Video' }
+                  type: { type: string, enum: [video/mp4, video/webm] }
+                  taille: { type: integer }
+        '400': { $ref: '#/components/responses/Erreur' }
+        '413': { $ref: '#/components/responses/Erreur' }
+  /videos/{videoId}:
+    get:
+      operationId: lireVideo
+      tags: [restaurants]
+      summary: Vidéo d'un restaurant, lisible par plages (en-tête Range)
+      security: []
+      parameters:
+        - { name: videoId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Range, in: header, schema: { type: string }, example: bytes=0-1023 }
+      responses:
+        '200':
+          description: Vidéo entière
+          content:
+            video/mp4: {}
+            video/webm: {}
+        '206':
+          description: Plage demandée
+          content:
+            video/mp4: {}
+            video/webm: {}
+        '404': { $ref: '#/components/responses/Erreur' }
+        '416': { description: Plage hors de la vidéo }
 
   /categories:
     get:
@@ -341,6 +390,31 @@ paths:
                 properties:
                   quartiers: { type: array, items: { $ref: '#/components/schemas/Categorie' } }
                   cuisines: { type: array, items: { $ref: '#/components/schemas/Categorie' } }
+  /categories/cuisines:
+    post:
+      operationId: ajouterCuisine
+      tags: [restaurants]
+      summary: Ajoute un type de cuisine (restaurateur ou admin) ; renvoie l'existant si le nom est déjà connu
+      description: >-
+        Le nouveau type est utilisable tout de suite dans la fiche de son auteur. Les clients le voient
+        dans les filtres dès qu'un restaurant validé le porte.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle]
+              properties:
+                libelle: { type: string, minLength: 2, maxLength: 40 }
+      responses:
+        '201':
+          description: Type de cuisine
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categorie' }
+        '400': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /restaurants:
     get:
       operationId: listerRestaurants
@@ -1638,6 +1712,9 @@ components:
     Photo:
       type: string
       description: URL https, ou image envoyée par POST /images (/api/v1/images/{id})
+    Video:
+      type: string
+      description: Vidéo envoyée par POST /videos (/api/v1/videos/{id})
     CompteMobileMoney:
       type: object
       required: [operateur, numero]
@@ -1713,6 +1790,9 @@ components:
           maxItems: 10
           items: { $ref: '#/components/schemas/Photo' }
           description: La première sert de photo de couverture
+        videoUrl:
+          $ref: '#/components/schemas/Video'
+          description: Présentation du restaurant, facultative ; null la retire
         logoUrl: { $ref: '#/components/schemas/Photo' }
         whatsapp: { $ref: '#/components/schemas/Telephone' }
         email: { type: string, format: email, description: E-mail de contact du restaurant }
@@ -1751,7 +1831,7 @@ components:
       properties:
         nom: { type: string }
         description: { type: string }
-        categorie: { type: string, description: 'entree | plat | boisson | dessert' }
+        categorie: { type: string, description: 'entree | plat | grillades | boisson | dessert' }
         prix: { $ref: '#/components/schemas/Montant' }
         photoUrl: { $ref: '#/components/schemas/Photo' }
         disponible: { type: boolean, default: true }

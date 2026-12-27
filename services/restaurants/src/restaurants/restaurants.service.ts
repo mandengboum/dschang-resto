@@ -44,6 +44,7 @@ interface LigneRestaurant {
   quartier: string;
   telephone: string;
   photos: string[];
+  video_id: string | null;
   position_lat: number | null;
   position_lng: number | null;
   statut: StatutRestaurant;
@@ -104,7 +105,7 @@ const SELECT_RESTAURANT = `
         AND p.categorie = 'plat') AS prix_moyen
   FROM restaurants r`;
 
-const ORDRE_CATEGORIES = `array_position(ARRAY['entree','plat','dessert','boisson'], categorie)`;
+const ORDRE_CATEGORIES = `array_position(ARRAY['entree','plat','grillades','dessert','boisson'], categorie)`;
 
 export function services(l: LigneRestaurant) {
   return {
@@ -168,6 +169,7 @@ function complet(l: LigneRestaurant, maintenant: Date, prive = false) {
     adresse: l.adresse,
     telephone: l.telephone,
     photos: l.photos,
+    ...(l.video_id ? { videoUrl: `/api/v1/videos/${l.video_id}` } : {}),
     horaires: l.horaires,
     ...(l.position_lat !== null && l.position_lng !== null
       ? { position: { lat: l.position_lat, lng: l.position_lng } }
@@ -250,12 +252,27 @@ export class RestaurantsService {
     return this.horloge.maintenant();
   }
 
-  async categories() {
-    const lib = (t: string) =>
-      this.base.query<{ code: string; libelle_fr: string; libelle_en: string }>(
-        `SELECT code, libelle_fr, libelle_en FROM ${t} ORDER BY ordre, code`,
-      );
-    const [q, c] = await Promise.all([lib('quartiers'), lib('cuisines')]);
+  /**
+   * Un type de cuisine ajouté par un restaurateur n'est public qu'une fois porté par un restaurant
+   * validé ; avant, seuls son auteur, les restaurants qui l'utilisent et l'admin le voient.
+   */
+  async categories(moi: Identite) {
+    type Ligne = { code: string; libelle_fr: string; libelle_en: string };
+    const [q, c] = await Promise.all([
+      this.base.query<Ligne>(
+        'SELECT code, libelle_fr, libelle_en FROM quartiers ORDER BY ordre, code',
+      ),
+      this.base.query<Ligne>(
+        `SELECT code, libelle_fr, libelle_en FROM cuisines c
+         WHERE c.cree_par IS NULL OR $1 OR c.cree_par = $2
+           OR EXISTS (SELECT 1 FROM restaurant_cuisines rc
+                      JOIN restaurants r ON r.id = rc.restaurant_id
+                      WHERE rc.cuisine = c.code
+                        AND (r.statut = 'valide' OR r.proprietaire_id = $2))
+         ORDER BY ordre, code`,
+        [estAdmin(moi), estUuid(moi.utilisateurId) ? moi.utilisateurId : null],
+      ),
+    ]);
     const map = (r: { code: string; libelle_fr: string; libelle_en: string }) => ({
       code: r.code,
       libelle: { fr: r.libelle_fr, en: r.libelle_en },
@@ -392,6 +409,38 @@ export class RestaurantsService {
     if (Object.keys(erreurs).length) throw validation(erreurs);
   }
 
+  /**
+   * Associe la vidéo au restaurant (envoyée par la personne ou par le propriétaire), puis efface
+   * l'ancienne si plus aucune fiche ne la montre.
+   */
+  private async ecrireVideo(
+    client: Executant,
+    id: string,
+    s: SaisieRestaurant,
+    moi: Identite,
+    avant?: LigneRestaurant,
+  ) {
+    const ancienne = avant?.video_id ?? null;
+    if (s.videoId === undefined || s.videoId === ancienne) return;
+    if (s.videoId) {
+      const { rowCount } = await client.query(
+        'SELECT 1 FROM videos WHERE id = $1 AND proprietaire_id = ANY($2::uuid[])',
+        [s.videoId, [moi.utilisateurId, avant?.proprietaire_id].filter(estUuid)],
+      );
+      if (!rowCount) throw validation({ videoUrl: 'VIDEO_INCONNUE' });
+    }
+    await client.query('UPDATE restaurants SET video_id = $2, modifie_le = now() WHERE id = $1', [
+      id,
+      s.videoId,
+    ]);
+    if (ancienne)
+      await client.query(
+        `DELETE FROM videos WHERE id = $1
+           AND NOT EXISTS (SELECT 1 FROM restaurants WHERE video_id = $1)`,
+        [ancienne],
+      );
+  }
+
   private async ecrireListes(client: Executant, id: string, s: SaisieRestaurant) {
     if (s.cuisines) {
       await client.query('DELETE FROM restaurant_cuisines WHERE restaurant_id = $1', [id]);
@@ -473,6 +522,7 @@ export class RestaurantsService {
       );
       await this.ecrireListes(c, id, s);
       await this.ecrireInfos(c, id, s);
+      await this.ecrireVideo(c, id, s, moi);
       await ajouterEvenement(c, 'restaurants.restaurant.soumis', {
         restaurantId: id,
         proprietaireId,
@@ -530,6 +580,7 @@ export class RestaurantsService {
       }
       await this.ecrireListes(c, id, s);
       await this.ecrireInfos(c, id, s);
+      await this.ecrireVideo(c, id, s, moi, avant);
 
       const apres = await this.ligne(id, c);
       if (resoumis)
