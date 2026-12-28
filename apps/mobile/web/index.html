@@ -85,6 +85,17 @@
       #accueil { transition: none; }
       #accueil .losanges path { animation: none; opacity: .7; }
     }
+    #maj {
+      position: fixed; z-index: 11; top: 12px; left: 50%; transform: translateX(-50%);
+      box-sizing: border-box; width: max-content; max-width: calc(100% - 24px);
+      display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 16px;
+      background: #1B1E2B; color: #fff; font: 600 14px/1.3 "Outfit Accueil", sans-serif;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+    }
+    #maj button {
+      min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; cursor: pointer; white-space: nowrap;
+      background: #FFB627; color: #1B1E2B; font: inherit; font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -137,6 +148,76 @@
       };
     })();
   </script>
-  <script src="flutter_bootstrap.js" async onerror="echecChargement()"></script>
+  <script>
+    // Garde le site à jour. L'hébergeur laisse le navigateur réutiliser les fichiers plusieurs minutes, et un
+    // onglet resté ouvert ne se recharge jamais seul.
+    (function () {
+      // Rempli à la publication par tool/versionner_web.dart ; vide en développement.
+      var version = '';
+      var demarree = false;
+      var derniere = 0;
+      window.addEventListener('flutter-first-frame', function () { demarree = true; }, { once: true });
+
+      function lire(stock, cle) { try { return stock().getItem(cle); } catch (_) { return null; } }
+      function ecrire(stock, cle, v) { try { stock().setItem(cle, v); return true; } catch (_) { return false; } }
+      function local() { return window.localStorage; }
+      function session() { return window.sessionStorage; }
+
+      function charger() {
+        var s = document.createElement('script');
+        s.src = 'flutter_bootstrap.js' + (version ? '?v=' + version : '');
+        s.async = true;
+        s.onerror = window.echecChargement;
+        document.body.appendChild(s);
+      }
+
+      function proposer() {
+        if (document.getElementById('maj')) return;
+        var anglais = /^en/i.test(navigator.language || '');
+        var bandeau = document.createElement('div');
+        bandeau.id = 'maj';
+        bandeau.setAttribute('role', 'status');
+        bandeau.appendChild(document.createTextNode(anglais ? 'A new version is available.' : 'Une nouvelle version est disponible.'));
+        var bouton = document.createElement('button');
+        bouton.textContent = anglais ? 'Update' : 'Mettre à jour';
+        bouton.onclick = function () { location.reload(); };
+        bandeau.appendChild(bouton);
+        document.body.appendChild(bandeau);
+      }
+
+      function verifier() {
+        if (Date.now() - derniere < 60000) return;
+        derniere = Date.now();
+        fetch('publication.json', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (p) {
+            if (!p || !p.version || p.version === version) return;
+            // Au démarrage rien n'est saisi : on recharge, une seule fois par version. Ensuite, on propose.
+            if (!demarree && lire(session, 'maj-tentee') !== p.version && ecrire(session, 'maj-tentee', p.version)) {
+              location.reload();
+            } else {
+              proposer();
+            }
+          })
+          .catch(function () { /* hors connexion : on garde la version présente */ });
+      }
+
+      if (!version) { charger(); return; }
+
+      var precedente = lire(local, 'version-site');
+      ecrire(local, 'version-site', version);
+      if (precedente && precedente !== version) {
+        // Ces fichiers gardent la même adresse d'une version à l'autre : on remplace les copies du navigateur.
+        Promise.all([
+          'assets/AssetManifest.bin.json', 'assets/FontManifest.json', 'assets/fonts/MaterialIcons-Regular.otf'
+        ].map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); })).then(charger);
+      } else {
+        charger();
+      }
+      verifier();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) verifier(); });
+      setInterval(function () { if (!document.hidden) verifier(); }, 600000);
+    })();
+  </script>
 </body>
 </html>

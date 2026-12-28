@@ -8,6 +8,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../../ui/visionneuse.dart';
 import 'commun_client.dart';
 
 /// Ouvre la fiche d'un plat : feuille du bas sur téléphone, fenêtre au centre sur grand écran.
@@ -27,7 +28,7 @@ Future<void> ouvrirPlat(BuildContext context, RestaurantResume restaurant, Plat 
         clipBehavior: Clip.antiAlias,
         backgroundColor: Couleurs.blanc,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rayons.feuille)),
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: fiche),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: fiche),
       ),
     );
   }
@@ -78,10 +79,34 @@ class FichePlat extends ConsumerWidget {
                     Visuel(
                       url: p.photoUrl,
                       largeur: double.infinity,
-                      hauteur: 260,
+                      hauteur: estLarge(context) ? 340 : 280,
                       graine: p.nom,
                       icone: iconePlat(p.categorie),
                     ),
+                    if (p.photoUrl case final photo?) ...[
+                      Positioned.fill(
+                        child: Semantics(
+                          button: true,
+                          label: l.platAgrandirPhoto,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(onTap: () => ouvrirVisionneuse(context, [Media.photo(photo)])),
+                          ),
+                        ),
+                      ),
+                      // Simple repère : toute la photo est cliquable.
+                      const Positioned(
+                        right: Espace.e16,
+                        bottom: Espace.e16,
+                        child: IgnorePointer(
+                          child: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: Colors.black54,
+                            child: Icon(Icons.zoom_out_map_rounded, size: 18, color: Couleurs.blanc),
+                          ),
+                        ),
+                      ),
+                    ],
                     Positioned(
                       right: Espace.e16,
                       top: Espace.e16,

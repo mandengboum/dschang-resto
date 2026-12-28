@@ -164,6 +164,7 @@
   "paiementConfirmerPlusieurs": "Vous recevrez {n} demandes de paiement, une par restaurant. Confirmez chacune avec votre code MoMo.",
   "@paiementConfirmerPlusieurs": {"placeholders": {"n": {"type": "int"}}},
   "platAjouter": "Ajouter au panier",
+  "platAgrandirPhoto": "Agrandir la photo",
   "platSansDescription": "Le restaurant n'a pas encore décrit ce plat.",
   "platVoirRestaurant": "Voir la carte de {restaurant}",
   "@platVoirRestaurant": {"placeholders": {"restaurant": {"type": "String"}}},

@@ -9,6 +9,7 @@ import 'package:dschang_saveurs/etat/panier.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
 import 'package:dschang_saveurs/ui/carte.dart';
+import 'package:dschang_saveurs/ui/composants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -129,6 +130,29 @@ void main() {
     expect(find.descendant(of: find.byType(Dialog), matching: find.byType(FichePlat)), findsOneWidget);
     await fermer(t);
   });
+
+  for (final taille in const [Size(390, 844), Size(1440, 900)]) {
+    testWidgets('${taille.width.toInt()} px : cliquer sur l\'image du plat, puis sur la grande photo', (t) async {
+      await lancer(t, taille: taille);
+      await t.tap(find.text('Chez Mama Ngo').first);
+      await t.pumpAndSettle();
+      final nom = find.text('Ndolé crevettes');
+      await t.ensureVisible(nom);
+      await t.pumpAndSettle();
+      final ligne = find.ancestor(of: nom, matching: find.byType(InkWell)).first;
+      await t.tapAt(t.getTopRight(find.descendant(of: ligne, matching: find.byType(Visuel))) + const Offset(-40, 20));
+      await t.pumpAndSettle();
+      expect(find.byType(FichePlat), findsOneWidget);
+      await t.tap(find.descendant(of: find.byType(FichePlat), matching: find.byType(Visuel)));
+      await t.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      await t.tap(find.byTooltip('Fermer'));
+      await t.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
+      expect(find.byType(FichePlat), findsOneWidget);
+      await fermer(t);
+    });
+  }
 
   testWidgets('deux restaurants : chacun reçoit seulement sa commande', (t) async {
     await lancer(t);

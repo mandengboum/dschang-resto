@@ -743,6 +743,12 @@ abstract class AppLocalizations {
   /// **'Ajouter au panier'**
   String get platAjouter;
 
+  /// No description provided for @platAgrandirPhoto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Agrandir la photo'**
+  String get platAgrandirPhoto;
+
   /// No description provided for @platSansDescription.
   ///
   /// In fr, this message translates to:
