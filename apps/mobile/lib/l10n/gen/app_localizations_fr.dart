@@ -2100,6 +2100,67 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get notificationsToutLire => 'Tout marquer comme lu';
+
+  @override
+  String get notificationsAujourdhui => 'Aujourd\'hui';
+
+  @override
+  String get notificationsHier => 'Hier';
+
+  @override
+  String get notificationsPlusTot => 'Plus tôt';
+
+  @override
+  String get notificationsInstant => 'À l\'instant';
+
+  @override
+  String get notificationsVide => 'Aucune notification';
+
+  @override
+  String get notificationsVideAide => 'Vos commandes, réservations et annonces apparaîtront ici.';
+
+  @override
+  String get notificationsNonLue => 'Non lue';
+
+  @override
+  String get notificationsAlertesTitre => 'Être prévenu dans le navigateur';
+
+  @override
+  String get notificationsAlertesAide => 'Recevez une alerte même quand vous regardez un autre onglet.';
+
+  @override
+  String get notificationsAlertesActiver => 'Activer les alertes';
+
+  @override
+  String get notificationsAlertesActivees => 'Alertes activées sur ce navigateur.';
+
+  @override
+  String get notificationsAlertesRefusees =>
+      'Les alertes sont bloquées pour ce site. Vous pouvez les autoriser dans les réglages du navigateur.';
+
+  @override
+  String notificationsNombre(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n notifications non lues',
+      one: '1 notification non lue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notificationsIlYA(int n) {
+    return 'Il y a $n min';
+  }
+
+  @override
+  String notificationsNouvelles(int n) {
+    return '$n nouvelles notifications';
+  }
+
+  @override
   String get carteTitre => 'Restaurants proches';
 
   @override
