@@ -20,6 +20,9 @@ Sans `API_URL`, l'app tourne sur `ApiSimulee` : l'écran de connexion propose un
 (données simulées) et la publie sur https://mandengboum.github.io/dschang-resto/. Il faut avoir choisi une fois
 Settings > Pages > Source: GitHub Actions.
 
+Après le build, `tool/versionner_web.dart` donne une version aux fichiers et écrit `publication.json` : le site se recharge seul à l'ouverture
+s'il est ancien, et un onglet déjà ouvert propose la mise à jour (script de `web/index.html`).
+
 ## Mode démo : ce qui est simulé
 
 Connexion par bouton de rôle, restaurants de démo, commandes du jour chez Mama Ngo (restaurateur), course proposée à Paul (livreur), restaurants et livreurs en attente de validation, comptes et commandes de la plateforme (admin), commande qui avance toute seule, paiement Mobile Money sans débit (réussi au bout de 3 s), réservation confirmée au bout de 5 s. La langue, le panier et l'espace choisi sont gardés sur l'appareil (`shared_preferences`) ; les données de démo repartent de zéro à chaque lancement. L'APK de démo (signé clé de debug, test uniquement) est un artefact du job CI « Flutter (APK de démo et build web) ».

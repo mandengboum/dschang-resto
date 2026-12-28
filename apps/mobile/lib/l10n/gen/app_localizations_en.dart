@@ -376,6 +376,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get platAjouter => 'Add to basket';
 
   @override
+  String get platAgrandirPhoto => 'Enlarge the photo';
+
+  @override
   String get platSansDescription => 'The restaurant has not described this dish yet.';
 
   @override

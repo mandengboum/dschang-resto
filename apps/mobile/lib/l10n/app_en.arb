@@ -110,6 +110,7 @@
   "paiementEspecesRemise": "Cash on receipt",
   "paiementConfirmerPlusieurs": "You will receive {n} payment requests, one per restaurant. Confirm each with your MoMo code.",
   "platAjouter": "Add to basket",
+  "platAgrandirPhoto": "Enlarge the photo",
   "platSansDescription": "The restaurant has not described this dish yet.",
   "platVoirRestaurant": "See the menu of {restaurant}",
   "suiviPaiementEspecesRecu": "Paid in cash.",
