@@ -141,27 +141,6 @@ class CarteRestaurant extends ConsumerWidget {
   }
 }
 
-/// Ajoute un plat au panier ; demande confirmation s'il faut vider le panier d'un autre restaurant.
-Future<void> ajouterAuPanier(BuildContext context, WidgetRef ref, RestaurantResume r, Plat p) async {
-  final panier = ref.read(panierProvider.notifier);
-  if (panier.changeraitDeRestaurant(r)) {
-    final l = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(l.panierNouveauTitre),
-        content: Text(l.panierNouveauTexte(ref.read(panierProvider).restaurant?.nom ?? '', r.nom)),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text(l.actionAnnuler)),
-          FilledButton(onPressed: () => Navigator.of(c).pop(true), child: Text(l.panierNouveauConfirmer)),
-        ],
-      ),
-    );
-    if (ok != true) return;
-  }
-  panier.ajouter(r, p);
-}
-
 /// Bouton « + » qui devient un compteur dès que le plat est au panier.
 class AjoutPanier extends ConsumerWidget {
   const AjoutPanier({super.key, required this.restaurant, required this.plat, required this.quantite});
@@ -194,7 +173,7 @@ class AjoutPanier extends ConsumerWidget {
             )
           : BoutonAjouter(
               libelle: AppLocalizations.of(context).actionAjouterPlat(plat.nom),
-              onPressed: commandable ? () => ajouterAuPanier(context, ref, restaurant, plat) : null,
+              onPressed: commandable ? () => ref.read(panierProvider.notifier).ajouter(restaurant, plat) : null,
             ),
     );
   }

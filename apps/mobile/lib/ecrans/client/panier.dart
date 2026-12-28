@@ -14,7 +14,9 @@ import '../../theme/tokens.g.dart';
 import '../../ui/choix_position.dart';
 import '../../ui/composants.dart';
 import 'commun_client.dart';
+import 'fiche_plat.dart';
 import 'fiche_restaurant.dart';
+import 'onglets_a_venir.dart' show mesCommandesProvider;
 
 const _uuid = Uuid();
 
@@ -30,6 +32,18 @@ String? normaliserTelephone(String saisie) {
 /// « +237 6•• •• •• 41 »
 String masquerTelephone(String e164) =>
     e164.length < 13 ? e164 : '+237 ${e164[4]}•• •• •• ${e164.substring(e164.length - 2)}';
+
+/// Refus définitifs d'une commande : rien n'a été créé, un nouvel essai est une nouvelle demande.
+const _refusCommande = {
+  'RESTAURANT_FERME',
+  'RESTAURANT_INTROUVABLE',
+  'MODE_NON_PROPOSE',
+  'HORS_ZONE_LIVRAISON',
+  'PLAT_INDISPONIBLE',
+  'ESPECES_REFUSEES',
+  'CLIENT_BLOQUE',
+  'VALIDATION',
+};
 
 enum ChoixPaiement { mtn, orange, especes }
 
@@ -47,11 +61,15 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
   String? _telephoneMomo;
   bool _enCours = false;
 
-  /// Commande déjà créée : un nouvel essai ne relance que le paiement.
-  Commande? _commande;
+  /// Commandes déjà créées dont le paiement n'a pas pu être lancé, par clé d'idempotence du groupe :
+  /// un nouvel essai ne relance que le paiement.
+  final _commandes = <String, Commande>{};
 
   /// Clé d'idempotence du paiement, une par commande.
-  String? _clePaiement;
+  final _clesPaiement = <String, String>{};
+
+  /// Ce qui a empêché l'envoi à un restaurant, par clé d'idempotence du groupe.
+  final _erreurs = <String, String>{};
 
   @override
   void initState() {
@@ -116,12 +134,39 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
 
   void _signaler(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
+  /// Envoie la part d'un restaurant : sa commande, puis sa demande de paiement Mobile Money.
+  Future<Commande> _envoyer(PanierRestaurant g, {required bool momo}) async {
+    final api = ref.read(apiProvider);
+    final cle = g.cleIdempotence;
+    // Même clé à chaque essai tant que cette part du panier ne change pas : un renvoi après
+    // coupure réseau renvoie la commande déjà créée au lieu d'en créer une autre.
+    final c = _commandes[cle] ??= await api.passerCommande(
+      CommandeSaisie(
+        restaurantId: g.restaurant.id,
+        mode: g.mode,
+        modePaiement: momo ? ModePaiement.mobileMoney : ModePaiement.especes,
+        lignes: [for (final li in g.lignes) LigneSaisie(platId: li.plat.id, quantite: li.quantite)],
+        livraison: g.mode == ModeCommande.livraison ? _adresse : null,
+      ),
+      cleIdempotence: cle,
+    );
+    if (momo) {
+      await api.initierPaiement(
+        commandeId: c.id,
+        operateur: _paiement == ChoixPaiement.mtn ? Operateur.mtn : Operateur.orange,
+        telephone: _telephoneMomo!,
+        cleIdempotence: _clesPaiement[c.id] ??= _uuid.v4(),
+      );
+    }
+    return c;
+  }
+
   Future<void> _valider(Panier panier) async {
     final l = AppLocalizations.of(context);
-    final api = ref.read(apiProvider);
     final momo = _paiement != ChoixPaiement.especes;
+    final controleur = ref.read(panierProvider.notifier);
 
-    if (panier.mode == ModeCommande.livraison && _adresse == null) {
+    if (panier.avecLivraison && _adresse == null) {
       await _modifierAdresse();
       if (_adresse == null) return;
     }
@@ -130,36 +175,52 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       if (_telephoneMomo == null) return;
     }
 
-    setState(() => _enCours = true);
-    try {
-      // Même clé à chaque essai tant que le panier ne change pas : un renvoi après
-      // coupure réseau renvoie la commande déjà créée au lieu d'en créer une autre.
-      _commande ??= await api.passerCommande(
-        CommandeSaisie(
-          restaurantId: panier.restaurant!.id,
-          mode: panier.mode,
-          modePaiement: momo ? ModePaiement.mobileMoney : ModePaiement.especes,
-          lignes: [for (final li in panier.lignes) LigneSaisie(platId: li.plat.id, quantite: li.quantite)],
-          livraison: panier.mode == ModeCommande.livraison ? _adresse : null,
+    setState(() {
+      _enCours = true;
+      _erreurs.clear();
+    });
+    // Une commande par restaurant : l'échec de l'une ne bloque pas les autres, et reste au panier.
+    final envoyees = <Commande>[];
+    final echecs = <(PanierRestaurant, Object)>[];
+    await Future.wait([
+      for (final g in panier.groupes)
+        _envoyer(g, momo: momo).then<void>(
+          (c) {
+            envoyees.add(c);
+            _commandes.remove(g.cleIdempotence);
+            controleur.retirerEnvoyee(g.cleIdempotence);
+          },
+          onError: (Object e) {
+            echecs.add((g, e));
+            final creee = _commandes.containsKey(g.cleIdempotence);
+            if (!creee && e is ErreurApi && _refusCommande.contains(e.code)) controleur.renouvelerCle(g.cleIdempotence);
+          },
         ),
-        cleIdempotence: panier.cleIdempotence,
-      );
-      final c = _commande!;
-      if (momo) {
-        _clePaiement ??= _uuid.v4();
-        await api.initierPaiement(
-          commandeId: c.id,
-          operateur: _paiement == ChoixPaiement.mtn ? Operateur.mtn : Operateur.orange,
-          telephone: _telephoneMomo!,
-          cleIdempotence: _clePaiement!,
-        );
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _enCours = false;
+      for (final (g, e) in echecs) {
+        final cle = ref.read(panierProvider).groupe(g.restaurant.id)?.cleIdempotence;
+        if (cle != null) _erreurs[cle] = messageErreur(l, e);
       }
-      ref.read(panierProvider.notifier).vider();
-      if (mounted) context.pushReplacement('/client/commandes/${c.id}/suivi');
-    } catch (e) {
-      if (mounted) _signaler(messageErreur(l, e));
-    } finally {
-      if (mounted) setState(() => _enCours = false);
+    });
+    if (envoyees.isNotEmpty) ref.invalidate(mesCommandesProvider);
+
+    if (echecs.isNotEmpty) {
+      _signaler(
+        envoyees.isEmpty
+            ? messageErreur(l, echecs.first.$2)
+            : l.panierEnvoiPartiel(
+                envoyees.map((c) => c.restaurantNom ?? c.numero).join(', '),
+                echecs.map((e) => e.$1.restaurant.nom).join(', '),
+              ),
+      );
+    } else if (envoyees.length == 1) {
+      context.pushReplacement('/client/commandes/${envoyees.single.id}/suivi');
+    } else {
+      _signaler(l.panierEnvoyees(envoyees.length));
+      context.go('/client/commandes');
     }
   }
 
@@ -167,9 +228,9 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final panier = ref.watch(panierProvider);
-    final r = panier.restaurant;
 
-    if (r == null) {
+    // Pendant l'envoi, les parts envoyées quittent le panier une à une : l'écran vide attend la fin.
+    if (panier.vide && !_enCours) {
       return Scaffold(
         backgroundColor: Couleurs.blanc,
         body: Column(
@@ -195,74 +256,57 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
     }
 
     final momo = _paiement != ChoixPaiement.especes;
-    final libelleEspeces = switch (panier.mode) {
-      ModeCommande.livraison => l.paiementEspecesLivraison,
-      ModeCommande.emporter => l.paiementEspecesRetrait,
-      ModeCommande.surPlace => l.paiementEspecesSurPlace,
-    };
+    final groupes = panier.groupes;
+    final modes = {for (final g in groupes) g.mode};
+    final libelleEspeces = modes.length != 1
+        ? l.paiementEspecesRemise
+        : switch (modes.single) {
+            ModeCommande.livraison => l.paiementEspecesLivraison,
+            ModeCommande.emporter => l.paiementEspecesRetrait,
+            ModeCommande.surPlace => l.paiementEspecesSurPlace,
+          };
+    // Une commande déjà créée attend son paiement : son contenu et le moyen de paiement ne changent plus.
+    bool creee(PanierRestaurant g) => _commandes.containsKey(g.cleIdempotence);
+    final paiementFige = _enCours || groupes.any(creee);
 
     return Scaffold(
       backgroundColor: Couleurs.blanc,
       body: Column(
         children: [
-          EnTeteSimple(intitule: l.panierTitre, sousTitre: '${r.nom} · ${libelleMode(l, panier.mode)}'),
+          EnTeteSimple(
+            intitule: l.panierTitre,
+            sousTitre: groupes.length == 1
+                ? '${groupes.single.restaurant.nom} · ${libelleMode(l, groupes.single.mode)}'
+                : l.panierPlusieurs(groupes.length),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e4, Espace.e16, Espace.e16),
               children: [
-                _Carte(
-                  children: [
-                    for (final li in panier.lignes)
-                      Row(
-                        children: [
-                          Visuel(
-                            url: li.plat.photoUrl,
-                            largeur: 56,
-                            hauteur: 56,
-                            rayon: Espace.e12,
-                            graine: li.plat.nom,
-                          ),
-                          const SizedBox(width: Espace.e12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(li.plat.nom, style: texte(15, graisse: 700)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  formaterXaf(context, li.total),
-                                  style: texte(14, graisse: 700, couleur: Couleurs.indigo),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Compteur(
-                            valeur: li.quantite,
-                            onMoins: _commande == null
-                                ? () => ref.read(panierProvider.notifier).retirer(li.plat.id)
-                                : () {},
-                            onPlus: _commande == null && li.quantite < quantiteMax
-                                ? () => ref.read(panierProvider.notifier).ajouter(r, li.plat)
-                                : null,
-                          ),
-                        ],
-                      ),
-                    if (_commande == null)
-                      InkWell(
-                        onTap: () => context.canPop() ? context.pop() : context.go('/client/restaurants/${r.id}'),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.add_rounded, size: 18, color: Couleurs.indigo),
-                            const SizedBox(width: Espace.e8),
-                            Text(l.panierAjouterPlat, style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-                if (panier.mode == ModeCommande.livraison) ...[
+                for (final g in groupes) ...[
+                  _CarteRestaurant(
+                    groupe: g,
+                    fige: _enCours || creee(g),
+                    erreur: _erreurs[g.cleIdempotence],
+                    detailMontants: groupes.length > 1,
+                  ),
                   const SizedBox(height: Espace.e14),
-                  _CarteAdresse(adresse: _adresse, onModifier: _commande == null ? _modifierAdresse : null),
+                ],
+                if (!paiementFige)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => context.go('/client/accueil'),
+                      icon: const Icon(Icons.storefront_outlined, size: 18, color: Couleurs.indigo),
+                      label: Text(l.panierAutreRestaurant, style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
+                    ),
+                  ),
+                if (panier.avecLivraison) ...[
+                  const SizedBox(height: Espace.e14),
+                  _CarteAdresse(
+                    adresse: _adresse,
+                    onModifier: _enCours || groupes.every(creee) ? null : _modifierAdresse,
+                  ),
                 ],
                 const SizedBox(height: Espace.e14),
                 Text(l.paiementTitre, style: titre(18)),
@@ -270,24 +314,24 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
                 _OptionPaiement(
                   logo: const _Logo('MTN', fond: Couleurs.mtn, couleur: Couleurs.encre),
                   libelle: l.paiementMtn,
-                  detail: _paiement == ChoixPaiement.mtn ? _detailMomo(l) : null,
+                  detail: _paiement == ChoixPaiement.mtn ? _detailMomo(l, paiementFige) : null,
                   choisi: _paiement == ChoixPaiement.mtn,
-                  onTap: _commande == null ? () => setState(() => _paiement = ChoixPaiement.mtn) : null,
+                  onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.mtn) : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 _OptionPaiement(
                   logo: const _Logo('OM', fond: Couleurs.encre, couleur: Couleurs.orange),
                   libelle: l.paiementOrange,
-                  detail: _paiement == ChoixPaiement.orange ? _detailMomo(l) : null,
+                  detail: _paiement == ChoixPaiement.orange ? _detailMomo(l, paiementFige) : null,
                   choisi: _paiement == ChoixPaiement.orange,
-                  onTap: _commande == null ? () => setState(() => _paiement = ChoixPaiement.orange) : null,
+                  onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.orange) : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 _OptionPaiement(
                   logo: const _Logo('FCFA', fond: Couleurs.brume, couleur: Couleurs.encre),
                   libelle: libelleEspeces,
                   choisi: _paiement == ChoixPaiement.especes,
-                  onTap: _commande == null ? () => setState(() => _paiement = ChoixPaiement.especes) : null,
+                  onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.especes) : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 Container(
@@ -296,7 +340,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
                   child: Column(
                     children: [
                       _LigneMontant(l.panierSousTotal, formaterXaf(context, panier.sousTotal)),
-                      if (panier.mode == ModeCommande.livraison) ...[
+                      if (panier.avecLivraison) ...[
                         const SizedBox(height: Espace.e8),
                         _LigneMontant(l.panierLivraison, formaterXaf(context, panier.fraisLivraison)),
                       ],
@@ -336,7 +380,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
                 if (momo) ...[
                   const SizedBox(height: Espace.e8),
                   Text(
-                    l.paiementConfirmerTelephone,
+                    groupes.length > 1 ? l.paiementConfirmerPlusieurs(groupes.length) : l.paiementConfirmerTelephone,
                     textAlign: TextAlign.center,
                     style: texte(12, couleur: Couleurs.gris),
                   ),
@@ -349,13 +393,98 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
     );
   }
 
-  Widget _detailMomo(AppLocalizations l) => InkWell(
-    onTap: _commande == null ? _modifierTelephoneMomo : null,
+  Widget _detailMomo(AppLocalizations l, bool fige) => InkWell(
+    onTap: fige ? null : _modifierTelephoneMomo,
     child: Text(
       _telephoneMomo == null ? l.paiementAjouterNumero : l.paiementDebitSur(masquerTelephone(_telephoneMomo!)),
       style: texte(13, graisse: 500, couleur: Couleurs.indigo),
     ),
   );
+}
+
+/// Part du panier d'un restaurant : ses plats, son mode de commande et ses frais.
+class _CarteRestaurant extends ConsumerWidget {
+  const _CarteRestaurant({required this.groupe, required this.fige, required this.detailMontants, this.erreur});
+  final PanierRestaurant groupe;
+
+  /// Commande en cours d'envoi ou déjà créée : plus rien ne change.
+  final bool fige;
+  final bool detailMontants;
+  final String? erreur;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final r = groupe.restaurant;
+    final modes = modesProposes(r);
+    final panier = ref.read(panierProvider.notifier);
+
+    return _Carte(
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.storefront_outlined, size: 20, color: Couleurs.indigo),
+            const SizedBox(width: Espace.e8),
+            Expanded(child: Text(r.nom, style: texte(16, graisse: 700))),
+          ],
+        ),
+        if (erreur != null) Text(erreur!, style: texte(13, graisse: 600, couleur: Couleurs.pimentTexte)),
+        if (modes.length > 1 && !fige)
+          SelecteurMode(modes: modes, actif: groupe.mode, onChoisir: (m) => panier.choisirMode(r, m)),
+        Text(aideMode(context, r, groupe.mode), style: texte(13, couleur: Couleurs.gris)),
+        for (final li in groupe.lignes)
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: fige ? null : () => ouvrirPlat(context, r, li.plat),
+                  child: Row(
+                    children: [
+                      Visuel(url: li.plat.photoUrl, largeur: 56, hauteur: 56, rayon: Espace.e12, graine: li.plat.nom),
+                      const SizedBox(width: Espace.e12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(li.plat.nom, style: texte(15, graisse: 700)),
+                            const SizedBox(height: 2),
+                            Text(
+                              formaterXaf(context, li.total),
+                              style: texte(14, graisse: 700, couleur: Couleurs.indigo),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: Espace.e8),
+              if (fige)
+                Text('× ${li.quantite}', style: texte(15, graisse: 700))
+              else
+                Compteur(
+                  valeur: li.quantite,
+                  onMoins: () => panier.retirer(li.plat.id),
+                  onPlus: li.quantite < quantiteMax ? () => panier.ajouter(r, li.plat) : null,
+                ),
+            ],
+          ),
+        if (!fige)
+          InkWell(
+            onTap: () => context.push('/client/restaurants/${r.id}'),
+            child: Row(
+              children: [
+                const Icon(Icons.add_rounded, size: 18, color: Couleurs.indigo),
+                const SizedBox(width: Espace.e8),
+                Text(l.panierAjouterPlat, style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
+              ],
+            ),
+          ),
+        if (detailMontants) _LigneMontant(l.panierTotalRestaurant, formaterXaf(context, groupe.total)),
+      ],
+    );
+  }
 }
 
 class _Carte extends StatelessWidget {

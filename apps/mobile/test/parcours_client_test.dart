@@ -78,6 +78,8 @@ void main() {
     expect(find.text('Votre commande'), findsOneWidget);
     expect(texte('Payer 5 500 FCFA'), findsOneWidget);
 
+    await t.dragUntilVisible(find.text('Espèces à la livraison'), find.byType(ListView), const Offset(0, -200));
+    await t.pumpAndSettle();
     await t.tap(find.text('Espèces à la livraison'));
     await t.pumpAndSettle();
     await t.tap(find.text('Commander'));
@@ -108,6 +110,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('À emporter'));
     await t.pumpAndSettle();
+    await t.ensureVisible(ajouter('Achu sauce jaune'));
+    await t.pumpAndSettle();
     await t.tap(ajouter('Achu sauce jaune'));
     await t.pumpAndSettle();
     await t.tap(find.text('Voir le panier'));
@@ -127,6 +131,8 @@ void main() {
     await t.tap(find.text('Chez Mama Ngo').first);
     await t.pumpAndSettle();
     await t.tap(find.text('À emporter'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(ajouter('Achu sauce jaune'));
     await t.pumpAndSettle();
     await t.tap(ajouter('Achu sauce jaune'));
     await t.pumpAndSettle();

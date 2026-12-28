@@ -233,7 +233,7 @@ export class CommandesService {
           ...(refus.raison ? { raison: refus.raison } : {}),
         });
       }
-      return appliquerStatut(
+      const apres = await appliquerStatut(
         this.depot,
         c,
         cmd,
@@ -242,11 +242,13 @@ export class CommandesService {
         motif,
         correlationId,
       );
+      // Retrait ou service en salle : les espèces sont encaissées ici ; en livraison, c'est la course qui le fait.
+      return vers === 'servie' ? this.encaisserEspeces(c, apres, correlationId) : apres;
     });
     return versApi((await this.depot.lire(maj.id))!);
   }
 
-  /** Commande en espèces livrée : l'argent est encaissé à la remise (`statutPaiement` → `reussi`). */
+  /** Commande en espèces livrée, retirée ou servie : l'argent est encaissé à la remise (`statutPaiement` → `reussi`). */
   async encaisserEspeces(
     c: pg.PoolClient,
     cmd: CommandeStockee,

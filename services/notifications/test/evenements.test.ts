@@ -41,7 +41,7 @@ describe('routage des événements vers les destinataires', () => {
     });
 
   const statut = (
-    nouveau: 'acceptee' | 'prete' | 'annulee' | 'en_preparation' | 'refusee',
+    nouveau: 'acceptee' | 'prete' | 'annulee' | 'en_preparation' | 'refusee' | 'servie',
     par = PROPRIETAIRE,
     motif?: string,
   ) =>
@@ -108,6 +108,14 @@ describe('routage des événements vers les destinataires', () => {
         lien: '/commandes/0c000000-0000-4000-8000-000000000001',
       },
     ]);
+  });
+
+  test('commande à emporter retirée : le texte parle de retrait, pas de service', async () => {
+    await ctx.traitement.traiter(statut('servie'));
+    assert.equal(
+      (await boite(ctx.base, CLIENT))[0]!.texte,
+      'Chez Mama Dschang : vous avez récupéré votre commande. Bon appétit !',
+    );
   });
 
   test('annulation par le client : c’est le restaurateur qui est prévenu', async () => {
