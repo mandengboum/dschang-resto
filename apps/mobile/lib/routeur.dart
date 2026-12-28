@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'api/modeles.dart';
 import 'ecrans/aide.dart';
+import 'ecrans/bienvenue.dart';
 import 'ecrans/auth/inscription.dart';
 import 'ecrans/chargement.dart';
 import 'ecrans/client/accueil.dart';
@@ -56,14 +57,24 @@ const pagesInfo = {'/aide', '/a-propos', '/conditions', '/confidentialite', '/su
 /// Page bloquante d'un compte connecté qui n'a pas accepté les conditions en vigueur.
 const pageAccord = '/accepter-conditions';
 
+/// Écrans de bienvenue, montrés une fois par appareil avant la connexion (téléphone et tablette).
+const pageBienvenue = '/bienvenue';
+
 /// Décide où envoyer l'utilisateur selon sa session et son rôle.
-String? redirection(EtatSession etat, String chemin) {
+/// [bienvenueVue] : écrans de bienvenue déjà vus sur l'appareil, `null` si on ne le sait pas encore.
+String? redirection(EtatSession etat, String chemin, {bool? bienvenueVue = true}) {
   if (!etat.chargee) return chemin == '/chargement' ? null : '/chargement';
   if (pagesInfo.contains(chemin)) return null;
   final u = etat.utilisateur;
-  if (u == null) return pagesPubliques.contains(chemin) ? null : '/connexion';
+  if (u == null) {
+    // Un lien direct vers l'inscription (ex. pour un restaurateur) garde son chemin.
+    if (chemin == '/inscription') return null;
+    if (bienvenueVue == null) return chemin == '/chargement' ? null : '/chargement';
+    if (!bienvenueVue) return chemin == pageBienvenue ? null : pageBienvenue;
+    return pagesPubliques.contains(chemin) ? null : '/connexion';
+  }
   if (u.conditionsVersion != versionConditions) return chemin == pageAccord ? null : pageAccord;
-  if (pagesPubliques.contains(chemin) || const {'/chargement', '/', pageAccord}.contains(chemin)) {
+  if (pagesPubliques.contains(chemin) || const {'/chargement', '/', pageAccord, pageBienvenue}.contains(chemin)) {
     return accueilDuRole(u.rolePrincipal);
   }
   // « /livreur » seul mène à l'onglet d'accueil de l'espace.
@@ -80,14 +91,21 @@ String? redirection(EtatSession etat, String chemin) {
 final routeurProvider = Provider<GoRouter>((ref) {
   final rafraichir = ValueNotifier<int>(0);
   ref.listen(sessionProvider, (_, _) => rafraichir.value++);
+  ref.listen(bienvenueVueProvider, (_, _) => rafraichir.value++);
   ref.onDispose(rafraichir.dispose);
 
   return GoRouter(
     initialLocation: '/chargement',
     refreshListenable: rafraichir,
-    redirect: (context, state) => redirection(ref.read(sessionProvider), state.matchedLocation),
+    redirect: (context, state) => redirection(
+      ref.read(sessionProvider),
+      state.matchedLocation,
+      // Sur grand écran, la page de connexion présente déjà la plateforme.
+      bienvenueVue: estLarge(context) ? true : ref.read(bienvenueVueProvider),
+    ),
     routes: [
       GoRoute(path: '/chargement', builder: (_, _) => const EcranChargement()),
+      GoRoute(path: pageBienvenue, builder: (_, _) => const EcranBienvenue()),
       GoRoute(path: '/connexion', builder: (_, _) => const EcranConnexion()),
       GoRoute(
         path: '/inscription',

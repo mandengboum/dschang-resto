@@ -43,7 +43,7 @@ void main() {
         overrides: [
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
-          preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          preferencesProvider.overrideWithValue(PreferencesMemoire({ClesPreferences.bienvenueVue: 'oui'})),
           fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
           serviceLocalisationProvider.overrideWithValue(GpsFactice()),
           selecteurPhotoProvider.overrideWithValue(SelecteurPhotoFactice()),

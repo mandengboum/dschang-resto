@@ -27,7 +27,8 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
 - **Statuts** : `transitionCommandePermise` des contrats, sinon 409 `TRANSITION_INTERDITE`. Le client ne peut
   qu'annuler une commande `recue`. Motif obligatoire pour `refusee` et `annulee` (400 `MOTIF_REQUIS`). Une commande
   Mobile Money ne passe à `acceptee` qu'avec un paiement `reussi` (409 `PAIEMENT_EN_ATTENTE`).
-- **Paiement** : `statutPaiement` vaut `a_encaisser` (espèces) ou `en_attente` (Mobile Money), puis suit
+- **Paiement** : `statutPaiement` vaut `a_encaisser` (espèces, `reussi` quand la commande est livrée, retirée ou
+  servie) ou `en_attente` (Mobile Money), puis suit
   `paiements.paiement.reussi/echoue` (consommateur durable `commandes-paiements` sur le flux `PAIEMENTS`). Un succès
   n'est jamais écrasé par un échec ; un `id` déjà traité est ignoré (`evenements_traites`). Chaque changement publie
   `commandes.commande.paiement_change`, relayé par la passerelle dans les flux SSE.

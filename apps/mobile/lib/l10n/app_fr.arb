@@ -146,19 +146,28 @@
   "panierSousTotal": "Sous-total",
   "panierLivraison": "Livraison",
   "panierTotal": "Total",
-  "panierNouveauTitre": "Nouveau panier ?",
-  "panierNouveauTexte": "Votre panier contient des plats de {ancien}. Les retirer pour commander chez {nouveau} ?",
-  "@panierNouveauTexte": {
-    "placeholders": {
-      "ancien": {
-        "type": "String"
-      },
-      "nouveau": {
-        "type": "String"
-      }
-    }
-  },
-  "panierNouveauConfirmer": "Nouveau panier",
+  "modeLivraisonAide": "Livraison : {montant} pour toute la commande, quel que soit le nombre de plats.",
+  "@modeLivraisonAide": {"placeholders": {"montant": {"type": "String"}}},
+  "modeEmporterAide": "Vous venez chercher votre commande au restaurant : pas de frais de livraison.",
+  "modeSurPlaceAide": "Vous mangez au restaurant : pas de frais de livraison.",
+  "panierRestaurants": "{n, plural, =1{1 restaurant} other{{n} restaurants}}",
+  "@panierRestaurants": {"placeholders": {"n": {"type": "int"}}},
+  "panierPlusieurs": "{n} restaurants, une commande pour chacun",
+  "@panierPlusieurs": {"placeholders": {"n": {"type": "int"}}},
+  "panierAutreRestaurant": "Ajouter un autre restaurant",
+  "panierTotalRestaurant": "Total de ce restaurant",
+  "panierEnvoyees": "{n} commandes envoyées, une par restaurant.",
+  "@panierEnvoyees": {"placeholders": {"n": {"type": "int"}}},
+  "panierEnvoiPartiel": "Commande envoyée : {envoyees}. Pas encore envoyée : {echecs}.",
+  "@panierEnvoiPartiel": {"placeholders": {"envoyees": {"type": "String"}, "echecs": {"type": "String"}}},
+  "paiementEspecesRemise": "Espèces à la remise",
+  "paiementConfirmerPlusieurs": "Vous recevrez {n} demandes de paiement, une par restaurant. Confirmez chacune avec votre code MoMo.",
+  "@paiementConfirmerPlusieurs": {"placeholders": {"n": {"type": "int"}}},
+  "platAjouter": "Ajouter au panier",
+  "platSansDescription": "Le restaurant n'a pas encore décrit ce plat.",
+  "platVoirRestaurant": "Voir la carte de {restaurant}",
+  "@platVoirRestaurant": {"placeholders": {"restaurant": {"type": "String"}}},
+  "suiviPaiementEspecesRecu": "Payé en espèces.",
   "adresseTitre": "Adresse de livraison",
   "adresseAjouter": "Ajoutez votre adresse",
   "adresseAide": "Un repère suffit : le livreur vous appelle en arrivant.",
@@ -1435,6 +1444,28 @@
   "ventesReservationsNet": "Net des réservations",
   "ventesReservationsAide": "200 FCFA reviennent à la plateforme sur chaque réservation payée, même si vous la refusez ou l'annulez ensuite.",
   "adminPartReservations": "Part sur les réservations",
+  "bienvenuePlatsTitre": "Une petite faim ?",
+  "bienvenuePlatsTexte": "Achu sauce jaune, ndolé, grillades : commandez dans les restaurants de Dschang.",
+  "bienvenueLivraisonTitre": "Suivez votre livreur",
+  "bienvenueLivraisonTexte": "Regardez sa position sur la carte, du restaurant jusqu'à votre porte.",
+  "bienvenueTableTitre": "Réservez votre table",
+  "bienvenueTableTexte": "Choisissez la date, l'heure et le nombre de places. Le restaurant vous répond dans l'app.",
+  "bienvenuePaiementTitre": "Payez comme vous voulez",
+  "bienvenuePaiementTexte": "Par MTN MoMo, Orange Money ou en espèces.",
+  "bienvenueEtape": "Écran {numero} sur {total}",
+  "@bienvenueEtape": {
+    "placeholders": {
+      "numero": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "actionSuivant": "Suivant",
+  "actionPasser": "Passer",
+  "actionJaiUnCompte": "J'ai déjà un compte",
   "erreurEspecesRefusees": "Le paiement en espèces n'est plus possible sur ce compte après 2 livraisons non remises. Choisissez Mobile Money.",
   "erreurClientBloque": "Ce compte ne peut plus commander après 3 livraisons non remises. Si c'est une erreur, contestez depuis le suivi d'une de ces commandes.",
   "erreurTropLoinDuClient": "Vous êtes trop loin de l'adresse du client. Rapprochez-vous à moins de 200 m, puis réessayez.",

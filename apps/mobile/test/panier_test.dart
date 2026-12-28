@@ -17,7 +17,7 @@ const autre = RestaurantResume(
   nom: 'Autre',
   quartier: 'centre',
   cuisines: [],
-  services: Services(),
+  services: Services(emporter: true, livraison: true, fraisLivraison: 300),
   ouvertMaintenant: true,
 );
 const ndole = Plat(id: 'p1', restaurantId: 'r1', nom: 'Ndolé', prix: 2500, disponible: true);
@@ -40,30 +40,48 @@ void main() {
     expect(p().nombre, 3);
     expect(p().sousTotal, 5500);
     expect(p().total, 6000);
-    ctrl().choisirMode(ModeCommande.emporter);
+    ctrl().choisirMode(resto, ModeCommande.emporter);
     expect(p().total, 5500);
   });
 
-  test('la clé d\'idempotence est stable tant que le panier ne change pas', () {
-    ctrl().ajouter(resto, ndole);
-    final cle = p().cleIdempotence;
-    expect(c.read(panierProvider).cleIdempotence, cle);
-    ctrl().ajouter(resto, ndole);
-    expect(p().cleIdempotence, isNot(cle));
+  test('la livraison est un prix unique du restaurant, quel que soit le nombre de plats', () {
+    for (var i = 0; i < 5; i++) {
+      ctrl().ajouter(resto, ndole);
+    }
+    ctrl().ajouter(resto, jus);
+    expect(p().fraisLivraison, 500);
   });
 
-  test('un plat d\'un autre restaurant remplace le panier', () {
+  test('plusieurs restaurants : une part, un mode et des frais pour chacun', () {
+    ctrl()
+      ..ajouter(resto, ndole)
+      ..ajouter(autre, soya)
+      ..ajouter(autre, soya);
+    expect(p().groupes.map((g) => g.restaurant.id), ['r1', 'r2']);
+    expect((p().nombre, p().sousTotal, p().fraisLivraison, p().total), (3, 5500, 800, 6300));
+    ctrl().choisirMode(autre, ModeCommande.emporter);
+    expect(p().groupe('r1')!.mode, ModeCommande.livraison);
+    expect(p().groupe('r2')!.mode, ModeCommande.emporter);
+    expect(p().total, 6000);
+  });
+
+  test('la clé d\'idempotence d\'un restaurant ne change qu\'avec sa part du panier', () {
     ctrl().ajouter(resto, ndole);
-    expect(ctrl().changeraitDeRestaurant(autre), isTrue);
+    final cle = p().groupe('r1')!.cleIdempotence;
     ctrl().ajouter(autre, soya);
-    expect(p().restaurant?.id, 'r2');
-    expect(p().lignes.single.plat.id, 'p3');
+    expect(p().groupe('r1')!.cleIdempotence, cle);
+    expect(p().groupe('r2')!.cleIdempotence, isNot(cle));
+    ctrl().ajouter(resto, ndole);
+    expect(p().groupe('r1')!.cleIdempotence, isNot(cle));
   });
 
-  test('retirer jusqu\'à zéro vide le panier', () {
-    ctrl().ajouter(resto, ndole);
-    ctrl().retirer('p1');
+  test('retirer jusqu\'à zéro retire le restaurant, puis vide le panier', () {
+    ctrl()
+      ..ajouter(resto, ndole)
+      ..ajouter(autre, soya)
+      ..retirer('p1');
+    expect(p().groupes.single.restaurant.id, 'r2');
+    ctrl().retirer('p3');
     expect(p().vide, isTrue);
-    expect(p().restaurant, isNull);
   });
 }

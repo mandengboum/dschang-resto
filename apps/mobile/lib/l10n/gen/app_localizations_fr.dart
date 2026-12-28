@@ -322,15 +322,64 @@ class AppLocalizationsFr extends AppLocalizations {
   String get panierTotal => 'Total';
 
   @override
-  String get panierNouveauTitre => 'Nouveau panier ?';
-
-  @override
-  String panierNouveauTexte(String ancien, String nouveau) {
-    return 'Votre panier contient des plats de $ancien. Les retirer pour commander chez $nouveau ?';
+  String modeLivraisonAide(String montant) {
+    return 'Livraison : $montant pour toute la commande, quel que soit le nombre de plats.';
   }
 
   @override
-  String get panierNouveauConfirmer => 'Nouveau panier';
+  String get modeEmporterAide => 'Vous venez chercher votre commande au restaurant : pas de frais de livraison.';
+
+  @override
+  String get modeSurPlaceAide => 'Vous mangez au restaurant : pas de frais de livraison.';
+
+  @override
+  String panierRestaurants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n restaurants', one: '1 restaurant');
+    return '$_temp0';
+  }
+
+  @override
+  String panierPlusieurs(int n) {
+    return '$n restaurants, une commande pour chacun';
+  }
+
+  @override
+  String get panierAutreRestaurant => 'Ajouter un autre restaurant';
+
+  @override
+  String get panierTotalRestaurant => 'Total de ce restaurant';
+
+  @override
+  String panierEnvoyees(int n) {
+    return '$n commandes envoyées, une par restaurant.';
+  }
+
+  @override
+  String panierEnvoiPartiel(String envoyees, String echecs) {
+    return 'Commande envoyée : $envoyees. Pas encore envoyée : $echecs.';
+  }
+
+  @override
+  String get paiementEspecesRemise => 'Espèces à la remise';
+
+  @override
+  String paiementConfirmerPlusieurs(int n) {
+    return 'Vous recevrez $n demandes de paiement, une par restaurant. Confirmez chacune avec votre code MoMo.';
+  }
+
+  @override
+  String get platAjouter => 'Ajouter au panier';
+
+  @override
+  String get platSansDescription => 'Le restaurant n\'a pas encore décrit ce plat.';
+
+  @override
+  String platVoirRestaurant(String restaurant) {
+    return 'Voir la carte de $restaurant';
+  }
+
+  @override
+  String get suiviPaiementEspecesRecu => 'Payé en espèces.';
 
   @override
   String get adresseTitre => 'Adresse de livraison';
@@ -2948,6 +2997,45 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get adminPartReservations => 'Part sur les réservations';
+
+  @override
+  String get bienvenuePlatsTitre => 'Une petite faim ?';
+
+  @override
+  String get bienvenuePlatsTexte => 'Achu sauce jaune, ndolé, grillades : commandez dans les restaurants de Dschang.';
+
+  @override
+  String get bienvenueLivraisonTitre => 'Suivez votre livreur';
+
+  @override
+  String get bienvenueLivraisonTexte => 'Regardez sa position sur la carte, du restaurant jusqu\'à votre porte.';
+
+  @override
+  String get bienvenueTableTitre => 'Réservez votre table';
+
+  @override
+  String get bienvenueTableTexte =>
+      'Choisissez la date, l\'heure et le nombre de places. Le restaurant vous répond dans l\'app.';
+
+  @override
+  String get bienvenuePaiementTitre => 'Payez comme vous voulez';
+
+  @override
+  String get bienvenuePaiementTexte => 'Par MTN MoMo, Orange Money ou en espèces.';
+
+  @override
+  String bienvenueEtape(int numero, int total) {
+    return 'Écran $numero sur $total';
+  }
+
+  @override
+  String get actionSuivant => 'Suivant';
+
+  @override
+  String get actionPasser => 'Passer';
+
+  @override
+  String get actionJaiUnCompte => 'J\'ai déjà un compte';
 
   @override
   String get erreurEspecesRefusees =>

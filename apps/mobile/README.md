@@ -38,6 +38,10 @@ Les tuiles de `tile.openstreetmap.org` sont offertes sans garantie de service, e
 
 Sur le web, le navigateur ne donne la position qu'en HTTPS ou sur `localhost`.
 
+## Écrans de bienvenue
+
+`lib/ecrans/bienvenue.dart` : quatre écrans illustrés à la première ouverture, avant la connexion (« Suivant », « Passer »). Ils ne reviennent plus une fois passés (préférence `bienvenue_vue`) et ne s'affichent pas à partir de 900 px de large. Pour les revoir : effacer les données de l'app ou du site. Les dessins sont dans `design/bienvenue/*.svg`, exportés à 1080 px de large, fond transparent, dans `assets/bienvenue/*.webp`.
+
 ## Aide et À propos
 
 `lib/ecrans/aide.dart`, ouverts depuis le profil de chaque espace et depuis la connexion. La rubrique « Nous contacter » apparaît quand `SUPPORT_EMAIL` ou `SUPPORT_WHATSAPP` (numéro international) est fourni au build. La version affichée (`versionApp`) suit `pubspec.yaml`, un test le vérifie.
@@ -58,7 +62,7 @@ Sur le web, le navigateur ne donne la position qu'en HTTPS ou sur `localhost`.
 - **Charte** : ne jamais recopier une valeur. Mettre à jour `design/tokens-charte.json` (export Figma) puis `dart run tool/generer_tokens.dart`. Un test échoue si `tokens.g.dart` n'est pas à jour.
 - **Contrat** : un test vérifie que chaque `operationId` a sa méthode dans `ApiDschang` et que les enums suivent le contrat.
 - **Montants** : XAF entiers, formatés par `formaterXaf`.
-- **Idempotence** : la clé d'une commande vit dans le panier (renouvelée quand le panier change) ; celle d'un paiement est créée une fois par commande ; celle d'une réservation est renouvelée quand un choix change. Un renvoi réutilise toujours la même clé.
+- **Idempotence** : le panier est séparé par restaurant et chaque part devient une commande avec sa propre clé (renouvelée quand cette part change ou quand la commande est refusée) ; celle d'un paiement est créée une fois par commande ; celle d'une réservation est renouvelée quand un choix change. Un renvoi réutilise toujours la même clé.
 - **Erreurs** : jamais le `message` du serveur ; le texte vient du `code` (`messageErreur`).
 - **Écrans** : chaque écran suit une maquette du dossier projet `maquettes/` (client v0.2 validée ; restaurateur, livreur et admin v0.3 à relire sur les captures).
 

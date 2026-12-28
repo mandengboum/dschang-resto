@@ -14,6 +14,7 @@ import '../../ui/horaires.dart';
 import '../../ui/mouvement.dart';
 import '../../ui/squelettes.dart';
 import 'commun_client.dart';
+import 'fiche_plat.dart';
 import 'galerie_restaurant.dart';
 
 /// Ordre d'affichage des catégories de la carte.
@@ -28,12 +29,15 @@ String libelleCategoriePlat(AppLocalizations l, String c) => switch (c) {
   _ => l.categorieAutres,
 };
 
-/// Modes de commande proposés par un restaurant (sur place : toujours).
-List<ModeCommande> modesProposes(RestaurantResume r) => [
-  if (r.services.livraison) ModeCommande.livraison,
-  if (r.services.emporter) ModeCommande.emporter,
-  ModeCommande.surPlace,
-];
+/// Ce que le mode choisi change pour le client : prix unique de livraison, ou retrait gratuit.
+String aideMode(BuildContext context, RestaurantResume r, ModeCommande m) {
+  final l = AppLocalizations.of(context);
+  return switch (m) {
+    ModeCommande.livraison => l.modeLivraisonAide(formaterXaf(context, r.services.fraisLivraison)),
+    ModeCommande.emporter => l.modeEmporterAide,
+    ModeCommande.surPlace => l.modeSurPlaceAide,
+  };
+}
 
 String libelleMode(AppLocalizations l, ModeCommande m) => switch (m) {
   ModeCommande.livraison => l.modeLivraison,
@@ -89,11 +93,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
     }).toList();
 
     final modes = modesProposes(r);
-    final mode = modes.contains(panier.mode) ? panier.mode : modes.first;
-    if (mode != panier.mode) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(panierProvider.notifier).choisirMode(mode));
-    }
-    final panierIci = !panier.vide && panier.restaurant?.id == r.id;
+    final mode = panier.modePour(r);
     final haut = MediaQuery.paddingOf(context).top;
 
     final large = estLarge(context);
@@ -127,7 +127,13 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
         const SizedBox(height: Espace.e14),
         PresentationRestaurant(restaurant: r),
         if (modes.length > 1) ...[
-          _SelecteurMode(modes: modes, actif: mode, onChoisir: (m) => ref.read(panierProvider.notifier).choisirMode(m)),
+          SelecteurMode(
+            modes: modes,
+            actif: mode,
+            onChoisir: (m) => ref.read(panierProvider.notifier).choisirMode(r, m),
+          ),
+          const SizedBox(height: Espace.e8),
+          Text(aideMode(context, r, mode), style: texte(13, couleur: Couleurs.gris)),
           const SizedBox(height: Espace.e14),
         ],
         SingleChildScrollView(
@@ -221,7 +227,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
                 width: largeurPanier,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: c.maxHeight - 2 * Espace.e24),
-                  child: PanneauPanier(restaurant: r),
+                  child: const PanneauPanier(),
                 ),
               ),
             ],
@@ -251,7 +257,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, panierIci ? 100 : Espace.e24),
+              padding: EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, panier.vide ? Espace.e24 : 100),
               sliver: SliverToBoxAdapter(child: carte),
             ),
           ],
@@ -271,7 +277,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
                 child: enfant,
               ),
             ),
-            child: panierIci ? BarrePanier(panier: panier) : const SizedBox.shrink(),
+            child: panier.vide ? const SizedBox.shrink() : BarrePanier(panier: panier),
           ),
         ),
       ],
@@ -349,8 +355,9 @@ class _BandeauInfos extends StatelessWidget {
   }
 }
 
-class _SelecteurMode extends StatelessWidget {
-  const _SelecteurMode({required this.modes, required this.actif, required this.onChoisir});
+/// Livraison, à emporter ou sur place : les modes proposés par un restaurant.
+class SelecteurMode extends StatelessWidget {
+  const SelecteurMode({super.key, required this.modes, required this.actif, required this.onChoisir});
   final List<ModeCommande> modes;
   final ModeCommande actif;
   final ValueChanged<ModeCommande> onChoisir;
@@ -409,52 +416,64 @@ class _LignePlat extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final p = plat;
-    final q = ref.watch(panierProvider.select((pa) => pa.restaurant?.id == restaurant.id ? pa.quantite(p.id) : 0));
+    final q = ref.watch(panierProvider.select((pa) => pa.quantite(p.id)));
 
-    return Opacity(
-      opacity: p.disponible ? 1 : 0.45,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(p.nom, style: texte(16, graisse: 700)),
-                if (p.description != null) ...[
-                  const SizedBox(height: 3),
-                  Text(p.description!, style: texte(13, couleur: Couleurs.gris)),
-                ],
-                const SizedBox(height: 3),
-                Text(
-                  p.disponible ? formaterXaf(context, p.prix) : l.platIndisponible,
-                  style: texte(15, graisse: 700, couleur: p.disponible ? Couleurs.indigo : Couleurs.gris),
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => ouvrirPlat(context, restaurant, p),
+        borderRadius: BorderRadius.circular(Rayons.champ),
+        child: Opacity(
+          opacity: p.disponible ? 1 : 0.45,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.nom, style: texte(16, graisse: 700)),
+                    if (p.description != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        p.description!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: texte(13, couleur: Couleurs.gris),
+                      ),
+                    ],
+                    const SizedBox(height: 3),
+                    Text(
+                      p.disponible ? formaterXaf(context, p.prix) : l.platIndisponible,
+                      style: texte(15, graisse: 700, couleur: p.disponible ? Couleurs.indigo : Couleurs.gris),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: Espace.e12),
+              SizedBox(
+                width: 96,
+                height: 96,
+                child: Stack(
+                  children: [
+                    Visuel(
+                      url: p.photoUrl,
+                      largeur: 96,
+                      hauteur: 84,
+                      rayon: Rayons.champ,
+                      graine: p.nom,
+                      icone: iconePlat(p.categorie),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: AjoutPanier(restaurant: restaurant, plat: p, quantite: q),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: Espace.e12),
-          SizedBox(
-            width: 96,
-            height: 96,
-            child: Stack(
-              children: [
-                Visuel(
-                  url: p.photoUrl,
-                  largeur: 96,
-                  hauteur: 84,
-                  rayon: Rayons.champ,
-                  graine: p.nom,
-                  icone: iconePlat(p.categorie),
-                ),
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: AjoutPanier(restaurant: restaurant, plat: p, quantite: q),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -493,7 +512,27 @@ class BarrePanier extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(l.actionVoirPanier, style: texte(16, graisse: 700))),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l.actionVoirPanier,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: texte(16, graisse: 700),
+                        ),
+                        if (panier.groupes.length > 1)
+                          Text(
+                            l.panierRestaurants(panier.groupes.length),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: texte(12, graisse: 500),
+                          ),
+                      ],
+                    ),
+                  ),
                   Text(formaterXaf(context, panier.sousTotal), style: texte(16, graisse: 700)),
                 ],
               ),
@@ -507,14 +546,12 @@ class BarrePanier extends StatelessWidget {
 
 /// Panier affiché à côté de la carte sur grand écran, mis à jour à chaque ajout.
 class PanneauPanier extends ConsumerWidget {
-  const PanneauPanier({super.key, required this.restaurant});
-  final Restaurant restaurant;
+  const PanneauPanier({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final panier = ref.watch(panierProvider);
-    final vide = panier.vide || panier.restaurant?.id != restaurant.id;
 
     Widget montant(String libelle, int valeur, {bool gras = false}) => Padding(
       padding: const EdgeInsets.only(top: Espace.e8),
@@ -544,7 +581,7 @@ class PanneauPanier extends ConsumerWidget {
           children: [
             Text(l.panierTitre, style: titre(20)),
             const SizedBox(height: Espace.e12),
-            if (vide) ...[
+            if (panier.vide) ...[
               const SizedBox(height: Espace.e20),
               const Icon(Icons.shopping_basket_outlined, size: 36, color: Couleurs.gris),
               const SizedBox(height: Espace.e12),
@@ -559,33 +596,39 @@ class PanneauPanier extends ConsumerWidget {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    for (final li in panier.lignes)
+                    for (final g in panier.groupes) ...[
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: Espace.e8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(li.plat.nom, style: texte(14, graisse: 600)),
-                                  const SizedBox(height: 2),
-                                  Text(formaterXaf(context, li.total), style: texte(13, couleur: Couleurs.gris)),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: Espace.e8),
-                            AjoutPanier(restaurant: restaurant, plat: li.plat, quantite: li.quantite),
-                          ],
-                        ),
+                        padding: const EdgeInsets.only(top: Espace.e8),
+                        child: Text(g.restaurant.nom, style: texte(13, graisse: 700, couleur: Couleurs.indigo)),
                       ),
+                      for (final li in g.lignes)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: Espace.e8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(li.plat.nom, style: texte(14, graisse: 600)),
+                                    const SizedBox(height: 2),
+                                    Text(formaterXaf(context, li.total), style: texte(13, couleur: Couleurs.gris)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: Espace.e8),
+                              AjoutPanier(restaurant: g.restaurant, plat: li.plat, quantite: li.quantite),
+                            ],
+                          ),
+                        ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: Espace.e8),
               const Divider(),
               montant(l.panierSousTotal, panier.sousTotal),
-              if (panier.mode == ModeCommande.livraison) montant(l.panierLivraison, panier.fraisLivraison),
+              if (panier.avecLivraison) montant(l.panierLivraison, panier.fraisLivraison),
               montant(l.panierTotal, panier.total, gras: true),
               const SizedBox(height: Espace.e16),
               FilledButton(onPressed: () => context.push('/client/panier'), child: Text(l.actionVoirPanier)),

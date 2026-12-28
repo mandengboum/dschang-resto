@@ -45,6 +45,28 @@ class ControleurLangue extends Notifier<Locale> {
 
 final langueProvider = NotifierProvider<ControleurLangue, Locale>(ControleurLangue.new);
 
+/// Écrans de bienvenue de la première ouverture : `null` tant que l'appareil n'a pas répondu,
+/// puis vrai s'ils ont déjà été vus (ou passés) sur cet appareil.
+class ControleurBienvenue extends Notifier<bool?> {
+  @override
+  bool? build() {
+    unawaited(_restaurer());
+    return null;
+  }
+
+  Future<void> _restaurer() async {
+    final v = await ref.read(preferencesProvider).lire(ClesPreferences.bienvenueVue);
+    if (ref.mounted && state == null) state = v != null;
+  }
+
+  void terminer() {
+    state = true;
+    unawaited(ref.read(preferencesProvider).ecrire(ClesPreferences.bienvenueVue, 'oui'));
+  }
+}
+
+final bienvenueVueProvider = NotifierProvider<ControleurBienvenue, bool?>(ControleurBienvenue.new);
+
 final apiProvider = Provider<ApiDschang>((ref) {
   if (urlApi.isEmpty) return ApiSimulee();
   return ApiHttp(urlBase: urlApi, jetons: _JetonsSession(ref), langue: () => ref.read(langueProvider).languageCode);

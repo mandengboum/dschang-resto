@@ -62,7 +62,7 @@ void main() {
         overrides: [
           apiProvider.overrideWithValue(api),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
-          preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          preferencesProvider.overrideWithValue(PreferencesMemoire({ClesPreferences.bienvenueVue: 'oui'})),
           serviceLocalisationProvider.overrideWithValue(gps),
           fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
         ],
@@ -159,6 +159,8 @@ void main() {
     await t.tap(parLibelle('Ajouter Ndolé crevettes au panier'));
     await t.pumpAndSettle();
     await t.tap(find.text('Voir le panier'));
+    await t.pumpAndSettle();
+    await t.dragUntilVisible(find.text('Espèces à la livraison'), find.byType(ListView), const Offset(0, -200));
     await t.pumpAndSettle();
     await t.tap(find.text('Espèces à la livraison'));
     await t.pumpAndSettle();

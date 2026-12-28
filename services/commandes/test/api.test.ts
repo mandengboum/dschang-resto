@@ -304,6 +304,7 @@ describe('API Commandes', () => {
         relue.body.historique.map((h: { statut: string }) => h.statut),
         ['recue', 'acceptee', 'en_preparation', 'prete', 'servie'],
       );
+      assert.equal(relue.body.statutPaiement, 'reussi', 'espèces encaissées au retrait');
       await ctx.outbox.vider();
       const changements = ctx.publicateur.publies.filter(
         (e) => e.sujet === 'commandes.commande.statut_change',
@@ -330,11 +331,13 @@ describe('API Commandes', () => {
       assert.equal(enRoute.status, 200);
       await statut(body.id, { statut: 'en_preparation' });
       await statut(body.id, { statut: 'prete' });
-      assert.equal(
-        (await statut(body.id, { statut: 'en_route' })).body.code,
-        'TRANSITION_INTERDITE',
-        'pas de livraison à emporter',
-      );
+      for (const s of ['en_route', 'livree']) {
+        assert.equal(
+          (await statut(body.id, { statut: s })).body.code,
+          'TRANSITION_INTERDITE',
+          `pas de ${s} à emporter`,
+        );
+      }
     });
 
     test('refus et annulation exigent un motif (400 MOTIF_REQUIS), conservé dans l’historique', async () => {

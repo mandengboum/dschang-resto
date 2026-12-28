@@ -18,7 +18,14 @@ export interface Message {
 /** Tout ce qu'un type de notification peut afficher ; `restaurant` est le nom, s'il est connu. */
 export type Gabarit =
   | { type: 'commande_nouvelle'; mode: string; total: number }
-  | { type: 'commande_statut'; restaurant?: string; nouveau: StatutCommande; motif?: string }
+  | {
+      type: 'commande_statut';
+      restaurant?: string;
+      nouveau: StatutCommande;
+      motif?: string;
+      /** Commande à emporter : `servie` veut dire que le client l'a retirée. */
+      aEmporter?: boolean;
+    }
   | { type: 'commande_annulee_client' }
   | { type: 'paiement_reussi'; restaurant?: string }
   | { type: 'paiement_echoue'; restaurant?: string }
@@ -102,6 +109,11 @@ const STATUTS_COMMANDE: Partial<Record<StatutCommande, { fr: string; en: string 
   annulee: { fr: 'Votre commande a été annulée.', en: 'Your order has been cancelled.' },
 };
 
+const RETIREE = {
+  fr: 'Vous avez récupéré votre commande. Bon appétit !',
+  en: 'You have picked up your order. Enjoy your meal!',
+};
+
 const PROBLEMES: Record<TypeProbleme, { fr: string; en: string }> = {
   client_absent: { fr: 'client absent', en: 'customer absent' },
   code_refuse: { fr: 'code refusé par le client', en: 'code refused by the customer' },
@@ -150,7 +162,8 @@ export function composer(g: Gabarit, langue: Langue): Message {
         : { titre: 'New order', texte: `A ${mode} order of ${xaf(g.total, langue)} is waiting.` };
     }
     case 'commande_statut': {
-      const base = STATUTS_COMMANDE[g.nouveau]?.[langue] ?? g.nouveau;
+      const statut = g.nouveau === 'servie' && g.aEmporter ? RETIREE : STATUTS_COMMANDE[g.nouveau];
+      const base = statut?.[langue] ?? g.nouveau;
       const motif = g.motif ? (fr ? ` Motif : ${g.motif}` : ` Reason: ${g.motif}`) : '';
       return {
         titre: fr ? 'Suivi de commande' : 'Order update',
