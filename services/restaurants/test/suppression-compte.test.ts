@@ -25,6 +25,17 @@ test('propriétaire supprimé : restaurants retirés, images et papiers effacés
     .set(PROPRIO_DEMO)
     .send({ type: 'image/png', contenu: IMAGE })
     .expect(201);
+  const video = await http()
+    .post('/videos')
+    .set(PROPRIO_DEMO)
+    .set('content-type', 'video/mp4')
+    .send(Buffer.from('\0\0\0\x18ftypisom\0\0\0\0', 'latin1'))
+    .expect(201);
+  await http()
+    .patch(`/restaurants/${DEMO.mamaNdole}`)
+    .set(PROPRIO_DEMO)
+    .send({ videoUrl: video.body.url })
+    .expect(200);
   await ctx.base.query(
     "UPDATE restaurants SET responsable_cni = '123', momo_numero = '+237690000001' WHERE id = $1",
     [DEMO.mamaNdole],
@@ -46,6 +57,7 @@ test('propriétaire supprimé : restaurants retirés, images et papiers effacés
   assert.equal(await ctx.service.surCompteSupprime(e), 'applique');
   assert.equal(await ctx.service.surCompteSupprime(e), 'doublon');
   assert.equal((await http().get(`/images/${image.body.id}`)).status, 404);
+  assert.equal((await http().get(`/videos/${video.body.id}`)).status, 404);
   assert.equal((await http().get('/restaurants')).body.elements.length, 0);
   const { rows } = await ctx.base.query<Record<string, unknown>>(
     'SELECT nom, statut, telephone, responsable_cni, momo_numero FROM restaurants WHERE id = $1',

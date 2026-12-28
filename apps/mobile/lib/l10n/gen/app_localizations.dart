@@ -3164,7 +3164,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoMonRestaurantAide.
   ///
   /// In fr, this message translates to:
-  /// **'Nom, adresse, horaires et services'**
+  /// **'Photos, vidéo, cuisines, horaires et services'**
   String get restoMonRestaurantAide;
 
   /// No description provided for @restoOuverture.
@@ -3670,6 +3670,168 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Travailler avec {nom}'**
   String travaillerDemandeTitre(String nom);
+
+  /// No description provided for @cuisineAjouter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un type'**
+  String get cuisineAjouter;
+
+  /// No description provided for @cuisineAjouterTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un type de cuisine'**
+  String get cuisineAjouterTitre;
+
+  /// No description provided for @cuisineChampNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Type de cuisine'**
+  String get cuisineChampNom;
+
+  /// No description provided for @cuisineChampExemple.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ex. : Sénégalaise'**
+  String get cuisineChampExemple;
+
+  /// No description provided for @cuisineErreurNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écrivez un nom de 2 à 40 lettres, par exemple « Sénégalaise ».'**
+  String get cuisineErreurNom;
+
+  /// No description provided for @erreurFichierTropLourd.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette vidéo dépasse 20 Mo. Choisissez-en une plus courte, ou envoyez-la-vous sur WhatsApp pour l\'alléger.'**
+  String get erreurFichierTropLourd;
+
+  /// No description provided for @erreurVideoInvalide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce format de vidéo n\'est pas pris en charge. Choisissez une vidéo MP4, MOV ou WebM.'**
+  String get erreurVideoInvalide;
+
+  /// No description provided for @erreurTropDeCuisines.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous avez déjà ajouté 20 types de cuisine. Choisissez parmi ceux de la liste.'**
+  String get erreurTropDeCuisines;
+
+  /// No description provided for @galerieFermer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fermer'**
+  String get galerieFermer;
+
+  /// No description provided for @galeriePrecedent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Précédent'**
+  String get galeriePrecedent;
+
+  /// No description provided for @galerieSuivant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suivant'**
+  String get galerieSuivant;
+
+  /// No description provided for @photoMettreEnCouverture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mettre en couverture'**
+  String get photoMettreEnCouverture;
+
+  /// No description provided for @restoMaFiche.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ma fiche'**
+  String get restoMaFiche;
+
+  /// No description provided for @restoMaFicheAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photos, vidéo et types de cuisine'**
+  String get restoMaFicheAide;
+
+  /// No description provided for @videoSection.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vidéo (facultatif)'**
+  String get videoSection;
+
+  /// No description provided for @videoAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Montrez la salle, la cuisine ou un plat. Les clients la lancent depuis votre fiche.'**
+  String get videoAide;
+
+  /// No description provided for @videoAjouter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une vidéo'**
+  String get videoAjouter;
+
+  /// No description provided for @videoChanger.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer la vidéo'**
+  String get videoChanger;
+
+  /// No description provided for @videoRetirer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer la vidéo'**
+  String get videoRetirer;
+
+  /// No description provided for @videoRegarder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Regarder la vidéo'**
+  String get videoRegarder;
+
+  /// No description provided for @videoFilmer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Filmer'**
+  String get videoFilmer;
+
+  /// No description provided for @videoLimite.
+  ///
+  /// In fr, this message translates to:
+  /// **'20 Mo au maximum, environ 10 secondes en HD'**
+  String get videoLimite;
+
+  /// No description provided for @videoLecture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lire'**
+  String get videoLecture;
+
+  /// No description provided for @videoPause.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mettre en pause'**
+  String get videoPause;
+
+  /// No description provided for @videoIllisible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible de lire la vidéo.'**
+  String get videoIllisible;
+
+  /// No description provided for @videoEnvoi.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoi de la vidéo : {pourcent} %'**
+  String videoEnvoi(int pourcent);
+
+  /// No description provided for @galerieOuvrir.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrir la photo {numero} sur {total}'**
+  String galerieOuvrir(int numero, int total);
 
   /// No description provided for @notificationsToutLire.
   ///
@@ -4252,6 +4414,18 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Licences des logiciels utilisés'**
   String get aProposLicences;
+
+  /// No description provided for @creditsPhotosTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photos d\'exemple : crédits'**
+  String get creditsPhotosTitre;
+
+  /// No description provided for @creditsPhotosTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ces photos de Wikimedia Commons servent d\'exemples pour des restaurants et des plats. Elles montrent des plats ressemblants et ont été recadrées et réduites. Touchez une photo pour voir son auteur.'**
+  String get creditsPhotosTexte;
 
   /// No description provided for @connexionCodeRempli.
   ///

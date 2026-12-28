@@ -45,7 +45,13 @@ PostgreSQL de `TEST_DATABASE_URL`, sinon `DATABASE_URL` (fourni par la CI), sino
   `noteMoyenne` et `nombreAvis` de l'événement sont reprises sans recalcul. Idempotence par `id`
   d'enveloppe (table `evenements_traites`) ; un événement émis (`produitLe`) avant le dernier
   appliqué est ignoré. Sans avis, `noteMoyenne` est omis et `nombreAvis` vaut 0.
-- **Photos** : URL seulement au sprint 1.
+- **Photos** : `POST /images` (JPEG, PNG ou WebP en base64, 2 Mo max), stockées dans PostgreSQL.
+- **Vidéo** (facultative, une par restaurant) : `POST /videos` reçoit le fichier brut (MP4, MOV ou WebM,
+  20 Mo max). `GET /videos/:id` répond par plages d'octets (`Range`) et lit PostgreSQL par morceaux.
+  La vidéo remplacée ou retirée est effacée ; un envoi jamais enregistré l'est au suivant.
+- **Types de cuisine ajoutés** : `POST /categories/cuisines` (restaurateur ou admin, 20 par compte).
+  Un nom déjà connu, sans tenir compte des accents ni des majuscules, renvoie le type existant. Un type
+  ajouté n'entre dans les filtres des clients qu'une fois porté par un restaurant validé.
 
 ## Données de démo
 
