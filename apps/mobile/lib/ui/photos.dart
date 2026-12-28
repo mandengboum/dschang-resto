@@ -24,6 +24,9 @@ class PhotoChoisie {
 abstract interface class SelecteurPhoto {
   /// `null` si la personne annule.
   Future<PhotoChoisie?> choisir({bool camera = false});
+
+  /// Plusieurs photos de la galerie, [max] au plus ; vide si la personne annule.
+  Future<List<PhotoChoisie>> choisirPlusieurs({required int max});
 }
 
 /// Galerie ou appareil photo du téléphone (ou sélecteur de fichier sur le web). La photo est
@@ -40,6 +43,22 @@ class SelecteurPhotoAppareil implements SelecteurPhoto {
       imageQuality: 80,
     );
     if (f == null) return null;
+    return _lire(f);
+  }
+
+  @override
+  Future<List<PhotoChoisie>> choisirPlusieurs({required int max}) async {
+    // Le sélecteur multiple exige une limite d'au moins 2.
+    if (max < 2) {
+      final p = await choisir();
+      return [?p];
+    }
+    final fichiers = await _picker.pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 80, limit: max);
+    // La limite n'est pas respectée par tous les appareils.
+    return [for (final f in fichiers.take(max)) await _lire(f)];
+  }
+
+  Future<PhotoChoisie> _lire(XFile f) async {
     final octets = await f.readAsBytes();
     return PhotoChoisie(octets, typeImage(octets) ?? 'image/jpeg');
   }
@@ -80,7 +99,7 @@ Widget _enFondu(BuildContext context, Widget image, int? trame, bool immediate) 
         ],
       );
 
-/// Image depuis une adresse https, une image de la plateforme ou une adresse `data:` (mode démo).
+/// Image depuis une adresse https, une image de la plateforme, ou en mode démo une adresse `data:` ou un fichier de l'app.
 Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli}) {
   if (url.startsWith('data:')) {
     final virgule = url.indexOf(',');
@@ -89,6 +108,9 @@ Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli
     } catch (_) {
       return repli;
     }
+  }
+  if (url.startsWith('assets/')) {
+    return Image.asset(url, fit: fit, frameBuilder: _enFondu, errorBuilder: (_, _, _) => repli);
   }
   return Image.network(adresseImage(url), fit: fit, frameBuilder: _enFondu, errorBuilder: (_, _, _) => repli);
 }
@@ -156,9 +178,26 @@ class PhotoPrivee extends ConsumerWidget {
 
 /// Ouvre le choix galerie / appareil photo, puis renvoie la photo choisie.
 Future<PhotoChoisie?> demanderPhoto(BuildContext context, WidgetRef ref) async {
-  final l = AppLocalizations.of(context);
   final selecteur = ref.read(selecteurPhotoProvider);
-  final camera = await showModalBottomSheet<bool>(
+  final camera = await _demanderSource(context);
+  if (camera == null) return null;
+  return selecteur.choisir(camera: camera);
+}
+
+/// Comme [demanderPhoto], avec un choix multiple dans la galerie ([max] photos au plus).
+Future<List<PhotoChoisie>> demanderPhotos(BuildContext context, WidgetRef ref, {required int max}) async {
+  final selecteur = ref.read(selecteurPhotoProvider);
+  final camera = await _demanderSource(context);
+  if (camera == null) return const [];
+  if (!camera) return selecteur.choisirPlusieurs(max: max);
+  final p = await selecteur.choisir(camera: true);
+  return [?p];
+}
+
+/// `true` : appareil photo ; `false` : galerie ; `null` : annulé.
+Future<bool?> _demanderSource(BuildContext context) {
+  final l = AppLocalizations.of(context);
+  return showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
@@ -179,8 +218,6 @@ Future<PhotoChoisie?> demanderPhoto(BuildContext context, WidgetRef ref) async {
       ),
     ),
   );
-  if (camera == null) return null;
-  return selecteur.choisir(camera: camera);
 }
 
 /// Case d'une photo : aperçu (adresse ou photo locale) et bouton pour l'ajouter ou la changer.
@@ -192,6 +229,7 @@ class CasePhoto extends StatelessWidget {
     this.locale,
     required this.onChoisir,
     this.onRetirer,
+    this.onCouverture,
     this.taille = 96,
     this.rond = false,
     this.enCours = false,
@@ -202,6 +240,9 @@ class CasePhoto extends StatelessWidget {
   final PhotoChoisie? locale;
   final VoidCallback? onChoisir;
   final VoidCallback? onRetirer;
+
+  /// Met cette photo en couverture ; `null` si elle y est déjà ou si ça n'a pas de sens.
+  final VoidCallback? onCouverture;
   final double taille;
   final bool rond;
   final bool enCours;
@@ -237,6 +278,18 @@ class CasePhoto extends StatelessWidget {
                     child: SizedBox(width: taille, height: taille, child: apercu),
                   ),
                   if (enCours) const Positioned.fill(child: Center(child: CircularProgressIndicator(strokeWidth: 2.4))),
+                  if (aUnePhoto && onCouverture != null && !enCours)
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      child: IconButton(
+                        tooltip: l.photoMettreEnCouverture,
+                        visualDensity: VisualDensity.compact,
+                        style: IconButton.styleFrom(backgroundColor: Couleurs.blanc.withValues(alpha: 0.9)),
+                        onPressed: onCouverture,
+                        icon: const Icon(Icons.star_outline_rounded, size: 16),
+                      ),
+                    ),
                   if (aUnePhoto && onRetirer != null && !enCours)
                     Positioned(
                       top: 0,

@@ -22,6 +22,17 @@ before(async () => {
       setTimeout(() => res.end('event: course\ndata: 2\n\n'), 2500);
       return;
     }
+    // Envoi de fichier : la réponse arrive après le délai habituel du relais.
+    if (req.method === 'POST' && req.url === '/videos') {
+      req.resume();
+      setTimeout(() => res.writeHead(201).end('{}'), 2000);
+      return;
+    }
+    if (req.url === '/videos/v1') {
+      res.writeHead(206, { 'content-length': '3', 'content-range': req.headers.range + '/9' });
+      res.end('abc');
+      return;
+    }
     let corps = '';
     req.on('data', (c) => (corps += c));
     req.on('end', () => {
@@ -142,6 +153,22 @@ test('notification d’agrégateur : sans jeton, corps brut relayé à l’octet
   assert.equal(res.status, 200);
   assert.equal(res.body.corps, brut);
   assert.equal(res.body.enTetes['x-signature'], 'abc');
+});
+
+test('envoi de vidéo : pas coupé par le délai habituel du relais', async () => {
+  const res = await request(app.getHttpServer())
+    .post('/api/v1/videos')
+    .set('Authorization', 'Bearer bon')
+    .set('Content-Type', 'video/mp4')
+    .send(Buffer.alloc(200_000));
+  assert.equal(res.status, 201);
+});
+
+test('lecture de vidéo par plage : Range, taille et statut 206 relayés, sans jeton', async () => {
+  const res = await request(app.getHttpServer()).get('/api/v1/videos/v1').set('Range', 'bytes=0-2');
+  assert.equal(res.status, 206);
+  assert.equal(res.headers['content-range'], 'bytes=0-2/9');
+  assert.equal(res.headers['content-length'], '3');
 });
 
 test('déconnexion publique', async () => {

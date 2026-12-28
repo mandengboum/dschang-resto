@@ -44,6 +44,12 @@ const MESSAGES: Record<string, Record<Langue, string>> = {
   },
   ROUTE_INCONNUE: { fr: 'Route inconnue.', en: 'Unknown route.' },
   IMAGE_INTROUVABLE: { fr: 'Image introuvable.', en: 'Image not found.' },
+  VIDEO_INTROUVABLE: { fr: 'Vidéo introuvable.', en: 'Video not found.' },
+  FICHIER_TROP_LOURD: { fr: 'Ce fichier est trop lourd.', en: 'This file is too large.' },
+  TROP_DE_CUISINES: {
+    fr: 'Vous avez déjà ajouté beaucoup de types de cuisine.',
+    en: 'You have already added many cuisine types.',
+  },
   ERREUR_INTERNE: {
     fr: 'Une erreur est survenue, réessayez plus tard.',
     en: 'Something went wrong, please try again later.',
@@ -77,7 +83,9 @@ export class FiltreErreurs implements ExceptionFilter {
       ({ statut, code, details } = exception);
     } else if (exception instanceof HttpException) {
       statut = exception.getStatus();
-      code = statut === 404 ? 'ROUTE_INCONNUE' : statut < 500 ? 'VALIDATION' : 'ERREUR_INTERNE';
+      if (statut === 404) code = 'ROUTE_INCONNUE';
+      else if (statut === 413) code = 'FICHIER_TROP_LOURD';
+      else if (statut < 500) code = 'VALIDATION';
     } else {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));
     }

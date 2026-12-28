@@ -47,6 +47,9 @@ test('chaque route du contrat va au bon service', () => {
     '/auth/google': 'comptes',
     '/images': 'restaurants',
     '/images/i1': 'restaurants',
+    '/videos': 'restaurants',
+    '/videos/v1': 'restaurants',
+    '/categories/cuisines': 'restaurants',
   };
   for (const [chemin, service] of Object.entries(attendu)) {
     assert.equal(trouverService(chemin), service, chemin);
@@ -61,6 +64,9 @@ test('routes publiques selon le contrat', () => {
   assert.ok(!estPublique('PATCH', '/restaurants/r1'));
   assert.ok(!estPublique('GET', '/moi'));
   assert.ok(!estPublique('POST', '/commandes'));
+  assert.ok(estPublique('GET', '/videos/v1'));
+  assert.ok(!estPublique('POST', '/videos'));
+  assert.ok(!estPublique('POST', '/categories/cuisines'));
   assert.ok(estPublique('GET', '/restaurants/r1/avis'));
   assert.ok(!estPublique('POST', '/restaurants/r1/avis'));
   assert.ok(estPublique('POST', '/auth/email/demande'));

@@ -161,7 +161,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
   (
     'Les données des restaurants et des livreurs',
     [
-      "Restaurant : coordonnées, position, photos, responsable, numéro de carte d'identité, NIU, registre du commerce et numéro d'encaissement s'ils sont fournis.",
+      "Restaurant : coordonnées, position, photos, vidéo, responsable, numéro de carte d'identité, NIU, registre du commerce et numéro d'encaissement s'ils sont fournis.",
       "Livreur : téléphone, photo, carte d'identité, permis et véhicule, quartiers, numéro Mobile Money et personne à prévenir s'ils sont fournis.",
       "Ces papiers servent à vérifier le dossier. Ils sont visibles par l'intéressé et par les administrateurs, pas par les clients.",
     ],
@@ -197,7 +197,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
     'Combien de temps',
     [
       'Vos données sont gardées tant que votre compte existe. Un code de connexion expire après quelques minutes.',
-      "À la suppression du compte, votre nom, vos contacts, adresses, photos, papiers, notifications et textes d'avis sont effacés.",
+      "À la suppression du compte, votre nom, vos contacts, adresses, photos, vidéos, papiers, notifications et textes d'avis sont effacés.",
       "Restent, sans votre nom : le montant, la date et le quartier des commandes et livraisons, la date et le nombre de personnes des réservations, les notes données et le numéro de paiement masqué. Ces lignes servent à la comptabilité.",
     ],
   ),
@@ -346,7 +346,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
   (
     'Data for restaurants and couriers',
     [
-      'Restaurant: contact details, location, photos, manager, identity card number, tax number, trade register and payout number if provided.',
+      'Restaurant: contact details, location, photos, video, manager, identity card number, tax number, trade register and payout number if provided.',
       'Courier: phone number, photo, identity card, licence and vehicle, neighbourhoods, Mobile Money number and emergency contact if provided.',
       'These documents are used to check the application. They are visible to the person concerned and to administrators, not to customers.',
     ],
@@ -382,7 +382,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
     'How long',
     [
       'Your data is kept for as long as your account exists. A sign-in code expires after a few minutes.',
-      'When the account is deleted, your name, contact details, addresses, photos, documents, notifications and review texts are erased.',
+      'When the account is deleted, your name, contact details, addresses, photos, videos, documents, notifications and review texts are erased.',
       'What remains, without your name: the amount, date and neighbourhood of orders and deliveries, the date and number of people of bookings, the ratings given and the masked payment number. These records are used for accounting.',
     ],
   ),
