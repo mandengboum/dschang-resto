@@ -15,16 +15,17 @@ Sans aucune clé externe, **tout fonctionne en mode simulé** : paiement Mobile 
 le journal, notifications push écrites dans le journal. On ajoute les vraies clés au fur et à mesure, puis on relance
 avec `pnpm infra:up` (seuls les services modifiés redémarrent).
 
-| Groupe                        | Sans clé (mode simulé)                 | Avec les clés                        | Qui fournit la clé        |
-| ----------------------------- | -------------------------------------- | ------------------------------------ | ------------------------- |
-| Jetons, HMAC, codes de remise | générés par `pnpm env:preparer`        | —                                    | automatique               |
-| Paiement Mobile Money         | simulateur : réussi au bout de 5 s     | CamPay ou Notch Pay (test ou réel)   | compte marchand           |
-| Codes de connexion par e-mail | code écrit dans `docker compose logs`  | Brevo, Resend ou SMTP (Gmail…)       | compte d'envoi d'e-mails  |
-| Connexion Google              | bouton Google refusé par le serveur    | `GOOGLE_CLIENT_IDS` + build de l'app | Google Cloud (gratuit)    |
-| SMS des codes de connexion    | code écrit dans `docker compose logs`  | Twilio                               | compte Twilio             |
-| Notifications push (serveur)  | push écrits dans le journal            | Firebase Cloud Messaging             | projet Firebase (gratuit) |
-| Notifications push (app)      | aucune demande d'autorisation          | `--dart-define=FIREBASE_*` au build  | même projet Firebase      |
-| Compte administrateur         | `admin@gmail.com`, mot de passe généré | `ADMIN_EMAIL` + `ADMIN_MOT_DE_PASSE` | vous                      |
+| Groupe                        | Sans clé (mode simulé)                 | Avec les clés                        | Qui fournit la clé          |
+| ----------------------------- | -------------------------------------- | ------------------------------------ | --------------------------- |
+| Jetons, HMAC, codes de remise | générés par `pnpm env:preparer`        | —                                    | automatique                 |
+| Paiement Mobile Money         | simulateur : réussi au bout de 5 s     | CamPay ou Notch Pay (test ou réel)   | compte marchand             |
+| Codes de connexion par e-mail | code écrit dans `docker compose logs`  | Brevo, Resend ou SMTP (Gmail…)       | compte d'envoi d'e-mails    |
+| Connexion Google              | bouton Google refusé par le serveur    | `GOOGLE_CLIENT_IDS` + build de l'app | Google Cloud (gratuit)      |
+| SMS des codes de connexion    | code écrit dans `docker compose logs`  | Twilio                               | compte Twilio               |
+| Notifications push (serveur)  | push écrits dans le journal            | Firebase Cloud Messaging             | projet Firebase (gratuit)   |
+| Notifications push (app)      | aucune demande d'autorisation          | `--dart-define=FIREBASE_*` au build  | même projet Firebase        |
+| Photos et vidéos              | stockées dans PostgreSQL               | stockées sur Cloudinary              | compte Cloudinary (gratuit) |
+| Compte administrateur         | `admin@gmail.com`, mot de passe généré | `ADMIN_EMAIL` + `ADMIN_MOT_DE_PASSE` | vous                        |
 
 `pnpm env:preparer` ne remplace jamais une valeur déjà saisie. Relancez-le après une mise à jour du dépôt : il ajoute
 les nouvelles clés de `.env.example` à votre `.env`.
@@ -177,6 +178,25 @@ le tableau de bord de l'agrégateur.
 **Passer en production** : tous les agrégateurs exigent une entreprise immatriculée (RCCM, NIU). Changer seulement les
 clés et `CAMPAY_URL=https://www.campay.net` ; le code ne change pas. Un agrégateur dont les clés restent présentes
 continue de traiter ses rappels même s'il n'est plus l'agrégateur actif.
+
+## Photos et vidéos (Cloudinary)
+
+| Clé              | Rôle                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `CLOUDINARY_URL` | `cloudinary://<API key>:<API secret>@<cloud name>`. Vide : les photos et vidéos sont stockées dans PostgreSQL |
+
+1. Créer un compte gratuit sur <https://cloudinary.com>.
+2. Dans la console, _Settings > API Keys_ : copier la ligne `CLOUDINARY_URL=…` et y remettre l'API key et l'API secret
+   s'ils sont masqués.
+3. La coller dans `.env` (en local) ou dans Render > `dschang-resto` > _Environment_ (en ligne), puis relancer. Elle
+   contient un secret : ne jamais la mettre dans le code, un message ou une variable GitHub du site.
+4. Le journal du service Restaurants affiche `Photos et vidéos : Cloudinary`.
+
+Seuls les nouveaux envois vont sur Cloudinary, dans le dossier `dschang-resto` ; les fichiers déjà dans PostgreSQL y
+restent et continuent de s'afficher. Les photos privées (pièces d'identité, preuves de livraison) y sont en accès
+`authenticated` : le serveur les lit avec une signature et ne donne jamais leur adresse. Si Cloudinary refuse ou ne
+répond pas, l'envoi est gardé dans PostgreSQL et le journal dit pourquoi. **Ne pas vider la clé ni changer de compte**
+une fois en service : les photos privées déjà envoyées ne seraient plus lisibles.
 
 ## Livraisons
 

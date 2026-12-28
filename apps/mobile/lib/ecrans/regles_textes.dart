@@ -190,7 +190,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
     'Qui les reçoit',
     [
       "Le restaurant reçoit le détail de votre commande et, pour une réservation, le nom et le téléphone que vous indiquez. Le livreur reçoit votre téléphone et l'adresse de livraison. Un avis est publié avec votre prénom et l'initiale de votre nom.",
-      "Des prestataires techniques interviennent selon les fonctions utilisées : CamPay ou NotchPay et votre opérateur pour le paiement, Google pour la connexion et les notifications, un service d'envoi pour les e-mails et les SMS, OpenStreetMap pour le fond de carte, et notre hébergeur.",
+      "Des prestataires techniques interviennent selon les fonctions utilisées : CamPay ou NotchPay et votre opérateur pour le paiement, Google pour la connexion et les notifications, un service d'envoi pour les e-mails et les SMS, OpenStreetMap pour le fond de carte, Cloudinary pour le stockage des photos (pièces d'identité comprises) et des vidéos, et notre hébergeur.",
       "Les photos jointes à un problème de livraison sont visibles seulement par la personne qui les envoie et par les administrateurs.",
       'Certains prestataires peuvent traiter des données hors du Cameroun.',
       'Une autorité peut les obtenir quand la loi l\'exige.',
@@ -378,7 +378,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
     'Who receives it',
     [
       'The restaurant receives the details of your order and, for a booking, the name and phone number you give. The courier receives your phone number and the delivery address. A review is published with your first name and the initial of your last name.',
-      'Technical providers are involved depending on the features used: CamPay or NotchPay and your operator for payment, Google for sign-in and notifications, a delivery service for e-mails and SMS, OpenStreetMap for the map background, and our hosting provider.',
+      'Technical providers are involved depending on the features used: CamPay or NotchPay and your operator for payment, Google for sign-in and notifications, a delivery service for e-mails and SMS, OpenStreetMap for the map background, Cloudinary for storing photos (including identity documents) and videos, and our hosting provider.',
       'Photos attached to a delivery problem are visible only to the person who sends them and to administrators.',
       'Some providers may process data outside Cameroon.',
       'An authority may obtain it when the law requires it.',

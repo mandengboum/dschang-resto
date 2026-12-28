@@ -50,6 +50,10 @@ const MESSAGES: Record<string, Record<Langue, string>> = {
     fr: 'Vous avez déjà ajouté beaucoup de types de cuisine.',
     en: 'You have already added many cuisine types.',
   },
+  SERVICE_INDISPONIBLE: {
+    fr: 'Service momentanément indisponible, réessayez plus tard.',
+    en: 'Service temporarily unavailable, please try again later.',
+  },
   ERREUR_INTERNE: {
     fr: 'Une erreur est survenue, réessayez plus tard.',
     en: 'Something went wrong, please try again later.',

@@ -7,6 +7,7 @@ import type { Evenement } from '@resto/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule, configurerApp } from '../src/app.module.js';
 import { Base } from '../src/base/base.js';
+import type { Cloudinary } from '../src/medias/cloudinary.js';
 import { RestaurantsService } from '../src/restaurants/restaurants.service.js';
 
 /**
@@ -53,7 +54,12 @@ export interface Contexte {
 }
 
 export async function demarrer(
-  options: { natsUrl?: string; reessaiAvisMs?: number; espaceNats?: string } = {},
+  options: {
+    cloudinary?: Cloudinary;
+    natsUrl?: string;
+    reessaiAvisMs?: number;
+    espaceNats?: string;
+  } = {},
 ): Promise<Contexte> {
   const nomBase = `restaurants_test_${randomBytes(4).toString('hex')}`;
   const admin = new pg.Client({ connectionString: URL_SERVEUR });

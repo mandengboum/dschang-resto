@@ -30,6 +30,7 @@ import {
   transitionRestaurantPermise,
   type Decision,
 } from '../domaine/statuts.js';
+import { StockageMedias } from '../medias/stockage.js';
 import { ajouterEvenement } from './outbox.js';
 
 export const HORLOGE = Symbol('HORLOGE');
@@ -269,6 +270,7 @@ export class RestaurantsService {
   constructor(
     @Inject(BASE) private readonly base: Base,
     @Inject(HORLOGE) private readonly horloge: Horloge,
+    @Inject(StockageMedias) private readonly stockage: StockageMedias,
   ) {}
 
   private maintenant() {
@@ -920,17 +922,31 @@ export class RestaurantsService {
   async lireImageInterne(imageId: string, debut: number) {
     const introuvable = () => new ErreurMetier('IMAGE_INTROUVABLE', 404);
     if (!estUuid(imageId) || !Number.isInteger(debut) || debut < 0) throw introuvable();
-    const { rows } = await this.base.query<{ type_mime: string; taille: number; morceau: Buffer }>(
-      `SELECT type_mime, taille, substring(octets FROM $2::int + 1 FOR $3::int) AS morceau
+    const position = Math.min(debut, TAILLE_MAX_LUE);
+    const { rows } = await this.base.query<{
+      type_mime: string;
+      taille: number;
+      morceau: Buffer | null;
+      cloudinary_cloud: string | null;
+    }>(
+      `SELECT type_mime, taille, cloudinary_cloud,
+              substring(octets FROM $2::int + 1 FOR $3::int) AS morceau
        FROM images WHERE id = $1 AND NOT privee`,
-      [imageId, Math.min(debut, TAILLE_MAX_LUE), MORCEAU_IMAGE],
+      [imageId, position, MORCEAU_IMAGE],
     );
-    if (!rows[0]) throw introuvable();
-    return {
-      type: rows[0].type_mime,
-      taille: rows[0].taille,
-      contenuBase64: rows[0].morceau.toString('base64'),
-    };
+    const img = rows[0];
+    if (!img) throw introuvable();
+    let { taille, morceau } = img;
+    if (img.cloudinary_cloud !== null) {
+      const tout = await this.stockage.lire(
+        { id: imageId.toLowerCase(), genre: 'image', privee: false },
+        img.type_mime,
+        { octets: null, cloudinary_cloud: img.cloudinary_cloud },
+      );
+      taille = tout.length;
+      morceau = tout.subarray(position, position + MORCEAU_IMAGE);
+    }
+    return { type: img.type_mime, taille, contenuBase64: morceau!.toString('base64') };
   }
 
   async configReservation(restaurantId: string) {
