@@ -778,6 +778,8 @@
   "aProposRoles": "Restaurant owners manage their menu and orders in it, and couriers their deliveries.",
   "aProposCarte": "Map: © OpenStreetMap contributors",
   "aProposLicences": "Software licences",
+  "creditsPhotosTitre": "Sample photos: credits",
+  "creditsPhotosTexte": "These photos from Wikimedia Commons serve as samples for restaurants and dishes. They show similar dishes and have been cropped and resized. Tap a photo to see its author.",
   "connexionCodeRempli": "The code has been filled in for you. Tap the button to continue.",
   "accesRapide": "Quick access",
   "accesRapideAide": "Choose a space to explore.",

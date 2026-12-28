@@ -2349,6 +2349,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aProposLicences => 'Software licences';
 
   @override
+  String get creditsPhotosTitre => 'Sample photos: credits';
+
+  @override
+  String get creditsPhotosTexte =>
+      'These photos from Wikimedia Commons serve as samples for restaurants and dishes. They show similar dishes and have been cropped and resized. Tap a photo to see its author.';
+
+  @override
   String get connexionCodeRempli => 'The code has been filled in for you. Tap the button to continue.';
 
   @override
