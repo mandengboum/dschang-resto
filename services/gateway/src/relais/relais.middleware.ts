@@ -5,7 +5,14 @@ import { Readable } from 'node:stream';
 import { identifier } from '../auth/identifier.js';
 import { LIMITES_AUTH, LIMITEUR, type Limiteur } from '../limite/limiteur.js';
 import { VERIFICATEUR_JETON, type VerificateurJeton } from '../auth/verificateur-jeton.js';
-import { estPublique, FLUX_SSE, PAS_ENCORE_SERVIES, trouverService, urlService } from './routes.js';
+import {
+  estEnvoiFichier,
+  estPublique,
+  FLUX_SSE,
+  PAS_ENCORE_SERVIES,
+  trouverService,
+  urlService,
+} from './routes.js';
 
 const PREFIXE = '/api/v1';
 // En-têtes que seul la passerelle a le droit de poser : ceux du client sont toujours retirés.
@@ -19,6 +26,8 @@ const SAUT_PAR_SAUT = [
   'content-length',
 ];
 const delaiMs = () => Number(process.env.RELAIS_DELAI_MS ?? 10_000);
+// 5 min : 20 Mo (vidéo) à 0,6 Mbit/s.
+const delaiEnvoiMs = () => Number(process.env.RELAIS_DELAI_ENVOI_MS ?? 300_000);
 
 function erreur(res: Response, statut: number, code: string, message: string) {
   res.status(statut).json({ code, message });
@@ -90,7 +99,10 @@ export class RelaisMiddleware implements NestMiddleware {
     const avecCorps = !['GET', 'HEAD'].includes(req.method);
     // Le délai ne porte que sur l'arrivée des en-têtes : un flux SSE relayé peut durer longtemps.
     const annulation = new AbortController();
-    const minuterie = setTimeout(() => annulation.abort(new Error('délai dépassé')), delaiMs());
+    const minuterie = setTimeout(
+      () => annulation.abort(new Error('délai dépassé')),
+      estEnvoiFichier(req.method, chemin) ? delaiEnvoiMs() : delaiMs(),
+    );
     res.on('close', () => annulation.abort());
     try {
       const reponse = await fetch(cible, {
@@ -107,6 +119,10 @@ export class RelaisMiddleware implements NestMiddleware {
       reponse.headers.forEach((valeur, nom) => {
         if (!SAUT_PAR_SAUT.includes(nom) && nom !== 'content-encoding') res.setHeader(nom, valeur);
       });
+      // Taille connue pour les vidéos lues par plages (exacte seulement sans compression).
+      const taille = reponse.headers.get('content-length');
+      if (taille && !reponse.headers.has('content-encoding'))
+        res.setHeader('Content-Length', taille);
       if (!reponse.body) return res.end();
       if (reponse.headers.get('content-type')?.startsWith('text/event-stream')) res.flushHeaders();
       Readable.fromWeb(reponse.body as never)

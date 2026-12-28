@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/modeles.dart';
 import '../../api/modeles_sprint2.dart';
 import '../../etat/donnees_client.dart' show categoriesProvider;
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/adaptatif.dart';
+import '../../ui/notifications.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
 
@@ -59,13 +62,21 @@ class EcranCoursesLivreur extends ConsumerWidget {
         EnTetePro(
           surtitre: l.livreurEspace,
           intitule: l.livreurBonjour((profil.value?.nom ?? u?.nom ?? '').split(' ').first),
-          action: profil.hasValue
-              ? InterrupteurEnTete(
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (profil.hasValue)
+                InterrupteurEnTete(
                   libelle: dispo ? l.proDisponible : l.proIndisponible,
                   valeur: dispo,
                   onChanged: (v) => _disponible(context, ref, v),
-                )
-              : null,
+                ),
+              if (!estLarge(context)) ...[
+                const SizedBox(width: Espace.e8),
+                const BoutonNotifications(espace: Role.livreur),
+              ],
+            ],
+          ),
         ),
         Expanded(
           child: RefreshIndicator(

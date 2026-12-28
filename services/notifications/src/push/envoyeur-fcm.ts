@@ -84,6 +84,13 @@ export class EnvoyeurFcm implements EnvoyeurPush {
               token: jeton,
               notification: { title: message.titre, body: message.texte },
               data: message.donnees,
+              // Commandes et courses n'attendent pas : réveil immédiat, avec le son par défaut.
+              android: { priority: 'HIGH', notification: { sound: 'default' } },
+              apns: { payload: { aps: { sound: 'default' } } },
+              webpush: {
+                headers: { Urgency: 'high' },
+                notification: { icon: 'icons/Icon-192.png' },
+              },
             },
           }),
         },

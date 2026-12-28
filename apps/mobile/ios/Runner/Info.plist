@@ -76,8 +76,10 @@
 	<string>Voir les restaurants proches, situer votre adresse de livraison et suivre les courses sur la carte.</string>
 	<!-- Photos du profil, du restaurant et des plats (image_picker). -->
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choisir une photo pour votre profil, votre restaurant ou vos plats.</string>
+	<string>Choisir une photo pour votre profil, votre restaurant ou vos plats, ou une vidéo de votre restaurant.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Prendre une photo pour votre profil, votre restaurant ou vos plats.</string>
+	<string>Prendre une photo pour votre profil, votre restaurant ou vos plats, ou filmer votre restaurant.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Enregistrer le son de la vidéo de votre restaurant.</string>
 </dict>
 </plist>

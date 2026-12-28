@@ -11,6 +11,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
 import '../../ui/mouvement.dart';
+import '../../ui/notifications.dart';
 import '../../ui/squelettes.dart';
 import '../connexion.dart';
 import 'commun_client.dart';
@@ -151,7 +152,7 @@ class _EnTete extends ConsumerWidget {
                 ),
                 // Sur grand écran la langue est déjà dans la barre du haut.
                 if (!estLarge(context)) ...[const BasculeLangue(), const SizedBox(width: 10)],
-                BoutonIcone(icone: Icons.notifications_none_rounded, libelle: l.notifications, taille: 40),
+                if (!estLarge(context)) const BoutonNotifications(espace: Role.client),
               ],
             ),
           ),

@@ -110,6 +110,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('À emporter'));
     await t.pumpAndSettle();
+    await t.ensureVisible(ajouter('Achu sauce jaune'));
+    await t.pumpAndSettle();
     await t.tap(ajouter('Achu sauce jaune'));
     await t.pumpAndSettle();
     await t.tap(find.text('Voir le panier'));
@@ -129,6 +131,8 @@ void main() {
     await t.tap(find.text('Chez Mama Ngo').first);
     await t.pumpAndSettle();
     await t.tap(find.text('À emporter'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(ajouter('Achu sauce jaune'));
     await t.pumpAndSettle();
     await t.tap(ajouter('Achu sauce jaune'));
     await t.pumpAndSettle();

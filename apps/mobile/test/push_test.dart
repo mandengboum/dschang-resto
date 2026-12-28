@@ -13,7 +13,11 @@ class _Source implements SourcePush {
   final String? valeur;
   final rotation = StreamController<String>.broadcast();
   @override
-  Future<String?> jeton() async => valeur;
+  Future<String?> jeton({bool demander = true}) async => valeur;
+  @override
+  Stream<void> get receptions => const Stream.empty();
+  @override
+  Stream<Map<String, String>> get ouvertures => const Stream.empty();
   @override
   Stream<String> get renouvellements => rotation.stream;
 }

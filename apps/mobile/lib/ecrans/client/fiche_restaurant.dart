@@ -14,6 +14,7 @@ import '../../ui/mouvement.dart';
 import '../../ui/squelettes.dart';
 import 'commun_client.dart';
 import 'fiche_plat.dart';
+import 'galerie_restaurant.dart';
 
 /// Ordre d'affichage des catégories de la carte.
 const ordreCategories = ['plat', 'grillades', 'entree', 'dessert', 'boisson'];
@@ -115,7 +116,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
             if (r.noteMoyenne != null)
               Note(valeur: r.noteMoyenne!, avis: r.nombreAvis == null ? null : l.nombreAvis(r.nombreAvis!)),
             Meta([
-              if (r.cuisines.isNotEmpty) libelleDe(cat?.cuisines, r.cuisines.first, l.localeName),
+              for (final c in r.cuisines) libelleDe(cat?.cuisines, c, l.localeName),
               libelleDe(cat?.quartiers, r.quartier, l.localeName),
             ]),
           ],
@@ -123,6 +124,7 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
         const SizedBox(height: Espace.e14),
         _BandeauInfos(restaurant: r),
         const SizedBox(height: Espace.e14),
+        PresentationRestaurant(restaurant: r),
         if (modes.length > 1) ...[
           SelecteurMode(
             modes: modes,
