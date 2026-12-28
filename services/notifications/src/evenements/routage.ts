@@ -24,6 +24,8 @@ export interface ContexteRoutage {
   /** `null` : restaurant inconnu de Restaurants. Lève une erreur si Restaurants ne répond pas. */
   restaurant(restaurantId: string): Promise<RestaurantConnu | null>;
   reservation(reservationId: string): Promise<ReservationConnue | null>;
+  /** Administrateurs connus de ce service. */
+  admins(): Promise<string[]>;
 }
 
 /** Sujets consommés par Notifications, par flux émetteur. */
@@ -41,11 +43,13 @@ export const SUJETS_ECOUTES = [
   'reservations.reservation.creee',
   'reservations.reservation.statut_change',
   'livraisons.livreur.inscrit',
+  'livraisons.livreur.statut_change',
   'livraisons.collaboration.demandee',
   'livraisons.collaboration.acceptee',
   'livraisons.collaboration.refusee',
   'livraisons.course.statut_change',
   'avis.avis.publie',
+  'avis.reponse.publiee',
   'notifications.annonce.publiee',
 ] as const satisfies readonly SujetEvenement[];
 
@@ -72,7 +76,53 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
     return r ? [{ utilisateurId: r.proprietaireId, gabarit, ...(lien ? { lien } : {}) }] : [];
   };
 
+  const pourAdmins = async (gabarit: Gabarit, lien: string) =>
+    (await ctx.admins()).map((utilisateurId) => ({ utilisateurId, gabarit, lien }));
+
   switch (e.sujet) {
+    case 'restaurants.restaurant.soumis': {
+      const d = (e as Evenement<'restaurants.restaurant.soumis'>).donnees;
+      return pourAdmins(
+        { type: 'restaurant_a_valider', restaurant: d.nom },
+        `/restaurants/${d.restaurantId}`,
+      );
+    }
+    case 'restaurants.restaurant.valide':
+    case 'restaurants.restaurant.refuse':
+    case 'restaurants.restaurant.suspendu': {
+      const d = (e as Evenement<'restaurants.restaurant.refuse'>).donnees;
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      const decision = e.sujet.split('.')[2] as 'valide' | 'refuse' | 'suspendu';
+      return [
+        {
+          utilisateurId: d.proprietaireId,
+          gabarit: {
+            type: 'restaurant_decide',
+            decision,
+            ...(restaurant ? { restaurant } : {}),
+            ...(d.motif ? { motif: d.motif } : {}),
+          },
+          lien: `/restaurants/${d.restaurantId}`,
+        },
+      ];
+    }
+    case 'livraisons.livreur.inscrit': {
+      const d = (e as Evenement<'livraisons.livreur.inscrit'>).donnees;
+      // Un livreur ajouté par un restaurant est validé d'office.
+      if (d.type !== 'independant') return [];
+      return pourAdmins({ type: 'livreur_a_valider' }, `/livreurs/${d.livreurId}`);
+    }
+    case 'livraisons.livreur.statut_change': {
+      const d = (e as Evenement<'livraisons.livreur.statut_change'>).donnees;
+      if (d.nouveau === 'en_attente') return [];
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: { type: 'livreur_decide', decision: d.nouveau },
+          lien: `/livreurs/${d.livreurId}`,
+        },
+      ];
+    }
     case 'commandes.commande.creee': {
       const d = (e as Evenement<'commandes.commande.creee'>).donnees;
       return pourProprietaire(
@@ -173,6 +223,14 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
     }
     case 'livraisons.course.statut_change': {
       const d = (e as Evenement<'livraisons.course.statut_change'>).donnees;
+      // Refus ou abandon par le livreur lui-même : le restaurateur doit en choisir un autre.
+      if (d.nouveau === 'a_attribuer' && d.livreurId && d.parUtilisateurId === d.livreurId) {
+        return pourProprietaire(
+          d.restaurantId,
+          { type: 'course_refusee' },
+          `/commandes/${d.commandeId}`,
+        );
+      }
       if (d.nouveau !== 'proposee' || !d.livreurId) return [];
       const restaurant = await nomDe(ctx, d.restaurantId);
       return [
@@ -214,6 +272,17 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
         { type: 'avis_publie', note: d.note },
         `/restaurants/${d.restaurantId}/avis`,
       );
+    }
+    case 'avis.reponse.publiee': {
+      const d = (e as Evenement<'avis.reponse.publiee'>).donnees;
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: { type: 'avis_reponse', ...(restaurant ? { restaurant } : {}) },
+          lien: `/restaurants/${d.restaurantId}/avis`,
+        },
+      ];
     }
     default:
       return [];

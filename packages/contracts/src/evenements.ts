@@ -144,6 +144,8 @@ export interface ChargesUtiles {
     livreurId?: Uuid;
     ancien: StatutCourse | null;
     nouveau: StatutCourse;
+    /** Auteur du changement (absent s'il est automatique) : distingue un refus du livreur d'un retrait par le restaurant. */
+    parUtilisateurId?: Uuid;
   };
 
   'avis.avis.publie': {
