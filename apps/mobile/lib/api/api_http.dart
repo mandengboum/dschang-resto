@@ -502,14 +502,20 @@ class ApiHttp implements ApiDschang {
 
   @override
   Future<Paiement> initierPaiement({
-    required String commandeId,
+    String? commandeId,
+    String? reservationId,
     required Operateur operateur,
     required String telephone,
     required String cleIdempotence,
   }) => _appel(
     () => _dio.post(
       'paiements',
-      data: {'commandeId': commandeId, 'operateur': operateur.valeur, 'telephone': telephone},
+      data: _sansNuls({
+        'commandeId': commandeId,
+        'reservationId': reservationId,
+        'operateur': operateur.valeur,
+        'telephone': telephone,
+      }),
       options: _idem(cleIdempotence),
     ),
     (d) => Paiement.fromJson(d as Json),

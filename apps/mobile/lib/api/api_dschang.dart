@@ -126,9 +126,10 @@ abstract interface class ApiDschang {
   });
   Future<List<Reservation>> listerReservationsRestaurant(String restaurantId, {String? date});
 
-  // Paiements
+  // Paiements : d'une commande ou d'une réservation, l'une des deux.
   Future<Paiement> initierPaiement({
-    required String commandeId,
+    String? commandeId,
+    String? reservationId,
     required Operateur operateur,
     required String telephone,
     required String cleIdempotence,

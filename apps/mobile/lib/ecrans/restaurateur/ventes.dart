@@ -106,6 +106,16 @@ class BlocNet extends StatelessWidget {
           ],
           const SizedBox(height: Espace.e4),
           Text(l.ventesNetAide, style: texte(12, couleur: Couleurs.gris)),
+          if (s.reservationsCommissions > 0) ...[
+            const Divider(height: Espace.e24),
+            ligne(l.ventesReservationsNet, formaterXaf(context, s.reservationsNet), fort: true),
+            ligne(l.ventesReservations, formaterXaf(context, s.reservationsMontant)),
+            ligne(l.ventesReservationsPart, formaterXaf(context, s.reservationsCommissions)),
+            if (s.reservationsRemboursements > 0)
+              ligne(l.ventesReservationsRembourse, formaterXaf(context, s.reservationsRemboursements)),
+            const SizedBox(height: Espace.e4),
+            Text(l.ventesReservationsAide, style: texte(12, couleur: Couleurs.gris)),
+          ],
         ],
       ),
     );

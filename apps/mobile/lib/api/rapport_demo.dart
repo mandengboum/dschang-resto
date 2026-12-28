@@ -170,6 +170,8 @@ Future<Uint8List> genererRapportDemo(
           if (stats.restaurantsActifs != null)
             (t('Restaurants actifs', 'Active restaurants'), '${stats.restaurantsActifs}'),
           (t('Commissions de la plateforme', 'Platform commissions'), montant(stats.commissions)),
+          (t('Réservations payées', 'Paid reservations'), montant(stats.reservationsMontant)),
+          (t('  dont part de la plateforme', '  of which platform share'), montant(stats.reservationsCommissions)),
         ])
           ligne([libelle, valeur], const [7, 3]),
         section(t('Par mode', 'By order type')),

@@ -104,6 +104,7 @@ class _EtatRapportsAdmin extends ConsumerState<EcranRapportsAdmin> {
                         _ligne(l.ventesRembourse, formaterXaf(context, s.remboursements)),
                       ],
                       _ligne(l.adminReservations, '${s.reservations}'),
+                      _ligne(l.adminPartReservations, formaterXaf(context, s.reservationsCommissions)),
                     ],
                   ),
                 ),

@@ -61,6 +61,8 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'PAIEMENT_EN_ATTENTE' || 'PAIEMENT_EN_COURS' => l.erreurPaiementEnAttente,
     'PAIEMENT_DEJA_REUSSI' => l.erreurPaiementDejaReussi,
     'MODE_PAIEMENT_ESPECES' || 'COMMANDE_NON_PAYABLE' => l.erreurCommandeNonPayable,
+    'RESERVATION_NON_PAYABLE' => l.erreurReservationNonPayable,
+    'TYPE_TABLE_INVALIDE' => l.erreurTypeTable,
     'PAIEMENT_ECHOUE' => l.erreurPaiementEchoue,
     'CRENEAU_COMPLET' => l.erreurCreneauComplet,
     'RESERVATIONS_FERMEES' => l.erreurReservationsFermees,

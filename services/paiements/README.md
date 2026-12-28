@@ -12,7 +12,8 @@ Port 3005, base `paiements`. Mobile Money (MTN, Orange) en mode test au sprint 1
 
 ## Fonctionnement
 
-- Le montant vient toujours de Commandes, jamais du client. Seul le numéro masqué (`6****0123`) est conservé.
+- Un paiement porte sur une commande (`commandeId`) ou une réservation (`reservationId`, montant lu par `reservations.reservation.montant`, événements `paiements.reservation.*`).
+- Le montant vient toujours de Commandes ou de Réservations, jamais du client. Seul le numéro masqué (`6****0123`) est conservé.
 - Une commande n'a jamais deux paiements actifs (index unique partiel). Après un échec, le client peut réessayer.
 - Événements `paiements.paiement.initie`, `.reussi`, `.echoue`, `.rembourse` écrits dans une table `outbox` dans la même transaction, puis publiés sur le flux JetStream `PAIEMENTS` (`Nats-Msg-Id` = `id` de l'enveloppe).
 - Une notification ne change qu'un paiement `en_attente` : rejouée, elle est ignorée et rien n'est republié. Un montant notifié différent du montant attendu fait échouer le paiement (`MONTANT_INCOHERENT`).
@@ -21,6 +22,7 @@ Port 3005, base `paiements`. Mobile Money (MTN, Orange) en mode test au sprint 1
 ## Remboursements
 
 - Le service écoute `commandes.commande.statut_change`. Une commande `refusee` ou `annulee` est notée dans `commandes_closes` ; son paiement réussi, présent ou à venir, est alors remboursé du montant entier (table `remboursements`, un seul par paiement).
+- Réservations : Paiements ne décide rien, il rembourse à la demande (`reservations.reservation.a_rembourser`).
 - Traitement tout de suite, puis toutes les 30 s. Une réponse perdue est retentée avec la même référence ; seul un échec confirmé par l'agrégateur ouvre une nouvelle référence. Les essais s'espacent jusqu'à 6 h et ne s'arrêtent jamais : surveiller les journaux « Remboursement … à retenter » et la colonne `raison`.
 - **CamPay** n'a pas de remboursement : c'est un retrait (`POST /api/withdraw/`) vers le numéro relu dans la transaction d'origine. **Notch Pay** : `POST /refunds`, après lecture des remboursements déjà créés pour ce paiement.
 - La commission n'intervient pas ici : voir Avis et rapports.

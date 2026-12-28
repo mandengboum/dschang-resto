@@ -35,6 +35,8 @@ PostgreSQL de `TEST_DATABASE_URL`, sinon `DATABASE_URL` (fourni par la CI), sino
   avant l'ouverture finit le lendemain, et une plage où elles sont égales dure 24 h. `ouvertMaintenant` est calculé à l'heure d'`Africa/Douala`.
 - **Statuts** : `en_attente` → `valide` | `refuse` ; `valide` ↔ `suspendu` (motif requis pour
   refuser ou suspendre). Un restaurant `refuse` modifié par son propriétaire repasse `en_attente`.
+- **Réservations** : `services.typesTable` (10 au plus, prix d'au moins 500 FCFA) et `services.tranchesReservation` (jours,
+  début, fin). `placesParCreneau` devient la somme des places des types.
 - **Événements** : écrits dans la table `outbox` dans la même transaction que la donnée, puis
   publiés sur JetStream (flux `RESTAURANTS`, sujets exacts) avec l'`id` comme `Nats-Msg-Id`.
 - **Requêtes internes** : `restaurants.carte.verifier`, `restaurants.restaurant.proprietaire`,

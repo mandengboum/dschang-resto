@@ -13,6 +13,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../../ui/squelettes.dart';
 import '../connexion.dart';
+import 'paiement_reservation.dart';
 
 /// Commandes du client, les plus récentes d'abord. Rechargées à chaque ouverture de l'onglet.
 final mesCommandesProvider = FutureProvider.autoDispose<List<Commande>>(
@@ -266,6 +267,9 @@ class _CarteReservation extends ConsumerWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l.reservationAnnulerConfirmer),
+        content: reservation.payee
+            ? Text(l.reservationAnnulerSansRemboursement(formaterXaf(c, reservation.prix)))
+            : null,
         actions: [
           TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text(l.reservationGarder)),
           FilledButton(onPressed: () => Navigator.of(c).pop(true), child: Text(l.reservationAnnuler)),
@@ -283,10 +287,28 @@ class _CarteReservation extends ConsumerWidget {
     ref.invalidate(mesReservationsProvider);
   }
 
+  Future<void> _payer(BuildContext context, WidgetRef ref) async {
+    await payerReservation(context, reservation);
+    ref.invalidate(mesReservationsProvider);
+  }
+
+  /// « Payée : 1 500 FCFA », « Remboursée : … » ; rien pour une réservation gratuite ou à payer.
+  String? _libellePaiement(BuildContext context, AppLocalizations l) {
+    final r = reservation;
+    final montant = formaterXaf(context, r.prix);
+    if (r.remboursee) return l.reservationRemboursee(montant);
+    if (!r.payee) return null;
+    // Refusée par le restaurant : le remboursement est demandé, l'opérateur ne l'a pas encore confirmé.
+    return r.statut == StatutReservation.refusee
+        ? l.reservationRemboursementEnCours(montant)
+        : l.reservationPayee(montant);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final r = reservation;
+    final paiement = _libellePaiement(context, l);
     final (fond, encre) = couleursStatutReservation(r.statut);
     final date = DateTime.tryParse(r.date);
     final jour = date == null ? r.date : DateFormat('EEEE d MMMM', l.localeName).format(date);
@@ -305,11 +327,19 @@ class _CarteReservation extends ConsumerWidget {
           Row(
             children: [
               Expanded(child: Text(r.restaurantNom ?? '', style: texte(16, graisse: 700))),
-              Etiquette(libelle: libelleStatutReservation(l, r.statut), fond: fond, couleur: encre),
+              Etiquette(
+                libelle: r.aPayer ? l.reservationStatutAPayer : libelleStatutReservation(l, r.statut),
+                fond: fond,
+                couleur: encre,
+              ),
             ],
           ),
           const SizedBox(height: Espace.e4),
           Text(l.reservationLigne(jour, r.heure, r.personnes), style: texte(14, couleur: Couleurs.gris)),
+          if (r.prix > 0) ...[
+            const SizedBox(height: Espace.e4),
+            Text([?r.typeTable, paiement ?? formaterXaf(context, r.prix)].join(' · '), style: texte(14, graisse: 600)),
+          ],
           if (r.note != null && r.note!.isNotEmpty) ...[
             const SizedBox(height: Espace.e4),
             Text(r.note!, style: texte(13, couleur: Couleurs.gris)),
@@ -328,6 +358,20 @@ class _CarteReservation extends ConsumerWidget {
           if (r.messageRestaurant != null) ...[
             const SizedBox(height: Espace.e4),
             Text(l.reservationMessageResto(r.messageRestaurant!), style: texte(14)),
+          ],
+          if (r.aPayer) ...[
+            const SizedBox(height: Espace.e12),
+            if (r.payerAvant != null) ...[
+              Text(
+                l.reservationPayerAvant(DateFormat.Hm(l.localeName).format(r.payerAvant!.toLocal())),
+                style: texte(13, couleur: Couleurs.gris),
+              ),
+              const SizedBox(height: Espace.e8),
+            ],
+            FilledButton(
+              onPressed: () => _payer(context, ref),
+              child: Text(l.actionPayer(formaterXaf(context, r.prix))),
+            ),
           ],
           const SizedBox(height: Espace.e8),
           Wrap(

@@ -188,6 +188,21 @@ void main() {
       expect(rodrigue.table, 'Terrasse 2');
       expect(rodrigue.messageRestaurant, 'À ce soir !');
       expect(find.text('Table : Terrasse 2'), findsOneWidget);
+      expect(find.textContaining('dont 300'), findsWidgets);
+
+      // Refuser rembourse le client en entier, la part de la plateforme reste due : c'est dit avant.
+      await voir(t, find.text('Refuser').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Refuser').first);
+      await t.pumpAndSettle();
+      expect(find.textContaining('remboursé en entier (2'), findsOneWidget);
+      await t.tap(find.widgetWithText(ElevatedButton, 'Refuser la réservation'));
+      await t.pumpAndSettle();
+      final tchinda = (await appel(
+        t,
+        () => api.listerReservationsRestaurant(ApiSimulee.restaurantDemo),
+      )).firstWhere((r) => r.clientNom == 'Famille Tchinda');
+      expect((tchinda.statut, tchinda.remboursee), (StatutReservation.refusee, true));
 
       await onglet(t, 'Stats');
       expect(find.text('Ventes'), findsOneWidget);

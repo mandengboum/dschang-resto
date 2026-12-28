@@ -55,6 +55,8 @@ Construite uniquement depuis les événements (jamais la base Commandes), par de
   terminées. `commandes`, `commandesParStatut` et `parMode.nombre` comptent toutes les commandes créées.
 - `platsLesPlusVendus` : 10 premiers par quantité, commandes terminées. `reservations` : date dans la période, hors
   refusées et annulées. `noteMoyenne` : avis publiés pendant la période (absent s'il n'y en a pas).
+- Réservations payées, à part des ventes : `reservationsMontant` (payées et gardées), `reservationsCommissions` (200 FCFA
+  chacune, y compris les remboursées, à la charge du restaurant), `reservationsRemboursements` et `reservationsNet`.
 - Admin : `restaurantsActifs` (restaurants ayant reçu au moins une commande) et `commissions` (commandes terminées).
 - PDF généré par pdfkit (libre, polices standard), en français ou en anglais selon `Accept-Language` : totaux, par mode,
   plats les plus vendus, tableau par jour, pages numérotées.
