@@ -138,31 +138,21 @@ obtenir chaque clé est dans [configuration.md](configuration.md).
 
 La démo web est déjà publique. Pour une plateforme réelle, dans cet ordre :
 
-1. **Le serveur** : créer un compte MongoDB Atlas (base de données) et un compte Render, puis suivre
-   [deploiement.md](deploiement.md). Vérifier que `https://<votre-service>.onrender.com/health` répond.
-2. **Les comptes de démo** : dans `render.yaml`, passer `SEED_DEMO` à `'false'` **avant le premier déploiement**.
-   Sinon le serveur crée un administrateur de démo dont le mot de passe est public dans ce dépôt.
-3. **Les clés** : saisir celles de la partie 4 dans Render, _Environment_. Les réglages qui ont déjà une `value` dans
-   `render.yaml` (`EMAIL_FOURNISSEUR`, `PAIEMENTS_FOURNISSEUR`, `CAMPAY_URL`, `ADMIN_EMAIL`) se changent dans ce
-   fichier. Pour les e-mails, prendre **Brevo ou Resend** : l'offre gratuite de Render
-   [bloque l'envoi SMTP](https://render.com/changelog/free-web-services-will-no-longer-allow-outbound-traffic-to-smtp-ports),
-   donc Gmail n'y marche pas.
-4. **Le site** : dans `.github/workflows/pages.yml`, compléter la commande de construction, puis fusionner sur `main` :
-
-   ```bash
-   flutter build web --release --base-href /dschang-resto/ \
-     --dart-define=API_URL=https://<votre-service>.onrender.com/api/v1 \
-     --dart-define=GOOGLE_CLIENT_ID=<client Web>
-   ```
-
-   Le site en ligne n'est alors plus une démo. Pour un autre nom de domaine, l'ajouter à `CORS_ORIGINES` et aux
-   origines Google.
-
+1. **Le serveur** : créer un compte MongoDB Atlas (base de données) et un compte Railway, puis suivre
+   [deploiement.md](deploiement.md). Vérifier que `https://<votre-domaine>.up.railway.app/health` répond.
+2. **Les comptes de démo** : garder `SEED_DEMO=false`, comme le prépare `pnpm env:railway`. Sinon le serveur crée un
+   administrateur de démo dont le mot de passe est public dans ce dépôt.
+3. **Les clés** : saisir celles de la partie 4 dans Railway, onglet _Variables_. Pour les e-mails, prendre **Brevo ou
+   Resend** : Railway [réserve SMTP à son offre Pro](https://docs.railway.com/networking/outbound-networking), donc
+   Gmail n'y marche pas.
+4. **Le site** : créer la variable GitHub `API_URL`, puis relancer la publication
+   ([étape 5 du guide](deploiement.md#5-brancher-le-site)). La démo reste en ligne tant que le serveur et sa base ne
+   répondent pas. Pour un autre nom de domaine, l'ajouter à `CORS_ORIGINES` et aux origines Google.
 5. **L'app Android** : construire avec les mêmes `--dart-define` (`flutter build apk --release …`) et partager l'APK.
    Pour le Play Store, il faut un compte Google Play Console (payant), une vraie clé de signature (l'app est encore
    signée avec une clé de test) et un fichier `flutter build appbundle --release …`.
 6. **L'app iPhone** : il faut un Mac et l'adhésion annuelle payante à l'Apple Developer Program, pour TestFlight puis
    l'App Store.
 
-L'offre gratuite de Render s'endort après 15 minutes sans visite et met environ une minute à se réveiller. Elle
-convient à une démonstration ; prévoir une offre payante avant d'accueillir de vrais clients.
+L'offre gratuite de Railway convient à un début d'activité ; voir son [coût et ses limites](deploiement.md#coût) avant
+d'accueillir beaucoup de clients.

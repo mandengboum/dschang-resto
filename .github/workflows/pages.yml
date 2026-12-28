@@ -26,6 +26,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Sans API_URL : démo. Avec API_URL : le serveur et sa base doivent répondre, sinon on s'arrête ici
+      # et le site déjà en ligne (la démo, au premier passage) reste en place.
+      - name: Vérifier que le vrai serveur est prêt
+        if: vars.API_URL != ''
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: infra/outils/verifier-serveur.sh "$API_URL"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
