@@ -1726,7 +1726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoMonRestaurant => 'My restaurant';
 
   @override
-  String get restoMonRestaurantAide => 'Name, address, hours and services';
+  String get restoMonRestaurantAide => 'Photos, video, cuisines, hours and services';
 
   @override
   String get restoOuverture => 'Opening';
@@ -1994,6 +1994,92 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String travaillerDemandeTitre(String nom) {
     return 'Work with $nom';
+  }
+
+  @override
+  String get cuisineAjouter => 'Add a type';
+
+  @override
+  String get cuisineAjouterTitre => 'Add a cuisine type';
+
+  @override
+  String get cuisineChampNom => 'Cuisine type';
+
+  @override
+  String get cuisineChampExemple => 'E.g. Senegalese';
+
+  @override
+  String get cuisineErreurNom => 'Enter a name of 2 to 40 letters, for example “Senegalese”.';
+
+  @override
+  String get erreurFichierTropLourd =>
+      'This video is over 20 MB. Choose a shorter one, or send it to yourself on WhatsApp to make it lighter.';
+
+  @override
+  String get erreurVideoInvalide => 'This video format is not supported. Choose an MP4, MOV or WebM video.';
+
+  @override
+  String get erreurTropDeCuisines => 'You have already added 20 cuisine types. Choose from the list.';
+
+  @override
+  String get galerieFermer => 'Close';
+
+  @override
+  String get galeriePrecedent => 'Previous';
+
+  @override
+  String get galerieSuivant => 'Next';
+
+  @override
+  String get photoMettreEnCouverture => 'Use as cover';
+
+  @override
+  String get restoMaFiche => 'My page';
+
+  @override
+  String get restoMaFicheAide => 'Photos, video and cuisine types';
+
+  @override
+  String get videoSection => 'Video (optional)';
+
+  @override
+  String get videoAide => 'Show the room, the kitchen or a dish. Customers play it from your page.';
+
+  @override
+  String get videoAjouter => 'Add a video';
+
+  @override
+  String get videoChanger => 'Change video';
+
+  @override
+  String get videoRetirer => 'Remove video';
+
+  @override
+  String get videoRegarder => 'Watch the video';
+
+  @override
+  String get videoFilmer => 'Record a video';
+
+  @override
+  String get videoLimite => '20 MB at most, about 10 seconds in HD';
+
+  @override
+  String get videoLecture => 'Play';
+
+  @override
+  String get videoPause => 'Pause';
+
+  @override
+  String get videoIllisible => 'The video can\'t be played.';
+
+  @override
+  String videoEnvoi(int pourcent) {
+    return 'Uploading video: $pourcent%';
+  }
+
+  @override
+  String galerieOuvrir(int numero, int total) {
+    return 'Open photo $numero of $total';
   }
 
   @override

@@ -39,7 +39,7 @@ export const REGLES: readonly Regle[] = [
   },
   {
     service: 'restaurants',
-    motif: /^\/(restaurants|categories|recherche|images|admin\/restaurants)(\/|$)/,
+    motif: /^\/(restaurants|categories|recherche|images|videos|admin\/restaurants)(\/|$)/,
   },
 ];
 
@@ -55,12 +55,20 @@ const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
   ['GET', /^\/recherche\/plats$/],
   // Photos des restaurants, des plats et des profils (le service vérifie lui-même les images privées).
   ['GET', new RegExp(`^/images/${SEG}$`)],
+  ['GET', new RegExp(`^/videos/${SEG}$`)],
   ['GET', new RegExp(`^/restaurants/${SEG}/creneaux$`)],
   ['GET', new RegExp(`^/restaurants/${SEG}/avis$`)],
   ['POST', new RegExp(`^/paiements/notifications/${SEG}$`)],
   // CamPay envoie son rappel en GET (paramètres d'URL signés) : même route, sans jeton.
   ['GET', new RegExp(`^/paiements/notifications/${SEG}$`)],
 ];
+
+// Envois de fichiers : le délai du relais compte aussi le temps d'envoi, long sur un réseau mobile.
+const ENVOI_FICHIER = /^\/(images|videos)$/;
+
+export function estEnvoiFichier(methode: string, chemin: string): boolean {
+  return methode === 'POST' && ENVOI_FICHIER.test(chemin);
+}
 
 // Flux temps réel servis par la passerelle elle-même (NATS → SSE), pas relayés.
 export const FLUX_SSE = [

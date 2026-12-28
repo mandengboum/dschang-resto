@@ -8,8 +8,8 @@ import 'package:yaml/yaml.dart';
 import '../tool/generer_tokens.dart' as tokens;
 
 /// Routes que l'app n'appelle jamais (rappel serveur à serveur de l'agrégateur).
-// lireImage : l'app affiche les images par leur URL, sans appel dédié.
-const horsApp = {'recevoirNotificationAgregateur', 'lireImage'};
+// lireImage, lireVideo : l'app affiche ces fichiers par leur URL, sans appel dédié.
+const horsApp = {'recevoirNotificationAgregateur', 'lireImage', 'lireVideo'};
 
 void main() {
   final contrat = loadYaml(File('../../packages/contracts/openapi/api-v1.yaml').readAsStringSync()) as YamlMap;

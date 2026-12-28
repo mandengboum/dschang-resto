@@ -582,6 +582,15 @@ class ApiSimulee implements ApiDschang {
     return 'data:$type;base64,${base64Encode(octets)}';
   });
 
+  /// Démo : la vidéo aussi reste dans l'app.
+  @override
+  Future<String> envoyerVideo(Uint8List octets, {required String type, void Function(double)? onProgres}) =>
+      _attendre(() {
+        _moi;
+        onProgres?.call(1);
+        return 'data:$type;base64,${base64Encode(octets)}';
+      });
+
   @override
   Future<Session> ajouterMonRole(Role role) => _attendre(() {
     if (role != Role.client && role != Role.restaurateur) throw const ErreurApi('VALIDATION', statutHttp: 400);
@@ -604,7 +613,28 @@ class ApiSimulee implements ApiDschang {
   );
 
   @override
-  Future<Categories> listerCategories() => _attendre(() => const Categories(quartiers: quartiers, cuisines: cuisines));
+  Future<Categories> listerCategories() =>
+      _attendre(() => Categories(quartiers: quartiers, cuisines: [...cuisines, ..._cuisinesAjoutees]));
+
+  /// Types de cuisine ajoutés pendant la démo.
+  final _cuisinesAjoutees = <Categorie>[];
+
+  @override
+  Future<Categorie> ajouterCuisine(String libelle) => _attendre(() {
+    _moi;
+    final nom = libelle.trim();
+    if (nom.length < 2 || nom.length > 40) throw const ErreurApi('VALIDATION', statutHttp: 400);
+    final cle = normaliser(nom);
+    final connue = [
+      ...cuisines,
+      ..._cuisinesAjoutees,
+    ].where((c) => normaliser(c.libelleFr) == cle || normaliser(c.libelleEn) == cle).firstOrNull;
+    if (connue != null) return connue;
+    final titre = nom[0].toUpperCase() + nom.substring(1);
+    final c = Categorie(code: cle.replaceAll(RegExp('[^a-z0-9]+'), '-'), libelleFr: titre, libelleEn: titre);
+    _cuisinesAjoutees.add(c);
+    return c;
+  });
 
   @override
   Future<PageResultat<RestaurantResume>> listerRestaurants({
@@ -659,31 +689,56 @@ class ApiSimulee implements ApiDschang {
   @override
   Future<Restaurant> modifierRestaurant(String restaurantId, Json saisie) => _attendre(() {
     final r = _resto(restaurantId);
-    return _restaurants[r.id] = _copieResto(
-      r,
-      nom: saisie['nom'] as String?,
-      description: saisie['description'] as String?,
-      adresse: saisie['adresse'] as String?,
-      telephone: saisie['telephone'] as String?,
-      position: _positionDepuis(saisie['position']),
+    T champ<T>(String cle, T actuel) => saisie.containsKey(cle) ? saisie[cle] as T : actuel;
+    List<String> liste(String cle, List<String> actuel) => (saisie[cle] as List?)?.cast<String>() ?? actuel;
+    final photos = liste('photos', r.photos);
+    final responsable = saisie['responsable'] as Json?;
+    final papiers = saisie['infosLegales'] as Json?;
+    return _restaurants[r.id] = Restaurant(
+      id: r.id,
+      nom: champ('nom', r.nom),
+      quartier: champ('quartier', r.quartier),
+      cuisines: liste('cuisines', r.cuisines),
+      services: saisie['services'] == null
+          ? r.services
+          : Services.fromJson({...r.services.toJson(), ...saisie['services'] as Json}),
+      ouvertMaintenant: r.ouvertMaintenant,
+      photoUrl: saisie['photos'] == null ? r.photoUrl : photos.firstOrNull,
+      prixMoyen: r.prixMoyen,
+      noteMoyenne: r.noteMoyenne,
+      nombreAvis: r.nombreAvis,
+      description: champ('description', r.description),
+      adresse: champ('adresse', r.adresse),
+      telephone: champ('telephone', r.telephone),
+      position: saisie.containsKey('position') ? _positionDepuis(saisie['position']) : r.position,
+      photos: photos,
+      videoUrl: champ('videoUrl', r.videoUrl),
+      horaires: saisie['horaires'] == null
+          ? r.horaires
+          : [for (final h in saisie['horaires'] as List) Horaire.fromJson(h as Json)],
+      statut: r.statut,
+      proprietaireId: r.proprietaireId,
+      carte: r.carte,
+      logoUrl: champ('logoUrl', r.logoUrl),
+      whatsapp: champ('whatsapp', r.whatsapp),
+      email: champ('email', r.email),
+      responsable: responsable == null ? r.responsable : ResponsableRestaurant.fromJson(responsable),
+      niu: papiers == null ? r.niu : papiers['niu'] as String?,
+      rccm: papiers == null ? r.rccm : papiers['rccm'] as String?,
+      encaissement: !saisie.containsKey('encaissement')
+          ? r.encaissement
+          : saisie['encaissement'] == null
+          ? null
+          : CompteMobileMoney.fromJson(saisie['encaissement'] as Json),
     );
   });
 
   static Position? _positionDepuis(Object? v) => v == null ? null : Position.fromJson(v as Json);
 
-  /// Copie d'un restaurant avec quelques champs changés (les modèles sont immuables).
-  Restaurant _copieResto(
-    Restaurant r, {
-    List<Plat>? carte,
-    StatutRestaurant? statut,
-    String? nom,
-    String? description,
-    String? adresse,
-    String? telephone,
-    Position? position,
-  }) => Restaurant(
+  /// Copie d'un restaurant avec une autre carte ou un autre statut (les modèles sont immuables).
+  Restaurant _copieResto(Restaurant r, {List<Plat>? carte, StatutRestaurant? statut}) => Restaurant(
     id: r.id,
-    nom: nom ?? r.nom,
+    nom: r.nom,
     quartier: r.quartier,
     cuisines: r.cuisines,
     services: r.services,
@@ -692,15 +747,23 @@ class ApiSimulee implements ApiDschang {
     prixMoyen: r.prixMoyen,
     noteMoyenne: r.noteMoyenne,
     nombreAvis: r.nombreAvis,
-    position: position ?? r.position,
-    description: description ?? r.description,
-    adresse: adresse ?? r.adresse,
-    telephone: telephone ?? r.telephone,
+    position: r.position,
+    description: r.description,
+    adresse: r.adresse,
+    telephone: r.telephone,
     photos: r.photos,
+    videoUrl: r.videoUrl,
     horaires: r.horaires,
     statut: statut ?? r.statut,
     proprietaireId: r.proprietaireId,
     carte: carte ?? r.carte,
+    logoUrl: r.logoUrl,
+    whatsapp: r.whatsapp,
+    email: r.email,
+    responsable: r.responsable,
+    niu: r.niu,
+    rccm: r.rccm,
+    encaissement: r.encaissement,
   );
 
   Plat _platDepuis(String restaurantId, String id, Json saisie, [Plat? base]) {
@@ -715,7 +778,7 @@ class ApiSimulee implements ApiDschang {
       disponible: saisie['disponible'] as bool? ?? base?.disponible ?? true,
       description: saisie.containsKey('description') ? saisie['description'] as String? : base?.description,
       categorie: saisie['categorie'] as String? ?? base?.categorie,
-      photoUrl: saisie['photoUrl'] as String? ?? base?.photoUrl,
+      photoUrl: saisie.containsKey('photoUrl') ? saisie['photoUrl'] as String? : base?.photoUrl,
     );
   }
 
