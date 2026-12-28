@@ -201,10 +201,19 @@ export class CoursesService {
     return null;
   }
 
-  /** `GET /commandes/{id}/course` : le client y lit son code ; livreur et restaurateur ne le voient jamais. */
+  /**
+   * Un admin ou un restaurateur qui commande pour lui-même est d'abord le client de sa commande :
+   * il lui faut le code à donner au livreur.
+   */
+  private async roleLecture(identite: Identite, course: Course) {
+    const role = await this.role(identite, course);
+    return role === 'gestionnaire' && course.clientId === identite.utilisateurId ? 'client' : role;
+  }
+
+  /** `GET /commandes/{id}/course` : le client y lit son code ; ni le livreur ni le restaurateur. */
   async lirePourCommande(identite: Identite, commandeId: string): Promise<CourseApi> {
     const course = await this.depot.lireCourseParCommande(commandeId);
-    const role = course ? await this.role(identite, course) : null;
+    const role = course ? await this.roleLecture(identite, course) : null;
     if (!course || !role) throw new ErreurMetier('COURSE_INTROUVABLE');
     return this.versApi(await this.completer(course), {
       code: role === 'client',

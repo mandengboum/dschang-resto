@@ -72,4 +72,26 @@ export const MIGRATIONS: ReadonlyArray<{ version: string; sql: string }> = [
        WHERE sujet = 'comptes.utilisateur.cree';
     `,
   },
+  {
+    version: '005_role_client_pour_tous',
+    sql: `
+      -- Tout compte est aussi client. L'événement met à jour les rôles connus de Notifications.
+      WITH maj AS (
+        UPDATE utilisateurs
+           SET roles = ARRAY['client'] || roles, modifie_le = now()
+         WHERE NOT 'client' = ANY (roles)
+        RETURNING id, roles
+      ), evenements AS (
+        SELECT gen_random_uuid() AS evenement_id, id, roles FROM maj
+      )
+      INSERT INTO outbox (id, sujet, enveloppe)
+      SELECT evenement_id, 'comptes.utilisateur.roles_modifies', jsonb_build_object(
+               'id', evenement_id,
+               'sujet', 'comptes.utilisateur.roles_modifies',
+               'version', 1,
+               'produitLe', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+               'donnees', jsonb_build_object('utilisateurId', id, 'roles', to_jsonb(roles)))
+        FROM evenements;
+    `,
+  },
 ];

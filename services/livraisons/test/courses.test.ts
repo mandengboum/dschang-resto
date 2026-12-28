@@ -67,6 +67,20 @@ describe('courses', () => {
   }
 
   describe('création depuis Commandes', () => {
+    test('un admin qui commande pour lui-même lit son code ; sur les autres commandes, non', async () => {
+      const lire = (c: { commandeId: string }, qui: string, ...roles: string[]) =>
+        ctx
+          .http()
+          .get(`/commandes/${c.commandeId}/course`)
+          .set(en(qui, ...roles))
+          .expect(200);
+      const c = await nouvelleCourse(ctx);
+      assert.match((await lire(c, CLIENT, 'client', 'admin')).body.codeRemise, /^[0-9]{4}$/);
+      assert.equal((await lire(c, ADMIN, 'client', 'admin')).body.codeRemise, undefined);
+      const proprietaire = await lire(c, PROPRIETAIRE, 'client', 'restaurateur');
+      assert.equal(proprietaire.body.codeRemise, undefined);
+    });
+
     test('commande en livraison : course a_attribuer avec adresse, code de 4 chiffres, événement', async () => {
       const commandeId = randomUUID();
       ctx.sources.commande(commandeId);

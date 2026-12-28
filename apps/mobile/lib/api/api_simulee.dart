@@ -408,7 +408,7 @@ class ApiSimulee implements ApiDschang {
       Utilisateur(
         id: 'c0000000-0000-4000-8000-00000000000${role.index + 1}',
         nom: noms[role]!,
-        roles: [role],
+        roles: Role.avecClient([role]),
         langue: Langue.fr,
         telephone: '+237690123441',
         email: '${role.valeur}@dschangsaveurs.cm',
@@ -1282,7 +1282,7 @@ class ApiSimulee implements ApiDschang {
         utilisateur: Utilisateur(
           id: id,
           nom: nom,
-          roles: [role],
+          roles: Role.avecClient([role]),
           langue: n.isEven ? Langue.en : Langue.fr,
           telephone: tel ?? '+2376901234${(n + 20).toString().padLeft(2, '0')}',
           email: email,
@@ -1377,7 +1377,14 @@ class ApiSimulee implements ApiDschang {
     }
     final id = _uuid.v4();
     return _comptes[id] = UtilisateurAdmin(
-      utilisateur: Utilisateur(id: id, nom: nom, roles: roles, langue: langue, telephone: telephone, email: email),
+      utilisateur: Utilisateur(
+        id: id,
+        nom: nom,
+        roles: Role.avecClient(roles),
+        langue: langue,
+        telephone: telephone,
+        email: email,
+      ),
       statut: StatutCompte.actif,
       creeLe: DateTime.now().toUtc(),
     );
@@ -1438,8 +1445,7 @@ class ApiSimulee implements ApiDschang {
     if (utilisateurId == _utilisateur?.id && !roles.contains(Role.admin)) {
       throw const ErreurApi('VALIDATION', statutHttp: 400);
     }
-    final ordonnes = Role.values.where(roles.contains).toList();
-    return _comptes[utilisateurId] = c.avec(roles: ordonnes);
+    return _comptes[utilisateurId] = c.avec(roles: Role.avecClient(roles));
   });
 
   @override

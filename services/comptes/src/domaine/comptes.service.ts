@@ -82,7 +82,7 @@ export class ComptesService {
         {
           nom: entree.nom,
           telephone: entree.telephone,
-          roles: rolesInitiaux(entree.role),
+          roles: [entree.role],
           conditions: this.accord(entree.conditionsVersion),
         },
         ctx,
@@ -129,7 +129,7 @@ export class ComptesService {
           nom: entree.nom,
           email: entree.email,
           telephone: entree.telephone,
-          roles: rolesInitiaux(entree.role),
+          roles: [entree.role],
           conditions: this.accord(entree.conditionsVersion),
         },
         ctx,
@@ -164,7 +164,7 @@ export class ComptesService {
         {
           nom: g.nom ?? g.email.split('@')[0]!,
           email: g.email,
-          roles: rolesInitiaux(entree.role),
+          roles: [entree.role],
           googleSub: g.sub,
           conditions: this.accord(entree.conditionsVersion),
           ...(g.photoUrl && { photoUrl: g.photoUrl }),
@@ -199,7 +199,7 @@ export class ComptesService {
         nom: entree.nom,
         email: entree.email,
         telephone: entree.telephone,
-        roles: rolesInitiaux(entree.role),
+        roles: [entree.role],
         hashMotDePasse,
         conditions,
       },
@@ -301,7 +301,7 @@ export class ComptesService {
           {
             nom: entree.nom ?? 'Livreur',
             telephone: entree.telephone,
-            roles: rolesAvec(entree.role),
+            roles: [entree.role],
           },
           { langue: 'fr' },
         );
@@ -431,6 +431,7 @@ export class ComptesService {
   /**
    * POST /admin/utilisateurs/{id}/roles : remplace les rôles d'un compte. Un admin ne peut pas
    * se retirer son propre rôle admin (la plateforme garderait sinon zéro admin par accident).
+   * Le rôle client reste toujours.
    * Le jeton du compte prend les nouveaux rôles à son prochain rafraîchissement (15 min au plus).
    */
   async changerRolesAdmin(
@@ -442,7 +443,7 @@ export class ComptesService {
     if (roles.length === 0) throw new ErreurMetier('VALIDATION', { champ: 'roles' });
     if (cible === admin.utilisateurId && !roles.includes('admin'))
       throw new ErreurMetier('VALIDATION', { champ: 'roles', raison: 'auto-retrait-admin' });
-    const u = await this.utilisateurs.definirRoles(cible, roles, (r) => ({
+    const u = await this.utilisateurs.definirRoles(cible, avecClient(roles), (r) => ({
       id: randomUUID(),
       sujet: 'comptes.utilisateur.roles_modifies',
       version: 1,
@@ -500,7 +501,7 @@ export class ComptesService {
     const utilisateur: Utilisateur = {
       id: donnees.id ?? randomUUID(),
       nom: donnees.nom,
-      roles: donnees.roles,
+      roles: avecClient(donnees.roles),
       langue: ctx.langue,
       ...(donnees.telephone && { telephone: donnees.telephone }),
       ...(donnees.email && { email: donnees.email }),
@@ -537,16 +538,10 @@ function sansSecret(u: UtilisateurAvecSecret): Utilisateur {
   return reste;
 }
 
-/** Un compte créé pour un rôle de service (livreur) est aussi client, comme un restaurateur. */
-function rolesAvec(role: Role): Role[] {
-  return role === 'client' ? ['client'] : ['client', role];
-}
-
 /**
- * `client` par défaut. Un restaurateur est aussi client : Commandes, Réservations et Paiements
- * exigent le rôle client, et il doit pouvoir commander ailleurs avec le même compte.
- * `admin` : seed uniquement.
+ * Tout compte est d'abord client : restaurateur, livreur et admin commandent et réservent avec le
+ * même compte (Commandes, Réservations, Paiements et Avis exigent le rôle client).
  */
-function rolesInitiaux(role: 'client' | 'restaurateur'): Role[] {
-  return role === 'restaurateur' ? ['client', 'restaurateur'] : ['client'];
+function avecClient(roles: Role[]): Role[] {
+  return roles.includes('client') ? roles : ['client', ...roles];
 }

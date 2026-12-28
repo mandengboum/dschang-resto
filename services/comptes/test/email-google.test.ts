@@ -338,7 +338,7 @@ describe('compte administrateur par défaut', () => {
     assert.match(journal[0]!, /ADMIN_MOT_DE_PASSE vide/);
     await amorcer(m.app, { ADMIN_MOT_DE_PASSE: 'un-mot-de-passe-long' }, (x) => journal.push(x));
     const admin = await m.utilisateurs.parEmail('admin@gmail.com');
-    assert.deepEqual(admin?.roles, ['admin']);
+    assert.deepEqual(admin?.roles, ['client', 'admin']);
     const c = await http()
       .post('/auth/connexion')
       .send({ email: 'admin@gmail.com', motDePasse: 'un-mot-de-passe-long' });
