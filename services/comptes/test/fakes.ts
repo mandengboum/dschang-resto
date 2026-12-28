@@ -20,7 +20,7 @@ import type {
   UtilisateurAvecSecret,
 } from '../src/domaine/modele.js';
 
-// Implémentations en mémoire, fidèles aux règles des implémentations PostgreSQL et Redis.
+// Implémentations en mémoire, fidèles aux règles des implémentations MongoDB et Redis.
 
 export class HorlogeFixe implements Horloge {
   constructor(public t = new Date('2026-12-16T08:00:00Z')) {}

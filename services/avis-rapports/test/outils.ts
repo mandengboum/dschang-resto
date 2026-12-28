@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { DocOutbox } from '@resto/base-mongo';
 import type { Evenement, SujetEvenement, ChargesUtiles } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { AppModule } from '../src/app.module.js';
 import { Base } from '../src/db/base.js';
+import type { DocAvis, DocVente, DocVenteReservation } from '../src/db/collections.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
 import { PublicateurJetStream } from '../src/evenements/publicateur-jetstream.js';
@@ -19,9 +20,8 @@ import {
 import { ConsommateursVentes } from '../src/ventes/consommateurs.js';
 import { ProjectionVentes } from '../src/ventes/projection.js';
 
-/** Base de test : DATABASE_URL_TEST, sinon la base `avis_rapports_test` du PostgreSQL de Docker Compose. */
-export const URL_TEST =
-  process.env.DATABASE_URL_TEST ?? 'postgres://resto:resto_dev@localhost:5432/avis_rapports_test';
+/** Base de test, vidée à chaque lancement, sur le MongoDB de Docker Compose ou de `MONGODB_URL`. */
+export const BASE_TEST = 'avis_rapports_test';
 
 export const RESTAURANT = '11111111-1111-4111-8111-111111111111';
 export const AUTRE_RESTAURANT = '22222222-2222-4222-8222-222222222222';
@@ -94,20 +94,6 @@ export class FauxPublicateur implements Publicateur {
   }
 }
 
-async function creerBaseSiAbsente() {
-  const url = new URL(URL_TEST);
-  const nom = url.pathname.slice(1);
-  url.pathname = '/postgres';
-  const client = new pg.Client({ connectionString: url.toString() });
-  await client.connect();
-  const { rowCount } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [nom]);
-  if (!rowCount) await client.query(`CREATE DATABASE "${nom.replace(/"/g, '')}"`);
-  await client.end();
-}
-
-export const VIDER =
-  'TRUNCATE avis, ventes_lignes, ventes_commandes, ventes_reservations, outbox, evenements_traites';
-
 export interface Contexte {
   app: INestApplication;
   base: Base;
@@ -123,10 +109,9 @@ export interface Contexte {
 export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
   process.env.LIGNES_INTERVALLE_MS = '0';
-  await creerBaseSiAbsente();
-  const base = new Base(URL_TEST);
+  const base = new Base(BASE_TEST);
   await base.migrer();
-  await base.pool.query(VIDER);
+  await base.vider();
   const sources = new FaussesSources();
   const publicateur = new FauxPublicateur();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -153,13 +138,17 @@ export async function demarrer(): Promise<Contexte> {
     projection: app.get(ProjectionVentes),
     evenements: async () =>
       (
-        await base.pool.query<{ enveloppe: Evenement }>(
-          'SELECT enveloppe FROM outbox ORDER BY cree_le, id',
-        )
-      ).rows.map((r) => r.enveloppe),
+        await base.acces.col<DocOutbox>('outbox').trouver({}, { sort: { cree_le: 1, ordre: 1 } })
+      ).map((r) => r.enveloppe),
     fermer: () => app.close(),
   };
 }
+
+/** Collections, pour préparer ou vérifier un cas directement en base. */
+export const avis = (ctx: Contexte) => ctx.base.acces.col<DocAvis>('avis');
+export const ventes = (ctx: Contexte) => ctx.base.acces.col<DocVente>('ventes_commandes');
+export const ventesReservations = (ctx: Contexte) =>
+  ctx.base.acces.col<DocVenteReservation>('ventes_reservations');
 
 /** En-têtes posés par la passerelle pour un utilisateur connecté. */
 export const en = (utilisateurId: string, ...roles: string[]) => ({

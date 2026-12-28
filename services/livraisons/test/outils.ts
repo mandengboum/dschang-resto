@@ -3,10 +3,10 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Evenement, StatutCommande } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { Base } from '../src/db/base.js';
+import type { DocCourse } from '../src/db/collections.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
 import {
@@ -18,12 +18,8 @@ import {
 import { CoursesService } from '../src/metier/courses.service.js';
 import { AbonnementsNats } from '../src/nats/abonnements.js';
 
-/** Base de test : DATABASE_URL_TEST, sinon la base `livraisons_test` du PostgreSQL de Docker Compose. */
-export const URL_TEST =
-  process.env.DATABASE_URL_TEST ??
-  (process.env.DATABASE_URL
-    ? process.env.DATABASE_URL.replace(/\/[^/]*$/, '/livraisons_test')
-    : 'postgres://resto:resto_dev@localhost:5432/livraisons_test');
+/** Base de test, vidée à chaque lancement, sur le MongoDB de Docker Compose ou de `MONGODB_URL`. */
+export const BASE_TEST = 'livraisons_test';
 
 export const RESTAURANT = '11111111-1111-4111-8111-111111111111';
 export const AUTRE_RESTAURANT = '22222222-2222-4222-8222-222222222222';
@@ -96,20 +92,6 @@ export class FauxPublicateur implements Publicateur {
   }
 }
 
-async function creerBaseSiAbsente() {
-  const url = new URL(URL_TEST);
-  const nom = url.pathname.slice(1);
-  url.pathname = '/postgres';
-  const client = new pg.Client({ connectionString: url.toString() });
-  await client.connect();
-  const { rowCount } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [nom]);
-  if (!rowCount) await client.query(`CREATE DATABASE "${nom.replace(/"/g, '')}"`);
-  await client.end();
-}
-
-export const VIDER =
-  'TRUNCATE livreurs, restaurants_noms, collaborations, problemes, reclamations, courses, historique_courses, outbox, evenements_traites RESTART IDENTITY CASCADE';
-
 export interface Contexte {
   app: INestApplication;
   base: Base;
@@ -129,10 +111,9 @@ export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
   process.env.PROBLEMES_INTERVALLE_MS = '0';
   process.env.LIVRAISONS_CLE_CODE = 'cle-des-tests';
-  await creerBaseSiAbsente();
-  const base = new Base(URL_TEST);
+  const base = new Base(BASE_TEST);
   await base.migrer();
-  await base.pool.query(VIDER);
+  await base.vider();
   const sources = new FaussesSources();
   const publicateur = new FauxPublicateur();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -158,7 +139,7 @@ export async function demarrer(): Promise<Contexte> {
     courses: app.get(CoursesService),
     http: () => request(app.getHttpServer()),
     async vider() {
-      await base.pool.query(VIDER);
+      await base.vider();
       publicateur.publies = [];
       sources.commandes.clear();
       sources.commandesIndisponibles = false;
@@ -170,6 +151,9 @@ export async function demarrer(): Promise<Contexte> {
     fermer: () => app.close(),
   };
 }
+
+/** Collection des courses, pour préparer ou vérifier un cas directement en base. */
+export const courses = (ctx: Contexte) => ctx.base.acces.col<DocCourse>('courses');
 
 /** En-têtes posés par la passerelle pour un utilisateur connecté. */
 export const en = (utilisateurId: string, ...roles: string[]) => ({

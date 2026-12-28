@@ -15,33 +15,21 @@ jobs:
     runs-on: ubuntu-latest
     # Mêmes services que infra/docker-compose.yml, pour les tests d'intégration.
     services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: resto
-          POSTGRES_PASSWORD: resto_dev
-          POSTGRES_DB: resto
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U resto" --health-interval 5s --health-retries 10
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
-      PGHOST: localhost
-      PGUSER: resto
-      PGPASSWORD: resto_dev
-      DATABASE_URL: postgres://resto:resto_dev@localhost:5432/resto
+      MONGODB_URL: mongodb://localhost:27017/?directConnection=true
       REDIS_URL: redis://localhost:6379
       NATS_URL: nats://localhost:4222
     steps:
       - uses: actions/checkout@v7
       - name: NATS JetStream
         run: docker run -d --name nats -p 4222:4222 nats:2-alpine -js
-      - name: Une base par service
-        run: psql -d resto -f infra/postgres/init/01-databases.sql
+      - name: MongoDB (en replica set, pour les transactions)
+        run: docker compose -f infra/docker-compose.yml up -d --wait mongo
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

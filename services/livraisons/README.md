@@ -76,11 +76,11 @@ Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIV
 
 ## Variables
 
-`PORT` (3006), `DATABASE_URL`, `NATS_URL`, `LIVRAISONS_CLE_CODE` (clé des codes de remise ; obligatoire en production, le
-service refuse de démarrer sans elle ; ailleurs, clé de développement et avertissement), `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais),
+`PORT` (3006), `MONGODB_URL`, `NATS_URL`, `LIVRAISONS_CLE_CODE` (clé des codes de remise ; obligatoire en production, le
+service refuse de démarrer sans elle ; ailleurs, clé de développement et avertissement), `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais),
 `PROBLEMES_INTERVALLE_MS` (15000 : fermeture des courses dont le client n'a pas donné le code ; 0 la désactive).
 
 ## Tests
 
 `pnpm --filter @resto/livraisons test` : unitaires (code de remise, transitions, période) et intégration sur
-PostgreSQL (base `livraisons_test` créée au besoin, ou `DATABASE_URL_TEST`) et NATS JetStream (ignorés s'il est absent).
+MongoDB (base jetable `livraisons_test`) et NATS JetStream (ignorés s'il est absent).

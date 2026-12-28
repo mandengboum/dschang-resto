@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
+import type { DocAEffacer, DocImage } from '../src/db/collections.js';
 import { Cloudinary, lireCompte } from '../src/medias/cloudinary.js';
 import { StockageMedias } from '../src/medias/stockage.js';
 import { ADMIN, AUTRE_RESTO, CLIENT, demarrer, DEMO, PROPRIO_DEMO, type Contexte } from './aide.js';
@@ -81,20 +82,15 @@ const envoyer = async (privee = false, qui: Qui = PROPRIO_DEMO) => {
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body as { id: string; url: string };
 };
-const ligne = async (table: 'images' | 'videos', id: string) =>
-  (
-    await ctx.base.query<{ octets: Buffer | null; cloudinary_cloud: string | null }>(
-      `SELECT octets, cloudinary_cloud FROM ${table} WHERE id = $1`,
-      [id],
-    )
-  ).rows[0];
+const ligne = async (table: 'images' | 'videos', id: string) => {
+  const d = await ctx.base.acces.col<DocImage>(table).un({ _id: id });
+  return d && { octets: d.octets ?? null, cloudinary_cloud: d.cloudinary_cloud };
+};
 const aEffacer = async () =>
-  (await ctx.base.query<{ id: string }>('SELECT id FROM cloudinary_a_effacer')).rows.map(
-    (r) => r.id,
-  );
+  (await ctx.base.acces.col<DocAEffacer>('cloudinary_a_effacer').trouver({})).map((d) => d._id);
 
 describe('photos sur Cloudinary', () => {
-  test('publique : rien dans PostgreSQL, adresse inchangée, redirection vers le CDN', async () => {
+  test('publique : rien dans MongoDB, adresse inchangée, redirection vers le CDN', async () => {
     const { id, url } = await envoyer();
     assert.equal(url, `/api/v1/images/${id}`);
     assert.deepEqual(await ligne('images', id), { octets: null, cloudinary_cloud: 'demo' });
@@ -144,13 +140,13 @@ describe('photos sur Cloudinary', () => {
     assert.ok(tout.equals(JPEG));
   });
 
-  test('Cloudinary en panne : envoi gardé dans PostgreSQL ; lecture en 503', async () => {
+  test('Cloudinary en panne : envoi gardé dans MongoDB ; lecture en 503', async () => {
     const avant = await envoyer(true, CLIENT);
     panne = true;
     const { id } = await envoyer();
     const l = await ligne('images', id);
     assert.equal(l!.cloudinary_cloud, null);
-    assert.ok(l!.octets!.equals(JPEG));
+    assert.ok(JPEG.equals(l!.octets!.value()));
     assert.equal((await http().get(`/images/${id}`)).status, 200);
     const g = await http().get(`/images/${avant.id}`).set(CLIENT);
     assert.equal(g.status, 503);
@@ -170,7 +166,7 @@ describe('vidéo sur Cloudinary', () => {
       `https://res.cloudinary.com/demo/video/upload/v1/dschang-resto/videos/${a}.mp4`,
     );
     await deposer().expect(201);
-    assert.equal(await ligne('videos', a), undefined);
+    assert.equal(await ligne('videos', a), null);
     await purger();
     assert.ok(!fichiers.has(`video/upload/dschang-resto/videos/${a}`));
   });
@@ -191,7 +187,9 @@ describe('effacement', () => {
     await purger();
     assert.ok((await aEffacer()).includes(privee.id), 'gardé pour plus tard');
     panne = false;
-    await ctx.base.query('UPDATE cloudinary_a_effacer SET a_partir_de = now()');
+    await ctx.base.acces
+      .col<DocAEffacer>('cloudinary_a_effacer')
+      .modifierTous({}, { $set: { a_partir_de: new Date() } });
     await purger();
     assert.deepEqual(await aEffacer(), []);
     assert.ok(!fichiers.has(`image/upload/dschang-resto/images/${publique.id}`));

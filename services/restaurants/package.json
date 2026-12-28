@@ -16,8 +16,8 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@resto/base-mongo": "workspace:*",
     "@resto/contracts": "workspace:*",
-    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -25,7 +25,6 @@
     "@nestjs/testing": "^12.6.3",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
-    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.2",
     "typescript": "^7.0.2"

@@ -12,7 +12,7 @@ export interface Adaptateurs {
   idempotence: MagasinIdempotence;
 }
 
-/** Module HTTP ; les adaptateurs (PostgreSQL, Redis, NATS ou doubles de test) sont injectés. */
+/** Module HTTP ; les adaptateurs (MongoDB, Redis, NATS ou doubles de test) sont injectés. */
 @Module({})
 export class AppModule {
   static avec(a: Adaptateurs): DynamicModule {

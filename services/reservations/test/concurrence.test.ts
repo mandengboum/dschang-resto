@@ -2,7 +2,17 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { CLIENT, CONFIG, CONTACT, demarrer, en, RESTAURANT, type Contexte } from './outils.js';
+import {
+  CLIENT,
+  CONFIG,
+  CONTACT,
+  demarrer,
+  en,
+  occupations,
+  reservations,
+  RESTAURANT,
+  type Contexte,
+} from './outils.js';
 
 let ctx: Contexte;
 before(async () => {
@@ -19,6 +29,16 @@ const tenter = (personnes: number, client = randomUUID()) =>
     .set('Idempotency-Key', randomUUID())
     .send({ restaurantId: RESTAURANT, date: '2026-12-18', heure: '20:00', personnes, ...CONTACT });
 
+/** Total des personnes des réservations qui occupent le créneau. */
+const personnesActives = async () =>
+  (
+    await reservations(ctx).trouver({
+      date: '2026-12-18',
+      heure: '20:00',
+      statut: { $in: ['demandee', 'confirmee'] },
+    })
+  ).reduce((total, r) => total + r.personnes, 0);
+
 test('40 demandes simultanées de 3 personnes sur 10 places : 3 acceptées, aucune surréservation', async () => {
   const reponses = await Promise.all(Array.from({ length: 40 }, () => tenter(3)));
   const acceptees = reponses.filter((r) => r.status === 201);
@@ -27,19 +47,13 @@ test('40 demandes simultanées de 3 personnes sur 10 places : 3 acceptées, aucu
   assert.equal(refusees.length, 37);
   assert.ok(refusees.every((r) => r.body.code === 'CRENEAU_COMPLET'));
 
-  const { rows } = await ctx.base.pool.query(
-    `SELECT coalesce(sum(personnes), 0)::int AS placees FROM reservations
-     WHERE restaurant_id = $1 AND date = '2026-12-18' AND heure = '20:00' AND statut IN ('demandee', 'confirmee')`,
-    [RESTAURANT],
-  );
-  assert.equal(rows[0].placees, 9);
-  assert.ok(rows[0].placees <= CONFIG.placesParCreneau);
+  const placees = await personnesActives();
+  assert.equal(placees, 9);
+  assert.ok(placees <= CONFIG.placesParCreneau);
 });
 
 test('annulations et réservations simultanées : l’occupation reste égale à la somme des réservations actives', async () => {
-  await ctx.base.pool.query(
-    'TRUNCATE reservations, occupation_creneaux, historique_statuts, outbox CASCADE',
-  );
+  await ctx.base.vider();
   const premieres = await Promise.all(Array.from({ length: 5 }, () => tenter(2, CLIENT)));
   assert.ok(
     premieres.every((r) => r.status === 201),
@@ -60,12 +74,8 @@ test('annulations et réservations simultanées : l’occupation reste égale à
   ]);
   assert.ok(melange.slice(0, 3).every((r) => r.status === 200));
 
-  const { rows } = await ctx.base.pool.query(
-    `SELECT
-       (SELECT coalesce(sum(personnes), 0)::int FROM reservations
-         WHERE heure = '20:00' AND statut IN ('demandee', 'confirmee')) AS actives,
-       (SELECT places_prises FROM occupation_creneaux WHERE heure = '20:00') AS occupation`,
-  );
-  assert.equal(rows[0].actives, rows[0].occupation);
-  assert.ok(rows[0].actives <= 10);
+  const actives = await personnesActives();
+  const [occupation] = await occupations(ctx).trouver({ heure: '20:00' });
+  assert.equal(actives, occupation!.places_prises);
+  assert.ok(actives <= 10);
 });

@@ -1,21 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import type { Acces, Filter } from '@resto/base-mongo';
 import type { StatutAvis } from '@resto/contracts';
-import type pg from 'pg';
 import { Base } from '../db/base.js';
+import type { DocAvis } from '../db/collections.js';
 import { arrondirMoyenne } from '../domaine/avis.js';
-
-export interface LigneAvis {
-  id: string;
-  restaurant_id: string;
-  client_id: string;
-  client_nom: string | null;
-  note: number;
-  commentaire: string | null;
-  statut: StatutAvis;
-  reponse_texte: string | null;
-  reponse_le: Date | null;
-  cree_le: Date;
-}
 
 /** Objet `Avis` de l'OpenAPI. */
 export interface AvisApi {
@@ -30,9 +18,9 @@ export interface AvisApi {
   creeLe: string;
 }
 
-export function versApi(l: LigneAvis): AvisApi {
+export function versApi(l: DocAvis): AvisApi {
   return {
-    id: l.id,
+    id: l._id,
     restaurantId: l.restaurant_id,
     clientId: l.client_id,
     ...(l.client_nom ? { clientNom: l.client_nom } : {}),
@@ -53,32 +41,27 @@ export interface NoteRestaurant {
   repartition: Record<'1' | '2' | '3' | '4' | '5', number>;
 }
 
-type Executant = Pick<pg.PoolClient, 'query'>;
+const avis = (a: Acces) => a.col<DocAvis>('avis');
+
+/** Plus récents d'abord ; l'id départage, pour des pages stables. */
+const TRI = { cree_le: -1, _id: 1 } as const;
 
 @Injectable()
 export class DepotAvis {
   constructor(readonly base: Base) {}
 
-  /** Sérialise les écritures d'un même restaurant, pour que la moyenne publiée soit à jour. */
-  async verrouillerRestaurant(c: Executant, restaurantId: string): Promise<void> {
-    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`avis:${restaurantId}`]);
+  /** Les écritures d'un même restaurant passent l'une après l'autre : la moyenne publiée est à jour. */
+  verrouillerRestaurant(c: Acces, restaurantId: string): Promise<void> {
+    return c.verrou(`avis:${restaurantId}`);
   }
 
-  async lire(
-    id: string,
-    c: Executant = this.base.pool,
-    pourMaj = false,
-  ): Promise<LigneAvis | null> {
-    const { rows } = await c.query<LigneAvis>(
-      `SELECT * FROM avis WHERE id = $1${pourMaj ? ' FOR UPDATE' : ''}`,
-      [id],
-    );
-    return rows[0] ?? null;
+  lire(id: string, a: Acces = this.base.acces): Promise<DocAvis | null> {
+    return avis(a).un({ _id: id });
   }
 
   /** Crée l'avis du client, ou le modifie s'il existe (statut de modération inchangé). */
   async enregistrer(
-    c: Executant,
+    c: Acces,
     a: {
       id: string;
       restaurantId: string;
@@ -87,59 +70,70 @@ export class DepotAvis {
       note: number;
       commentaire?: string;
     },
-  ): Promise<LigneAvis> {
-    const { rows } = await c.query<LigneAvis>(
-      `INSERT INTO avis (id, restaurant_id, client_id, client_nom, note, commentaire)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (restaurant_id, client_id) DO UPDATE
-         SET note = EXCLUDED.note,
-             commentaire = EXCLUDED.commentaire,
-             client_nom = COALESCE(EXCLUDED.client_nom, avis.client_nom),
-             modifie_le = now()
-       RETURNING *`,
-      [a.id, a.restaurantId, a.clientId, a.clientNom ?? null, a.note, a.commentaire ?? null],
+  ): Promise<DocAvis> {
+    const maintenant = new Date();
+    const doc = await avis(c).modifierEtLire(
+      { restaurant_id: a.restaurantId, client_id: a.clientId },
+      {
+        $set: {
+          note: a.note,
+          commentaire: a.commentaire ?? null,
+          modifie_le: maintenant,
+          ...(a.clientNom ? { client_nom: a.clientNom } : {}),
+        },
+        $setOnInsert: {
+          _id: a.id,
+          ...(a.clientNom ? {} : { client_nom: null }),
+          statut: 'publie',
+          motif_moderation: null,
+          modere_par: null,
+          reponse_texte: null,
+          reponse_le: null,
+          cree_le: maintenant,
+        },
+      },
+      { upsert: true },
     );
-    return rows[0]!;
+    return doc!;
   }
 
-  async repondre(c: Executant, id: string, texte: string): Promise<LigneAvis> {
-    const { rows } = await c.query<LigneAvis>(
-      `UPDATE avis SET reponse_texte = $2, reponse_le = now(), modifie_le = now()
-       WHERE id = $1 RETURNING *`,
-      [id, texte],
-    );
-    return rows[0]!;
+  private async modifier(c: Acces, id: string, champs: Partial<DocAvis>): Promise<DocAvis> {
+    const doc = await avis(c).modifierEtLire({ _id: id }, { $set: champs });
+    return doc!;
   }
 
-  async moderer(
-    c: Executant,
+  repondre(c: Acces, id: string, texte: string): Promise<DocAvis> {
+    const le = new Date();
+    return this.modifier(c, id, { reponse_texte: texte, reponse_le: le, modifie_le: le });
+  }
+
+  moderer(
+    c: Acces,
     id: string,
     statut: StatutAvis,
     adminId: string,
     motif: string | undefined,
-  ): Promise<LigneAvis> {
-    const { rows } = await c.query<LigneAvis>(
-      `UPDATE avis SET statut = $2, motif_moderation = $3, modere_par = $4, modifie_le = now()
-       WHERE id = $1 RETURNING *`,
-      [id, statut, motif ?? null, adminId],
-    );
-    return rows[0]!;
+  ): Promise<DocAvis> {
+    return this.modifier(c, id, {
+      statut,
+      motif_moderation: motif ?? null,
+      modere_par: adminId,
+      modifie_le: new Date(),
+    });
   }
 
   /** Moyenne, nombre et répartition des avis publiés d'un restaurant. */
-  async note(restaurantId: string, c: Executant = this.base.pool): Promise<NoteRestaurant> {
-    const { rows } = await c.query<{ note: number; n: string }>(
-      `SELECT note, count(*) AS n FROM avis
-       WHERE restaurant_id = $1 AND statut = 'publie' GROUP BY note`,
-      [restaurantId],
-    );
+  async note(restaurantId: string, a: Acces = this.base.acces): Promise<NoteRestaurant> {
+    const lignes = await avis(a).agreger<{ _id: number; n: number }>([
+      { $match: { restaurant_id: restaurantId, statut: 'publie' } },
+      { $group: { _id: '$note', n: { $sum: 1 } } },
+    ]);
     const repartition = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
     let somme = 0;
     let nombre = 0;
-    for (const r of rows) {
-      const n = Number(r.n);
-      repartition[String(r.note) as keyof typeof repartition] = n;
-      somme += r.note * n;
+    for (const { _id: note, n } of lignes) {
+      repartition[String(note) as keyof typeof repartition] = n;
+      somme += note * n;
       nombre += n;
     }
     return {
@@ -153,38 +147,29 @@ export class DepotAvis {
     restaurantId: string,
     page: number,
     taillePage: number,
-  ): Promise<{ elements: LigneAvis[]; total: number }> {
+  ): Promise<{ elements: DocAvis[]; total: number }> {
+    const filtre: Filter<DocAvis> = { restaurant_id: restaurantId, statut: 'publie' };
     const [elements, total] = await Promise.all([
-      this.base.pool.query<LigneAvis>(
-        `SELECT * FROM avis WHERE restaurant_id = $1 AND statut = 'publie'
-         ORDER BY cree_le DESC, id LIMIT $2 OFFSET $3`,
-        [restaurantId, taillePage, (page - 1) * taillePage],
-      ),
-      this.base.pool.query<{ n: string }>(
-        `SELECT count(*) AS n FROM avis WHERE restaurant_id = $1 AND statut = 'publie'`,
-        [restaurantId],
-      ),
+      avis(this.base.acces).trouver(filtre, {
+        sort: TRI,
+        skip: (page - 1) * taillePage,
+        limit: taillePage,
+      }),
+      avis(this.base.acces).compter(filtre),
     ]);
-    return { elements: elements.rows, total: Number(total.rows[0]!.n) };
+    return { elements, total };
   }
 
-  async listerAdmin(filtre: { statut?: StatutAvis; restaurantId?: string }, limite: number) {
-    const conditions: string[] = [];
-    const params: unknown[] = [];
-    if (filtre.statut) {
-      params.push(filtre.statut);
-      conditions.push(`statut = $${params.length}`);
-    }
-    if (filtre.restaurantId) {
-      params.push(filtre.restaurantId);
-      conditions.push(`restaurant_id = $${params.length}`);
-    }
-    params.push(limite);
-    const { rows } = await this.base.pool.query<LigneAvis>(
-      `SELECT * FROM avis ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
-       ORDER BY cree_le DESC, id LIMIT $${params.length}`,
-      params,
+  listerAdmin(
+    filtre: { statut?: StatutAvis; restaurantId?: string },
+    limite: number,
+  ): Promise<DocAvis[]> {
+    return avis(this.base.acces).trouver(
+      {
+        ...(filtre.statut ? { statut: filtre.statut } : {}),
+        ...(filtre.restaurantId ? { restaurant_id: filtre.restaurantId } : {}),
+      },
+      { sort: TRI, limit: limite },
     );
-    return rows;
   }
 }

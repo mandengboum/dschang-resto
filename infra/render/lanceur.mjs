@@ -1,6 +1,6 @@
 // Lance toute la plateforme dans UN conteneur (hébergement gratuit Render, 512 Mo) :
 // nats-server en processus enfant, puis chaque service NestJS dans son propre worker thread,
-// avec son propre process.env (PORT, DATABASE_URL…). Les services se parlent en localhost.
+// avec son propre process.env (PORT…). Les services se parlent en localhost.
 // Si un service ou NATS s'arrête, tout le conteneur s'arrête et Render le redémarre.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -19,9 +19,8 @@ const PORTS = {
   notifications: 3007,
   'avis-rapports': 3008,
 };
-// Nom de variable et de base d'un service : avis-rapports → AVIS_RAPPORTS / avis_rapports.
+// Nom de variable d'un service : avis-rapports → AVIS_RAPPORTS.
 const variable = (service) => service.toUpperCase().replace('-', '_');
-const nomBase = (service) => service.replace('-', '_');
 const NATS_URL = 'nats://127.0.0.1:4222';
 
 function arreter(raison) {
@@ -45,16 +44,10 @@ function attendrePort(port, delaiMs = 30_000) {
   });
 }
 
-/** URL de la base d'un service : DATABASE_URL_<SERVICE>, sinon DATABASE_URL_BASE avec le nom du service. */
-function urlBase(service) {
-  const propre = process.env[`DATABASE_URL_${variable(service)}`];
-  if (propre) return propre;
-  const base = process.env.DATABASE_URL_BASE;
-  if (!base) return undefined;
-  const u = new URL(base);
-  u.pathname = `/${nomBase(service)}`;
-  return u.toString();
-}
+if (!process.env.MONGODB_URL)
+  arreter(
+    'MONGODB_URL manquante : coller la chaîne de connexion MongoDB Atlas (docs/deploiement.md)',
+  );
 
 // 1. NATS JetStream (stockage éphémère : seuls les événements en transit sont perdus au redémarrage).
 const nats = spawn('nats-server', ['-js', '-sd', '/tmp/nats', '-a', '127.0.0.1', '-p', '4222'], {
@@ -78,20 +71,18 @@ const entree = (service) =>
     .find((f) => existsSync(f));
 const services = Object.keys(PORTS).filter((s) => entree(s));
 
-function demarrer(service, port, env) {
+function demarrer(service, port) {
   const w = new Worker(entree(service), {
-    env: { ...process.env, ...commun, ...env, PORT: String(port) },
+    env: { ...process.env, ...commun, PORT: String(port) },
     resourceLimits: { maxOldGenerationSizeMb: Number(process.env.MEMOIRE_SERVICE_MO ?? 64) },
   });
   w.on('error', (e) => arreter(`${service} : ${e.stack ?? e}`));
   w.on('exit', (code) => arreter(`${service} terminé (${code})`));
 }
 
-for (const s of services) {
-  demarrer(s, PORTS[s], { DATABASE_URL: urlBase(s) });
-}
+for (const s of services) demarrer(s, PORTS[s]);
 await Promise.all(services.map((s) => attendrePort(PORTS[s], 60_000)));
-demarrer('gateway', Number(process.env.PORT ?? 10000), {});
+demarrer('gateway', Number(process.env.PORT ?? 10000));
 console.log(`[lanceur] démarré : NATS, ${services.join(', ') || 'aucun service'}, passerelle`);
 
 for (const sig of ['SIGTERM', 'SIGINT']) {

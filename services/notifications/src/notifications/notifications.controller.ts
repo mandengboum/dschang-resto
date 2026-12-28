@@ -15,7 +15,7 @@ export class NotificationsController {
     const identite = exigerIdentite(req);
     if (identite.roles.length > 0) {
       await this.depot.noterUtilisateur(
-        this.depot.base.pool,
+        this.depot.base.acces,
         identite.utilisateurId,
         identite.roles,
       );

@@ -10,5 +10,5 @@ export function identite(req: Request): { utilisateurId: string; roles: string[]
     .split(',')
     .map((r) => r.trim())
     .filter(Boolean);
-  return { utilisateurId, roles };
+  return { utilisateurId: utilisateurId.toLowerCase(), roles };
 }

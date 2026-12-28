@@ -22,7 +22,7 @@ export class RepondeurRequetes {
     requete: Partial<RequetesInternes['commandes.commande.lire']['requete']>,
   ): Promise<ReponseInterne<'commandes.commande.lire'>> {
     if (!estUuid(requete?.commandeId)) return INVALIDE;
-    const commande = await this.depot.lire(requete.commandeId);
+    const commande = await this.depot.lire(requete.commandeId.toLowerCase());
     return commande ? { ...versApi(commande) } : INTROUVABLE;
   }
 
@@ -31,8 +31,8 @@ export class RepondeurRequetes {
     requete: Partial<RequetesInternes['commandes.commande.montant']['requete']>,
   ): Promise<ReponseInterne<'commandes.commande.montant'>> {
     if (!estUuid(requete?.commandeId) || !estUuid(requete?.clientId)) return INVALIDE;
-    const commande = await this.depot.lire(requete.commandeId);
-    if (!commande || commande.clientId.toLowerCase() !== requete.clientId.toLowerCase()) {
+    const commande = await this.depot.lire(requete.commandeId.toLowerCase());
+    if (!commande || commande.clientId !== requete.clientId.toLowerCase()) {
       return INTROUVABLE;
     }
     return { total: commande.total, modePaiement: commande.modePaiement, statut: commande.statut };
@@ -45,7 +45,12 @@ export class RepondeurRequetes {
     const ids = requete?.restaurantIds;
     if (!estUuid(requete?.utilisateurId) || !Array.isArray(ids) || !ids.every(estUuid))
       return INVALIDE;
-    return { enCours: await this.depot.compterEnCours(requete.utilisateurId, ids) };
+    return {
+      enCours: await this.depot.compterEnCours(
+        requete.utilisateurId.toLowerCase(),
+        ids.map((id) => id.toLowerCase()),
+      ),
+    };
   }
 
   /** Avis → Commandes : le client a-t-il une commande `livree` ou `servie` dans ce restaurant ? */
@@ -54,8 +59,8 @@ export class RepondeurRequetes {
   ): Promise<ReponseInterne<'commandes.client.a_commande'>> {
     if (!estUuid(requete?.clientId) || !estUuid(requete?.restaurantId)) return INVALIDE;
     const commandeId = await this.depot.derniereCommandeTerminee(
-      requete.clientId,
-      requete.restaurantId,
+      requete.clientId.toLowerCase(),
+      requete.restaurantId.toLowerCase(),
     );
     return commandeId ? { commandeTerminee: true, commandeId } : { commandeTerminee: false };
   }
@@ -68,7 +73,7 @@ export class RepondeurRequetes {
     requete: Partial<RequetesInternes['commandes.commande.livraison']['requete']>,
   ): Promise<ReponseInterne<'commandes.commande.livraison'>> {
     if (!estUuid(requete?.commandeId)) return INVALIDE;
-    const c = await this.depot.lire(requete.commandeId);
+    const c = await this.depot.lire(requete.commandeId.toLowerCase());
     if (!c) return INTROUVABLE;
     if (c.mode !== 'livraison' || !c.livraison) return { erreur: { code: CODE_NON_LIVRAISON } };
     return {

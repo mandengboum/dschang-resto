@@ -1,13 +1,13 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import { BASE, type Base } from '../base/base.js';
+import { Base } from '../db/base.js';
 
 @Controller('health')
 export class HealthController {
-  constructor(@Inject(BASE) private readonly base: Base) {}
+  constructor(@Inject(Base) private readonly base: Base) {}
 
   @Get()
   async check() {
-    await this.base.query('SELECT 1');
+    await this.base.ping();
     return { status: 'ok', service: 'restaurants', time: new Date().toISOString() };
   }
 }

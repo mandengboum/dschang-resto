@@ -17,7 +17,7 @@ import {
   POULET_DG,
   PROPRIETAIRE,
   RESTAURANT,
-  VIDER,
+  commandes,
   type Contexte,
 } from './outils.js';
 
@@ -38,7 +38,7 @@ describe('API Commandes', () => {
     await ctx.fermer();
   });
   beforeEach(async () => {
-    await ctx.base.pool.query(VIDER);
+    await ctx.base.vider();
     ctx.publicateur.publies = [];
     ctx.restaurants.cartes.set(RESTAURANT, carte());
   });
@@ -201,8 +201,7 @@ describe('API Commandes', () => {
       const inconnu = await commander({ restaurantId: randomUUID() });
       assert.equal(inconnu.status, 404);
       assert.equal(inconnu.body.code, 'RESTAURANT_INTROUVABLE');
-      const { rows } = await ctx.base.pool.query('SELECT count(*)::int AS n FROM commandes');
-      assert.equal(rows[0].n, 0, 'aucune commande créée');
+      assert.equal(await commandes(ctx).compter({}), 0, 'aucune commande créée');
     });
 
     test('400 VALIDATION avec la liste des champs', async () => {
@@ -258,8 +257,7 @@ describe('API Commandes', () => {
       const b = await commander({}, cle);
       assert.equal(b.status, 201);
       assert.deepEqual(b.body, a.body);
-      const { rows } = await ctx.base.pool.query('SELECT count(*)::int AS n FROM commandes');
-      assert.equal(rows[0].n, 1);
+      assert.equal(await commandes(ctx).compter({}), 1);
       assert.equal(await ctx.outbox.vider(), 1, 'un seul événement creee');
     });
 
@@ -392,9 +390,7 @@ describe('API Commandes', () => {
       const res = await statut(body.id, { statut: 'acceptee' });
       assert.equal(res.status, 409);
       assert.equal(res.body.code, 'PAIEMENT_EN_ATTENTE');
-      await ctx.base.pool.query(`UPDATE commandes SET statut_paiement = 'reussi' WHERE id = $1`, [
-        body.id,
-      ]);
+      await commandes(ctx).modifier({ _id: body.id }, { $set: { statut_paiement: 'reussi' } });
       assert.equal((await statut(body.id, { statut: 'acceptee' })).status, 200);
     });
 
@@ -472,13 +468,13 @@ describe('API Commandes', () => {
       assert.equal(actives.body.length, 2);
 
       // Une commande passée à 23 h 30 UTC le 15 compte pour le 16 à Dschang (0 h 30).
-      await ctx.base.pool.query(
-        `UPDATE commandes SET cree_le = '2026-12-15T23:30:00Z' WHERE id = $1`,
-        [a.body.id],
+      await commandes(ctx).modifier(
+        { _id: a.body.id },
+        { $set: { cree_le: new Date('2026-12-15T23:30:00Z') } },
       );
-      await ctx.base.pool.query(
-        `UPDATE commandes SET cree_le = '2026-12-15T22:30:00Z' WHERE id <> $1`,
-        [a.body.id],
+      await commandes(ctx).modifierTous(
+        { _id: { $ne: a.body.id } },
+        { $set: { cree_le: new Date('2026-12-15T22:30:00Z') } },
       );
       assert.deepEqual(
         (await lister('?date=2026-12-16')).body.map((c: { id: string }) => c.id),

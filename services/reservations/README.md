@@ -38,11 +38,11 @@ places_prises + n <= capacité`, qui verrouille la ligne du créneau. Sinon 409 
 
 ## Variables
 
-`PORT` (3004), `DATABASE_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais),
+`PORT` (3004), `MONGODB_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais),
 `CLOTURES_INTERVALLE_MS` (60000 ; 0 désactive les clôtures).
-Les migrations (`migrations/NNN_*.sql`) s'appliquent au démarrage.
+Collections, règles et index (`src/db/collections.ts`) sont créés au démarrage.
 
 ## Tests
 
-`pnpm --filter @resto/reservations test` : unitaires (grille de créneaux, statuts) et intégration sur PostgreSQL
-(`pnpm infra:up` ; base `reservations_test` créée au besoin, ou `DATABASE_URL_TEST`).
+`pnpm --filter @resto/reservations test` : unitaires (grille de créneaux, statuts) et intégration sur MongoDB
+(`pnpm infra:up` ; base jetable `reservations_test`).

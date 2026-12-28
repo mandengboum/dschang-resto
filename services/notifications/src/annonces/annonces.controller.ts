@@ -1,9 +1,10 @@
 import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import { ajouterEvenement } from '@resto/base-mongo';
 import type { TexteBilingue } from '@resto/contracts';
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { Base } from '../db/base.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
+import type { DocAnnonce } from '../db/collections.js';
 import { exigerIdentite, exigerRole } from '../http/identite.js';
 import { Verificateur } from '../http/validation.js';
 
@@ -38,11 +39,16 @@ export class AnnoncesController {
     v.verifier();
     const id = randomUUID();
     await this.base.transaction(async (c) => {
-      await c.query(
-        `INSERT INTO annonces (id, admin_id, cible, titre_fr, titre_en, texte_fr, texte_en)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [id, identite.utilisateurId, cible, titre.fr, titre.en, texte.fr, texte.en],
-      );
+      await c.col<DocAnnonce>('annonces').inserer({
+        _id: id,
+        admin_id: identite.utilisateurId,
+        cible,
+        titre_fr: titre.fr,
+        titre_en: titre.en,
+        texte_fr: texte.fr,
+        texte_en: texte.en,
+        cree_le: new Date(),
+      });
       await ajouterEvenement(
         c,
         'notifications.annonce.publiee',

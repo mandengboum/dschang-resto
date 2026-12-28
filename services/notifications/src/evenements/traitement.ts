@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { marquerTraite, type Acces } from '@resto/base-mongo';
 import type { Evenement, Langue } from '@resto/contracts';
 import { Resolveur } from '../destinataires/resolveur.js';
 import { DepotNotifications, type NotificationEnregistree } from '../notifications/depot.js';
@@ -61,7 +62,7 @@ export class TraitementEvenements {
     }
 
     const creees = await this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return null;
+      if (!(await marquerTraite(c, e.id, e.sujet))) return null;
       await this.tenirTables(c, e);
       const liste: NotificationEnregistree[] = [];
       for (const i of intentions) {
@@ -90,7 +91,7 @@ export class TraitementEvenements {
   }
 
   /** Tables locales tenues à partir des événements, dans la transaction de l'idempotence. */
-  private async tenirTables(c: Parameters<DepotNotifications['marquerTraite']>[0], e: Evenement) {
+  private async tenirTables(c: Acces, e: Evenement) {
     switch (e.sujet) {
       case 'comptes.utilisateur.cree': {
         const d = (e as Evenement<'comptes.utilisateur.cree'>).donnees;

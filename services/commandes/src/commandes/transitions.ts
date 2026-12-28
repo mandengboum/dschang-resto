@@ -1,6 +1,5 @@
 import type { StatutCommande, StatutPaiementCommande } from '@resto/contracts';
-import type pg from 'pg';
-import { ajouterEvenement } from '../evenements/outbox.js';
+import { ajouterEvenement, type Acces } from '@resto/base-mongo';
 import type { CommandeStockee, DepotCommandes } from './depot.js';
 
 /**
@@ -9,15 +8,14 @@ import type { CommandeStockee, DepotCommandes } from './depot.js';
  */
 export async function appliquerStatut(
   depot: DepotCommandes,
-  c: pg.PoolClient,
+  c: Acces,
   cmd: CommandeStockee,
   vers: StatutCommande,
   parUtilisateurId: string,
   motif?: string,
   correlationId?: string,
 ): Promise<CommandeStockee> {
-  await depot.changerStatut(c, cmd.id, vers);
-  await depot.historiser(c, cmd.id, cmd.statut, vers, parUtilisateurId, motif);
+  await depot.changerStatut(c, cmd.id, cmd.statut, vers, parUtilisateurId, motif);
   await ajouterEvenement(
     c,
     'commandes.commande.statut_change',
@@ -39,7 +37,7 @@ export async function appliquerStatut(
 /** Change `statutPaiement` et publie `commandes.commande.paiement_change`, dans la transaction `c`. */
 export async function appliquerStatutPaiement(
   depot: DepotCommandes,
-  c: pg.PoolClient,
+  c: Acces,
   cmd: CommandeStockee,
   nouveau: StatutPaiementCommande,
   correlationId?: string,

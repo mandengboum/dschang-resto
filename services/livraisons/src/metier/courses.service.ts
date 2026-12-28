@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { type Acces, ajouterEvenement, marquerTraite } from '@resto/base-mongo';
 import type { Evenement, StatutCourse, TypeProbleme } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
-import type pg from 'pg';
 import { DepotLitiges, type Probleme, type Reclamation } from '../depot-litiges.js';
 import { Depot, type Course } from '../depot.js';
 import {
@@ -13,7 +13,6 @@ import {
   genererCode,
 } from '../domaine/code-remise.js';
 import { coursePermise, statutsPermisPour, type ActeurCourse } from '../domaine/statuts.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
 import { SOURCES, type Sources } from '../externe/sources.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import type { Identite } from '../http/identite.js';
@@ -62,7 +61,7 @@ interface Vue {
 /** Écrit le changement de statut, son historique et l'événement `livraisons.course.statut_change`. */
 export async function enregistrerStatut(
   depot: Depot,
-  c: pg.PoolClient,
+  c: Acces,
   course: Course,
   vers: StatutCourse,
   par: string | undefined,
@@ -100,7 +99,7 @@ export async function enregistrerStatut(
 /** Refus, abandon ou retrait : la course redevient `a_attribuer`, sans livreur. */
 export async function remettreAAttribuer(
   depot: Depot,
-  c: pg.PoolClient,
+  c: Acces,
   course: Course,
   par: string | undefined,
   note: string | undefined,
@@ -174,7 +173,7 @@ export class CoursesService {
         ? { probleme: { ...probleme, photoUrl: vue.preuve ? probleme.photoUrl : undefined } }
         : {}),
       ...(reclamation ? { reclamation } : {}),
-      historique: await this.depot.historique(course.id),
+      historique: course.historique,
     };
   }
 
@@ -252,7 +251,7 @@ export class CoursesService {
   ): Promise<'creee' | 'doublon' | 'ignore'> {
     const d = e.donnees;
     if (d.mode !== 'livraison') {
-      await this.depot.base.transaction((c) => this.depot.marquerTraite(c, e.id, e.sujet));
+      await this.depot.base.transaction((c) => marquerTraite(c, e.id, e.sujet));
       return 'ignore';
     }
     // Hors transaction : ces lectures peuvent attendre 2 s. Leur échec ne bloque pas la création.
@@ -262,7 +261,7 @@ export class CoursesService {
 
     const id = randomUUID();
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       const inseree = await this.depot.insererCourse(c, {
         id,
         commandeId: d.commandeId,
@@ -275,7 +274,6 @@ export class CoursesService {
         codeChiffre: chiffrerCode(genererCode(), id, this.cle),
       });
       if (!inseree) return 'doublon';
-      await this.depot.historiser(c, id, null, 'a_attribuer', undefined, undefined);
       await ajouterEvenement(
         c,
         'livraisons.course.statut_change',
@@ -298,7 +296,7 @@ export class CoursesService {
     e: Evenement<'commandes.commande.statut_change'>,
   ): Promise<'annulee' | 'doublon' | 'ignore'> {
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       const { nouveau, commandeId, parUtilisateurId, motif } = e.donnees;
       if (nouveau !== 'annulee' && nouveau !== 'refusee') return 'ignore';
       const course = await this.depot.lireCourseParCommande(commandeId, c, true);
@@ -323,7 +321,7 @@ export class CoursesService {
     e: Evenement<'comptes.utilisateur.supprime'>,
   ): Promise<'applique' | 'doublon'> {
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       await this.depot.anonymiserUtilisateur(c, e.donnees.utilisateurId);
       await this.litiges.anonymiser(c, e.donnees.utilisateurId);
       return 'applique';
@@ -463,7 +461,7 @@ export class CoursesService {
       }
       if (vers === 'recuperee') {
         if (aEncaisser !== undefined && aEncaisser !== cr.aEncaisser) {
-          await c.query('UPDATE courses SET a_encaisser = $2 WHERE id = $1', [cr.id, aEncaisser]);
+          await this.depot.majAEncaisser(c, cr.id, aEncaisser);
         }
         await enregistrerStatut(this.depot, c, cr, 'recuperee', par, {}, correlationId);
         return 'ok' as const;

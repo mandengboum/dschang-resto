@@ -13,7 +13,7 @@ export function lireIdentite(req: Request): Identite {
   const id = req.headers['x-utilisateur-id'];
   const roles = req.headers['x-roles'];
   return {
-    utilisateurId: typeof id === 'string' && id ? id : undefined,
+    utilisateurId: typeof id === 'string' && id ? id.toLowerCase() : undefined,
     roles: (typeof roles === 'string' ? roles.split(',') : [])
       .map((r) => r.trim())
       .filter(Boolean) as Role[],

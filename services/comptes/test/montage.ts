@@ -19,7 +19,7 @@ import {
 import { CLIENT_REDIS } from '../src/infra/codes.redis.js';
 import { PUBLIEUR_OUTBOX } from '../src/infra/outbox.nats.js';
 import { REPONDEUR_NATS } from '../src/nats/repondeur.nats.js';
-import { POOL_PG } from '../src/infra/pg.js';
+import { Base } from '../src/db/base.js';
 import {
   ActiviteFactice,
   DepotJetonsMemoire,
@@ -43,8 +43,8 @@ export async function monterEnMemoire() {
   const activite = new ActiviteFactice();
   const codes = new StockageCodesMemoire(horloge);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(POOL_PG)
-    .useValue({ end: async () => undefined })
+    .overrideProvider(Base)
+    .useValue({})
     .overrideProvider(CLIENT_REDIS)
     .useValue({ disconnect: () => undefined })
     .overrideProvider(PUBLIEUR_OUTBOX)

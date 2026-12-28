@@ -37,7 +37,7 @@ Exemple : `feat(restaurants): recherche par nom de plat`
 
 ## Tests d'intégration en CI
 
-Le job `backend` fournit PostgreSQL 16 (`localhost:5432`, utilisateur `resto`, une base par service),
+Le job `backend` fournit MongoDB 8 (`MONGODB_URL`, en replica set pour les transactions),
 Redis (`REDIS_URL`) et NATS JetStream (`NATS_URL`), comme Docker Compose en local.
-Variables : `DATABASE_URL` (base `resto`) et `PGHOST`, `PGUSER`, `PGPASSWORD`. Un service remplace le nom de base par le sien (`comptes`, `restaurants`…), déjà créé par `infra/postgres/init`.
+Chaque service teste dans sa base jetable (`comptes_test`, `restaurants_test`…), jamais dans la vraie, et la vide avant chaque fichier de test.
 Le job `docker` construit automatiquement l'image de chaque `services/*/Dockerfile` : rien à ajouter au workflow pour un nouveau service.

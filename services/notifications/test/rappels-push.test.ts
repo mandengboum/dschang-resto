@@ -1,3 +1,4 @@
+import type { DocAppareil, DocRappel } from '../src/db/collections.js';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -57,8 +58,7 @@ describe('rappels de réservation', () => {
         parUtilisateurId: par,
       }),
     );
-  const rappels = async () =>
-    (await ctx.base.pool.query('SELECT reservation_id, envoyer_le, envoye_le FROM rappels')).rows;
+  const rappels = async () => ctx.base.acces.col<DocRappel>('rappels').trouver({});
   const rappelsDuClient = async () =>
     (await boite(ctx.base, CLIENT)).filter((n) => n.type === 'reservation_rappel');
 
@@ -67,9 +67,9 @@ describe('rappels de réservation', () => {
     assert.deepEqual(await rappels(), [], 'pas de rappel tant que la réservation est demandée');
     await changer(id, 'demandee', 'confirmee');
     const [r] = await rappels();
-    assert.equal(r.reservation_id, id);
-    assert.equal(r.envoyer_le.toISOString(), '2026-12-24T16:30:00.000Z');
-    assert.equal(r.envoye_le, null);
+    assert.equal(r!._id, id);
+    assert.equal(r!.envoyer_le.toISOString(), '2026-12-24T16:30:00.000Z');
+    assert.equal(r!.envoye_le, null);
   });
 
   test('envoyé à l’heure, une seule fois, avec le nom du restaurant', async () => {
@@ -180,9 +180,9 @@ describe('push vers les appareils', () => {
       ctx.envoyeur.envois.map((e) => e.jeton),
       ['jeton-valide'],
     );
-    const { rows } = await ctx.base.pool.query('SELECT jeton_fcm FROM appareils ORDER BY 1');
+    const appareils = await ctx.base.acces.col<DocAppareil>('appareils').trouver({});
     assert.deepEqual(
-      rows.map((r) => r.jeton_fcm),
+      appareils.map((a) => a._id),
       ['jeton-valide'],
     );
     assert.equal((await boite(ctx.base, CLIENT)).length, 1, 'la notification reste dans la boîte');

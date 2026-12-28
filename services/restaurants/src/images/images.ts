@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, Inject, Injectable, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { BASE, type Base } from '../base/base.js';
+import { Binary } from '@resto/base-mongo';
+import { Base } from '../db/base.js';
+import type { DocImage } from '../db/collections.js';
 import { adressePublique, type Fichier } from '../medias/cloudinary.js';
-import { StockageMedias, type Rangement } from '../medias/stockage.js';
+import { rangement, StockageMedias } from '../medias/stockage.js';
 import { ErreurMetier, validation } from '../commun/erreurs.js';
 import { estAdmin, exiger, Moi, type Identite } from '../commun/identite.js';
 import { estUuid } from '../restaurants/restaurants.service.js';
@@ -39,7 +41,7 @@ const imageIntrouvable = () => new ErreurMetier('IMAGE_INTROUVABLE', 404);
 @Injectable()
 export class ImagesService {
   constructor(
-    @Inject(BASE) private readonly base: Base,
+    @Inject(Base) private readonly base: Base,
     @Inject(StockageMedias) private readonly stockage: StockageMedias,
   ) {}
 
@@ -62,11 +64,16 @@ export class ImagesService {
     const id = randomUUID();
     const f: Fichier = { id, genre: 'image', privee: c.privee === true };
     await this.stockage.ranger(f, octets, reel, async (bd, r) => {
-      await bd.query(
-        `INSERT INTO images (id, proprietaire_id, type_mime, octets, cloudinary_cloud, taille, privee)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [id, proprietaire, reel, r.octets, r.cloudinary_cloud, octets.length, f.privee],
-      );
+      await bd.col<DocImage>('images').inserer({
+        _id: id,
+        proprietaire_id: proprietaire,
+        type_mime: reel,
+        octets: r.octets && new Binary(r.octets),
+        cloudinary_cloud: r.cloudinary_cloud,
+        taille: octets.length,
+        privee: f.privee,
+        cree_le: new Date(),
+      });
     });
     return { id, url: `/api/v1/images/${id}`, type: reel, taille: octets.length };
   }
@@ -74,25 +81,18 @@ export class ImagesService {
   /** Renvoie les octets, ou `adresse` pour une image publique que le CDN de Cloudinary sert mieux. */
   async lire(id: string, moi: Identite) {
     if (!estUuid(id)) throw imageIntrouvable();
-    const { rows } = await this.base.query<
-      Rangement & { id: string; type_mime: string; privee: boolean; proprietaire_id: string }
-    >(
-      `SELECT id, type_mime, octets, cloudinary_cloud, privee, proprietaire_id
-       FROM images WHERE id = $1`,
-      [id],
-    );
-    const img = rows[0];
+    const img = await this.base.acces.col<DocImage>('images').un({ _id: id.toLowerCase() });
     if (!img) throw imageIntrouvable();
     if (img.privee && !estAdmin(moi) && moi.utilisateurId !== img.proprietaire_id)
       throw imageIntrouvable();
-    const f: Fichier = { id: img.id, genre: 'image', privee: img.privee };
+    const f: Fichier = { id: img._id, genre: 'image', privee: img.privee };
     // Lecture avec un jeton : pas de redirection, il ne doit pas partir vers un autre serveur.
     if (img.cloudinary_cloud !== null && !img.privee && !moi.utilisateurId)
       return { adresse: adressePublique(img.cloudinary_cloud, f, img.type_mime) };
     return {
       type: img.type_mime,
       privee: img.privee,
-      octets: await this.stockage.lire(f, img.type_mime, img),
+      octets: await this.stockage.lire(f, img.type_mime, rangement(img)),
     };
   }
 }

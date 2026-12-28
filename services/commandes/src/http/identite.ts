@@ -9,7 +9,7 @@ export interface Identite {
 }
 
 export function lireIdentite(req: Request): Identite | undefined {
-  const utilisateurId = req.header('x-utilisateur-id')?.trim();
+  const utilisateurId = req.header('x-utilisateur-id')?.trim().toLowerCase();
   if (!utilisateurId) return undefined;
   const roles = (req.header('x-roles') ?? '')
     .split(',')

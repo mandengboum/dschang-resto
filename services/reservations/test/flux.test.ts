@@ -29,7 +29,7 @@ test('NATS injoignable au démarrage : la préparation du flux est réessayée',
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(publicateur.preparations, 3);
   assert.equal(relais.fluxPret, true);
-  relais.onApplicationShutdown();
+  relais.onModuleDestroy();
 });
 
 /** Avec un vrai NATS JetStream (CI, ou `pnpm infra:up`) ; ignoré s'il n'est pas joignable. */

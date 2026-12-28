@@ -8,7 +8,7 @@ import { PublicateurJetStream } from '../src/evenements/publicateur-jetstream.js
 import { ConnexionNats } from '../src/nats/connexion.js';
 import { ConsommateursVentes } from '../src/ventes/consommateurs.js';
 import { SUJETS_COMMANDES, SUJETS_RESERVATIONS } from '../src/ventes/projection.js';
-import { CLIENT, demarrer, evenement, RESTAURANT } from './outils.js';
+import { ventes, ventesReservations, CLIENT, demarrer, evenement, RESTAURANT } from './outils.js';
 
 const URL_NATS = process.env.NATS_URL ?? 'nats://localhost:4222';
 
@@ -109,12 +109,10 @@ test('JetStream : flux AVIS aux sujets exacts ; consommateurs durables ; reconst
     await js.publish(sujet(resa.sujet), JSON.stringify(resa), { msgID: resa.id });
 
     consommateurs.onApplicationBootstrap();
-    const compter = async () =>
-      (
-        await ctx.base.pool.query<{ c: number; r: number }>(
-          'SELECT (SELECT count(*)::int FROM ventes_commandes) AS c, (SELECT count(*)::int FROM ventes_reservations) AS r',
-        )
-      ).rows[0]!;
+    const compter = async () => ({
+      c: await ventes(ctx).compter({}),
+      r: await ventesReservations(ctx).compter({}),
+    });
     await attendre(async () => {
       const n = await compter();
       return n.c === 1 && n.r === 1;
@@ -132,11 +130,24 @@ test('JetStream : flux AVIS aux sujets exacts ; consommateurs durables ; reconst
     // Reconstruction au démarrage : vue vidée, flux relus depuis le début.
     await consommateurs.onApplicationShutdown();
     // Ligne absente du flux : la reconstruction doit la faire disparaître.
-    await ctx.base.pool.query(
-      `INSERT INTO ventes_commandes (commande_id, restaurant_id, client_id, mode, statut, cree_le)
-       VALUES (gen_random_uuid(), $1, $2, 'emporter', 'servie', now())`,
-      [RESTAURANT, CLIENT],
-    );
+    await ventes(ctx).inserer({
+      _id: randomUUID(),
+      restaurant_id: RESTAURANT,
+      client_id: CLIENT,
+      mode: 'emporter',
+      mode_paiement: null,
+      statut: 'servie',
+      statut_paiement: null,
+      sous_total: null,
+      frais_livraison: null,
+      total: null,
+      commission: null,
+      annulee_par_client: false,
+      lignes: [],
+      lignes_chargees: false,
+      essais_lignes: 0,
+      cree_le: new Date(),
+    });
     assert.equal((await compter()).c, 2);
     process.env.VENTES_RECONSTRUIRE = '1';
     consommateurs = nouveaux();
@@ -146,8 +157,7 @@ test('JetStream : flux AVIS aux sujets exacts ; consommateurs durables ; reconst
         (await jsm.consumers.info(fluxCommandes, 'avis-rapports-commandes')).num_ack_pending ===
           0 && (await compter()).c === 1,
     );
-    const { rows } = await ctx.base.pool.query('SELECT total FROM ventes_commandes');
-    assert.equal(rows[0].total, 3000);
+    assert.equal((await ventes(ctx).un({}))!.total, 3000);
     assert.equal((await compter()).r, 1);
   } finally {
     delete process.env.VENTES_RECONSTRUIRE;

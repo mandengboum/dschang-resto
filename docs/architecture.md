@@ -15,9 +15,9 @@ Passerelle API (NestJS) ── vérifie le JWT, droits par rôle, limite de déb
 ┌──────────┬─────────────┬───────────┬──────────────┬───────────┐
 │ comptes  │ restaurants │ commandes │ reservations │ paiements │   sprint 1
 └──────────┴─────────────┴───────────┴──────────────┴───────────┘
-     │ chacun sa base PostgreSQL          │ NATS JetStream (événements + request/reply)
+     │ chacun sa base MongoDB             │ NATS JetStream (événements + request/reply)
      ▼                                    ▼
- PostgreSQL 16 · Redis 7 (codes SMS, idempotence, limite de débit) · NATS
+ MongoDB 8 · Redis 7 (codes SMS, idempotence, limite de débit) · NATS
 ```
 
 Sprints suivants : `livraisons`, `notifications` (FCM + SMS), `avis-rapports` (avis, statistiques, PDF).
@@ -40,7 +40,7 @@ Sprints suivants : `livraisons`, `notifications` (FCM + SMS), `avis-rapports` (a
 3. **Contrôle de propriété dans le service** (un restaurateur ne touche qu'à ses restaurants), via `restaurants.restaurant.proprietaire`.
 4. **Prix côté serveur.** Commandes relit les prix par `restaurants.carte.verifier` et les fige dans la commande. La commission (5 %, entier XAF arrondi à l'inférieur) est calculée par `calculerCommission`.
 5. **Réseau instable.** Toute création (commande, réservation, paiement) exige un en-tête `Idempotency-Key` ; la réponse est conservée 24 h dans Redis.
-6. **Événements idempotents.** L'`id` de l'enveloppe sert de `Nats-Msg-Id` ; un consommateur ignore un `id` déjà traité. Pour publier après une écriture en base, utiliser une table `outbox` dans la même transaction.
+6. **Événements idempotents.** L'`id` de l'enveloppe sert de `Nats-Msg-Id` ; un consommateur ignore un `id` déjà traité. Pour publier après une écriture en base, utiliser la collection `outbox` dans la même transaction.
 7. **Temps réel.** La passerelle relaie `commandes.commande.*` en Server-Sent Events (`/restaurants/{id}/commandes/flux`, `/commandes/{id}/flux`). Objectif : moins de 5 s.
 8. **Statuts.** Les transitions autorisées sont dans `TRANSITIONS_COMMANDE` et `TRANSITIONS_RESERVATION` ; toute autre transition renvoie 409 `TRANSITION_INTERDITE`.
 9. **Erreurs.** Corps `{ code, message, details? }` ; `code` est stable, `message` suit `Accept-Language` (fr par défaut).
@@ -61,7 +61,7 @@ Sprints suivants : `livraisons`, `notifications` (FCM + SMS), `avis-rapports` (a
 
 ## Pile par service
 
-NestJS 12, TypeScript strict, accès base avec migrations versionnées, tests `node:test` (unitaires sur les règles métier, intégration sur PostgreSQL de Docker Compose). Chaque service a son `Dockerfile` et une entrée dans `infra/docker-compose.yml`.
+NestJS 12, TypeScript strict, accès base par `packages/base-mongo` (transactions, outbox, collections et index créés au démarrage), tests `node:test` (unitaires sur les règles métier, intégration sur MongoDB de Docker Compose). Chaque service a son `Dockerfile` et une entrée dans `infra/docker-compose.yml`.
 
 ## Décisions de contrat (15 décembre)
 

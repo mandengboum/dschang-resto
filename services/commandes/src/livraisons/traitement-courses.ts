@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { marquerTraite } from '@resto/base-mongo';
 import type { Evenement, StatutCommande } from '@resto/contracts';
 import { CommandesService } from '../commandes/commandes.service.js';
 import { DepotCommandes, type CommandeStockee } from '../commandes/depot.js';
@@ -31,7 +32,7 @@ export class TraitementCourses {
   async traiter(e: EvenementCourse): Promise<'applique' | 'doublon' | 'ignore'> {
     const d = e.donnees;
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       let cmd = await this.depot.lire(d.commandeId, c, true);
       if (!cmd || cmd.mode !== 'livraison') {
         this.logger.warn(`${e.sujet} ignoré : commande ${d.commandeId} inconnue ou sans livraison`);
@@ -97,7 +98,7 @@ export class TraitementCourses {
   /** L'admin donne raison au client : la livraison non remise ne compte plus contre lui. */
   async traiterReclamation(e: EvenementReclamation): Promise<'applique' | 'doublon' | 'ignore'> {
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       if (!e.donnees.annulerSignalement) return 'ignore';
       await this.depot.annulerSignalement(c, e.donnees.commandeId);
       return 'applique';

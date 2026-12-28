@@ -24,7 +24,8 @@ export class Verificateur {
 
   uuid(nom: string, v: unknown): string {
     if (!estUuid(v)) this.invalide(nom, 'uuid attendu');
-    return v as string;
+    // MongoDB compare les identifiants lettre à lettre : toujours en minuscules.
+    return String(v).toLowerCase();
   }
 
   parmi<T extends string>(nom: string, v: unknown, valeurs: readonly T[]): T {

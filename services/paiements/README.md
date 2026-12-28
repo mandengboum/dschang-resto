@@ -15,7 +15,7 @@ Port 3005, base `paiements`. Mobile Money (MTN, Orange) en mode test au sprint 1
 - Un paiement porte sur une commande (`commandeId`) ou une réservation (`reservationId`, montant lu par `reservations.reservation.montant`, événements `paiements.reservation.*`).
 - Le montant vient toujours de Commandes ou de Réservations, jamais du client. Seul le numéro masqué (`6****0123`) est conservé.
 - Une commande n'a jamais deux paiements actifs (index unique partiel). Après un échec, le client peut réessayer.
-- Événements `paiements.paiement.initie`, `.reussi`, `.echoue`, `.rembourse` écrits dans une table `outbox` dans la même transaction, puis publiés sur le flux JetStream `PAIEMENTS` (`Nats-Msg-Id` = `id` de l'enveloppe).
+- Événements `paiements.paiement.initie`, `.reussi`, `.echoue`, `.rembourse` écrits dans une collection `outbox` dans la même transaction, puis publiés sur le flux JetStream `PAIEMENTS` (`Nats-Msg-Id` = `id` de l'enveloppe).
 - Une notification ne change qu'un paiement `en_attente` : rejouée, elle est ignorée et rien n'est republié. Un montant notifié différent du montant attendu fait échouer le paiement (`MONTANT_INCOHERENT`).
 - Rattrapage toutes les 30 s : un paiement en attente depuis plus d'une minute est relu chez l'agrégateur (`lireStatut`) ; au-delà de 15 min il échoue (`DELAI_DEPASSE`).
 
@@ -47,7 +47,7 @@ Un nouvel agrégateur : implémenter `FournisseurPaiement` (`initier`, `verifier
 | Variable                      | Défaut                                                            |
 | ----------------------------- | ----------------------------------------------------------------- |
 | `PORT`                        | `3005`                                                            |
-| `DATABASE_URL`                | `postgres://resto:resto_dev@localhost:5432/paiements`             |
+| `MONGODB_URL`                 | `mongodb://localhost:27017/?directConnection=true`                |
 | `REDIS_URL`                   | `redis://localhost:6379`                                          |
 | `NATS_URL`                    | `nats://localhost:4222`                                           |
 | `PAIEMENTS_FOURNISSEUR`       | `simulateur` (`campay`, `notchpay`)                               |
@@ -57,4 +57,4 @@ Un nouvel agrégateur : implémenter `FournisseurPaiement` (`initier`, `verifier
 
 ## Tests
 
-`pnpm --filter @resto/paiements test`. Les tests PostgreSQL tournent quand `TEST_DATABASE_URL` (ou `DATABASE_URL`, comme en CI) est défini (CI, ou `pnpm infra:up` en local) ; ils créent puis suppriment une base temporaire.
+`pnpm --filter @resto/paiements test`. Les tests MongoDB tournent quand `MONGODB_URL` est défini (CI, ou `pnpm infra:up` en local) ; ils travaillent dans la base `paiements_test`, jamais dans `paiements`.

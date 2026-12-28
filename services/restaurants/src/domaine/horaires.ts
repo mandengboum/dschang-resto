@@ -41,7 +41,7 @@ export function plageCouvre(p: Plage, t: MomentLocal): boolean {
   const f = enMinutes(p.fermeture);
   if (o < f) return p.jour === t.jour && t.minutes >= o && t.minutes < f;
   // Plage de nuit (ou de 24 h si o = f) : de l'ouverture à minuit le jour J, puis de minuit
-  // à la fermeture le lendemain. Même règle que le filtre SQL de RestaurantsService.lister.
+  // à la fermeture le lendemain. Même règle que `ouvertA` de RestaurantsService.
   return (
     (p.jour === t.jour && t.minutes >= o) || (p.jour === jourPrecedent(t.jour) && t.minutes < f)
   );

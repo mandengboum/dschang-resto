@@ -1,28 +1,52 @@
 import { Injectable } from '@nestjs/common';
 import { FUSEAU_HORAIRE, type ModeCommande } from '@resto/contracts';
 import { Base } from '../db/base.js';
+import type { DocAvis, DocVente, DocVenteReservation } from '../db/collections.js';
 import { arrondirMoyenne } from '../domaine/avis.js';
 import type { Periode } from '../domaine/periode.js';
 import { bornesPeriode, joursDeLaPeriode } from '../domaine/temps.js';
 
 /** Réservations qui ne comptent pas (jamais tenues). */
 export const RESERVATIONS_EXCLUES = ['refusee', 'annulee'] as const;
-/** Réservation que le restaurant (ou l'absence de réponse) a fait échouer : le client est remboursé. */
-const RESERVATION_REMBOURSEE = `(statut = 'refusee' OR (statut = 'annulee' AND NOT annulee_par_client))`;
 export const NOMBRE_PLATS_CLASSEMENT = 10;
+
+// Expressions d'agrégation MongoDB. Un champ `null` (événement pas encore reçu) ne vaut aucune des valeurs
+// comparées, et n'ajoute rien à une somme.
+const et = (...e: object[]) => ({ $and: e });
+const ou = (...e: object[]) => ({ $or: e });
+const vaut = (champ: string, ...valeurs: string[]) => ({ $in: [`$${champ}`, valeurs] });
+const non = (e: object | string) => ({ $not: [e] });
+const sommeSi = (condition: object, valeur: string | number) => ({
+  $sum: { $cond: [condition, valeur, 0] },
+});
+
+/** Réservation que le restaurant (ou l'absence de réponse) a fait échouer : le client est remboursé. */
+const RESERVATION_REMBOURSEE = ou(
+  vaut('statut', 'refusee'),
+  et(vaut('statut', 'annulee'), non('$annulee_par_client')),
+);
 /**
  * Commande payée puis refusée ou annulée (remboursée, ou en cours de remboursement), ou remboursée par
  * l'admin après une réclamation du client.
  */
-const REMBOURSEE = `mode_paiement = 'mobile_money' AND (statut_paiement = 'rembourse'
-                  OR (statut IN ('refusee', 'annulee') AND statut_paiement = 'reussi'))`;
+const REMBOURSEE = et(
+  vaut('mode_paiement', 'mobile_money'),
+  ou(
+    vaut('statut_paiement', 'rembourse'),
+    et(vaut('statut', 'refusee', 'annulee'), vaut('statut_paiement', 'reussi')),
+  ),
+);
 /**
  * Vente : commande terminée et non remboursée. Une livraison `non_remise` n'en est une que si le
  * restaurant a été payé.
  */
-const vente = (t = '') => `(${t}statut_paiement IS DISTINCT FROM 'rembourse' AND
-                  (${t}statut IN ('livree', 'servie')
-                   OR (${t}statut = 'non_remise' AND ${t}statut_paiement = 'reussi')))`;
+const VENTE = et(
+  non(vaut('statut_paiement', 'rembourse')),
+  ou(
+    vaut('statut', 'livree', 'servie'),
+    et(vaut('statut', 'non_remise'), vaut('statut_paiement', 'reussi')),
+  ),
+);
 const MODES: readonly ModeCommande[] = ['sur_place', 'emporter', 'livraison'];
 
 /** Objet `Statistiques` de l'OpenAPI (plus les champs admin). */
@@ -82,67 +106,87 @@ export class CalculStatistiques {
 
   async calculer(periode: Periode, restaurantId: string | null): Promise<Statistiques> {
     const { debut, fin } = bornesPeriode(periode.du, periode.au);
-    const filtre = `cree_le >= $1 AND cree_le < $2 AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)`;
-    const q = this.base.pool;
+    const duRestaurant = restaurantId === null ? {} : { restaurant_id: restaurantId };
+    const creees = { cree_le: { $gte: debut, $lt: fin }, ...duRestaurant };
+    const ventes = this.base.acces.col<DocVente>('ventes_commandes');
+    const lesReservations = this.base.acces.col<DocVenteReservation>('ventes_reservations');
+    const avis = this.base.acces.col<DocAvis>('avis');
 
     const [parStatutMode, parJour, plats, reservations, note] = await Promise.all([
-      q.query<{
-        statut: string;
-        mode: ModeCommande;
-        n: string;
-        montant: string;
-        commission: string;
-        ventes: string;
-        commission_remboursee: string;
-        rembourse: string;
-      }>(
-        `SELECT statut, mode, count(*) AS n,
-                count(*) FILTER (WHERE ${vente()}) AS ventes,
-                COALESCE(sum(sous_total) FILTER (WHERE ${vente()}), 0) AS montant,
-                COALESCE(sum(commission) FILTER (WHERE ${vente()}), 0) AS commission,
-                COALESCE(sum(commission) FILTER (WHERE ${REMBOURSEE} AND NOT annulee_par_client), 0) AS commission_remboursee,
-                COALESCE(sum(total) FILTER (WHERE ${REMBOURSEE}), 0) AS rembourse
-         FROM ventes_commandes WHERE ${filtre}
-         GROUP BY statut, mode`,
-        [debut, fin, restaurantId],
-      ),
-      q.query<{ jour: string; n: string; montant: string }>(
-        `SELECT to_char((cree_le AT TIME ZONE $4::text), 'YYYY-MM-DD') AS jour, count(*) AS n,
-                COALESCE(sum(sous_total) FILTER (WHERE ${vente()}), 0) AS montant
-         FROM ventes_commandes WHERE ${filtre}
-         GROUP BY 1`,
-        [debut, fin, restaurantId, FUSEAU_HORAIRE],
-      ),
-      q.query<{ plat_id: string; nom: string; quantite: string; montant: string }>(
-        `SELECT l.plat_id,
-                (array_agg(l.nom ORDER BY c.cree_le DESC))[1] AS nom,
-                sum(l.quantite) AS quantite,
-                sum(l.quantite * l.prix_unitaire) AS montant
-         FROM ventes_lignes l JOIN ventes_commandes c USING (commande_id)
-         WHERE c.cree_le >= $1 AND c.cree_le < $2
-           AND ($3::uuid IS NULL OR c.restaurant_id = $3::uuid)
-           AND ${vente('c.')}
-         GROUP BY l.plat_id
-         ORDER BY quantite DESC, montant DESC, nom
-         LIMIT ${NOMBRE_PLATS_CLASSEMENT}`,
-        [debut, fin, restaurantId],
-      ),
-      q.query<{ n: string; montant: string; commissions: string; rembourse: string }>(
-        `SELECT count(*) FILTER (WHERE statut <> ALL($4)) AS n,
-                COALESCE(sum(prix) FILTER (WHERE NOT ${RESERVATION_REMBOURSEE}), 0) AS montant,
-                COALESCE(sum(commission), 0) AS commissions,
-                COALESCE(sum(prix) FILTER (WHERE ${RESERVATION_REMBOURSEE}), 0) AS rembourse
-         FROM ventes_reservations
-         WHERE date BETWEEN $1::date AND $2::date
-           AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)`,
-        [periode.du, periode.au, restaurantId, [...RESERVATIONS_EXCLUES]],
-      ),
-      q.query<{ moyenne: string | null }>(
-        `SELECT avg(note) AS moyenne FROM avis
-         WHERE statut = 'publie' AND cree_le >= $1 AND cree_le < $2
-           AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)`,
-        [debut, fin, restaurantId],
-      ),
+      ventes.agreger<{
+        _id: { statut: string; mode: ModeCommande };
+        n: number;
+        ventes: number;
+        montant: number;
+        commission: number;
+        commission_remboursee: number;
+        rembourse: number;
+      }>([
+        { $match: creees },
+        {
+          $group: {
+            _id: { statut: '$statut', mode: '$mode' },
+            n: { $sum: 1 },
+            ventes: sommeSi(VENTE, 1),
+            montant: sommeSi(VENTE, '$sous_total'),
+            commission: sommeSi(VENTE, '$commission'),
+            commission_remboursee: sommeSi(
+              et(REMBOURSEE, non('$annulee_par_client')),
+              '$commission',
+            ),
+            rembourse: sommeSi(REMBOURSEE, '$total'),
+          },
+        },
+      ]),
+      ventes.agreger<{ _id: string; n: number; montant: number }>([
+        { $match: creees },
+        {
+          $group: {
+            _id: {
+              $dateToString: { date: '$cree_le', format: '%Y-%m-%d', timezone: FUSEAU_HORAIRE },
+            },
+            n: { $sum: 1 },
+            montant: sommeSi(VENTE, '$sous_total'),
+          },
+        },
+      ]),
+      ventes.agreger<{ _id: string; nom: string; quantite: number; montant: number }>([
+        { $match: { ...creees, $expr: VENTE } },
+        // Le nom affiché est celui de la vente la plus récente.
+        { $sort: { cree_le: -1 } },
+        { $unwind: '$lignes' },
+        {
+          $group: {
+            _id: '$lignes.plat_id',
+            nom: { $first: '$lignes.nom' },
+            quantite: { $sum: '$lignes.quantite' },
+            montant: { $sum: { $multiply: ['$lignes.quantite', '$lignes.prix_unitaire'] } },
+          },
+        },
+        { $sort: { quantite: -1, montant: -1, nom: 1 } },
+        { $limit: NOMBRE_PLATS_CLASSEMENT },
+      ]),
+      lesReservations.agreger<{
+        n: number;
+        montant: number;
+        commissions: number;
+        rembourse: number;
+      }>([
+        { $match: { date: { $gte: periode.du, $lte: periode.au }, ...duRestaurant } },
+        {
+          $group: {
+            _id: null,
+            n: sommeSi(non(vaut('statut', ...RESERVATIONS_EXCLUES)), 1),
+            montant: sommeSi(non(RESERVATION_REMBOURSEE), '$prix'),
+            commissions: { $sum: '$commission' },
+            rembourse: sommeSi(RESERVATION_REMBOURSEE, '$prix'),
+          },
+        },
+      ]),
+      avis.agreger<{ moyenne: number | null }>([
+        { $match: { statut: 'publie', ...creees } },
+        { $group: { _id: null, moyenne: { $avg: '$note' } } },
+      ]),
     ]);
 
     let commandes = 0;
@@ -155,27 +199,27 @@ export class CalculStatistiques {
     const parMode = Object.fromEntries(
       MODES.map((m) => [m, { nombre: 0, montant: 0 }]),
     ) as Statistiques['parMode'];
-    for (const r of parStatutMode.rows) {
-      const n = Number(r.n);
-      const montant = Number(r.montant);
+    for (const r of parStatutMode) {
+      const { n, montant } = r;
+      const { statut } = r._id;
       commandes += n;
-      commandesParStatut[r.statut] = (commandesParStatut[r.statut] ?? 0) + n;
-      terminees += Number(r.ventes);
+      commandesParStatut[statut] = (commandesParStatut[statut] ?? 0) + n;
+      terminees += r.ventes;
       chiffreAffaires += montant;
-      commissions += Number(r.commission) + Number(r.commission_remboursee);
-      commissionsRemboursements += Number(r.commission_remboursee);
-      remboursements += Number(r.rembourse);
-      const mode = parMode[r.mode];
+      commissions += r.commission + r.commission_remboursee;
+      commissionsRemboursements += r.commission_remboursee;
+      remboursements += r.rembourse;
+      const mode = parMode[r._id.mode];
       if (mode) {
         mode.nombre += n;
         mode.montant += montant;
       }
     }
 
-    const jours = new Map(parJour.rows.map((r) => [r.jour, r]));
-    const resa = reservations.rows[0]!;
-    const reservationsMontant = Number(resa.montant);
-    const reservationsCommissions = Number(resa.commissions);
+    const jours = new Map(parJour.map((r) => [r._id, r]));
+    const resa = reservations[0] ?? { n: 0, montant: 0, commissions: 0, rembourse: 0 };
+    const reservationsMontant = resa.montant;
+    const reservationsCommissions = resa.commissions;
     const stats: Statistiques = {
       du: periode.du,
       au: periode.au,
@@ -186,33 +230,35 @@ export class CalculStatistiques {
       parMode,
       parJour: joursDeLaPeriode(periode.du, periode.au).map((date) => ({
         date,
-        commandes: Number(jours.get(date)?.n ?? 0),
-        chiffreAffaires: Number(jours.get(date)?.montant ?? 0),
+        commandes: jours.get(date)?.n ?? 0,
+        chiffreAffaires: jours.get(date)?.montant ?? 0,
       })),
-      platsLesPlusVendus: plats.rows.map((p) => ({
-        platId: p.plat_id,
+      platsLesPlusVendus: plats.map((p) => ({
+        platId: p._id,
         nom: p.nom,
-        quantite: Number(p.quantite),
-        chiffreAffaires: Number(p.montant),
+        quantite: p.quantite,
+        chiffreAffaires: p.montant,
       })),
-      reservations: Number(resa.n),
+      reservations: resa.n,
       reservationsMontant,
       reservationsCommissions,
-      reservationsRemboursements: Number(resa.rembourse),
+      reservationsRemboursements: resa.rembourse,
       reservationsNet: reservationsMontant - reservationsCommissions,
       commissions,
       commissionsRemboursements,
       remboursements,
       net: chiffreAffaires - commissions,
     };
-    if (note.rows[0]!.moyenne !== null) stats.noteMoyenne = arrondirMoyenne(note.rows[0]!.moyenne);
+    const moyenne = note[0]?.moyenne;
+    if (typeof moyenne === 'number') stats.noteMoyenne = arrondirMoyenne(moyenne);
 
     if (restaurantId === null) {
-      const actifs = await q.query<{ n: string }>(
-        'SELECT count(DISTINCT restaurant_id) AS n FROM ventes_commandes WHERE cree_le >= $1 AND cree_le < $2',
-        [debut, fin],
-      );
-      stats.restaurantsActifs = Number(actifs.rows[0]!.n);
+      const [actifs] = await ventes.agreger<{ n: number }>([
+        { $match: creees },
+        { $group: { _id: '$restaurant_id' } },
+        { $count: 'n' },
+      ]);
+      stats.restaurantsActifs = actifs?.n ?? 0;
     }
     return stats;
   }

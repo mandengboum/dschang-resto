@@ -19,7 +19,7 @@ export class RepondeurRequetes {
     requete: Partial<RequetesInternes['livraisons.restaurant.livreurs']['requete']>,
   ): Promise<ReponseInterne<'livraisons.restaurant.livreurs'>> {
     if (!estUuid(requete?.restaurantId)) return INVALIDE;
-    return { livreurs: await this.livreurs.livreursActifs(requete.restaurantId) };
+    return { livreurs: await this.livreurs.livreursActifs(requete.restaurantId.toLowerCase()) };
   }
 
   /** Passerelle → Livraisons : objet `Course` sans code de remise, pour le flux SSE. */
@@ -27,7 +27,7 @@ export class RepondeurRequetes {
     requete: Partial<RequetesInternes['livraisons.course.lire']['requete']>,
   ): Promise<ReponseInterne<'livraisons.course.lire'>> {
     if (!estUuid(requete?.courseId)) return INVALIDE;
-    const course = await this.courses.lireInterne(requete.courseId);
+    const course = await this.courses.lireInterne(requete.courseId.toLowerCase());
     return course ? { ...course } : { erreur: { code: 'COURSE_INTROUVABLE' } };
   }
 }

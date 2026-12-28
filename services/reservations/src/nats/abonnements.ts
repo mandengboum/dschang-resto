@@ -93,7 +93,10 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     if (!estUuid(requete?.reservationId) || !estUuid(requete?.clientId))
       return { erreur: { code: 'VALIDATION' } };
     return (
-      (await this.reservations.montant(requete.reservationId, requete.clientId)) ?? {
+      (await this.reservations.montant(
+        requete.reservationId.toLowerCase(),
+        requete.clientId.toLowerCase(),
+      )) ?? {
         erreur: { code: 'RESERVATION_INTROUVABLE' },
       }
     );

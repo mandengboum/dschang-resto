@@ -13,9 +13,12 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { BASE, type Base } from '../base/base.js';
+import { Binary } from '@resto/base-mongo';
+import { Base } from '../db/base.js';
+import type { DocMorceau, DocRestaurant, DocVideo } from '../db/collections.js';
 import { CACHE_REDIRECTION } from '../images/images.js';
 import { adressePublique } from '../medias/cloudinary.js';
+import { effacerVideos } from '../medias/effacer.js';
 import { StockageMedias } from '../medias/stockage.js';
 import { ErreurMetier, roleRequis, validation } from '../commun/erreurs.js';
 import { estAdmin, exiger, Moi, type Identite } from '../commun/identite.js';
@@ -25,7 +28,7 @@ import { estUuid } from '../restaurants/restaurants.service.js';
 export const TAILLE_MAX_VIDEO = 20 * 1024 * 1024;
 /** Types acceptés à l'envoi ; un `.mov` d'iPhone est un conteneur MP4, servi comme tel. */
 export const TYPES_VIDEO = ['video/mp4', 'video/webm', 'video/quicktime'];
-/** Lecture par morceaux : jamais une vidéo entière en mémoire. */
+/** Vidéo rangée et lue par morceaux : jamais entière en mémoire à la lecture. */
 const MORCEAU = 512 * 1024;
 
 type TypeVideo = 'video/mp4' | 'video/webm';
@@ -68,7 +71,7 @@ export function lirePlage(entete: string | undefined, taille: number): Plage | n
 @Injectable()
 export class VideosService {
   constructor(
-    @Inject(BASE) private readonly base: Base,
+    @Inject(Base) private readonly base: Base,
     @Inject(StockageMedias) private readonly stockage: StockageMedias,
   ) {}
 
@@ -83,45 +86,56 @@ export class VideosService {
     const id = randomUUID();
     await this.stockage.ranger({ id, genre: 'video', privee: false }, corps, type, async (c, r) => {
       // Un envoi jamais enregistré dans une fiche est remplacé : au plus un par compte.
-      await c.query(
-        `DELETE FROM videos v WHERE v.proprietaire_id = $1
-           AND NOT EXISTS (SELECT 1 FROM restaurants r WHERE r.video_id = v.id)`,
-        [proprietaire],
-      );
-      await c.query(
-        `INSERT INTO videos (id, proprietaire_id, type_mime, octets, cloudinary_cloud, taille)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [id, proprietaire, type, r.octets, r.cloudinary_cloud, corps.length],
-      );
+      const videos = c.col<DocVideo>('videos');
+      const siennes = (await videos.trouver({ proprietaire_id: proprietaire })).map((v) => v._id);
+      const montrees = (
+        await c.col<DocRestaurant>('restaurants').trouver({ video_id: { $in: siennes } })
+      ).map((x) => x.video_id);
+      await effacerVideos(c, { _id: { $in: siennes.filter((v) => !montrees.includes(v)) } });
+      await videos.inserer({
+        _id: id,
+        proprietaire_id: proprietaire,
+        type_mime: type,
+        cloudinary_cloud: r.cloudinary_cloud,
+        taille: corps.length,
+        cree_le: new Date(),
+      });
+      const { octets } = r;
+      if (octets)
+        await c.col<DocMorceau>('videos_morceaux').insererTous(
+          Array.from({ length: Math.ceil(octets.length / MORCEAU) }, (_, n) => ({
+            _id: `${id}/${n}`,
+            video_id: id,
+            numero: n,
+            octets: new Binary(octets.subarray(n * MORCEAU, (n + 1) * MORCEAU)),
+          })),
+        );
     });
     return { id, url: `/api/v1/videos/${id}`, type, taille: corps.length };
   }
 
   async infos(id: string) {
     if (!estUuid(id)) throw videoIntrouvable();
-    const { rows } = await this.base.query<{
-      id: string;
-      type_mime: string;
-      taille: number;
-      cloudinary_cloud: string | null;
-    }>('SELECT id, type_mime, taille, cloudinary_cloud FROM videos WHERE id = $1', [id]);
-    const v = rows[0];
+    const v = await this.base.acces.col<DocVideo>('videos').un({ _id: id.toLowerCase() });
     if (!v) throw videoIntrouvable();
     const adresse =
       v.cloudinary_cloud &&
-      adressePublique(v.cloudinary_cloud, { id: v.id, genre: 'video', privee: false }, v.type_mime);
+      adressePublique(
+        v.cloudinary_cloud,
+        { id: v._id, genre: 'video', privee: false },
+        v.type_mime,
+      );
     return { type_mime: v.type_mime, taille: v.taille, adresse };
   }
 
   async *morceaux(id: string, { debut, fin }: Plage) {
-    for (let p = debut; p <= fin; p += MORCEAU) {
-      const { rows } = await this.base.query<{ m: Buffer }>(
-        'SELECT substring(octets FROM $2::int FOR $3::int) AS m FROM videos WHERE id = $1',
-        [id, p + 1, Math.min(MORCEAU, fin - p + 1)],
-      );
+    const morceaux = this.base.acces.col<DocMorceau>('videos_morceaux');
+    for (let n = Math.floor(debut / MORCEAU); n * MORCEAU <= fin; n++) {
+      const m = await morceaux.un({ _id: `${id.toLowerCase()}/${n}` });
       // Vidéo remplacée pendant la lecture : la connexion est coupée.
-      if (!rows[0]) throw videoIntrouvable();
-      yield rows[0].m;
+      if (!m) throw videoIntrouvable();
+      const depart = n * MORCEAU;
+      yield Buffer.from(m.octets.value()).subarray(Math.max(0, debut - depart), fin - depart + 1);
     }
   }
 }

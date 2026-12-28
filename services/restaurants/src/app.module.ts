@@ -6,9 +6,9 @@ import {
 } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { BASE, Base } from './base/base.js';
 import { middlewareContexte } from './commun/contexte.js';
 import { FiltreErreurs } from './commun/erreurs.js';
+import { Base } from './db/base.js';
 import { HealthController } from './health/health.controller.js';
 import { ImagesController, ImagesService } from './images/images.js';
 import type { Cloudinary } from './medias/cloudinary.js';
@@ -22,7 +22,7 @@ import { TAILLE_MAX_VIDEO, TYPES_VIDEO, VideosController, VideosService } from '
 export interface OptionsApp {
   base: Base;
   horloge?: Horloge;
-  /** Absent : photos et vidéos restent dans PostgreSQL. */
+  /** Absent : photos et vidéos restent dans MongoDB. */
   cloudinary?: Cloudinary;
   /** Sans URL : ni requêtes internes ni publication des événements (tests). */
   natsUrl?: string;
@@ -59,7 +59,7 @@ export class AppModule implements NestModule {
         VideosController,
       ],
       providers: [
-        { provide: BASE, useValue: base },
+        { provide: Base, useValue: base },
         { provide: HORLOGE, useValue: horloge ?? { maintenant: () => new Date() } },
         { provide: CLOUDINARY, useValue: cloudinary ?? null },
         { provide: APP_FILTER, useClass: FiltreErreurs },

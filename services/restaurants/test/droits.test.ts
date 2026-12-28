@@ -1,7 +1,9 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { Binary } from '@resto/base-mongo';
 import request from 'supertest';
+import type { DocImage } from '../src/db/collections.js';
 import { repondre } from '../src/nats/requetes-internes.js';
 import {
   ADMIN,
@@ -220,7 +222,7 @@ describe('droits du propriétaire', () => {
     }
   });
 
-  test('plage de 24 h : le filtre SQL et la fiche sont d’accord', async () => {
+  test('plage de 24 h : le filtre de la liste et la fiche sont d’accord', async () => {
     // Boulangerie ouverte 24 h le mercredi (00:00–00:00) ; on regarde mercredi 03:00 à Dschang.
     const p = await http()
       .patch(`/restaurants/${DEMO.boulangerie}`)
@@ -434,11 +436,16 @@ describe('requêtes internes NATS', () => {
       [publique, false],
       [privee, true],
     ])
-      await ctx.base.query(
-        `INSERT INTO images (id, proprietaire_id, type_mime, octets, taille, privee)
-         VALUES ($1, $2, 'image/png', $3, $4, $5)`,
-        [id, DEMO.proprietaire, octets, octets.length, secrete],
-      );
+      await ctx.base.acces.col<DocImage>('images').inserer({
+        _id: id as string,
+        proprietaire_id: DEMO.proprietaire,
+        type_mime: 'image/png',
+        octets: new Binary(octets),
+        cloudinary_cloud: null,
+        taille: octets.length,
+        privee: secrete as boolean,
+        cree_le: new Date(),
+      });
     const lire = (imageId: string, debut: number) =>
       repondre(ctx.service, 'restaurants.image.lire', { imageId, debut });
     const morceaux: Buffer[] = [];

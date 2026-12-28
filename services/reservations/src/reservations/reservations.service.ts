@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ajouterEvenement, marquerTraite, type Acces } from '@resto/base-mongo';
 import {
   COMMISSION_RESERVATION,
   UTILISATEUR_SYSTEME,
@@ -8,11 +9,9 @@ import {
   type StatutReservation,
 } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
-import type pg from 'pg';
 import { creneauxDisponibles, tranchesDuJour } from '../domaine/creneaux.js';
 import { acteurPermis, occupe, transitionAutorisee, type Acteur } from '../domaine/statuts.js';
 import { estCommence, maintenantLocal, versMinutes } from '../domaine/temps.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { estAdmin, exigerRole, type Identite } from '../http/identite.js';
 import {
@@ -114,35 +113,34 @@ export class ReservationsService {
     return this.depot.base.transaction(async (c) => {
       const place = await this.depot.prendrePlaces(
         c,
-        demande.restaurantId,
-        demande.date,
-        demande.heure,
-        type.id,
+        { ...demande, typeTableId: type.id },
         demande.personnes,
         type.places,
       );
       if (!place) throw new ErreurMetier('CRENEAU_COMPLET');
-      const reservation = await this.depot.inserer(c, {
-        id: randomUUID(),
-        restaurantId: demande.restaurantId,
-        restaurantNom: config.nom,
-        clientId: identite.utilisateurId,
-        clientNom: demande.clientNom,
-        clientTelephone: demande.clientTelephone,
-        date: demande.date,
-        heure: demande.heure,
-        personnes: demande.personnes,
-        ...(demande.note ? { note: demande.note } : {}),
-        statut: 'demandee',
-        typeTableId: type.id,
-        typeTable: type.nom,
-        prix: type.prix,
-        commission: COMMISSION_RESERVATION,
-        statutPaiement: 'en_attente',
-        payerAvant: new Date(maintenant.getTime() + DELAI_PAIEMENT_MS).toISOString(),
-      });
-      await this.depot.historiser(c, reservation.id, null, 'demandee', identite.utilisateurId);
-      return reservation;
+      return this.depot.inserer(
+        c,
+        {
+          id: randomUUID(),
+          restaurantId: demande.restaurantId,
+          restaurantNom: config.nom,
+          clientId: identite.utilisateurId,
+          clientNom: demande.clientNom,
+          clientTelephone: demande.clientTelephone,
+          date: demande.date,
+          heure: demande.heure,
+          personnes: demande.personnes,
+          ...(demande.note ? { note: demande.note } : {}),
+          statut: 'demandee',
+          typeTableId: type.id,
+          typeTable: type.nom,
+          prix: type.prix,
+          commission: COMMISSION_RESERVATION,
+          statutPaiement: 'en_attente',
+          payerAvant: new Date(maintenant.getTime() + DELAI_PAIEMENT_MS).toISOString(),
+        },
+        identite.utilisateurId,
+      );
     });
   }
 
@@ -207,15 +205,14 @@ export class ReservationsService {
    * payée que le client n'a pas annulée lui-même est remboursée en entier si elle n'a pas lieu.
    */
   private async appliquerStatut(
-    c: pg.PoolClient,
+    c: Acces,
     r: Reservation,
     vers: StatutReservation,
     parUtilisateurId: string,
     o: { parClient: boolean; reponse?: ReponseRestaurant; correlationId?: string | undefined },
   ): Promise<Reservation> {
-    const maj = await this.depot.changerStatut(c, r.id, vers, o.reponse);
+    const maj = await this.depot.changerStatut(c, r, vers, parUtilisateurId, o.reponse);
     if (occupe(r.statut) && !occupe(vers)) await this.depot.rendrePlaces(c, r);
-    await this.depot.historiser(c, r.id, r.statut, vers, parUtilisateurId);
     // Jamais payée, donc jamais annoncée : rien à dire au restaurant.
     if (aPayer(r)) return maj;
     const rembourse =
@@ -238,7 +235,7 @@ export class ReservationsService {
     return maj;
   }
 
-  private demanderRemboursement(c: pg.PoolClient, r: Reservation, correlationId?: string) {
+  private demanderRemboursement(c: Acces, r: Reservation, correlationId?: string) {
     return ajouterEvenement(
       c,
       'reservations.reservation.a_rembourser',
@@ -255,7 +252,7 @@ export class ReservationsService {
   /** Paiements → Réservations : prix à encaisser ; `null` si ce client n'a pas cette réservation. */
   async montant(reservationId: string, clientId: string) {
     const r = await this.depot.lire(reservationId);
-    if (!r || r.clientId !== clientId.toLowerCase()) return null;
+    if (!r || r.clientId !== clientId) return null;
     const aTemps = !r.payerAvant || new Date(r.payerAvant) > this.horloge();
     return { total: r.prix, payable: r.statut === 'demandee' && aPayer(r) && aTemps };
   }
@@ -267,7 +264,7 @@ export class ReservationsService {
    */
   async surPaiement(e: EvenementPaiementReservation): Promise<'applique' | 'doublon' | 'ignore'> {
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       const r = await this.depot.lire(e.donnees.reservationId, c, true);
       if (!r) return 'ignore';
       if (e.sujet === 'paiements.reservation.rembourse') {
@@ -337,7 +334,7 @@ export class ReservationsService {
     const { utilisateurId, restaurantIds } = e.donnees;
     const { date } = maintenantLocal(this.horloge());
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       for (const r of await this.depot.aVenir(c, utilisateurId, restaurantIds, date)) {
         await this.appliquerStatut(c, r, 'annulee', utilisateurId, {
           parClient: r.clientId === utilisateurId,

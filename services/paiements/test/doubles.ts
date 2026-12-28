@@ -12,7 +12,7 @@ import {
   type SourceCommandes,
 } from '../src/ports.js';
 
-/** Dépôt en mémoire, mêmes règles que PostgreSQL (un seul paiement actif, finalisation idempotente). */
+/** Dépôt en mémoire, mêmes règles que MongoDB (un seul paiement actif, finalisation idempotente). */
 export class DepotMemoire implements DepotPaiements {
   readonly paiements = new Map<string, PaiementEnregistre>();
   readonly outbox: Evenement[] = [];

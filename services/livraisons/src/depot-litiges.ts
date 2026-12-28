@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { Acces } from '@resto/base-mongo';
 import type { MotifReclamation, StatutReclamation, TypeProbleme } from '@resto/contracts';
-import type pg from 'pg';
 import { Base } from './db/base.js';
+import type { DocCourse, DocProbleme, DocReclamation } from './db/collections.js';
+import { finiesEntre } from './depot.js';
 import type { Position } from './domaine/distance.js';
-
-type Executeur = pg.Pool | pg.PoolClient;
 
 export type StatutProbleme = 'attente' | 'resolu' | 'clos' | 'annule';
 
@@ -34,7 +34,7 @@ export interface Reclamation {
 /** Livreur « à surveiller » : au moins 3 courses non remises en 30 jours, et plus d'une sur cinq. */
 export const SURVEILLANCE = { jours: 30, minimum: 3, part: 0.2 } as const;
 
-function problemeDepuis(r: Record<string, any>): Probleme {
+function problemeDepuis(r: DocProbleme): Probleme {
   return {
     type: r.type,
     statut: r.statut,
@@ -45,9 +45,9 @@ function problemeDepuis(r: Record<string, any>): Probleme {
   };
 }
 
-function reclamationDepuis(r: Record<string, any>): Reclamation {
+function reclamationDepuis(r: DocReclamation): Reclamation {
   return {
-    id: r.id,
+    id: r._id,
     courseId: r.course_id,
     motif: r.motif,
     ...(r.description ? { description: r.description } : {}),
@@ -61,6 +61,9 @@ function reclamationDepuis(r: Record<string, any>): Reclamation {
   };
 }
 
+const problemes = (a: Acces) => a.col<DocProbleme>('problemes');
+const reclamations = (a: Acces) => a.col<DocReclamation>('reclamations');
+
 /** Problèmes signalés par les livreurs et réclamations des clients. */
 @Injectable()
 export class DepotLitiges {
@@ -68,14 +71,14 @@ export class DepotLitiges {
 
   // ---- Problèmes ----
 
-  async lireProbleme(courseId: string, ex: Executeur = this.base.pool): Promise<Probleme | null> {
-    const { rows } = await ex.query('SELECT * FROM problemes WHERE course_id = $1', [courseId]);
-    return rows[0] ? problemeDepuis(rows[0]) : null;
+  async lireProbleme(courseId: string, a: Acces = this.base.acces): Promise<Probleme | null> {
+    const doc = await problemes(a).un({ _id: courseId });
+    return doc ? problemeDepuis(doc) : null;
   }
 
   /** Enregistre le problème ; un second signalement (repas pris pendant l'attente) remplace le premier. */
   async enregistrerProbleme(
-    c: pg.PoolClient,
+    c: Acces,
     p: {
       courseId: string;
       livreurId: string;
@@ -88,74 +91,68 @@ export class DepotLitiges {
       echeance: Date;
     },
   ) {
-    await c.query(
-      `INSERT INTO problemes (course_id, livreur_id, client_id, type, statut, photo_url, lat, lng,
-         distance_metres, echeance)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-       ON CONFLICT (course_id) DO UPDATE SET type = EXCLUDED.type, statut = EXCLUDED.statut,
-         photo_url = EXCLUDED.photo_url, lat = EXCLUDED.lat, lng = EXCLUDED.lng,
-         distance_metres = EXCLUDED.distance_metres, signale_le = now(), echeance = EXCLUDED.echeance`,
-      [
-        p.courseId,
-        p.livreurId,
-        p.clientId,
-        p.type,
-        p.statut,
-        p.photoUrl,
-        p.position.lat,
-        p.position.lng,
-        p.distanceMetres ?? null,
-        p.echeance,
-      ],
+    await problemes(c).modifier(
+      { _id: p.courseId },
+      {
+        $set: {
+          livreur_id: p.livreurId,
+          client_id: p.clientId,
+          type: p.type,
+          statut: p.statut,
+          photo_url: p.photoUrl,
+          lat: p.position.lat,
+          lng: p.position.lng,
+          distance_metres: p.distanceMetres ?? null,
+          signale_le: new Date(),
+          echeance: p.echeance,
+        },
+      },
+      { upsert: true },
     );
   }
 
   async changerStatutProbleme(
-    c: pg.PoolClient,
+    c: Acces,
     courseId: string,
     de: StatutProbleme,
     vers: StatutProbleme,
   ) {
-    await c.query('UPDATE problemes SET statut = $3 WHERE course_id = $1 AND statut = $2', [
-      courseId,
-      de,
-      vers,
-    ]);
+    await problemes(c).modifier({ _id: courseId, statut: de }, { $set: { statut: vers } });
   }
 
   /** Courses dont l'attente est finie. */
   async echues(limite = 50): Promise<string[]> {
-    const { rows } = await this.base.pool.query<{ course_id: string }>(
-      `SELECT course_id FROM problemes WHERE statut = 'attente' AND echeance <= now()
-       ORDER BY echeance LIMIT $1`,
-      [limite],
+    const docs = await problemes(this.base.acces).trouver(
+      { statut: 'attente', echeance: { $lte: new Date() } },
+      { sort: { echeance: 1 }, limit: limite, projection: { _id: 1 } },
     );
-    return rows.map((r) => r.course_id);
+    return docs.map((d) => d._id);
   }
 
   /** Livraisons non remises retenues contre un client. */
-  async signalementsClient(clientId: string): Promise<number> {
-    const { rows } = await this.base.pool.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM problemes WHERE client_id = $1 AND statut = 'clos'`,
-      [clientId],
-    );
-    return rows[0]!.n;
+  signalementsClient(clientId: string): Promise<number> {
+    return problemes(this.base.acces).compter({ client_id: clientId, statut: 'clos' });
   }
 
   /** Courses non remises de ces livreurs sur `SURVEILLANCE.jours`, et ceux qui en ont trop. */
   async surveillance(ids: string[]) {
-    const { rows } = await this.base.pool.query<{ id: string; non_remises: number; total: number }>(
-      `SELECT livreur_id AS id, count(*)::int AS total,
-              (count(*) FILTER (WHERE statut = 'non_remise'))::int AS non_remises
-       FROM courses
-       WHERE livreur_id = ANY($1::uuid[]) AND statut IN ('livree', 'non_remise')
-         AND COALESCE(livree_le, non_remise_le) > now() - make_interval(days => $2)
-       GROUP BY livreur_id`,
-      [ids, SURVEILLANCE.jours],
-    );
+    if (ids.length === 0) return new Map<string, { nonRemises: number; aSurveiller: boolean }>();
+    const depuis = new Date(Date.now() - SURVEILLANCE.jours * 86_400_000);
+    const lignes = await this.base.acces
+      .col<DocCourse>('courses')
+      .agreger<{ _id: string; total: number; non_remises: number }>([
+        { $match: { livreur_id: { $in: ids }, ...finiesEntre(depuis) } },
+        {
+          $group: {
+            _id: '$livreur_id',
+            total: { $sum: 1 },
+            non_remises: { $sum: { $cond: [{ $eq: ['$statut', 'non_remise'] }, 1, 0] } },
+          },
+        },
+      ]);
     return new Map(
-      rows.map((r) => [
-        r.id,
+      lignes.map((r) => [
+        r._id,
         {
           nonRemises: r.non_remises,
           aSurveiller:
@@ -168,23 +165,20 @@ export class DepotLitiges {
   // ---- Réclamations ----
 
   async lireReclamationDeCourse(courseId: string): Promise<Reclamation | null> {
-    const { rows } = await this.base.pool.query('SELECT * FROM reclamations WHERE course_id = $1', [
-      courseId,
-    ]);
-    return rows[0] ? reclamationDepuis(rows[0]) : null;
+    const doc = await reclamations(this.base.acces).un({ course_id: courseId });
+    return doc ? reclamationDepuis(doc) : null;
   }
 
-  async lireReclamation(id: string, ex: Executeur = this.base.pool, verrou = false) {
-    const { rows } = await ex.query(
-      `SELECT * FROM reclamations WHERE id = $1${verrou ? ' FOR UPDATE' : ''}`,
-      [id],
-    );
-    return rows[0] ? reclamationDepuis(rows[0]) : null;
+  async lireReclamation(id: string, a: Acces = this.base.acces, verrou = false) {
+    const doc = verrou
+      ? await reclamations(a).verrouiller({ _id: id })
+      : await reclamations(a).un({ _id: id });
+    return doc ? reclamationDepuis(doc) : null;
   }
 
   /** `false` si la course a déjà sa réclamation. */
-  async insererReclamation(
-    c: pg.PoolClient,
+  insererReclamation(
+    c: Acces,
     r: {
       id: string;
       courseId: string;
@@ -194,29 +188,49 @@ export class DepotLitiges {
       photoUrl?: string;
     },
   ): Promise<boolean> {
-    const { rowCount } = await c.query(
-      `INSERT INTO reclamations (id, course_id, client_id, motif, description, photo_url)
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (course_id) DO NOTHING`,
-      [r.id, r.courseId, r.clientId, r.motif, r.description ?? null, r.photoUrl ?? null],
+    return reclamations(c).insererSiAbsent(
+      {
+        _id: r.id,
+        course_id: r.courseId,
+        client_id: r.clientId,
+        motif: r.motif,
+        description: r.description ?? null,
+        photo_url: r.photoUrl ?? null,
+        statut: 'ouverte',
+        reponse: null,
+        remboursee: false,
+        gain_retire: false,
+        cree_le: new Date(),
+        tranchee_le: null,
+        tranchee_par: null,
+      },
+      { course_id: r.courseId },
     );
-    return (rowCount ?? 0) > 0;
   }
 
   /** Réclamations, les plus anciennes d'abord tant qu'elles sont ouvertes, sinon les plus récentes. */
   async listerReclamations(statut?: StatutReclamation): Promise<Reclamation[]> {
-    const { rows } = await this.base.pool.query(
-      `SELECT * FROM reclamations WHERE $1::text IS NULL OR statut = $1
-       ORDER BY (statut = 'ouverte') DESC,
-                CASE WHEN statut = 'ouverte' THEN cree_le END,
-                cree_le DESC
-       LIMIT 200`,
-      [statut ?? null],
-    );
-    return rows.map(reclamationDepuis);
+    const max = 200;
+    const docs =
+      !statut || statut === 'ouverte'
+        ? await reclamations(this.base.acces).trouver(
+            { statut: 'ouverte' },
+            { sort: { cree_le: 1 }, limit: max },
+          )
+        : [];
+    if (statut !== 'ouverte' && docs.length < max) {
+      docs.push(
+        ...(await reclamations(this.base.acces).trouver(
+          { statut: statut ?? { $ne: 'ouverte' } },
+          { sort: { cree_le: -1 }, limit: max - docs.length },
+        )),
+      );
+    }
+    return docs.map(reclamationDepuis);
   }
 
   async trancher(
-    c: pg.PoolClient,
+    c: Acces,
     id: string,
     d: {
       statut: StatutReclamation;
@@ -226,29 +240,36 @@ export class DepotLitiges {
       adminId: string;
     },
   ) {
-    await c.query(
-      `UPDATE reclamations SET statut = $2, reponse = $3, remboursee = $4, gain_retire = $5,
-         tranchee_le = now(), tranchee_par = $6
-       WHERE id = $1`,
-      [id, d.statut, d.reponse ?? null, d.remboursee, d.gainRetire, d.adminId],
+    await reclamations(c).modifier(
+      { _id: id },
+      {
+        $set: {
+          statut: d.statut,
+          reponse: d.reponse ?? null,
+          remboursee: d.remboursee,
+          gain_retire: d.gainRetire,
+          tranchee_le: new Date(),
+          tranchee_par: d.adminId,
+        },
+      },
     );
   }
 
-  async retirerGain(c: pg.PoolClient, courseId: string) {
-    await c.query('UPDATE courses SET gain_retire = true, modifie_le = now() WHERE id = $1', [
-      courseId,
-    ]);
+  async retirerGain(c: Acces, courseId: string) {
+    await c
+      .col<DocCourse>('courses')
+      .modifier({ _id: courseId }, { $set: { gain_retire: true, modifie_le: new Date() } });
   }
 
   /** Compte supprimé : ni photo, ni position, ni texte libre ; les décisions et les compteurs restent. */
-  async anonymiser(c: pg.PoolClient, id: string) {
-    await c.query(
-      `UPDATE problemes SET photo_url = '', lat = NULL, lng = NULL WHERE client_id = $1 OR livreur_id = $1`,
-      [id],
+  async anonymiser(c: Acces, id: string) {
+    await problemes(c).modifierTous(
+      { $or: [{ client_id: id }, { livreur_id: id }] },
+      { $set: { photo_url: '', lat: null, lng: null } },
     );
-    await c.query(
-      'UPDATE reclamations SET description = NULL, photo_url = NULL WHERE client_id = $1',
-      [id],
+    await reclamations(c).modifierTous(
+      { client_id: id },
+      { $set: { description: null, photo_url: null } },
     );
   }
 }

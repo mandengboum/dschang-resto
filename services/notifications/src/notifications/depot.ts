@@ -1,7 +1,17 @@
 import { Injectable } from '@nestjs/common';
+import type { Acces, DocEvenementTraite } from '@resto/base-mongo';
 import type { Langue, Role } from '@resto/contracts';
-import type pg from 'pg';
+import { randomUUID } from 'node:crypto';
 import { Base } from '../db/base.js';
+import type {
+  DocAnnonce,
+  DocAppareil,
+  DocNotification,
+  DocProprietaire,
+  DocRappel,
+  DocReservation,
+  DocUtilisateur,
+} from '../db/collections.js';
 
 /** Une notification telle qu'enregistrée, prête à être poussée. */
 export interface NotificationEnregistree {
@@ -24,80 +34,86 @@ export interface NotificationApi {
   creeLe: string;
 }
 
-type Executant = pg.PoolClient | pg.Pool;
+const appareils = (a: Acces) => a.col<DocAppareil>('appareils');
+const notifications = (a: Acces) => a.col<DocNotification>('notifications');
+const utilisateurs = (a: Acces) => a.col<DocUtilisateur>('utilisateurs');
+const proprietaires = (a: Acces) => a.col<DocProprietaire>('proprietaires');
+const reservations = (a: Acces) => a.col<DocReservation>('reservations');
+const rappels = (a: Acces) => a.col<DocRappel>('rappels');
 
-interface LigneNotification {
-  id: string;
-  utilisateur_id: string;
-  type: string;
-  titre: string;
-  texte: string;
-  lien: string | null;
-  lue: boolean;
-  cree_le: Date;
-}
+const nouvelle = (
+  n: Omit<NotificationEnregistree, 'id'> & { origine: string },
+): DocNotification => ({
+  _id: randomUUID(),
+  utilisateur_id: n.utilisateurId,
+  type: n.type,
+  titre: n.titre,
+  texte: n.texte,
+  lien: n.lien ?? null,
+  lue: false,
+  origine: n.origine,
+  cree_le: new Date(),
+});
 
-const versEnregistree = (l: LigneNotification): NotificationEnregistree => ({
-  id: l.id,
-  utilisateurId: l.utilisateur_id,
-  type: l.type,
-  titre: l.titre,
-  texte: l.texte,
-  ...(l.lien ? { lien: l.lien } : {}),
+const versEnregistree = (d: DocNotification): NotificationEnregistree => ({
+  id: d._id,
+  utilisateurId: d.utilisateur_id,
+  type: d.type,
+  titre: d.titre,
+  texte: d.texte,
+  ...(d.lien ? { lien: d.lien } : {}),
 });
 
 @Injectable()
 export class DepotNotifications {
   constructor(readonly base: Base) {}
 
-  // ---- Idempotence des événements reçus ----
-
-  /** `false` si cet `id` d'enveloppe a déjà été traité. */
-  async marquerTraite(c: pg.PoolClient, id: string, sujet: string): Promise<boolean> {
-    const r = await c.query(
-      'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-      [id, sujet],
-    );
-    return r.rowCount === 1;
-  }
-
+  /** Vrai si cet `id` d'enveloppe a déjà été traité. */
   async dejaTraite(id: string): Promise<boolean> {
-    const r = await this.base.pool.query('SELECT 1 FROM evenements_traites WHERE id = $1', [id]);
-    return (r.rowCount ?? 0) > 0;
+    const vu = await this.base.acces.col<DocEvenementTraite>('evenements_traites').un({ _id: id });
+    return vu !== null;
   }
 
   // ---- Boîte de notifications ----
 
   /** Enregistre une notification ; rien si le même destinataire l'a déjà pour cette origine. */
   async inserer(
-    c: pg.PoolClient,
+    c: Acces,
     n: Omit<NotificationEnregistree, 'id'> & { origine: string },
   ): Promise<NotificationEnregistree | null> {
-    const { rows } = await c.query<LigneNotification>(
-      `INSERT INTO notifications (id, utilisateur_id, type, titre, texte, lien, origine)
-       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
-       ON CONFLICT (origine, utilisateur_id) DO NOTHING
-       RETURNING *`,
-      [n.utilisateurId, n.type, n.titre, n.texte, n.lien ?? null, n.origine],
-    );
-    return rows[0] ? versEnregistree(rows[0]) : null;
+    const doc = nouvelle(n);
+    const inseree = await notifications(c).insererSiAbsent(doc, {
+      origine: doc.origine,
+      utilisateur_id: doc.utilisateur_id,
+    });
+    return inseree ? versEnregistree(doc) : null;
   }
 
   /** Une notification par utilisateur connu de la cible, dans sa langue (fr par défaut). */
-  async diffuserAnnonce(c: pg.PoolClient, annonceId: string): Promise<NotificationEnregistree[]> {
-    const { rows } = await c.query<LigneNotification>(
-      `INSERT INTO notifications (id, utilisateur_id, type, titre, texte, lien, origine)
-       SELECT gen_random_uuid(), u.id, 'annonce',
-              CASE WHEN u.langue = 'en' THEN a.titre_en ELSE a.titre_fr END,
-              CASE WHEN u.langue = 'en' THEN a.texte_en ELSE a.texte_fr END,
-              '/notifications', 'annonce:' || a.id
-         FROM annonces a JOIN utilisateurs u ON a.cible = 'tous' OR a.cible = ANY (u.roles)
-        WHERE a.id = $1
-       ON CONFLICT (origine, utilisateur_id) DO NOTHING
-       RETURNING *`,
-      [annonceId],
+  async diffuserAnnonce(c: Acces, annonceId: string): Promise<NotificationEnregistree[]> {
+    const annonce = await c.col<DocAnnonce>('annonces').un({ _id: annonceId });
+    if (!annonce) return [];
+    const origine = `annonce:${annonceId}`;
+    const deja = new Set(
+      (await notifications(c).trouver({ origine })).map((n) => n.utilisateur_id),
     );
-    return rows.map(versEnregistree);
+    const cibles = await utilisateurs(c).trouver(
+      annonce.cible === 'tous' ? {} : { roles: annonce.cible },
+    );
+    const docs = cibles
+      .filter((u) => !deja.has(u._id))
+      .map((u) =>
+        nouvelle({
+          utilisateurId: u._id,
+          type: 'annonce',
+          titre: u.langue === 'en' ? annonce.titre_en : annonce.titre_fr,
+          texte: u.langue === 'en' ? annonce.texte_en : annonce.texte_fr,
+          lien: '/notifications',
+          origine,
+        }),
+      );
+    await notifications(c).insererTous(docs);
+    return docs.map(versEnregistree);
   }
 
   async lister(
@@ -105,125 +121,119 @@ export class DepotNotifications {
     page: number,
     taillePage: number,
   ): Promise<{ elements: NotificationApi[]; total: number; nonLues: number }> {
-    const [liste, compte] = await Promise.all([
-      this.base.pool.query<LigneNotification>(
-        `SELECT * FROM notifications WHERE utilisateur_id = $1
-         ORDER BY cree_le DESC, id DESC LIMIT $2 OFFSET $3`,
-        [utilisateurId, taillePage, (page - 1) * taillePage],
-      ),
-      this.base.pool.query<{ total: number; non_lues: number }>(
-        `SELECT count(*)::int AS total, count(*) FILTER (WHERE NOT lue)::int AS non_lues
-         FROM notifications WHERE utilisateur_id = $1`,
-        [utilisateurId],
-      ),
+    const siennes = { utilisateur_id: utilisateurId };
+    const boite = notifications(this.base.acces);
+    const [docs, total, nonLues] = await Promise.all([
+      boite.trouver(siennes, {
+        sort: { cree_le: -1, _id: -1 },
+        skip: (page - 1) * taillePage,
+        limit: taillePage,
+      }),
+      boite.compter(siennes),
+      boite.compter({ ...siennes, lue: false }),
     ]);
     return {
-      elements: liste.rows.map((l) => ({
-        id: l.id,
-        type: l.type,
-        titre: l.titre,
-        texte: l.texte,
-        ...(l.lien ? { lien: l.lien } : {}),
-        lue: l.lue,
-        creeLe: l.cree_le.toISOString(),
+      elements: docs.map((d) => ({
+        id: d._id,
+        type: d.type,
+        titre: d.titre,
+        texte: d.texte,
+        ...(d.lien ? { lien: d.lien } : {}),
+        lue: d.lue,
+        creeLe: d.cree_le.toISOString(),
       })),
-      total: compte.rows[0]!.total,
-      nonLues: compte.rows[0]!.non_lues,
+      total,
+      nonLues,
     };
   }
 
   /** Marque lues les notifications de l'utilisateur (toutes si `ids` est absent). */
   async marquerLues(utilisateurId: string, ids?: string[]): Promise<void> {
-    if (ids) {
-      await this.base.pool.query(
-        'UPDATE notifications SET lue = true WHERE utilisateur_id = $1 AND id = ANY ($2::uuid[]) AND NOT lue',
-        [utilisateurId, ids],
-      );
-    } else {
-      await this.base.pool.query(
-        'UPDATE notifications SET lue = true WHERE utilisateur_id = $1 AND NOT lue',
-        [utilisateurId],
-      );
-    }
+    await notifications(this.base.acces).modifierTous(
+      { utilisateur_id: utilisateurId, lue: false, ...(ids ? { _id: { $in: ids } } : {}) },
+      { $set: { lue: true } },
+    );
   }
 
   // ---- Appareils ----
 
   /** Idempotent par jeton ; un jeton réenregistré par un autre utilisateur change de propriétaire. */
   async enregistrerAppareil(utilisateurId: string, jeton: string, plateforme: string) {
-    await this.base.pool.query(
-      `INSERT INTO appareils (jeton_fcm, utilisateur_id, plateforme) VALUES ($1, $2, $3)
-       ON CONFLICT (jeton_fcm) DO UPDATE
-         SET utilisateur_id = EXCLUDED.utilisateur_id, plateforme = EXCLUDED.plateforme, maj_le = now()`,
-      [jeton, utilisateurId, plateforme],
+    const maintenant = new Date();
+    await appareils(this.base.acces).modifier(
+      { _id: jeton },
+      {
+        $set: { utilisateur_id: utilisateurId, plateforme, maj_le: maintenant },
+        $setOnInsert: { cree_le: maintenant },
+      },
+      { upsert: true },
     );
   }
 
   /** Ne retire que le jeton de l'utilisateur lui-même. */
   async oublierAppareil(utilisateurId: string, jeton: string) {
-    await this.base.pool.query(
-      'DELETE FROM appareils WHERE jeton_fcm = $1 AND utilisateur_id = $2',
-      [jeton, utilisateurId],
-    );
+    await appareils(this.base.acces).effacer({ _id: jeton, utilisateur_id: utilisateurId });
   }
 
   async supprimerJeton(jeton: string) {
-    await this.base.pool.query('DELETE FROM appareils WHERE jeton_fcm = $1', [jeton]);
+    await appareils(this.base.acces).effacer({ _id: jeton });
   }
 
   async appareilsDe(utilisateurIds: string[]): Promise<{ jeton: string; utilisateurId: string }[]> {
     if (utilisateurIds.length === 0) return [];
-    const { rows } = await this.base.pool.query<{ jeton_fcm: string; utilisateur_id: string }>(
-      'SELECT jeton_fcm, utilisateur_id FROM appareils WHERE utilisateur_id = ANY ($1::uuid[])',
-      [utilisateurIds],
-    );
-    return rows.map((r) => ({ jeton: r.jeton_fcm, utilisateurId: r.utilisateur_id }));
+    const docs = await appareils(this.base.acces).trouver({
+      utilisateur_id: { $in: utilisateurIds },
+    });
+    return docs.map((d) => ({ jeton: d._id, utilisateurId: d.utilisateur_id }));
   }
 
   // ---- Utilisateurs connus (langue de secours, rôles pour les annonces) ----
 
   /** Ajoute des rôles (sans en retirer) et, si fournie, retient la langue. */
   async noterUtilisateur(
-    c: Executant,
+    c: Acces,
     id: string,
     roles: readonly Role[],
     langue?: Langue,
   ): Promise<void> {
-    await c.query(
-      `INSERT INTO utilisateurs (id, roles, langue) VALUES ($1, $2::text[], $3)
-       ON CONFLICT (id) DO UPDATE SET
-         roles = ARRAY(SELECT DISTINCT unnest(utilisateurs.roles || EXCLUDED.roles) ORDER BY 1),
-         langue = COALESCE(EXCLUDED.langue, utilisateurs.langue),
-         maj_le = now()
-       -- L'app relit la boîte toutes les 20 s : pas d'écriture quand rien ne change.
-       WHERE NOT utilisateurs.roles @> EXCLUDED.roles
-          OR (EXCLUDED.langue IS NOT NULL AND EXCLUDED.langue IS DISTINCT FROM utilisateurs.langue)`,
-      [id, [...roles].sort(), langue ?? null],
+    // L'app relit la boîte toutes les 20 s : pas d'écriture quand rien ne change.
+    const connu = await utilisateurs(c).un({ _id: id });
+    if (
+      connu &&
+      roles.every((r) => connu.roles.includes(r)) &&
+      (!langue || connu.langue === langue)
+    ) {
+      return;
+    }
+    await utilisateurs(c).modifier(
+      { _id: id },
+      {
+        $addToSet: { roles: { $each: [...roles] } },
+        $set: { maj_le: new Date(), ...(langue ? { langue } : {}) },
+        ...(langue ? {} : { $setOnInsert: { langue: null } }),
+      },
+      { upsert: true },
     );
   }
 
   /** Remplace les rôles connus par la liste complète publiée par Comptes. */
-  async remplacerRoles(c: Executant, id: string, roles: readonly Role[]): Promise<void> {
-    await c.query(
-      `INSERT INTO utilisateurs (id, roles) VALUES ($1, $2::text[])
-       ON CONFLICT (id) DO UPDATE SET roles = EXCLUDED.roles, maj_le = now()`,
-      [id, [...new Set(roles)].sort()],
+  async remplacerRoles(c: Acces, id: string, roles: readonly Role[]): Promise<void> {
+    await utilisateurs(c).modifier(
+      { _id: id },
+      {
+        $set: { roles: [...new Set(roles)].sort(), maj_le: new Date() },
+        $setOnInsert: { langue: null },
+      },
+      { upsert: true },
     );
   }
 
   async admins(): Promise<string[]> {
-    const { rows } = await this.base.pool.query<{ id: string }>(
-      "SELECT id FROM utilisateurs WHERE roles @> ARRAY['admin']",
-    );
-    return rows.map((r) => r.id);
+    return (await utilisateurs(this.base.acces).trouver({ roles: 'admin' })).map((u) => u._id);
   }
 
   async langueConnue(id: string): Promise<Langue | null> {
-    const { rows } = await this.base.pool.query<{ langue: Langue | null }>(
-      'SELECT langue FROM utilisateurs WHERE id = $1',
-      [id],
-    );
-    return rows[0]?.langue ?? null;
+    return (await utilisateurs(this.base.acces).un({ _id: id }))?.langue ?? null;
   }
 
   // ---- Cache des propriétaires de restaurant ----
@@ -231,36 +241,29 @@ export class DepotNotifications {
   async proprietaire(
     restaurantId: string,
   ): Promise<{ proprietaireId: string; nom?: string } | null> {
-    const { rows } = await this.base.pool.query<{ proprietaire_id: string; nom: string | null }>(
-      'SELECT proprietaire_id, nom FROM proprietaires WHERE restaurant_id = $1',
-      [restaurantId],
-    );
-    const r = rows[0];
-    return r ? { proprietaireId: r.proprietaire_id, ...(r.nom ? { nom: r.nom } : {}) } : null;
+    const d = await proprietaires(this.base.acces).un({ _id: restaurantId });
+    return d ? { proprietaireId: d.proprietaire_id, ...(d.nom ? { nom: d.nom } : {}) } : null;
   }
 
-  async retenirProprietaire(
-    c: Executant,
-    restaurantId: string,
-    proprietaireId: string,
-    nom?: string,
-  ) {
-    await c.query(
-      `INSERT INTO proprietaires (restaurant_id, proprietaire_id, nom) VALUES ($1, $2, $3)
-       ON CONFLICT (restaurant_id) DO UPDATE
-         SET proprietaire_id = EXCLUDED.proprietaire_id, nom = COALESCE(EXCLUDED.nom, proprietaires.nom), maj_le = now()`,
-      [restaurantId, proprietaireId, nom ?? null],
+  async retenirProprietaire(c: Acces, restaurantId: string, proprietaireId: string, nom?: string) {
+    await proprietaires(c).modifier(
+      { _id: restaurantId },
+      {
+        $set: { proprietaire_id: proprietaireId, maj_le: new Date(), ...(nom ? { nom } : {}) },
+        ...(nom ? {} : { $setOnInsert: { nom: null } }),
+      },
+      { upsert: true },
     );
   }
 
-  async oublierProprietaire(c: Executant, restaurantId: string) {
-    await c.query('DELETE FROM proprietaires WHERE restaurant_id = $1', [restaurantId]);
+  async oublierProprietaire(c: Acces, restaurantId: string) {
+    await proprietaires(c).effacer({ _id: restaurantId });
   }
 
   // ---- Réservations et rappels ----
 
   async retenirReservation(
-    c: pg.PoolClient,
+    c: Acces,
     r: {
       id: string;
       restaurantId: string;
@@ -270,11 +273,14 @@ export class DepotNotifications {
       personnes: number;
     },
   ) {
-    await c.query(
-      `INSERT INTO reservations (id, restaurant_id, client_id, date, heure, personnes)
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
-      [r.id, r.restaurantId, r.clientId, r.date, r.heure, r.personnes],
-    );
+    await reservations(c).insererSiAbsent({
+      _id: r.id,
+      restaurant_id: r.restaurantId,
+      client_id: r.clientId,
+      date: r.date,
+      heure: r.heure,
+      personnes: r.personnes,
+    });
   }
 
   async reservation(id: string): Promise<{
@@ -284,80 +290,56 @@ export class DepotNotifications {
     heure: string;
     personnes: number;
   } | null> {
-    const { rows } = await this.base.pool.query<{
-      restaurant_id: string;
-      client_id: string;
-      date: string;
-      heure: string;
-      personnes: number;
-    }>('SELECT restaurant_id, client_id, date, heure, personnes FROM reservations WHERE id = $1', [
-      id,
-    ]);
-    const r = rows[0];
-    return r
+    const d = await reservations(this.base.acces).un({ _id: id });
+    return d
       ? {
-          restaurantId: r.restaurant_id,
-          clientId: r.client_id,
-          date: r.date,
-          heure: r.heure,
-          personnes: r.personnes,
+          restaurantId: d.restaurant_id,
+          clientId: d.client_id,
+          date: d.date,
+          heure: d.heure,
+          personnes: d.personnes,
         }
       : null;
   }
 
-  /** Compte supprimé : appareils, boîte, rôles, langue, réservations et rappels effacés. */
-  async effacerUtilisateur(c: Executant, id: string): Promise<void> {
-    await c.query('DELETE FROM appareils WHERE utilisateur_id = $1', [id]);
-    await c.query('DELETE FROM notifications WHERE utilisateur_id = $1', [id]);
-    await c.query('DELETE FROM utilisateurs WHERE id = $1', [id]);
-    await c.query('DELETE FROM proprietaires WHERE proprietaire_id = $1', [id]);
-    await c.query(
-      'DELETE FROM rappels WHERE reservation_id IN (SELECT id FROM reservations WHERE client_id = $1)',
-      [id],
-    );
+  /** Compte supprimé : appareils, boîte, rôles, langue et rappels effacés. */
+  async effacerUtilisateur(c: Acces, id: string): Promise<void> {
+    await appareils(c).effacerTous({ utilisateur_id: id });
+    await notifications(c).effacerTous({ utilisateur_id: id });
+    await utilisateurs(c).effacer({ _id: id });
+    await proprietaires(c).effacerTous({ proprietaire_id: id });
+    const siennes = await reservations(c).trouver({ client_id: id }, { projection: { _id: 1 } });
+    await rappels(c).effacerTous({ _id: { $in: siennes.map((r) => r._id) } });
   }
 
-  async programmerRappel(c: pg.PoolClient, reservationId: string, creneau: Date, envoyerLe: Date) {
-    await c.query(
-      `INSERT INTO rappels (reservation_id, creneau_le, envoyer_le) VALUES ($1, $2, $3)
-       ON CONFLICT (reservation_id) DO NOTHING`,
-      [reservationId, creneau, envoyerLe],
-    );
+  async programmerRappel(c: Acces, reservationId: string, creneau: Date, envoyerLe: Date) {
+    await rappels(c).insererSiAbsent({
+      _id: reservationId,
+      creneau_le: creneau,
+      envoyer_le: envoyerLe,
+      envoye_le: null,
+    });
   }
 
   /** Supprime le rappel pas encore envoyé ; renvoie `true` s'il y en avait un. */
-  async annulerRappel(c: pg.PoolClient, reservationId: string): Promise<boolean> {
-    const r = await c.query('DELETE FROM rappels WHERE reservation_id = $1 AND envoye_le IS NULL', [
-      reservationId,
-    ]);
-    return r.rowCount === 1;
+  async annulerRappel(c: Acces, reservationId: string): Promise<boolean> {
+    return (await rappels(c).effacer({ _id: reservationId, envoye_le: null })) === 1;
   }
 
   async rappelsDus(maintenant: Date, lot = 100): Promise<string[]> {
-    const { rows } = await this.base.pool.query<{ reservation_id: string }>(
-      `SELECT reservation_id FROM rappels WHERE envoye_le IS NULL AND envoyer_le <= $1
-       ORDER BY envoyer_le LIMIT $2`,
-      [maintenant, lot],
+    const docs = await rappels(this.base.acces).trouver(
+      { envoye_le: null, envoyer_le: { $lte: maintenant } },
+      { sort: { envoyer_le: 1 }, limit: lot },
     );
-    return rows.map((r) => r.reservation_id);
+    return docs.map((d) => d._id);
   }
 
-  /** Verrouille un rappel non envoyé ; `null` s'il a été envoyé ou annulé entre-temps. */
-  async verrouillerRappel(
-    c: pg.PoolClient,
-    reservationId: string,
-  ): Promise<{ creneauLe: Date } | null> {
-    const { rows } = await c.query<{ creneau_le: Date }>(
-      `SELECT creneau_le FROM rappels WHERE reservation_id = $1 AND envoye_le IS NULL
-       FOR UPDATE SKIP LOCKED`,
-      [reservationId],
+  /** Marque le rappel envoyé et le renvoie ; `null` s'il a été envoyé ou annulé entre-temps. */
+  async prendreRappel(c: Acces, reservationId: string): Promise<{ creneauLe: Date } | null> {
+    const d = await rappels(c).modifierEtLire(
+      { _id: reservationId, envoye_le: null },
+      { $set: { envoye_le: new Date() } },
     );
-    return rows[0] ? { creneauLe: rows[0].creneau_le } : null;
-  }
-
-  async marquerRappelEnvoye(c: pg.PoolClient, reservationId: string) {
-    await c.query('UPDATE rappels SET envoye_le = now() WHERE reservation_id = $1', [
-      reservationId,
-    ]);
+    return d ? { creneauLe: d.creneau_le } : null;
   }
 }

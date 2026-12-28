@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import {
-  FUSEAU_HORAIRE,
-  type HeureLocale,
-  type IsoDate,
-  type MontantXaf,
-  type StatutPaiement,
-  type StatutReservation,
+import type { Acces } from '@resto/base-mongo';
+import type {
+  HeureLocale,
+  IsoDate,
+  MontantXaf,
+  StatutPaiement,
+  StatutReservation,
 } from '@resto/contracts';
-import type pg from 'pg';
 import { Base } from '../db/base.js';
+import type { DocOccupation, DocReservation } from '../db/collections.js';
 import { cleOccupation } from '../domaine/creneaux.js';
+import { maintenantLocal, versHeure } from '../domaine/temps.js';
 
 /** Objet `Reservation` de l'OpenAPI. */
 export interface Reservation {
@@ -52,37 +53,15 @@ export interface ReponseRestaurant {
   message?: string;
 }
 
-interface Ligne {
-  id: string;
-  restaurant_id: string;
-  restaurant_nom: string;
-  client_id: string;
-  date: string;
-  heure: string;
-  personnes: number;
-  note: string | null;
-  contact_nom: string | null;
-  contact_telephone: string | null;
-  table_attribuee: string | null;
-  message_restaurant: string | null;
-  statut: StatutReservation;
-  type_table_id: string;
-  type_table: string | null;
-  prix: number;
-  commission: number;
-  statut_paiement: StatutPaiement | null;
-  payer_avant: Date | null;
-  cree_le: Date;
-}
+type Creneau = Pick<Reservation, 'restaurantId' | 'date' | 'heure' | 'typeTableId'>;
 
-const COLONNES =
-  'id, restaurant_id, restaurant_nom, client_id, contact_nom, contact_telephone, date, heure, personnes, ' +
-  'note, table_attribuee, message_restaurant, statut, cree_le, type_table_id, type_table, prix, commission, ' +
-  'statut_paiement, payer_avant';
+const reservations = (a: Acces) => a.col<DocReservation>('reservations');
+const occupations = (a: Acces) => a.col<DocOccupation>('occupation_creneaux');
+const cleCreneau = (c: Creneau) => [c.restaurantId, c.date, c.heure, c.typeTableId].join('|');
 
-function versReservation(l: Ligne): Reservation {
+function versReservation(l: DocReservation): Reservation {
   return {
-    id: l.id,
+    id: l._id,
     restaurantId: l.restaurant_id,
     restaurantNom: l.restaurant_nom,
     clientId: l.client_id,
@@ -115,204 +94,201 @@ export class DepotReservations {
 
   /** Personnes placées par heure de début et type de table (`cleOccupation`), pour une date. */
   async occupation(restaurantId: string, date: IsoDate): Promise<Map<string, number>> {
-    const { rows } = await this.base.pool.query<{
-      heure: string;
-      type_table_id: string;
-      places_prises: number;
-    }>(
-      'SELECT heure, type_table_id, places_prises FROM occupation_creneaux WHERE restaurant_id = $1 AND date = $2',
-      [restaurantId, date],
-    );
-    return new Map(rows.map((r) => [cleOccupation(r.heure, r.type_table_id), r.places_prises]));
+    const docs = await occupations(this.base.acces).trouver({ restaurant_id: restaurantId, date });
+    return new Map(docs.map((r) => [cleOccupation(r.heure, r.type_table_id), r.places_prises]));
   }
 
   /**
-   * Prend `personnes` places d'un type de table sur le créneau si la capacité le permet, en une seule instruction :
-   * l'UPSERT verrouille la ligne du créneau, donc deux réservations simultanées ne peuvent pas
-   * dépasser `capacite`. Renvoie `false` si le créneau est complet.
+   * Prend `personnes` places d'un type de table sur le créneau si la capacité le permet. Tout se joue sur
+   * un seul document : deux réservations simultanées s'y suivent et ne peuvent pas dépasser `capacite`.
+   * Renvoie `false` si le créneau est complet.
    */
   async prendrePlaces(
-    c: pg.PoolClient,
-    restaurantId: string,
-    date: IsoDate,
-    heure: HeureLocale,
-    typeTableId: string,
+    c: Acces,
+    creneau: Creneau,
     personnes: number,
     capacite: number,
   ): Promise<boolean> {
     if (personnes > capacite) return false;
-    const { rowCount } = await c.query(
-      `INSERT INTO occupation_creneaux AS o (restaurant_id, date, heure, type_table_id, places_prises)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (restaurant_id, date, heure, type_table_id)
-       DO UPDATE SET places_prises = o.places_prises + EXCLUDED.places_prises
-       WHERE o.places_prises + EXCLUDED.places_prises <= $6`,
-      [restaurantId, date, heure, typeTableId, personnes, capacite],
+    const _id = cleCreneau(creneau);
+    const prises = await occupations(c).modifier(
+      { _id, places_prises: { $lte: capacite - personnes } },
+      { $inc: { places_prises: personnes } },
     );
-    return rowCount === 1;
+    if (prises === 1) return true;
+    // Premier client du créneau, ou créneau complet (le document existe déjà).
+    return occupations(c).insererSiAbsent({
+      _id,
+      restaurant_id: creneau.restaurantId,
+      date: creneau.date,
+      heure: creneau.heure,
+      type_table_id: creneau.typeTableId,
+      places_prises: personnes,
+    });
   }
 
-  async rendrePlaces(
-    c: pg.PoolClient,
-    r: Pick<Reservation, 'restaurantId' | 'date' | 'heure' | 'typeTableId' | 'personnes'>,
-  ): Promise<void> {
-    await c.query(
-      `UPDATE occupation_creneaux SET places_prises = GREATEST(places_prises - $5, 0)
-       WHERE restaurant_id = $1 AND date = $2 AND heure = $3 AND type_table_id = $4`,
-      [r.restaurantId, r.date, r.heure, r.typeTableId, r.personnes],
-    );
+  async rendrePlaces(c: Acces, r: Creneau & Pick<Reservation, 'personnes'>): Promise<void> {
+    await occupations(c).modifier({ _id: cleCreneau(r) }, [
+      { $set: { places_prises: { $max: [{ $subtract: ['$places_prises', r.personnes] }, 0] } } },
+    ]);
   }
 
-  async inserer(c: pg.PoolClient, r: Omit<Reservation, 'creeLe'>): Promise<Reservation> {
-    const { rows } = await c.query<Ligne>(
-      `INSERT INTO reservations (id, restaurant_id, restaurant_nom, client_id, date, heure, personnes, note, statut,
-         contact_nom, contact_telephone, type_table_id, type_table, prix, commission, statut_paiement, payer_avant)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING ${COLONNES}`,
-      [
-        r.id,
-        r.restaurantId,
-        r.restaurantNom,
-        r.clientId,
-        r.date,
-        r.heure,
-        r.personnes,
-        r.note ?? null,
-        r.statut,
-        r.clientNom ?? null,
-        r.clientTelephone ?? null,
-        r.typeTableId,
-        r.typeTable ?? null,
-        r.prix,
-        r.commission,
-        r.statutPaiement ?? null,
-        r.payerAvant ?? null,
+  async inserer(
+    c: Acces,
+    r: Omit<Reservation, 'creeLe'>,
+    parUtilisateurId: string,
+  ): Promise<Reservation> {
+    const maintenant = new Date();
+    const doc: DocReservation = {
+      _id: r.id,
+      restaurant_id: r.restaurantId,
+      restaurant_nom: r.restaurantNom,
+      client_id: r.clientId,
+      contact_nom: r.clientNom ?? null,
+      contact_telephone: r.clientTelephone ?? null,
+      date: r.date,
+      heure: r.heure,
+      personnes: r.personnes,
+      note: r.note ?? null,
+      table_attribuee: null,
+      message_restaurant: null,
+      statut: r.statut,
+      type_table_id: r.typeTableId,
+      type_table: r.typeTable ?? null,
+      prix: r.prix,
+      commission: r.commission,
+      statut_paiement: r.statutPaiement ?? null,
+      payer_avant: r.payerAvant ? new Date(r.payerAvant) : null,
+      historique: [
+        {
+          ancien: null,
+          nouveau: r.statut,
+          par_utilisateur_id: parUtilisateurId,
+          le: maintenant,
+        },
       ],
-    );
-    return versReservation(rows[0]!);
+      cree_le: maintenant,
+      modifie_le: maintenant,
+    };
+    await reservations(c).inserer(doc);
+    return versReservation(doc);
   }
 
-  async lire(id: string, c?: pg.PoolClient, verrouiller = false): Promise<Reservation | null> {
-    const { rows } = await (c ?? this.base.pool).query<Ligne>(
-      `SELECT ${COLONNES} FROM reservations WHERE id = $1${verrouiller ? ' FOR UPDATE' : ''}`,
-      [id],
-    );
-    return rows[0] ? versReservation(rows[0]) : null;
+  /** `verrouiller` : réserve le document jusqu'à la fin de la transaction `a`. */
+  async lire(id: string, a: Acces = this.base.acces, verrouiller = false) {
+    const doc = verrouiller
+      ? await reservations(a).verrouiller({ _id: id })
+      : await reservations(a).un({ _id: id });
+    return doc ? versReservation(doc) : null;
   }
 
+  /** Change le statut et l'ajoute à l'historique. */
   async changerStatut(
-    c: pg.PoolClient,
-    id: string,
-    statut: StatutReservation,
+    c: Acces,
+    r: Pick<Reservation, 'id' | 'statut'>,
+    vers: StatutReservation,
+    parUtilisateurId: string,
     reponse: ReponseRestaurant = {},
   ): Promise<Reservation> {
-    const { rows } = await c.query<Ligne>(
-      `UPDATE reservations
-       SET statut = $2, table_attribuee = COALESCE($3, table_attribuee),
-           message_restaurant = COALESCE($4, message_restaurant), modifie_le = now()
-       WHERE id = $1 RETURNING ${COLONNES}`,
-      [id, statut, reponse.table ?? null, reponse.message ?? null],
+    const le = new Date();
+    const doc = await reservations(c).modifierEtLire(
+      { _id: r.id },
+      {
+        $set: {
+          statut: vers,
+          modifie_le: le,
+          ...(reponse.table ? { table_attribuee: reponse.table } : {}),
+          ...(reponse.message ? { message_restaurant: reponse.message } : {}),
+        },
+        $push: {
+          historique: {
+            ancien: r.statut,
+            nouveau: vers,
+            par_utilisateur_id: parUtilisateurId,
+            le,
+          },
+        },
+      },
     );
-    return versReservation(rows[0]!);
+    return versReservation(doc!);
   }
 
-  async changerPaiement(
-    c: pg.PoolClient,
-    id: string,
-    statutPaiement: StatutPaiement,
-  ): Promise<Reservation> {
-    const { rows } = await c.query<Ligne>(
-      `UPDATE reservations SET statut_paiement = $2, modifie_le = now() WHERE id = $1 RETURNING ${COLONNES}`,
-      [id, statutPaiement],
+  async changerPaiement(c: Acces, id: string, statutPaiement: StatutPaiement): Promise<void> {
+    await reservations(c).modifier(
+      { _id: id },
+      { $set: { statut_paiement: statutPaiement, modifie_le: new Date() } },
     );
-    return versReservation(rows[0]!);
   }
 
   /**
    * Demandes à clore par la plateforme : non payées après leur limite, ou payées et restées sans
-   * réponse alors que le créneau a commencé avant `debutAvant`. Verrouillées, sans attendre les autres.
+   * réponse alors que le créneau a commencé avant `debutAvant`.
    */
-  async aClore(
-    c: pg.PoolClient,
-    maintenant: Date,
-    debutAvant: Date,
-    limite = 100,
-  ): Promise<Reservation[]> {
-    const { rows } = await c.query<Ligne>(
-      `SELECT ${COLONNES} FROM reservations
-       WHERE statut = 'demandee' AND (
-         (statut_paiement IN ('en_attente', 'echoue') AND payer_avant < $1)
-         OR (statut_paiement = 'reussi' AND (date + heure::time) AT TIME ZONE $3 < $2))
-       ORDER BY date, heure LIMIT $4 FOR UPDATE SKIP LOCKED`,
-      [maintenant, debutAvant, FUSEAU_HORAIRE, limite],
+  async aClore(c: Acces, maintenant: Date, debutAvant: Date, limite = 100): Promise<Reservation[]> {
+    // Un créneau commence à la minute pile : avant 10 h 00 min 30 s, c'est avant 10 h 01.
+    const borne = maintenantLocal(new Date(debutAvant.getTime() + 59_999));
+    const docs = await reservations(c).trouver(
+      {
+        statut: 'demandee',
+        $or: [
+          { statut_paiement: { $in: ['en_attente', 'echoue'] }, payer_avant: { $lt: maintenant } },
+          { statut_paiement: 'reussi', date: { $lt: borne.date } },
+          {
+            statut_paiement: 'reussi',
+            date: borne.date,
+            heure: { $lt: versHeure(borne.minutes) },
+          },
+        ],
+      },
+      { sort: { date: 1, heure: 1 }, limit: limite },
     );
-    return rows.map(versReservation);
-  }
-
-  async historiser(
-    c: pg.PoolClient,
-    reservationId: string,
-    ancien: StatutReservation | null,
-    nouveau: StatutReservation,
-    parUtilisateurId: string,
-  ): Promise<void> {
-    await c.query(
-      'INSERT INTO historique_statuts (reservation_id, ancien, nouveau, par_utilisateur_id) VALUES ($1, $2, $3, $4)',
-      [reservationId, ancien, nouveau, parUtilisateurId],
-    );
-  }
-
-  /** Marque un événement reçu comme traité ; `false` s'il l'était déjà (règle 6). */
-  async marquerTraite(c: pg.PoolClient, id: string, sujet: string): Promise<boolean> {
-    const { rowCount } = await c.query(
-      'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-      [id, sujet],
-    );
-    return rowCount === 1;
+    return docs.map(versReservation);
   }
 
   /** Réservations demandées ou confirmées, à partir de `date`, d'un client ou de restaurants. */
   async aVenir(
-    c: pg.PoolClient,
+    c: Acces,
     clientId: string,
     restaurantIds: readonly string[],
     date: IsoDate,
   ): Promise<Reservation[]> {
-    const { rows } = await c.query<Ligne>(
-      `SELECT ${COLONNES} FROM reservations
-       WHERE (client_id = $1 OR restaurant_id = ANY ($2::uuid[])) AND date >= $3
-         AND statut IN ('demandee', 'confirmee')
-       ORDER BY date, heure FOR UPDATE`,
-      [clientId, restaurantIds, date],
+    const docs = await reservations(c).trouver(
+      {
+        $or: [{ client_id: clientId }, { restaurant_id: { $in: restaurantIds } }],
+        date: { $gte: date },
+        statut: { $in: ['demandee', 'confirmee'] },
+      },
+      { sort: { date: 1, heure: 1 } },
     );
-    return rows.map(versReservation);
+    return docs.map(versReservation);
   }
 
   /** Compte supprimé : ses réservations restent dans l'historique du restaurant, sans contact ni note. */
-  async anonymiserClient(c: pg.PoolClient, clientId: string): Promise<void> {
-    await c.query(
-      `UPDATE reservations SET contact_nom = NULL, contact_telephone = NULL, note = NULL
-       WHERE client_id = $1`,
-      [clientId],
+  async anonymiserClient(c: Acces, clientId: string): Promise<void> {
+    await reservations(c).modifierTous(
+      { client_id: clientId },
+      { $set: { contact_nom: null, contact_telephone: null, note: null } },
     );
   }
 
   async listerParClient(clientId: string): Promise<Reservation[]> {
-    const { rows } = await this.base.pool.query<Ligne>(
-      `SELECT ${COLONNES} FROM reservations WHERE client_id = $1 ORDER BY date DESC, heure DESC, cree_le DESC`,
-      [clientId],
+    const docs = await reservations(this.base.acces).trouver(
+      { client_id: clientId },
+      { sort: { date: -1, heure: -1, cree_le: -1 } },
     );
-    return rows.map(versReservation);
+    return docs.map(versReservation);
   }
 
   /** Les demandes que le client n'a pas payées n'y sont pas. */
   async listerParRestaurant(restaurantId: string, date?: IsoDate): Promise<Reservation[]> {
-    const { rows } = await this.base.pool.query<Ligne>(
-      `SELECT ${COLONNES} FROM reservations
-       WHERE restaurant_id = $1 AND ($2::date IS NULL OR date = $2::date)
-         AND (statut_paiement IS NULL OR statut_paiement IN ('reussi', 'rembourse'))
-       ORDER BY date, heure, cree_le`,
-      [restaurantId, date ?? null],
+    const docs = await reservations(this.base.acces).trouver(
+      {
+        restaurant_id: restaurantId,
+        ...(date ? { date } : {}),
+        statut_paiement: { $in: [null, 'reussi', 'rembourse'] },
+      },
+      { sort: { date: 1, heure: 1, cree_le: 1 } },
     );
-    return rows.map(versReservation);
+    return docs.map(versReservation);
   }
 }

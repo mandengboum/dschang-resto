@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { Body, Controller, Inject, Injectable, Post } from '@nestjs/common';
-import { BASE, type Base } from '../base/base.js';
 import { ErreurMetier, roleRequis, validation } from '../commun/erreurs.js';
+import { Base } from '../db/base.js';
+import type { DocCuisine } from '../db/collections.js';
+import { normaliser } from '../domaine/recherche.js';
 import { estAdmin, exiger, Moi, type Identite } from '../commun/identite.js';
 
 /** Types de cuisine qu'un même compte peut ajouter (évite de polluer les filtres). */
@@ -11,23 +13,14 @@ const LIBELLE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} '’&(),./-]*$/u;
 
 /** `Cuisine sénégalaise` → `cuisine-senegalaise`. */
 export function codeDepuis(libelle: string): string {
-  return libelle
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
+  return normaliser(libelle)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
 
-interface LigneCuisine {
-  code: string;
-  libelle_fr: string;
-  libelle_en: string;
-}
-
 @Injectable()
 export class CuisinesService {
-  constructor(@Inject(BASE) private readonly base: Base) {}
+  constructor(@Inject(Base) private readonly base: Base) {}
 
   /**
    * Ajoute un type de cuisine. S'il existe déjà (accents et majuscules ignorés, en français ou en
@@ -46,33 +39,33 @@ export class CuisinesService {
       throw validation({ libelle: 'FORMAT_INVALIDE' });
     const libelle = saisi[0]!.toLocaleUpperCase('fr') + saisi.slice(1);
 
-    const ligne = await this.base.transaction(async (client) => {
+    const normalise = normaliser(libelle);
+    const ligne = await this.base.transaction(async (tx) => {
       // Un ajout à la fois : le plafond et le code libre se vérifient sans course.
-      await client.query('SELECT pg_advisory_xact_lock(3002, 1)');
-      const { rows } = await client.query<LigneCuisine>(
-        `SELECT code, libelle_fr, libelle_en FROM cuisines
-         WHERE texte_normalise($1) IN (texte_normalise(libelle_fr), texte_normalise(libelle_en))
-         ORDER BY ordre LIMIT 1`,
-        [libelle],
+      await tx.verrou('cuisines');
+      const cuisines = tx.col<DocCuisine>('cuisines');
+      const connue = await cuisines.un(
+        { $or: [{ fr_normalise: normalise }, { en_normalise: normalise }] },
+        { sort: { ordre: 1 } },
       );
-      if (rows[0]) return rows[0];
-      const { rows: n } = await client.query<{ n: number }>(
-        'SELECT count(*)::int AS n FROM cuisines WHERE cree_par = $1',
-        [id],
-      );
-      if (!estAdmin(moi) && n[0]!.n >= MAX_CUISINES_AJOUTEES)
+      if (connue) return connue;
+      if (!estAdmin(moi) && (await cuisines.compter({ cree_par: id })) >= MAX_CUISINES_AJOUTEES)
         throw new ErreurMetier('TROP_DE_CUISINES', 409, { max: MAX_CUISINES_AJOUTEES });
       let code = codeDepuis(libelle) || 'cuisine';
-      const pris = await client.query('SELECT 1 FROM cuisines WHERE code = $1', [code]);
-      if (pris.rowCount) code += `-${randomBytes(3).toString('hex')}`;
-      const cree = await client.query<LigneCuisine>(
-        `INSERT INTO cuisines (code, libelle_fr, libelle_en, ordre, cree_par)
-         VALUES ($1, $2, $2, 100, $3) RETURNING code, libelle_fr, libelle_en`,
-        [code, libelle, id],
-      );
-      return cree.rows[0]!;
+      if (await cuisines.un({ _id: code })) code += `-${randomBytes(3).toString('hex')}`;
+      const nouvelle: DocCuisine = {
+        _id: code,
+        libelle_fr: libelle,
+        libelle_en: libelle,
+        fr_normalise: normalise,
+        en_normalise: normalise,
+        ordre: 100,
+        cree_par: id,
+      };
+      await cuisines.inserer(nouvelle);
+      return nouvelle;
     });
-    return { code: ligne.code, libelle: { fr: ligne.libelle_fr, en: ligne.libelle_en } };
+    return { code: ligne._id, libelle: { fr: ligne.libelle_fr, en: ligne.libelle_en } };
   }
 }
 

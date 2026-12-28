@@ -9,9 +9,17 @@ import {
   Patch,
   Post,
   Query,
+  type PipeTransform,
 } from '@nestjs/common';
 import { Moi, type Identite } from '../commun/identite.js';
 import { lireFiltres, RestaurantsService } from './restaurants.service.js';
+
+/** Les identifiants sont enregistrés en minuscules. */
+class Minuscules implements PipeTransform<string, string> {
+  transform(id: string) {
+    return id.toLowerCase();
+  }
+}
 
 @Controller()
 export class RestaurantsController {
@@ -39,24 +47,24 @@ export class RestaurantsController {
   }
 
   @Get('restaurants/:id')
-  lire(@Param('id') id: string, @Moi() moi: Identite) {
+  lire(@Param('id', Minuscules) id: string, @Moi() moi: Identite) {
     return this.service.lire(id, moi);
   }
 
   @Patch('restaurants/:id')
-  modifier(@Param('id') id: string, @Moi() moi: Identite, @Body() corps: unknown) {
+  modifier(@Param('id', Minuscules) id: string, @Moi() moi: Identite, @Body() corps: unknown) {
     return this.service.modifier(id, moi, corps);
   }
 
   @Post('restaurants/:id/plats')
-  creerPlat(@Param('id') id: string, @Moi() moi: Identite, @Body() corps: unknown) {
+  creerPlat(@Param('id', Minuscules) id: string, @Moi() moi: Identite, @Body() corps: unknown) {
     return this.service.creerPlat(id, moi, corps);
   }
 
   @Patch('restaurants/:id/plats/:platId')
   modifierPlat(
-    @Param('id') id: string,
-    @Param('platId') platId: string,
+    @Param('id', Minuscules) id: string,
+    @Param('platId', Minuscules) platId: string,
     @Moi() moi: Identite,
     @Body() corps: unknown,
   ) {
@@ -66,8 +74,8 @@ export class RestaurantsController {
   @Delete('restaurants/:id/plats/:platId')
   @HttpCode(204)
   async supprimerPlat(
-    @Param('id') id: string,
-    @Param('platId') platId: string,
+    @Param('id', Minuscules) id: string,
+    @Param('platId', Minuscules) platId: string,
     @Moi() moi: Identite,
   ) {
     await this.service.supprimerPlat(id, platId, moi);
@@ -85,7 +93,7 @@ export class RestaurantsController {
 
   @Post('admin/restaurants/:id/decision')
   @HttpCode(200)
-  decider(@Param('id') id: string, @Moi() moi: Identite, @Body() corps: unknown) {
+  decider(@Param('id', Minuscules) id: string, @Moi() moi: Identite, @Body() corps: unknown) {
     return this.service.decider(id, moi, corps);
   }
 }

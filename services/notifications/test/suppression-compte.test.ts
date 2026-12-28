@@ -46,12 +46,12 @@ test('compte supprimé : appareils, boîte, rôles et rappels effacés, sans tou
   await ctx.traitement.traiter(
     evt('comptes.utilisateur.supprime', { utilisateurId: CLIENT, restaurantIds: [] }),
   );
-  const compter = async (table: string, colonne: string, id: string) =>
-    (await ctx.base.pool.query(`SELECT 1 FROM ${table} WHERE ${colonne} = $1`, [id])).rowCount;
+  const compter = async (collection: string, champ: string, id: string) =>
+    ctx.base.acces.col(collection).compter({ [champ]: id });
   assert.equal(await compter('appareils', 'utilisateur_id', CLIENT), 0);
   assert.equal(await compter('notifications', 'utilisateur_id', CLIENT), 0);
-  assert.equal(await compter('utilisateurs', 'id', CLIENT), 0);
-  assert.equal(await compter('rappels', 'reservation_id', reservationId), 0);
+  assert.equal(await compter('utilisateurs', '_id', CLIENT), 0);
+  assert.equal(await compter('rappels', '_id', reservationId), 0);
   assert.equal(await compter('appareils', 'utilisateur_id', PROPRIETAIRE), 1);
   assert.equal(await compter('notifications', 'utilisateur_id', PROPRIETAIRE), 1);
 });

@@ -15,11 +15,12 @@ export class Verificateur {
 
   uuid(nom: string, v: unknown): string {
     if (!estUuid(v)) this.champs[nom] = 'uuid attendu';
-    return String(v);
+    // MongoDB compare les identifiants lettre à lettre : toujours en minuscules.
+    return String(v).toLowerCase();
   }
 
   uuidOptionnel(nom: string, v: unknown): string | undefined {
-    return v === undefined || v === null ? undefined : this.uuid(nom, v).toLowerCase();
+    return v === undefined || v === null ? undefined : this.uuid(nom, v);
   }
 
   date(nom: string, v: unknown): string {

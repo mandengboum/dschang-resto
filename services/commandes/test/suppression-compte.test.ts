@@ -6,6 +6,7 @@ import request from 'supertest';
 import { TraitementSuppressions } from '../src/comptes/traitement-suppressions.js';
 import { RepondeurRequetes } from '../src/nats/repondeur.js';
 import {
+  commandes,
   AUTRE_CLIENT,
   CLIENT,
   demarrer,
@@ -62,19 +63,15 @@ test('commandes en cours comptées côté client et restaurant, puis commandes a
   assert.deepEqual(await ctx.app.get(RepondeurRequetes).enCours({ utilisateurId: CLIENT }), {
     erreur: { code: 'VALIDATION' },
   });
-  await ctx.base.pool.query("UPDATE commandes SET statut = 'livree' WHERE id = $1", [cree.body.id]);
+  await commandes(ctx).modifier({ _id: cree.body.id }, { $set: { statut: 'livree' } });
   assert.equal(await enCours(CLIENT), 0);
 
   const traitement = ctx.app.get(TraitementSuppressions);
   const e = supprime(CLIENT);
   assert.equal(await traitement.traiter(e), 'applique');
   assert.equal(await traitement.traiter(e), 'doublon');
-  const { rows } = await ctx.base.pool.query(
-    `SELECT c.livraison, c.total, l.note FROM commandes c
-     JOIN lignes_commande l ON l.commande_id = c.id WHERE c.id = $1`,
-    [cree.body.id],
-  );
-  assert.deepEqual(rows[0].livraison, { quartier: 'foto', adresse: '', telephone: '' });
-  assert.equal(rows[0].note, null);
-  assert.ok(rows[0].total > 0);
+  const doc = (await commandes(ctx).un({ _id: cree.body.id }))!;
+  assert.deepEqual(doc.livraison, { quartier: 'foto', adresse: '', telephone: '' });
+  assert.equal(doc.lignes[0]!.note, null);
+  assert.ok(doc.total > 0);
 });

@@ -1,15 +1,9 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-  OnModuleDestroy,
-} from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { connect, type NatsConnection } from '@nats-io/transport-node';
 import { jetstream, jetstreamManager, type JetStreamClient } from '@nats-io/jetstream';
+import { ReveilOutbox } from '@resto/base-mongo';
 import { FLUX, sujetsDuFlux, type Evenement } from '@resto/contracts';
-import type pg from 'pg';
-import { POOL_PG } from './pg.js';
+import { Base } from '../db/base.js';
 
 export const PUBLIEUR_OUTBOX = Symbol('PUBLIEUR_OUTBOX');
 
@@ -17,7 +11,7 @@ export const PUBLIEUR_OUTBOX = Symbol('PUBLIEUR_OUTBOX');
 export const SUJETS_COMPTES = sujetsDuFlux(FLUX.COMPTES);
 
 /**
- * Relaie la table `outbox` vers JetStream (règle 6). L'`id` de l'enveloppe sert de `Nats-Msg-Id` :
+ * Relaie la collection `outbox` vers JetStream (règle 6). L'`id` de l'enveloppe sert de `Nats-Msg-Id` :
  * une republication après une panne est dédupliquée par JetStream, et le consommateur ignore un `id` déjà traité.
  */
 @Injectable()
@@ -25,11 +19,16 @@ export class PublieurOutboxNats implements OnApplicationBootstrap, OnModuleDestr
   private readonly logger = new Logger('Outbox');
   private nc?: NatsConnection;
   private js?: JetStreamClient;
-  private minuterie?: NodeJS.Timeout;
-  private enCours?: Promise<void>;
-  private arrete = false;
+  private readonly reveil: ReveilOutbox;
 
-  constructor(@Inject(POOL_PG) private readonly pool: pg.Pool) {}
+  constructor(base: Base) {
+    this.reveil = new ReveilOutbox(
+      base,
+      (e) => this.publier(e),
+      (_, erreur) => this.logger.warn(`Publication différée : ${erreur.message}`),
+      (erreur) => this.logger.warn(`Outbox illisible : ${erreur.message}`),
+    );
+  }
 
   /**
    * Crée le flux COMPTES dès le démarrage, même sans événement à publier, pour que les
@@ -44,21 +43,12 @@ export class PublieurOutboxNats implements OnApplicationBootstrap, OnModuleDestr
         `NATS injoignable au démarrage, flux créé plus tard : ${(e as Error).message}`,
       );
     }
-    this.planifier(0);
+    this.reveil.demarrer();
   }
 
   async onModuleDestroy() {
-    this.arrete = true;
-    clearTimeout(this.minuterie);
-    await this.enCours; // laisser finir le lot en cours avant la fermeture du pool
+    await this.reveil.arreter(); // laisser finir le lot en cours avant la fermeture de la base
     await this.nc?.drain().catch(() => undefined);
-  }
-
-  private planifier(delaiMs: number) {
-    if (this.arrete) return;
-    this.minuterie = setTimeout(() => {
-      this.enCours = this.tour().finally(() => (this.enCours = undefined));
-    }, delaiMs);
   }
 
   private async connecter(): Promise<JetStreamClient> {
@@ -81,44 +71,22 @@ export class PublieurOutboxNats implements OnApplicationBootstrap, OnModuleDestr
     return this.js;
   }
 
-  /** Publie un lot ; renvoie le nombre d'événements publiés. */
-  async publierLot(taille = 50): Promise<number> {
-    const js = await this.connecter();
-    const client = await this.pool.connect();
+  /** Un envoi raté oublie la connexion : le prochain essai en ouvre une neuve. */
+  private async publier(e: Evenement): Promise<void> {
     try {
-      await client.query('BEGIN');
-      const { rows } = await client.query<{ id: string; sujet: string; enveloppe: Evenement }>(
-        `SELECT id, sujet, enveloppe FROM outbox WHERE publie_le IS NULL
-          ORDER BY cree_le LIMIT $1 FOR UPDATE SKIP LOCKED`,
-        [taille],
-      );
-      for (const l of rows) {
-        await js.publish(l.sujet, JSON.stringify(l.enveloppe), { msgID: l.id });
-        await client.query('UPDATE outbox SET publie_le = now() WHERE id = $1', [l.id]);
-      }
-      await client.query('COMMIT');
-      return rows.length;
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw e;
-    } finally {
-      client.release();
+      const js = await this.connecter();
+      await js.publish(e.sujet, JSON.stringify(e), { msgID: e.id });
+    } catch (erreur) {
+      const nc = this.nc;
+      this.js = undefined;
+      this.nc = undefined;
+      await nc?.close().catch(() => undefined);
+      throw erreur;
     }
   }
 
-  private async tour() {
-    let delai = 1000;
-    try {
-      const n = await this.publierLot();
-      if (n > 0) delai = 0;
-    } catch (e) {
-      this.logger.warn(`Publication différée : ${(e as Error).message}`);
-      this.js = undefined;
-      await this.nc?.close().catch(() => undefined);
-      this.nc = undefined;
-      delai = 5000;
-    } finally {
-      this.planifier(delai);
-    }
+  /** Publie un lot ; renvoie le nombre d'événements publiés. */
+  publierLot(taille = 50): Promise<number> {
+    return this.reveil.vider(taille);
   }
 }

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { RepondeurRequetes } from '../src/nats/repondeur.js';
 import { traiterEvenementCommande } from '../src/nats/abonnements.js';
 import {
+  courses,
   ADMIN,
   ADRESSE,
   AUTRE_INDEPENDANT,
@@ -123,10 +124,8 @@ describe('courses', () => {
         ],
       );
       // Le code n'est jamais stocké en clair.
-      const brut = await ctx.base.pool.query('SELECT code_chiffre FROM courses WHERE id = $1', [
-        res.body.id,
-      ]);
-      assert.ok(!String(brut.rows[0].code_chiffre).includes(res.body.codeRemise));
+      const brut = await courses(ctx).un({ _id: res.body.id });
+      assert.ok(!String(brut!.code_chiffre).includes(res.body.codeRemise));
     });
 
     test('autres modes ignorés ; Commandes injoignable : course créée, adresse complétée plus tard', async () => {
@@ -251,11 +250,11 @@ describe('courses', () => {
 
       await statut(c.id, { statut: 'livree', codeRemise: course.codeRemise }).expect(200);
       assert.equal((await lire(c.commandeId)).positionLivreur, undefined);
-      const brut = await ctx.base.pool.query(
-        'SELECT livreur_lat, livreur_lng, livreur_position_le FROM courses WHERE id = $1',
-        [c.id],
+      const brut = await courses(ctx).un(
+        { _id: c.id },
+        { projection: { _id: 0, livreur_lat: 1, livreur_lng: 1, livreur_position_le: 1 } },
       );
-      assert.deepEqual(brut.rows[0], {
+      assert.deepEqual(brut, {
         livreur_lat: null,
         livreur_lng: null,
         livreur_position_le: null,

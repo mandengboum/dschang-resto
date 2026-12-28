@@ -1,14 +1,13 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { join } from 'node:path';
-import pg from 'pg';
+import { ReveilOutbox } from '@resto/base-mongo';
 import { AppModule } from './app.module.js';
 import { lireConfig } from './config.js';
+import { Base } from './db/base.js';
 import { creerFournisseurs } from './fournisseurs/registre.js';
-import { DepotPostgres } from './infra/depot-postgres.js';
+import { DepotMongo } from './infra/depot-mongo.js';
 import { creerClientRedis, IdempotenceRedis } from './infra/idempotence-redis.js';
-import { migrer } from './infra/migrations.js';
 import {
   connecterNats,
   declarerFlux,
@@ -24,30 +23,20 @@ async function bootstrap() {
   const config = lireConfig();
   const logger = new Logger('Paiements');
 
-  const pool = new pg.Pool({ connectionString: config.databaseUrl });
-  // Une connexion inactive coupée par PostgreSQL ne doit pas arrêter le service.
-  pool.on('error', (e) => logger.warn(`PostgreSQL : ${e.message}`));
-  const appliquees = await migrer(pool, join(__dirname, '..', 'migrations'));
-  if (appliquees.length) logger.log(`Migrations appliquées : ${appliquees.join(', ')}`);
+  const base = new Base();
+  await base.migrer();
 
   const nc = await connecterNats(config.natsUrl);
   await declarerFlux(nc);
-  const publier = publieur(nc);
 
-  // Outbox : publication immédiate après écriture, et toutes les 2 s en filet de sécurité.
-  let enCours = false;
-  const viderOutbox = async () => {
-    if (enCours) return;
-    enCours = true;
-    try {
-      while ((await depot.publierEnAttente(publier)) > 0);
-    } catch (e) {
-      logger.warn(`Outbox : ${(e as Error).message}`);
-    } finally {
-      enCours = false;
-    }
-  };
-  const depot = new DepotPostgres(pool, () => void viderOutbox());
+  // Outbox : publication dès qu'une transaction ajoute un événement, et à intervalle régulier.
+  const outbox = new ReveilOutbox(
+    base,
+    publieur(nc),
+    (e, erreur) => logger.warn(`Publication reportée (${e.sujet}) : ${erreur.message}`),
+    (erreur) => logger.warn(`Outbox illisible : ${erreur.message}`),
+  );
+  const depot = new DepotMongo(base);
 
   const { fournisseurs, simulateur } = creerFournisseurs(config);
   const service = new PaiementsService(
@@ -66,7 +55,6 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const minuteurs = [
-    setInterval(() => void viderOutbox(), 2000),
     setInterval(() => void service.rattraper(), 30_000),
     setInterval(
       () =>
@@ -96,13 +84,14 @@ async function bootstrap() {
     minuteurs.forEach(clearInterval);
     simulateur?.arreter();
     await app.close();
+    await outbox.arreter();
     await nc.drain();
     redis.disconnect();
-    await pool.end();
+    await base.fermer();
   });
 
   await app.listen(config.port, '0.0.0.0');
-  void viderOutbox();
+  outbox.demarrer();
   logger.log(
     `Service Paiements prêt sur le port ${config.port} (fournisseur : ${config.fournisseur})`,
   );

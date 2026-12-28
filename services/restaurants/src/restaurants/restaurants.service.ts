@@ -1,14 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  PRIX_RESERVATION_MIN,
-  type Evenement,
-  type Page,
-  type StatutRestaurant,
-  type TrancheReservation,
-  type TypeTable,
-} from '@resto/contracts';
-import { BASE, type Base, type Executant } from '../base/base.js';
+import { enJson, marquerTraite, type Acces, type Document, type Filter } from '@resto/base-mongo';
+import { PRIX_RESERVATION_MIN, type Evenement, type Page, type TypeTable } from '@resto/contracts';
 import {
   ErreurMetier,
   introuvable,
@@ -17,7 +10,18 @@ import {
   validation,
 } from '../commun/erreurs.js';
 import { estAdmin, exiger, type Identite } from '../commun/identite.js';
+import { Base } from '../db/base.js';
+import {
+  RESTAURANT_VIDE,
+  type DocCuisine,
+  type DocImage,
+  type DocPlat,
+  type DocQuartier,
+  type DocRestaurant,
+  type DocVideo,
+} from '../db/collections.js';
 import { estOuvert, jourPrecedent, momentLocal, type Plage } from '../domaine/horaires.js';
+import { normaliser, ressemblance, SEUIL_RESSEMBLANCE } from '../domaine/recherche.js';
 import {
   validerPlat,
   validerRestaurant,
@@ -30,7 +34,8 @@ import {
   transitionRestaurantPermise,
   type Decision,
 } from '../domaine/statuts.js';
-import { StockageMedias } from '../medias/stockage.js';
+import { effacerImages, effacerVideos } from '../medias/effacer.js';
+import { rangement, StockageMedias } from '../medias/stockage.js';
 import { ajouterEvenement } from './outbox.js';
 
 export const HORLOGE = Symbol('HORLOGE');
@@ -41,48 +46,10 @@ export interface Horloge {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const estUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 
-// ---------- Lignes SQL et représentation API ----------
+// ---------- Documents et représentation API ----------
 
-interface LigneRestaurant {
-  id: string;
-  proprietaire_id: string;
-  nom: string;
-  description: string | null;
-  adresse: string;
-  quartier: string;
-  telephone: string;
-  photos: string[];
-  video_id: string | null;
-  position_lat: number | null;
-  position_lng: number | null;
-  statut: StatutRestaurant;
-  livraison: boolean;
-  emporter: boolean;
-  reservation: boolean;
-  frais_livraison: number;
-  zone_livraison: string[];
-  places_par_creneau: number;
-  duree_creneau_minutes: number;
-  types_table: TypeTable[];
-  tranches_reservation: TrancheReservation[];
-  delai_preparation_minutes: number;
-  note_moyenne: number | null;
-  nombre_avis: number;
-  cuisines: string[];
-  horaires: Plage[];
-  prix_moyen: number | null;
-  logo_url: string | null;
-  whatsapp: string | null;
-  email_contact: string | null;
-  responsable_nom: string | null;
-  responsable_fonction: 'proprietaire' | 'gerant' | null;
-  responsable_cni: string | null;
-  niu: string | null;
-  rccm: string | null;
-  momo_operateur: 'mtn' | 'orange' | null;
-  momo_numero: string | null;
-  momo_titulaire: string | null;
-}
+/** Restaurant et prix moyen de ses plats, calculé à la lecture. */
+type LigneRestaurant = DocRestaurant & { prix_moyen: number | null };
 
 /** Objet sans les clés `null` (les champs vides n'apparaissent pas dans la réponse). */
 function sansNuls<T extends Record<string, unknown>>(o: T): Partial<T> {
@@ -91,42 +58,135 @@ function sansNuls<T extends Record<string, unknown>>(o: T): Partial<T> {
   ) as Partial<T>;
 }
 
-interface LignePlat {
-  id: string;
-  restaurant_id: string;
-  nom: string;
-  description: string | null;
-  categorie: string;
-  prix: number;
-  photo_url: string | null;
-  disponible: boolean;
-}
+/** Objet sans les clés `undefined` (champs non fournis, à ne pas modifier). */
+const fournis = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 /** Un morceau en base64 (683 Kio) tient dans un message NATS (1 Mio au plus). */
 const MORCEAU_IMAGE = 512 * 1024;
-/** Au-delà de toute image acceptée : borne la position demandée (entier SQL). */
-const TAILLE_MAX_LUE = 2 ** 30;
 
-const SELECT_RESTAURANT = `
-  SELECT r.*,
-    COALESCE((SELECT array_agg(rc.cuisine ORDER BY rc.cuisine)
-              FROM restaurant_cuisines rc WHERE rc.restaurant_id = r.id), '{}') AS cuisines,
-    COALESCE((SELECT json_agg(json_build_object('jour', h.jour,
-                'ouverture', to_char(h.ouverture, 'HH24:MI'),
-                'fermeture', to_char(h.fermeture, 'HH24:MI')) ORDER BY h.jour, h.ouverture)
-              FROM horaires h WHERE h.restaurant_id = r.id), '[]') AS horaires,
-    (SELECT floor(avg(p.prix))::int FROM plats p
-      WHERE p.restaurant_id = r.id AND p.supprime_le IS NULL AND p.disponible
-        AND p.categorie = 'plat') AS prix_moyen
-  FROM restaurants r`;
+const restaurants = (a: Acces) => a.col<DocRestaurant>('restaurants');
+const plats = (a: Acces) => a.col<DocPlat>('plats');
+const videos = (a: Acces) => a.col<DocVideo>('videos');
+const cuisines = (a: Acces) => a.col<DocCuisine>('cuisines');
+const quartiers = (a: Acces) => a.col<DocQuartier>('quartiers');
 
-const ORDRE_CATEGORIES = `array_position(ARRAY['entree','plat','grillades','dessert','boisson'], categorie)`;
+/** Ajoute `prix_moyen` : moyenne des plats disponibles de la catégorie « plat », ou `null`. */
+const PRIX_MOYEN: Document[] = [
+  {
+    $lookup: {
+      from: 'plats',
+      localField: '_id',
+      foreignField: 'restaurant_id',
+      pipeline: [
+        { $match: { supprime_le: null, disponible: true, categorie: 'plat' } },
+        { $group: { _id: null, moyenne: { $avg: '$prix' } } },
+      ],
+      as: 'prix',
+    },
+  },
+  { $set: { prix_moyen: { $ifNull: [{ $floor: { $first: '$prix.moyenne' } }, null] } } },
+  { $unset: 'prix' },
+];
+
+const lireRestaurants = (a: Acces, filtre: Filter<DocRestaurant>, ...etapes: Document[]) =>
+  restaurants(a).agreger<LigneRestaurant>([{ $match: filtre }, ...etapes, ...PRIX_MOYEN]);
+
+const PAR_ANCIENNETE: Document = { $sort: { cree_le: 1, _id: 1 } };
+
+/** Restaurant ouvert à cet instant : même règle que `plageCouvre` ; des `HH:MM` se comparent tels quels. */
+function ouvertA(date: Date): Document {
+  const { jour, minutes } = momentLocal(date);
+  const deux = (n: number) => String(n).padStart(2, '0');
+  const heure = `${deux(Math.floor(minutes / 60))}:${deux(minutes % 60)}`;
+  const commencee = { $lte: ['$$h.ouverture', heure] };
+  const pasFinie = { $gt: ['$$h.fermeture', heure] };
+  const finitLeLendemain = { $gte: ['$$h.ouverture', '$$h.fermeture'] };
+  return {
+    $anyElementTrue: {
+      $map: {
+        input: '$horaires',
+        as: 'h',
+        in: {
+          $or: [
+            {
+              $and: [{ $eq: ['$$h.jour', jour] }, commencee, { $or: [finitLeLendemain, pasFinie] }],
+            },
+            { $and: [{ $eq: ['$$h.jour', jourPrecedent(jour)] }, finitLeLendemain, pasFinie] },
+          ],
+        },
+      },
+    },
+  };
+}
+
+const CATEGORIES = ['entree', 'plat', 'grillades', 'dessert', 'boisson'];
+
+const trierHoraires = (h: Plage[]) =>
+  h
+    .map(({ jour, ouverture, fermeture }) => ({ jour, ouverture, fermeture }))
+    .sort((a, b) => a.jour - b.jour || a.ouverture.localeCompare(b.ouverture));
+
+/** Champs du document à écrire pour une saisie : seulement ceux qui sont fournis. */
+function champsRestaurant(s: SaisieRestaurant): Partial<DocRestaurant> {
+  const sv = s.services ?? {};
+  const champs: Partial<Record<keyof DocRestaurant, unknown>> = {
+    nom: s.nom,
+    nom_normalise: s.nom && normaliser(s.nom),
+    description: s.description,
+    adresse: s.adresse,
+    quartier: s.quartier,
+    telephone: s.telephone,
+    cuisines: s.cuisines && [...s.cuisines].sort(),
+    horaires: s.horaires && trierHoraires(s.horaires),
+    photos: s.photos,
+    position_lat: s.position?.lat,
+    position_lng: s.position?.lng,
+    livraison: sv.livraison,
+    emporter: sv.emporter,
+    reservation: sv.reservation,
+    frais_livraison: sv.fraisLivraison,
+    zone_livraison: sv.zoneLivraison,
+    places_par_creneau: sv.placesParCreneau,
+    duree_creneau_minutes: sv.dureeCreneauMinutes,
+    delai_preparation_minutes: sv.delaiPreparationMinutes,
+    types_table: sv.typesTable && enJson(sv.typesTable),
+    tranches_reservation: sv.tranchesReservation && enJson(sv.tranchesReservation),
+    logo_url: s.logoUrl,
+    whatsapp: s.whatsapp,
+    email_contact: s.email,
+    responsable_nom: s.responsable?.nom,
+    responsable_fonction: s.responsable?.fonction,
+    responsable_cni: s.responsable?.numeroCni,
+    niu: s.infosLegales?.niu,
+    rccm: s.infosLegales?.rccm,
+    // Les trois champs vont ensemble ; `null` les efface.
+    ...(s.encaissement !== undefined && {
+      momo_operateur: s.encaissement?.operateur ?? null,
+      momo_numero: s.encaissement?.numero ?? null,
+      momo_titulaire: s.encaissement?.titulaire ?? null,
+    }),
+  };
+  return fournis(champs) as Partial<DocRestaurant>;
+}
+
+function champsPlat(p: SaisiePlat): Partial<DocPlat> {
+  return fournis({
+    nom: p.nom,
+    nom_normalise: p.nom && normaliser(p.nom),
+    description: p.description,
+    categorie: p.categorie,
+    prix: p.prix,
+    photo_url: p.photoUrl,
+    disponible: p.disponible,
+  }) as Partial<DocPlat>;
+}
 
 /** Types de table du restaurant ; à défaut, « Standard » au prix minimum, avec l'id du restaurant. */
 function typesTable(l: LigneRestaurant): TypeTable[] {
   if (l.types_table.length) return l.types_table;
   if (l.places_par_creneau <= 0) return [];
-  return [{ id: l.id, nom: 'Standard', prix: PRIX_RESERVATION_MIN, places: l.places_par_creneau }];
+  return [{ id: l._id, nom: 'Standard', prix: PRIX_RESERVATION_MIN, places: l.places_par_creneau }];
 }
 
 export function services(l: LigneRestaurant) {
@@ -146,7 +206,7 @@ export function services(l: LigneRestaurant) {
 
 function resume(l: LigneRestaurant, maintenant: Date) {
   return {
-    id: l.id,
+    id: l._id,
     nom: l.nom,
     quartier: l.quartier,
     cuisines: l.cuisines,
@@ -203,9 +263,9 @@ function complet(l: LigneRestaurant, maintenant: Date, prive = false) {
   };
 }
 
-export function plat(l: LignePlat) {
+export function plat(l: DocPlat) {
   return {
-    id: l.id,
+    id: l._id,
     restaurantId: l.restaurant_id,
     nom: l.nom,
     ...(l.description ? { description: l.description } : {}),
@@ -268,7 +328,7 @@ export function lireFiltres(q: Requete): FiltresListe & { q?: string } {
 @Injectable()
 export class RestaurantsService {
   constructor(
-    @Inject(BASE) private readonly base: Base,
+    @Inject(Base) private readonly base: Base,
     @Inject(HORLOGE) private readonly horloge: Horloge,
     @Inject(StockageMedias) private readonly stockage: StockageMedias,
   ) {}
@@ -282,98 +342,99 @@ export class RestaurantsService {
    * validé ; avant, seuls son auteur, les restaurants qui l'utilisent et l'admin le voient.
    */
   async categories(moi: Identite) {
-    type Ligne = { code: string; libelle_fr: string; libelle_en: string };
+    const a = this.base.acces;
+    const qui = estUuid(moi.utilisateurId) ? moi.utilisateurId : undefined;
+    const visibles = async (): Promise<Filter<DocCuisine>> => {
+      if (estAdmin(moi)) return {};
+      const portees = await restaurants(a).agreger<{ _id: string }>([
+        { $match: { $or: [{ statut: 'valide' }, ...(qui ? [{ proprietaire_id: qui }] : [])] } },
+        { $unwind: '$cuisines' },
+        { $group: { _id: '$cuisines' } },
+      ]);
+      return {
+        $or: [
+          { cree_par: null },
+          ...(qui ? [{ cree_par: qui }] : []),
+          { _id: { $in: portees.map((c) => c._id) } },
+        ],
+      };
+    };
+    const tri = { sort: { ordre: 1, _id: 1 } } as const;
     const [q, c] = await Promise.all([
-      this.base.query<Ligne>(
-        'SELECT code, libelle_fr, libelle_en FROM quartiers ORDER BY ordre, code',
-      ),
-      this.base.query<Ligne>(
-        `SELECT code, libelle_fr, libelle_en FROM cuisines c
-         WHERE c.cree_par IS NULL OR $1 OR c.cree_par = $2
-           OR EXISTS (SELECT 1 FROM restaurant_cuisines rc
-                      JOIN restaurants r ON r.id = rc.restaurant_id
-                      WHERE rc.cuisine = c.code
-                        AND (r.statut = 'valide' OR r.proprietaire_id = $2))
-         ORDER BY ordre, code`,
-        [estAdmin(moi), estUuid(moi.utilisateurId) ? moi.utilisateurId : null],
-      ),
+      quartiers(a).trouver({}, tri),
+      cuisines(a).trouver(await visibles(), tri),
     ]);
-    const map = (r: { code: string; libelle_fr: string; libelle_en: string }) => ({
-      code: r.code,
+    const map = (r: DocQuartier) => ({
+      code: r._id,
       libelle: { fr: r.libelle_fr, en: r.libelle_en },
     });
-    return { quartiers: q.rows.map(map), cuisines: c.rows.map(map) };
+    return { quartiers: q.map(map), cuisines: c.map(map) };
   }
 
   /** Restaurants validés, filtrés et paginés. */
   async lister(f: FiltresListe): Promise<Page<ReturnType<typeof resume>>> {
-    const params: unknown[] = [];
-    const p = (v: unknown) => `$${params.push(v)}`;
-    const conditions = [`x.statut = 'valide'`];
-    if (f.quartier) conditions.push(`x.quartier = ${p(f.quartier)}`);
-    if (f.cuisine)
-      conditions.push(
-        `EXISTS (SELECT 1 FROM restaurant_cuisines rc WHERE rc.restaurant_id = x.id AND rc.cuisine = ${p(f.cuisine)})`,
-      );
-    if (f.prixMax !== undefined) conditions.push(`x.prix_moyen <= ${p(f.prixMax)}`);
-    if (f.livraison !== undefined) conditions.push(`x.livraison = ${p(f.livraison)}`);
-    if (f.ouvertMaintenant !== undefined) {
-      const t = momentLocal(this.maintenant());
-      const j = p(t.jour);
-      const jp = p(jourPrecedent(t.jour));
-      const m = p(t.minutes);
-      const min = (c: string) => `(extract(hour from h.${c}) * 60 + extract(minute from h.${c}))`;
-      const ouvert = `EXISTS (SELECT 1 FROM horaires h WHERE h.restaurant_id = x.id AND (
-        (${min('ouverture')} < ${min('fermeture')} AND h.jour = ${j}
-          AND ${m} >= ${min('ouverture')} AND ${m} < ${min('fermeture')})
-        OR (${min('ouverture')} >= ${min('fermeture')} AND (
-          (h.jour = ${j} AND ${m} >= ${min('ouverture')})
-          OR (h.jour = ${jp} AND ${m} < ${min('fermeture')})))))`;
-      conditions.push(f.ouvertMaintenant ? ouvert : `NOT ${ouvert}`);
-    }
-    const limite = p(f.taillePage);
-    const decalage = p((f.page - 1) * f.taillePage);
-    const { rows } = await this.base.query<LigneRestaurant & { total: string }>(
-      `SELECT x.*, count(*) OVER () AS total FROM (${SELECT_RESTAURANT}) x
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY x.nom, x.id LIMIT ${limite} OFFSET ${decalage}`,
-      params,
-    );
     const maintenant = this.maintenant();
+    const ouvert = ouvertA(maintenant);
+    const parPrix = f.prixMax !== undefined;
+    const page: Document[] = [
+      { $sort: { nom_normalise: 1, _id: 1 } },
+      { $skip: (f.page - 1) * f.taillePage },
+      { $limit: f.taillePage },
+    ];
+    const [r] = await restaurants(this.base.acces).agreger<{
+      elements: LigneRestaurant[];
+      total: { n: number }[];
+    }>([
+      {
+        $match: {
+          statut: 'valide',
+          ...(f.quartier ? { quartier: f.quartier } : {}),
+          ...(f.cuisine ? { cuisines: f.cuisine } : {}),
+          ...(f.livraison !== undefined ? { livraison: f.livraison } : {}),
+          ...(f.ouvertMaintenant !== undefined
+            ? { $expr: f.ouvertMaintenant ? ouvert : { $not: [ouvert] } }
+            : {}),
+        },
+      },
+      // Le prix moyen n'est calculé pour tous les restaurants que s'il sert de filtre.
+      ...(parPrix ? [...PRIX_MOYEN, { $match: { prix_moyen: { $lte: f.prixMax } } }] : []),
+      {
+        $facet: {
+          elements: parPrix ? page : [...page, ...PRIX_MOYEN],
+          total: [{ $count: 'n' }],
+        },
+      },
+    ]);
     return {
-      elements: rows.map((r) => resume(r, maintenant)),
+      elements: r!.elements.map((x) => resume(x, maintenant)),
       page: f.page,
       taillePage: f.taillePage,
-      total: rows[0] ? Number(rows[0].total) : await this.compter(conditions, params),
+      total: r!.total[0]?.n ?? 0,
     };
   }
 
-  // Page vide au-delà de la dernière : on recompte pour donner un total juste.
-  private async compter(conditions: string[], params: unknown[]) {
-    const { rows } = await this.base.query<{ n: string }>(
-      `SELECT count(*) AS n FROM (${SELECT_RESTAURANT}) x WHERE ${conditions.join(' AND ')}`,
-      params.slice(0, params.length - 2),
-    );
-    return Number(rows[0]!.n);
-  }
-
-  private async ligne(id: string, client: Executant = this.base): Promise<LigneRestaurant> {
+  private async ligne(id: string, a: Acces = this.base.acces): Promise<LigneRestaurant> {
     if (!estUuid(id)) throw introuvable();
-    const { rows } = await client.query<LigneRestaurant>(`${SELECT_RESTAURANT} WHERE r.id = $1`, [
-      id,
-    ]);
-    if (!rows[0]) throw introuvable();
-    return rows[0];
+    const [l] = await lireRestaurants(a, { _id: id });
+    if (!l) throw introuvable();
+    return l;
   }
 
-  private peutGerer(l: LigneRestaurant, moi: Identite) {
+  /** Réserve le restaurant jusqu'à la fin de la transaction : deux modifications passent l'une après l'autre. */
+  private async verrouiller(id: string, tx: Acces): Promise<DocRestaurant> {
+    const l = estUuid(id) ? await restaurants(tx).verrouiller({ _id: id }) : null;
+    if (!l) throw introuvable();
+    return l;
+  }
+
+  private peutGerer(l: DocRestaurant, moi: Identite) {
     return estAdmin(moi) || (!!moi.utilisateurId && l.proprietaire_id === moi.utilisateurId);
   }
 
   /** Propriétaire ou admin, sinon 403 (404 si le restaurant n'existe pas). */
-  private async ligneGeree(id: string, moi: Identite, client?: Executant) {
+  private async ligneGeree(id: string, moi: Identite, tx?: Acces): Promise<DocRestaurant> {
     exiger(moi);
-    const l = await this.ligne(id, client);
+    const l = tx ? await this.verrouiller(id, tx) : await this.ligne(id);
     if (!this.peutGerer(l, moi)) throw nonProprietaire();
     return l;
   }
@@ -382,20 +443,15 @@ export class RestaurantsService {
   async lire(id: string, moi: Identite) {
     const l = await this.ligne(id);
     if (l.statut !== 'valide' && !this.peutGerer(l, moi)) throw introuvable();
-    const { rows } = await this.base.query<LignePlat>(
-      `SELECT * FROM plats WHERE restaurant_id = $1 AND supprime_le IS NULL
-       ORDER BY ${ORDRE_CATEGORIES}, nom`,
-      [id],
-    );
-    return { ...complet(l, this.maintenant(), this.peutGerer(l, moi)), carte: rows.map(plat) };
+    const carte = await plats(this.base.acces).trouver({ restaurant_id: id, supprime_le: null });
+    const rang = (p: DocPlat) => CATEGORIES.indexOf(p.categorie);
+    carte.sort((a, b) => rang(a) - rang(b) || a.nom.localeCompare(b.nom, 'fr'));
+    return { ...complet(l, this.maintenant(), this.peutGerer(l, moi)), carte: carte.map(plat) };
   }
 
   async mesRestaurants(moi: Identite) {
     const id = exiger(moi, 'restaurateur');
-    const { rows } = await this.base.query<LigneRestaurant>(
-      `${SELECT_RESTAURANT} WHERE r.proprietaire_id = $1 ORDER BY r.cree_le, r.id`,
-      [id],
-    );
+    const rows = await lireRestaurants(this.base.acces, { proprietaire_id: id }, PAR_ANCIENNETE);
     const maintenant = this.maintenant();
     return rows.map((r) => complet(r, maintenant, true));
   }
@@ -405,32 +461,24 @@ export class RestaurantsService {
     const statuts = ['en_attente', 'valide', 'suspendu', 'refuse'];
     if (statut !== undefined && !statuts.includes(statut as string))
       throw validation({ statut: 'VALEUR_NON_PERMISE' });
-    const { rows } = await this.base.query<LigneRestaurant>(
-      `${SELECT_RESTAURANT} WHERE ($1::text IS NULL OR r.statut = $1) ORDER BY r.cree_le, r.id`,
-      [statut ?? null],
-    );
+    const filtre = statut === undefined ? {} : { statut: statut as DocRestaurant['statut'] };
+    const rows = await lireRestaurants(this.base.acces, filtre, PAR_ANCIENNETE);
     const maintenant = this.maintenant();
     return rows.map((r) => complet(r, maintenant, true));
   }
 
-  private async verifierCategories(client: Executant, s: SaisieRestaurant) {
+  private async verifierCategories(tx: Acces, s: SaisieRestaurant) {
     const erreurs: Record<string, string> = {};
-    if (s.quartier) {
-      const { rowCount } = await client.query('SELECT 1 FROM quartiers WHERE code = $1', [
-        s.quartier,
-      ]);
-      if (!rowCount) erreurs.quartier = 'QUARTIER_INCONNU';
-    }
-    const verifierListe = async (champ: string, table: string, codes?: string[]) => {
-      if (!codes?.length) return;
-      const { rows } = await client.query<{ code: string }>(
-        `SELECT code FROM ${table} WHERE code = ANY($1)`,
-        [codes],
-      );
-      if (rows.length !== codes.length) erreurs[champ] = 'CODE_INCONNU';
-    };
-    await verifierListe('cuisines', 'cuisines', s.cuisines);
-    await verifierListe('services.zoneLivraison', 'quartiers', s.services?.zoneLivraison);
+    if (s.quartier && !(await quartiers(tx).un({ _id: s.quartier })))
+      erreurs.quartier = 'QUARTIER_INCONNU';
+    if (
+      s.cuisines?.length &&
+      (await cuisines(tx).compter({ _id: { $in: s.cuisines } })) !== s.cuisines.length
+    )
+      erreurs.cuisines = 'CODE_INCONNU';
+    const zone = s.services?.zoneLivraison;
+    if (zone?.length && (await quartiers(tx).compter({ _id: { $in: zone } })) !== zone.length)
+      erreurs['services.zoneLivraison'] = 'CODE_INCONNU';
     if (Object.keys(erreurs).length) throw validation(erreurs);
   }
 
@@ -439,74 +487,28 @@ export class RestaurantsService {
    * l'ancienne si plus aucune fiche ne la montre.
    */
   private async ecrireVideo(
-    client: Executant,
+    tx: Acces,
     id: string,
     s: SaisieRestaurant,
     moi: Identite,
-    avant?: LigneRestaurant,
+    avant?: DocRestaurant,
   ) {
     const ancienne = avant?.video_id ?? null;
     if (s.videoId === undefined || s.videoId === ancienne) return;
     if (s.videoId) {
-      const { rowCount } = await client.query(
-        'SELECT 1 FROM videos WHERE id = $1 AND proprietaire_id = ANY($2::uuid[])',
-        [s.videoId, [moi.utilisateurId, avant?.proprietaire_id].filter(estUuid)],
-      );
-      if (!rowCount) throw validation({ videoUrl: 'VIDEO_INCONNUE' });
+      // Verrouillée : elle ne peut pas être effacée pendant qu'une fiche la prend.
+      const video = await videos(tx).verrouiller({
+        _id: s.videoId,
+        proprietaire_id: { $in: [moi.utilisateurId, avant?.proprietaire_id].filter(estUuid) },
+      });
+      if (!video) throw validation({ videoUrl: 'VIDEO_INCONNUE' });
     }
-    await client.query('UPDATE restaurants SET video_id = $2, modifie_le = now() WHERE id = $1', [
-      id,
-      s.videoId,
-    ]);
-    if (ancienne)
-      await client.query(
-        `DELETE FROM videos WHERE id = $1
-           AND NOT EXISTS (SELECT 1 FROM restaurants WHERE video_id = $1)`,
-        [ancienne],
-      );
-  }
-
-  private async ecrireListes(client: Executant, id: string, s: SaisieRestaurant) {
-    if (s.cuisines) {
-      await client.query('DELETE FROM restaurant_cuisines WHERE restaurant_id = $1', [id]);
-      await client.query(
-        'INSERT INTO restaurant_cuisines (restaurant_id, cuisine) SELECT $1, unnest($2::text[])',
-        [id, s.cuisines],
-      );
-    }
-    if (s.horaires) {
-      await client.query('DELETE FROM horaires WHERE restaurant_id = $1', [id]);
-      for (const h of s.horaires)
-        await client.query(
-          'INSERT INTO horaires (restaurant_id, jour, ouverture, fermeture) VALUES ($1, $2, $3, $4)',
-          [id, h.jour, h.ouverture, h.fermeture],
-        );
-    }
-  }
-
-  /** Logo, contacts, responsable, papiers et encaissement : seuls les champs fournis changent. */
-  private async ecrireInfos(client: Executant, id: string, s: SaisieRestaurant) {
-    const colonnes: [string, unknown][] = [];
-    const champ = (col: string, v: unknown) => v !== undefined && colonnes.push([col, v]);
-    champ('logo_url', s.logoUrl);
-    champ('whatsapp', s.whatsapp);
-    champ('email_contact', s.email);
-    champ('responsable_nom', s.responsable?.nom);
-    champ('responsable_fonction', s.responsable?.fonction);
-    champ('responsable_cni', s.responsable?.numeroCni);
-    champ('niu', s.infosLegales?.niu);
-    champ('rccm', s.infosLegales?.rccm);
-    if (s.encaissement !== undefined) {
-      colonnes.push(['momo_operateur', s.encaissement?.operateur ?? null]);
-      colonnes.push(['momo_numero', s.encaissement?.numero ?? null]);
-      colonnes.push(['momo_titulaire', s.encaissement?.titulaire ?? null]);
-    }
-    if (!colonnes.length) return;
-    const sets = colonnes.map(([col], i) => `${col} = $${i + 2}`);
-    await client.query(`UPDATE restaurants SET ${sets.join(', ')} WHERE id = $1`, [
-      id,
-      ...colonnes.map(([, v]) => v),
-    ]);
+    await restaurants(tx).modifier(
+      { _id: id },
+      { $set: { video_id: s.videoId, modifie_le: new Date() } },
+    );
+    if (ancienne && !(await restaurants(tx).un({ video_id: ancienne })))
+      await effacerVideos(tx, { _id: ancienne });
   }
 
   /** Inscription par un restaurateur : statut en_attente, événement `soumis`. */
@@ -518,38 +520,15 @@ export class RestaurantsService {
     const id = randomUUID();
     await this.base.transaction(async (c) => {
       await this.verifierCategories(c, s);
-      const sv = s.services ?? {};
-      await c.query(
-        `INSERT INTO restaurants (id, proprietaire_id, nom, description, adresse, quartier, telephone,
-           photos, position_lat, position_lng, livraison, emporter, reservation, frais_livraison,
-           zone_livraison, places_par_creneau, duree_creneau_minutes, delai_preparation_minutes,
-           types_table, tranches_reservation)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
-        [
-          id,
-          proprietaireId,
-          s.nom,
-          s.description ?? null,
-          s.adresse,
-          s.quartier,
-          s.telephone,
-          s.photos ?? [],
-          s.position!.lat,
-          s.position!.lng,
-          sv.livraison ?? false,
-          sv.emporter ?? false,
-          sv.reservation ?? false,
-          sv.fraisLivraison ?? 0,
-          sv.zoneLivraison ?? [],
-          sv.placesParCreneau ?? 0,
-          sv.dureeCreneauMinutes ?? 60,
-          sv.delaiPreparationMinutes ?? 20,
-          JSON.stringify(sv.typesTable ?? []),
-          JSON.stringify(sv.tranchesReservation ?? []),
-        ],
-      );
-      await this.ecrireListes(c, id, s);
-      await this.ecrireInfos(c, id, s);
+      const maintenant = new Date();
+      await restaurants(c).inserer({
+        ...RESTAURANT_VIDE,
+        ...champsRestaurant(s),
+        _id: id,
+        proprietaire_id: proprietaireId,
+        cree_le: maintenant,
+        modifie_le: maintenant,
+      } as DocRestaurant);
       await this.ecrireVideo(c, id, s, moi);
       await ajouterEvenement(c, 'restaurants.restaurant.soumis', {
         restaurantId: id,
@@ -573,47 +552,20 @@ export class RestaurantsService {
       const s = r.valeur;
       await this.verifierCategories(c, s);
 
-      const colonnes: [string, unknown][] = [];
-      const champ = (col: string, v: unknown) => v !== undefined && colonnes.push([col, v]);
-      champ('nom', s.nom);
-      champ('description', s.description);
-      champ('adresse', s.adresse);
-      champ('quartier', s.quartier);
-      champ('telephone', s.telephone);
-      champ('photos', s.photos);
-      champ('position_lat', s.position?.lat);
-      champ('position_lng', s.position?.lng);
-      const sv = s.services ?? {};
-      champ('livraison', sv.livraison);
-      champ('emporter', sv.emporter);
-      champ('reservation', sv.reservation);
-      champ('frais_livraison', sv.fraisLivraison);
-      champ('zone_livraison', sv.zoneLivraison);
-      champ('places_par_creneau', sv.placesParCreneau);
-      champ('duree_creneau_minutes', sv.dureeCreneauMinutes);
-      champ('delai_preparation_minutes', sv.delaiPreparationMinutes);
-      champ('types_table', sv.typesTable && JSON.stringify(sv.typesTable));
-      champ(
-        'tranches_reservation',
-        sv.tranchesReservation && JSON.stringify(sv.tranchesReservation),
-      );
       const resoumis = avant.statut === 'refuse' && avant.proprietaire_id === moi.utilisateurId;
-      if (resoumis) {
-        colonnes.push(['statut', 'en_attente']);
-        colonnes.push(['motif_statut', null]);
-      }
-      if (colonnes.length) {
-        const sets = colonnes.map(([col], i) => `${col} = $${i + 2}`);
-        await c.query(
-          `UPDATE restaurants SET ${sets.join(', ')}, modifie_le = now() WHERE id = $1`,
-          [id, ...colonnes.map(([, v]) => v)],
-        );
-      }
-      await this.ecrireListes(c, id, s);
-      await this.ecrireInfos(c, id, s);
+      await restaurants(c).modifier(
+        { _id: id },
+        {
+          $set: {
+            ...champsRestaurant(s),
+            ...(resoumis ? { statut: 'en_attente' as const, motif_statut: null } : {}),
+            modifie_le: new Date(),
+          },
+        },
+      );
       await this.ecrireVideo(c, id, s, moi, avant);
 
-      const apres = await this.ligne(id, c);
+      const apres = (await restaurants(c).un({ _id: id }))!;
       if (resoumis)
         await ajouterEvenement(c, 'restaurants.restaurant.soumis', {
           restaurantId: id,
@@ -644,13 +596,12 @@ export class RestaurantsService {
     if (motif.length > 1000) throw validation({ motif: 'TROP_LONG' });
 
     await this.base.transaction(async (c) => {
-      const l = await this.ligne(id, c);
-      await c.query('SELECT 1 FROM restaurants WHERE id = $1 FOR UPDATE', [id]);
+      const l = await this.verrouiller(id, c);
       if (!transitionRestaurantPermise(l.statut, decision))
         throw new ErreurMetier('TRANSITION_INTERDITE', 409, { de: l.statut, vers: decision });
-      await c.query(
-        'UPDATE restaurants SET statut = $2, motif_statut = $3, modifie_le = now() WHERE id = $1',
-        [id, decision, motif || null],
+      await restaurants(c).modifier(
+        { _id: id },
+        { $set: { statut: decision, motif_statut: motif || null, modifie_le: new Date() } },
       );
       const base = { restaurantId: id, proprietaireId: l.proprietaire_id, adminId };
       if (decision === 'valide') await ajouterEvenement(c, 'restaurants.restaurant.valide', base);
@@ -667,56 +618,44 @@ export class RestaurantsService {
     await this.ligneGeree(restaurantId, moi);
     const r = validerPlat(corps, true);
     if (!r.ok) throw validation(r.erreurs);
-    const p = r.valeur;
-    const { rows } = await this.base.query<LignePlat>(
-      `INSERT INTO plats (id, restaurant_id, nom, description, categorie, prix, photo_url, disponible)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [
-        randomUUID(),
-        restaurantId,
-        p.nom,
-        p.description ?? null,
-        p.categorie ?? 'plat',
-        p.prix,
-        p.photoUrl ?? null,
-        p.disponible ?? true,
-      ],
-    );
-    return plat(rows[0]!);
+    const maintenant = new Date();
+    const nouveau = {
+      description: null,
+      categorie: 'plat',
+      photo_url: null,
+      disponible: true,
+      ...champsPlat(r.valeur),
+      _id: randomUUID(),
+      restaurant_id: restaurantId,
+      supprime_le: null,
+      cree_le: maintenant,
+      modifie_le: maintenant,
+    } as DocPlat;
+    await plats(this.base.acces).inserer(nouveau);
+    return plat(nouveau);
   }
 
   async modifierPlat(restaurantId: string, platId: string, moi: Identite, corps: unknown) {
     await this.ligneGeree(restaurantId, moi);
     const r = validerPlat(corps, false);
     if (!r.ok) throw validation(r.erreurs);
-    const p: SaisiePlat = r.valeur;
-    const colonnes: [string, unknown][] = [];
-    const champ = (col: string, v: unknown) => v !== undefined && colonnes.push([col, v]);
-    champ('nom', p.nom);
-    champ('description', p.description);
-    champ('categorie', p.categorie);
-    champ('prix', p.prix);
-    champ('photo_url', p.photoUrl);
-    champ('disponible', p.disponible);
-    const sets = colonnes.map(([col], i) => `${col} = $${i + 3}`);
-    const { rows } = await this.base.query<LignePlat>(
-      `UPDATE plats SET ${[...sets, 'modifie_le = now()'].join(', ')}
-       WHERE id = $1 AND restaurant_id = $2 AND supprime_le IS NULL RETURNING *`,
-      [estUuid(platId) ? platId : null, restaurantId, ...colonnes.map(([, v]) => v)],
+    const p = await plats(this.base.acces).modifierEtLire(
+      { _id: platId, restaurant_id: restaurantId, supprime_le: null },
+      { $set: { ...champsPlat(r.valeur), modifie_le: new Date() } },
     );
-    if (!rows[0]) throw platIntrouvable();
-    return plat(rows[0]);
+    if (!p) throw platIntrouvable();
+    return plat(p);
   }
 
   /** Suppression logique : le plat quitte la carte mais reste connu de `carte.verifier`. */
   async supprimerPlat(restaurantId: string, platId: string, moi: Identite) {
     await this.ligneGeree(restaurantId, moi);
-    const { rowCount } = await this.base.query(
-      `UPDATE plats SET supprime_le = now(), disponible = false, modifie_le = now()
-       WHERE id = $1 AND restaurant_id = $2 AND supprime_le IS NULL`,
-      [estUuid(platId) ? platId : null, restaurantId],
+    const maintenant = new Date();
+    const trouve = await plats(this.base.acces).modifier(
+      { _id: platId, restaurant_id: restaurantId, supprime_le: null },
+      { $set: { supprime_le: maintenant, disponible: false, modifie_le: maintenant } },
     );
-    if (!rowCount) throw platIntrouvable();
+    if (!trouve) throw platIntrouvable();
   }
 
   // ---------- Recherche ----------
@@ -724,43 +663,42 @@ export class RestaurantsService {
   /** Recherche par nom de plat, insensible aux accents et à la casse, dans les restaurants validés. */
   async rechercherPlats(f: FiltresListe & { q?: string }) {
     if (!f.q || f.q.length < 2) throw validation({ q: 'TROP_COURT' });
-    const params: unknown[] = [f.q];
-    const p = (v: unknown) => `$${params.push(v)}`;
-    const conditions = [
-      `r.statut = 'valide'`,
-      `pl.supprime_le IS NULL`,
-      `pl.disponible`,
-      `(texte_normalise(pl.nom) LIKE '%' || replace(replace(replace(texte_normalise($1), '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'
-        OR texte_normalise($1) <% texte_normalise(pl.nom))`,
-    ];
-    if (f.quartier) conditions.push(`r.quartier = ${p(f.quartier)}`);
-    if (f.livraison !== undefined) conditions.push(`r.livraison = ${p(f.livraison)}`);
-    if (f.prixMax !== undefined) conditions.push(`pl.prix <= ${p(f.prixMax)}`);
-    const limite = p(f.taillePage);
-    const decalage = p((f.page - 1) * f.taillePage);
-    const { rows } = await this.base.query<LignePlat & { total: string }>(
-      `SELECT pl.*, count(*) OVER () AS total
-       FROM plats pl JOIN restaurants r ON r.id = pl.restaurant_id
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY word_similarity(texte_normalise($1), texte_normalise(pl.nom)) DESC, pl.prix, pl.id
-       LIMIT ${limite} OFFSET ${decalage}`,
-      params,
+    const a = this.base.acces;
+    const ouverts = await restaurants(a).trouver(
+      {
+        statut: 'valide',
+        ...(f.quartier ? { quartier: f.quartier } : {}),
+        ...(f.livraison !== undefined ? { livraison: f.livraison } : {}),
+      },
+      { projection: { _id: 1 } },
     );
-    let total = rows[0] ? Number(rows[0].total) : 0;
-    if (!rows[0] && f.page > 1) {
-      const c = await this.base.query<{ n: string }>(
-        `SELECT count(*) AS n FROM plats pl JOIN restaurants r ON r.id = pl.restaurant_id
-         WHERE ${conditions.join(' AND ')}`,
-        params.slice(0, params.length - 2),
-      );
-      total = Number(c.rows[0]!.n);
-    }
-    const ids = [...new Set(rows.map((r) => r.restaurant_id))];
-    const restos = ids.length
-      ? (await this.base.query<LigneRestaurant>(`${SELECT_RESTAURANT} WHERE r.id = ANY($1)`, [ids]))
-          .rows
-      : [];
-    const parId = new Map(restos.map((r) => [r.id, r]));
+    // Les noms sont comparés ici : la carte de tous les restaurants de Dschang tient en mémoire.
+    const candidats = await plats(a).trouver(
+      {
+        restaurant_id: { $in: ouverts.map((r) => r._id) },
+        supprime_le: null,
+        disponible: true,
+        ...(f.prixMax !== undefined ? { prix: { $lte: f.prixMax } } : {}),
+      },
+      { projection: { nom_normalise: 1, prix: 1 } },
+    );
+    const q = normaliser(f.q);
+    const trouves = candidats
+      .map((p) => ({
+        id: p._id,
+        nom: p.nom_normalise,
+        prix: p.prix,
+        score: ressemblance(q, p.nom_normalise),
+      }))
+      .filter((p) => p.score >= SEUIL_RESSEMBLANCE || p.nom.includes(q))
+      .sort((x, y) => y.score - x.score || x.prix - y.prix || (x.id < y.id ? -1 : 1));
+    const page = trouves.slice((f.page - 1) * f.taillePage, f.page * f.taillePage);
+    const lus = new Map(
+      (await plats(a).trouver({ _id: { $in: page.map((p) => p.id) } })).map((p) => [p._id, p]),
+    );
+    const rows = page.flatMap((p) => lus.get(p.id) ?? []);
+    const restos = await lireRestaurants(a, { _id: { $in: rows.map((r) => r.restaurant_id) } });
+    const parId = new Map(restos.map((r) => [r._id, r]));
     const maintenant = this.maintenant();
     return {
       elements: rows.map((r) => ({
@@ -769,7 +707,7 @@ export class RestaurantsService {
       })),
       page: f.page,
       taillePage: f.taillePage,
-      total,
+      total: trouves.length,
     };
   }
 
@@ -796,20 +734,17 @@ export class RestaurantsService {
     )
       throw new ErreurMetier('EVENEMENT_INVALIDE', 400);
     return this.base.transaction(async (c) => {
-      const nouveau = await c.query(
-        'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
-        [e.id, e.sujet],
-      );
-      if (!nouveau.rowCount) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       if (!estUuid(d.restaurantId)) return 'restaurant_inconnu';
-      const maj = await c.query(
-        `UPDATE restaurants SET note_moyenne = $2, nombre_avis = $3, avis_maj_le = $4
-         WHERE id = $1 AND (avis_maj_le IS NULL OR avis_maj_le <= $4)`,
-        [d.restaurantId, d.noteMoyenne, d.nombreAvis, produitLe],
+      const id = d.restaurantId.toLowerCase();
+      const maj = await restaurants(c).modifier(
+        { _id: id, $or: [{ avis_maj_le: null }, { avis_maj_le: { $lte: produitLe } }] },
+        {
+          $set: { note_moyenne: d.noteMoyenne, nombre_avis: d.nombreAvis, avis_maj_le: produitLe },
+        },
       );
-      if (maj.rowCount) return 'applique';
-      const existe = await c.query('SELECT 1 FROM restaurants WHERE id = $1', [d.restaurantId]);
-      return existe.rowCount ? 'perime' : 'restaurant_inconnu';
+      if (maj) return 'applique';
+      return (await restaurants(c).un({ _id: id })) ? 'perime' : 'restaurant_inconnu';
     });
   }
 
@@ -817,11 +752,10 @@ export class RestaurantsService {
 
   async verifierCarte(restaurantId: string, platIds: string[]) {
     const l = await this.ligne(restaurantId);
-    const ids = platIds.filter(estUuid);
-    const { rows } = await this.base.query<LignePlat & { supprime_le: Date | null }>(
-      'SELECT * FROM plats WHERE restaurant_id = $1 AND id = ANY($2)',
-      [restaurantId, ids],
-    );
+    const rows = await plats(this.base.acces).trouver({
+      restaurant_id: l._id,
+      _id: { $in: platIds.filter(estUuid).map((p) => p.toLowerCase()) },
+    });
     return {
       nom: l.nom,
       restaurantOuvert: estOuvert(l.horaires, this.maintenant()),
@@ -830,7 +764,7 @@ export class RestaurantsService {
       fraisLivraison: l.frais_livraison,
       zoneLivraison: l.zone_livraison,
       plats: rows.map((p) => ({
-        platId: p.id,
+        platId: p._id,
         nom: p.nom,
         prix: p.prix,
         disponible: p.disponible && p.supprime_le === null,
@@ -843,14 +777,13 @@ export class RestaurantsService {
     return { proprietaire: l.proprietaire_id === utilisateurId };
   }
 
-  /** Pour l'en-tête des rapports PDF (sprint 2), quel que soit le statut du restaurant. */
   /** Comptes → Restaurants : restaurants d'un propriétaire (avant la suppression de son compte). */
   async restaurantsDe(utilisateurId: string) {
-    const { rows } = await this.base.query<{ id: string }>(
-      'SELECT id FROM restaurants WHERE proprietaire_id = $1 ORDER BY cree_le',
-      [utilisateurId],
+    const rows = await restaurants(this.base.acces).trouver(
+      { proprietaire_id: utilisateurId },
+      { projection: { _id: 1 }, sort: { cree_le: 1, _id: 1 } },
     );
-    return { restaurantIds: rows.map((r) => r.id) };
+    return { restaurantIds: rows.map((r) => r._id) };
   }
 
   /**
@@ -861,30 +794,38 @@ export class RestaurantsService {
   async surCompteSupprime(
     e: Evenement<'comptes.utilisateur.supprime'>,
   ): Promise<'applique' | 'doublon'> {
-    const id = e.donnees.utilisateurId;
-    if (!estUuid(e.id) || !estUuid(id)) throw new ErreurMetier('EVENEMENT_INVALIDE', 400);
+    if (!estUuid(e.id) || !estUuid(e.donnees?.utilisateurId))
+      throw new ErreurMetier('EVENEMENT_INVALIDE', 400);
+    const id = e.donnees.utilisateurId.toLowerCase();
     return this.base.transaction(async (c) => {
-      const nouveau = await c.query(
-        'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
-        [e.id, e.sujet],
-      );
-      if (!nouveau.rowCount) return 'doublon';
-      await c.query('DELETE FROM images WHERE proprietaire_id = $1', [id]);
-      // Ses vidéos, et celle qu'un admin aurait mise sur sa fiche (video_id passe à NULL).
-      await c.query(
-        `DELETE FROM videos WHERE proprietaire_id = $1
-            OR id IN (SELECT video_id FROM restaurants WHERE proprietaire_id = $1)`,
-        [id],
-      );
-      await c.query(
-        `UPDATE restaurants
-            SET statut = 'refuse', motif_statut = 'Compte du propriétaire supprimé',
-                telephone = '', whatsapp = NULL, email_contact = NULL, photos = '{}', logo_url = NULL,
-                responsable_nom = NULL, responsable_fonction = NULL, responsable_cni = NULL,
-                niu = NULL, rccm = NULL, momo_operateur = NULL, momo_numero = NULL,
-                momo_titulaire = NULL, modifie_le = now()
-          WHERE proprietaire_id = $1`,
-        [id],
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      await effacerImages(c, { proprietaire_id: id });
+      // Ses vidéos, et celle qu'un admin aurait mise sur sa fiche.
+      const siens = await restaurants(c).trouver({ proprietaire_id: id });
+      const montrees = siens.flatMap((r) => r.video_id ?? []);
+      await effacerVideos(c, { $or: [{ proprietaire_id: id }, { _id: { $in: montrees } }] });
+      await restaurants(c).modifierTous(
+        { proprietaire_id: id },
+        {
+          $set: {
+            statut: 'refuse',
+            motif_statut: 'Compte du propriétaire supprimé',
+            telephone: '',
+            whatsapp: null,
+            email_contact: null,
+            photos: [],
+            logo_url: null,
+            responsable_nom: null,
+            responsable_fonction: null,
+            responsable_cni: null,
+            niu: null,
+            rccm: null,
+            momo_operateur: null,
+            momo_numero: null,
+            momo_titulaire: null,
+            modifie_le: new Date(),
+          },
+        },
       );
       return 'applique';
     });
@@ -892,27 +833,23 @@ export class RestaurantsService {
 
   async resumeInterne(restaurantId: string) {
     const l = await this.ligne(restaurantId);
-    type Ligne = { fr: string; en: string };
-    const [quartiers, cuisines] = await Promise.all([
-      this.base.query<Ligne>(
-        'SELECT libelle_fr AS fr, libelle_en AS en FROM quartiers WHERE code = $1',
-        [l.quartier],
-      ),
-      this.base.query<Ligne>(
-        `SELECT libelle_fr AS fr, libelle_en AS en FROM cuisines
-         WHERE code = ANY($1) ORDER BY ordre, code`,
-        [l.cuisines],
+    const libelle = (x: DocQuartier) => ({ fr: x.libelle_fr, en: x.libelle_en });
+    const [quartier, types] = await Promise.all([
+      quartiers(this.base.acces).un({ _id: l.quartier }),
+      cuisines(this.base.acces).trouver(
+        { _id: { $in: l.cuisines } },
+        { sort: { ordre: 1, _id: 1 } },
       ),
     ]);
     return {
       nom: l.nom,
       quartier: l.quartier,
-      ...(quartiers.rows[0] ? { quartierLibelle: quartiers.rows[0] } : {}),
+      ...(quartier ? { quartierLibelle: libelle(quartier) } : {}),
       proprietaireId: l.proprietaire_id,
       adresse: l.adresse,
       telephone: l.telephone,
       ...(l.email_contact ? { email: l.email_contact } : {}),
-      cuisines: cuisines.rows,
+      cuisines: types.map(libelle),
       ...(l.logo_url ? { logoUrl: l.logo_url } : {}),
       ...(l.photos[0] ? { photoUrl: l.photos[0] } : {}),
     };
@@ -922,31 +859,19 @@ export class RestaurantsService {
   async lireImageInterne(imageId: string, debut: number) {
     const introuvable = () => new ErreurMetier('IMAGE_INTROUVABLE', 404);
     if (!estUuid(imageId) || !Number.isInteger(debut) || debut < 0) throw introuvable();
-    const position = Math.min(debut, TAILLE_MAX_LUE);
-    const { rows } = await this.base.query<{
-      type_mime: string;
-      taille: number;
-      morceau: Buffer | null;
-      cloudinary_cloud: string | null;
-    }>(
-      `SELECT type_mime, taille, cloudinary_cloud,
-              substring(octets FROM $2::int + 1 FOR $3::int) AS morceau
-       FROM images WHERE id = $1 AND NOT privee`,
-      [imageId, position, MORCEAU_IMAGE],
-    );
-    const img = rows[0];
+    const id = imageId.toLowerCase();
+    const img = await this.base.acces.col<DocImage>('images').un({ _id: id, privee: false });
     if (!img) throw introuvable();
-    let { taille, morceau } = img;
-    if (img.cloudinary_cloud !== null) {
-      const tout = await this.stockage.lire(
-        { id: imageId.toLowerCase(), genre: 'image', privee: false },
-        img.type_mime,
-        { octets: null, cloudinary_cloud: img.cloudinary_cloud },
-      );
-      taille = tout.length;
-      morceau = tout.subarray(position, position + MORCEAU_IMAGE);
-    }
-    return { type: img.type_mime, taille, contenuBase64: morceau!.toString('base64') };
+    const octets = await this.stockage.lire(
+      { id, genre: 'image', privee: false },
+      img.type_mime,
+      rangement(img),
+    );
+    return {
+      type: img.type_mime,
+      taille: octets.length,
+      contenuBase64: octets.subarray(debut, debut + MORCEAU_IMAGE).toString('base64'),
+    };
   }
 
   async configReservation(restaurantId: string) {

@@ -1,24 +1,20 @@
 import 'reflect-metadata';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import pg from 'pg';
+import type { DocOutbox } from '@resto/base-mongo';
 import type { Evenement } from '@resto/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule, configurerApp } from '../src/app.module.js';
-import { Base } from '../src/base/base.js';
+import { Base } from '../src/db/base.js';
 import type { Cloudinary } from '../src/medias/cloudinary.js';
 import { RestaurantsService } from '../src/restaurants/restaurants.service.js';
 
 /**
- * Tests d'intégration sur le PostgreSQL de Docker Compose (`pnpm infra:up`) ou de la CI
- * (`DATABASE_URL`, ou `TEST_DATABASE_URL` pour viser un autre serveur).
- * Chaque fichier de test crée sa propre base jetable, puis la supprime.
+ * Tests d'intégration sur le MongoDB de Docker Compose (`pnpm infra:up`) ou de la CI (`MONGODB_URL`),
+ * dans la base jetable `restaurants_test`, vidée avant chaque fichier de test.
  */
-const URL_SERVEUR =
-  process.env.TEST_DATABASE_URL ??
-  process.env.DATABASE_URL ??
-  'postgres://resto:resto_dev@localhost:5432/resto';
+const BASE_TEST = 'restaurants_test';
 
 export const DEMO = {
   proprietaire: '00000000-0000-4000-8000-000000000101',
@@ -61,16 +57,10 @@ export async function demarrer(
     espaceNats?: string;
   } = {},
 ): Promise<Contexte> {
-  const nomBase = `restaurants_test_${randomBytes(4).toString('hex')}`;
-  const admin = new pg.Client({ connectionString: URL_SERVEUR });
-  await admin.connect();
-  await admin.query(`CREATE DATABASE ${nomBase}`);
-  await admin.end();
-
-  const url = new URL(URL_SERVEUR);
-  url.pathname = `/${nomBase}`;
-  const base = new Base(url.toString());
+  const base = new Base(BASE_TEST);
   await base.migrer();
+  await base.vider();
+  await base.migrer(); // Quartiers et types de cuisine.
   await base.chargerDemo();
 
   // Mercredi 16 décembre 2026, 12 h 00 à Dschang (UTC+1).
@@ -96,23 +86,16 @@ export async function demarrer(
     async fermer() {
       await app.close();
       await base.fermer();
-      const c = new pg.Client({ connectionString: URL_SERVEUR });
-      await c.connect();
-      await c.query(`DROP DATABASE IF EXISTS ${nomBase} WITH (FORCE)`);
-      await c.end();
     },
   };
 }
 
 export async function evenements(base: Base, sujet?: string) {
-  const { rows } = await base.query<{
-    sujet: string;
-    enveloppe: { donnees: Record<string, unknown> };
-  }>(
-    `SELECT sujet, enveloppe FROM outbox WHERE ($1::text IS NULL OR sujet = $1) ORDER BY cree_le`,
-    [sujet ?? null],
-  );
-  return rows;
+  return base.acces
+    .col<Omit<DocOutbox, 'enveloppe'> & { enveloppe: { donnees: Record<string, unknown> } }>(
+      'outbox',
+    )
+    .trouver(sujet ? { sujet } : {}, { sort: { cree_le: 1, ordre: 1 } });
 }
 
 /** Enveloppe d'événement du service Avis, pour les tests. */
