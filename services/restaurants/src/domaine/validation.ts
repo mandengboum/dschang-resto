@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { PRIX_RESERVATION_MIN, type TrancheReservation, type TypeTable } from '@resto/contracts';
 import type { Plage } from './horaires.js';
 
 /** Saisie d'un restaurant après validation (champs absents = non modifiés). */
@@ -54,6 +56,8 @@ export interface SaisieServices {
   placesParCreneau?: number;
   dureeCreneauMinutes?: number;
   delaiPreparationMinutes?: number;
+  typesTable?: TypeTable[];
+  tranchesReservation?: TrancheReservation[];
 }
 
 export const CATEGORIES_PLAT = ['entree', 'plat', 'grillades', 'boisson', 'dessert'] as const;
@@ -329,6 +333,69 @@ function validerHoraires(v: Verificateur, valeur: unknown): Plage[] | undefined 
   return plages;
 }
 
+const TYPES_TABLE_MAX = 10;
+const TRANCHES_MAX = 30;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Types de table : noms distincts, prix d'au moins `PRIX_RESERVATION_MIN`, un `id` stable pour chacun. */
+function validerTypesTable(v: Verificateur, valeur: unknown): TypeTable[] | undefined {
+  const champ = 'services.typesTable';
+  if (!Array.isArray(valeur) || valeur.length > TYPES_TABLE_MAX)
+    return v.ko(champ, 'LISTE_ATTENDUE');
+  const types: TypeTable[] = [];
+  for (const [i, t] of valeur.entries()) {
+    const ou = `${champ}[${i}]`;
+    if (!estObjet(t)) return v.ko(ou, 'OBJET_ATTENDU');
+    const nom = typeof t.nom === 'string' ? t.nom.trim() : '';
+    if (!nom) return v.ko(`${ou}.nom`, 'REQUIS');
+    if (nom.length > 40) return v.ko(`${ou}.nom`, 'TROP_LONG');
+    if (types.some((x) => x.nom.toLowerCase() === nom.toLowerCase()))
+      return v.ko(`${ou}.nom`, 'DOUBLON');
+    const prix = v.entier(`${ou}.prix`, t.prix, PRIX_RESERVATION_MIN);
+    const places = v.entier(`${ou}.places`, t.places, 1);
+    if (prix === undefined || places === undefined) return undefined;
+    if (prix > 1_000_000) return v.ko(`${ou}.prix`, 'TROP_GRAND');
+    if (places > 1_000) return v.ko(`${ou}.places`, 'TROP_GRAND');
+    if (t.id !== undefined && (typeof t.id !== 'string' || !UUID.test(t.id)))
+      return v.ko(`${ou}.id`, 'UUID_ATTENDU');
+    const id = typeof t.id === 'string' ? t.id.toLowerCase() : randomUUID();
+    if (types.some((x) => x.id === id)) return v.ko(`${ou}.id`, 'DOUBLON');
+    types.push({ id, nom, prix, places });
+  }
+  return types;
+}
+
+/** Tranches réservables ; deux tranches d'un même jour ne commencent pas à la même heure. */
+function validerTranches(v: Verificateur, valeur: unknown): TrancheReservation[] | undefined {
+  const champ = 'services.tranchesReservation';
+  if (!Array.isArray(valeur) || valeur.length > TRANCHES_MAX) return v.ko(champ, 'LISTE_ATTENDUE');
+  const tranches: TrancheReservation[] = [];
+  const debuts = new Set<string>();
+  for (const [i, t] of valeur.entries()) {
+    const ou = `${champ}[${i}]`;
+    if (
+      !estObjet(t) ||
+      typeof t.debut !== 'string' ||
+      typeof t.fin !== 'string' ||
+      !HEURE.test(t.debut) ||
+      !HEURE.test(t.fin) ||
+      t.debut === t.fin ||
+      !Array.isArray(t.jours) ||
+      !t.jours.length ||
+      !t.jours.every((j) => Number.isInteger(j) && j >= 1 && j <= 7)
+    )
+      return v.ko(ou, 'TRANCHE_INVALIDE');
+    const jours = [...new Set(t.jours as number[])].sort((a, b) => a - b);
+    for (const j of jours) {
+      const cle = `${j} ${t.debut}`;
+      if (debuts.has(cle)) return v.ko(ou, 'DOUBLON');
+      debuts.add(cle);
+    }
+    tranches.push({ jours, debut: t.debut, fin: t.fin });
+  }
+  return tranches;
+}
+
 function validerServices(v: Verificateur, s: Record<string, unknown>): SaisieServices {
   const r: SaisieServices = {};
   for (const champ of ['livraison', 'emporter', 'reservation'] as const) {
@@ -345,6 +412,12 @@ function validerServices(v: Verificateur, s: Record<string, unknown>): SaisieSer
       v.ko('services.dureeCreneauMinutes', 'VALEUR_NON_PERMISE');
     else r.dureeCreneauMinutes = s.dureeCreneauMinutes as number;
   }
+  if (s.typesTable !== undefined) {
+    r.typesTable = validerTypesTable(v, s.typesTable);
+    if (r.typesTable?.length) r.placesParCreneau = r.typesTable.reduce((n, t) => n + t.places, 0);
+  }
+  if (s.tranchesReservation !== undefined)
+    r.tranchesReservation = validerTranches(v, s.tranchesReservation);
   if (s.delaiPreparationMinutes !== undefined)
     r.delaiPreparationMinutes = v.entier(
       'services.delaiPreparationMinutes',

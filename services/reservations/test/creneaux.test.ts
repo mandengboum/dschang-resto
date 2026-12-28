@@ -80,29 +80,38 @@ test('places restantes = places − personnes placées, jamais négatif', () => 
 test('créneaux disponibles : places restantes par créneau', () => {
   const r = creneauxDisponibles({
     date: VENDREDI,
-    horaires: [{ jour: 5, ouverture: '12:00', fermeture: '15:00' }],
-    dureeCreneauMinutes: 60,
-    placesParCreneau: 8,
+    config: {
+      horaires: [{ jour: 5, ouverture: '12:00', fermeture: '15:00' }],
+      dureeCreneauMinutes: 60,
+      tranches: [],
+      typesTable: [{ id: 'a', nom: 'Standard', prix: 500, places: 8 }],
+    },
     occupation: new Map([
-      ['12:00', 8],
-      ['13:00', 3],
+      ['12:00 a', 8],
+      ['13:00 a', 3],
     ]),
     maintenant: new Date('2026-12-16T09:00:00Z'),
   });
-  assert.deepEqual(r, [
-    { heure: '12:00', placesRestantes: 0 },
-    { heure: '13:00', placesRestantes: 5 },
-    { heure: '14:00', placesRestantes: 8 },
-  ]);
+  assert.deepEqual(
+    r.map(({ heure, fin, placesRestantes: n }) => [heure, fin, n]),
+    [
+      ['12:00', '13:00', 0],
+      ['13:00', '14:00', 5],
+      ['14:00', '15:00', 8],
+    ],
+  );
 });
 
 test('créneaux disponibles : un créneau commencé n’est plus proposé', () => {
   // 12:00 à Dschang = 11:00 UTC.
   const r = creneauxDisponibles({
     date: '2026-12-16',
-    horaires: [{ jour: 3, ouverture: '11:00', fermeture: '15:00' }],
-    dureeCreneauMinutes: 60,
-    placesParCreneau: 4,
+    config: {
+      horaires: [{ jour: 3, ouverture: '11:00', fermeture: '15:00' }],
+      dureeCreneauMinutes: 60,
+      tranches: [],
+      typesTable: [{ id: 'a', nom: 'Standard', prix: 500, places: 4 }],
+    },
     occupation: new Map(),
     maintenant: new Date('2026-12-16T11:00:00Z'),
   });

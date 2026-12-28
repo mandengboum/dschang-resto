@@ -16,6 +16,7 @@ import {
   publieur,
   SourceCommandesNats,
 } from './infra/nats.js';
+import { ecouterReservationsARembourser, SourceReservationsNats } from './infra/reservations.js';
 import { PaiementsService } from './paiements.service.js';
 
 async function bootstrap() {
@@ -53,6 +54,7 @@ async function bootstrap() {
     new SourceCommandesNats(nc),
     fournisseurs,
     config.fournisseur,
+    new SourceReservationsNats(nc),
   );
   const redis = creerClientRedis(config.redisUrl);
 
@@ -85,6 +87,16 @@ async function bootstrap() {
     }
   };
   void ecouter();
+  const ecouterReservations = async (): Promise<void> => {
+    try {
+      await ecouterReservationsARembourser(nc, (id) => service.commandeClose(id));
+    } catch (e) {
+      if (arret) return;
+      logger.warn(`Réservations : ${(e as Error).message} ; nouvel essai dans 5 s`);
+      setTimeout(() => void ecouterReservations(), 5_000).unref();
+    }
+  };
+  void ecouterReservations();
   process.once('SIGTERM', async () => {
     arret = true;
     minuteurs.forEach(clearInterval);

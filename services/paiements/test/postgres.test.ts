@@ -35,6 +35,7 @@ describe(
       assert.deepEqual(await migrer(pool, dossier), [
         '001_paiements.sql',
         '002_remboursements.sql',
+        '003_reservations.sql',
       ]);
       assert.deepEqual(await migrer(pool, dossier), [], 'migrations rejouables sans effet');
       depot = new DepotPostgres(pool);

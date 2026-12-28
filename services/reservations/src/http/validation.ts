@@ -15,7 +15,11 @@ export class Verificateur {
 
   uuid(nom: string, v: unknown): string {
     if (!estUuid(v)) this.champs[nom] = 'uuid attendu';
-    return v as string;
+    return String(v);
+  }
+
+  uuidOptionnel(nom: string, v: unknown): string | undefined {
+    return v === undefined || v === null ? undefined : this.uuid(nom, v).toLowerCase();
   }
 
   date(nom: string, v: unknown): string {

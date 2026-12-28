@@ -187,21 +187,37 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
       case 'reservations.reservation.creee': {
         const d = (e as Evenement<'reservations.reservation.creee'>).donnees;
         await c.query(
-          `INSERT INTO ventes_reservations (reservation_id, restaurant_id, client_id, date, personnes, statut)
-           VALUES ($1, $2, $3, $4, $5, 'demandee')
-           ON CONFLICT (reservation_id) DO UPDATE SET date = EXCLUDED.date, personnes = EXCLUDED.personnes`,
-          [d.reservationId, d.restaurantId, d.clientId, d.date, d.personnes],
+          `INSERT INTO ventes_reservations (reservation_id, restaurant_id, client_id, date, personnes, statut, prix, commission)
+           VALUES ($1, $2, $3, $4, $5, 'demandee', $6, $7)
+           ON CONFLICT (reservation_id) DO UPDATE SET date = EXCLUDED.date, personnes = EXCLUDED.personnes,
+             prix = EXCLUDED.prix, commission = EXCLUDED.commission`,
+          [
+            d.reservationId,
+            d.restaurantId,
+            d.clientId,
+            d.date,
+            d.personnes,
+            d.prix ?? 0,
+            d.commission ?? 0,
+          ],
         );
         return;
       }
       case 'reservations.reservation.statut_change': {
         const d = (e as Evenement<'reservations.reservation.statut_change'>).donnees;
         await c.query(
-          `INSERT INTO ventes_reservations (reservation_id, restaurant_id, client_id, statut)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (reservation_id) DO UPDATE SET statut = EXCLUDED.statut
+          `INSERT INTO ventes_reservations (reservation_id, restaurant_id, client_id, statut, annulee_par_client)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (reservation_id) DO UPDATE SET statut = EXCLUDED.statut,
+             annulee_par_client = EXCLUDED.annulee_par_client
            WHERE ventes_reservations.statut NOT IN ('refusee', 'annulee', 'honoree', 'absent')`,
-          [d.reservationId, d.restaurantId, d.clientId, d.nouveau],
+          [
+            d.reservationId,
+            d.restaurantId,
+            d.clientId,
+            d.nouveau,
+            d.nouveau === 'annulee' && !d.rembourse,
+          ],
         );
         return;
       }

@@ -9,6 +9,8 @@ import { bornesPeriode, joursDeLaPeriode } from '../domaine/temps.js';
 export const STATUTS_TERMINES = ['livree', 'servie'] as const;
 /** Réservations qui ne comptent pas (jamais tenues). */
 export const RESERVATIONS_EXCLUES = ['refusee', 'annulee'] as const;
+/** Réservation que le restaurant (ou l'absence de réponse) a fait échouer : le client est remboursé. */
+const RESERVATION_REMBOURSEE = `(statut = 'refusee' OR (statut = 'annulee' AND NOT annulee_par_client))`;
 export const NOMBRE_PLATS_CLASSEMENT = 10;
 /** Commande payée puis refusée ou annulée : remboursée, ou en cours de remboursement. */
 const REMBOURSEE = `statut IN ('refusee', 'annulee') AND statut_paiement IN ('reussi', 'rembourse')
@@ -27,6 +29,14 @@ export interface Statistiques {
   parJour: { date: string; commandes: number; chiffreAffaires: number }[];
   platsLesPlusVendus: { platId: string; nom: string; quantite: number; chiffreAffaires: number }[];
   reservations: number;
+  /** Prix des réservations payées et non remboursées, annulations par le client comprises. */
+  reservationsMontant: number;
+  /** Part de la plateforme sur les réservations payées, remboursées comprises. */
+  reservationsCommissions: number;
+  /** Réservations refusées ou annulées par le restaurant, rendues en entier. */
+  reservationsRemboursements: number;
+  /** `reservationsMontant` moins `reservationsCommissions` ; peut être négatif. */
+  reservationsNet: number;
   noteMoyenne?: number;
   /** Commissions de la plateforme : commandes terminées, et commandes payées puis refusées ou annulées par le restaurant. */
   commissions: number;
@@ -48,6 +58,9 @@ export interface Statistiques {
  *   (`livree`, `servie`), sur le sous-total des plats, hors frais de livraison, comme la commission.
  * - `panierMoyen` : chiffre d'affaires / commandes terminées, arrondi à l'inférieur.
  * - `reservations` : réservations dont la date tombe dans la période, hors refusées et annulées.
+ * - `reservationsMontant`, `…Commissions`, `…Remboursements`, `…Net` : mêmes dates. Annulée par le client,
+ *   une réservation reste acquise. Refusée ou annulée par le restaurant, elle est rendue en entier et la
+ *   part de la plateforme reste à la charge du restaurant. À part des `commissions` et du `net` des commandes.
  * - `noteMoyenne` : avis publiés pendant la période (absent s'il n'y en a aucun).
  * - `commissions` : la plateforme garde sa commission sur les commandes terminées et sur celles payées par
  *   Mobile Money puis refusées ou annulées par le restaurant. Le client est alors remboursé en entier et
@@ -105,11 +118,14 @@ export class CalculStatistiques {
          LIMIT ${NOMBRE_PLATS_CLASSEMENT}`,
         [debut, fin, restaurantId, termines],
       ),
-      q.query<{ n: string }>(
-        `SELECT count(*) AS n FROM ventes_reservations
+      q.query<{ n: string; montant: string; commissions: string; rembourse: string }>(
+        `SELECT count(*) FILTER (WHERE statut <> ALL($4)) AS n,
+                COALESCE(sum(prix) FILTER (WHERE NOT ${RESERVATION_REMBOURSEE}), 0) AS montant,
+                COALESCE(sum(commission), 0) AS commissions,
+                COALESCE(sum(prix) FILTER (WHERE ${RESERVATION_REMBOURSEE}), 0) AS rembourse
+         FROM ventes_reservations
          WHERE date BETWEEN $1::date AND $2::date
-           AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)
-           AND statut <> ALL($4)`,
+           AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)`,
         [periode.du, periode.au, restaurantId, [...RESERVATIONS_EXCLUES]],
       ),
       q.query<{ moyenne: string | null }>(
@@ -148,6 +164,9 @@ export class CalculStatistiques {
     }
 
     const jours = new Map(parJour.rows.map((r) => [r.jour, r]));
+    const resa = reservations.rows[0]!;
+    const reservationsMontant = Number(resa.montant);
+    const reservationsCommissions = Number(resa.commissions);
     const stats: Statistiques = {
       du: periode.du,
       au: periode.au,
@@ -167,7 +186,11 @@ export class CalculStatistiques {
         quantite: Number(p.quantite),
         chiffreAffaires: Number(p.montant),
       })),
-      reservations: Number(reservations.rows[0]!.n),
+      reservations: Number(resa.n),
+      reservationsMontant,
+      reservationsCommissions,
+      reservationsRemboursements: Number(resa.rembourse),
+      reservationsNet: reservationsMontant - reservationsCommissions,
       commissions,
       commissionsRemboursements,
       remboursements,

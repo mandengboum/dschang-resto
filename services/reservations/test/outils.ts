@@ -2,14 +2,19 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Evenement } from '@resto/contracts';
+import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { AppModule } from '../src/app.module.js';
-import { ConsommateurComptes } from '../src/comptes/consommateur.js';
+import { AbonnementsNats } from '../src/nats/abonnements.js';
 import { Base } from '../src/db/base.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
 import { MAGASIN_IDEMPOTENCE, MagasinIdempotenceMemoire } from '../src/idempotence/magasin.js';
-import { HORLOGE } from '../src/reservations/reservations.service.js';
+import {
+  HORLOGE,
+  ReservationsService,
+  type EvenementPaiementReservation,
+} from '../src/reservations/reservations.service.js';
 import {
   SOURCE_RESTAURANTS,
   type ConfigReservation,
@@ -31,12 +36,17 @@ export const CLIENT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 export const AUTRE_CLIENT = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 export const ADMIN = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
+export const STANDARD = '33333333-3333-4333-8333-333333333333';
+export const VIP = '44444444-4444-4444-8444-444444444444';
+
 export const CONFIG: ConfigReservation = {
   nom: 'Chez Mama Dschang',
   statut: 'valide',
   actif: true,
   dureeCreneauMinutes: 60,
   placesParCreneau: 10,
+  tranches: [],
+  typesTable: [{ id: STANDARD, nom: 'Standard', prix: 500, places: 10 }],
   // Tous les jours 11 h–15 h et 18 h–22 h.
   horaires: [1, 2, 3, 4, 5, 6, 7].flatMap((jour) => [
     { jour, ouverture: '11:00', fermeture: '15:00' },
@@ -93,6 +103,7 @@ export interface Contexte {
 
 export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
+  process.env.CLOTURES_INTERVALLE_MS = '0';
   await creerBaseSiAbsente();
   const base = new Base(URL_TEST);
   await base.migrer();
@@ -110,8 +121,8 @@ export async function demarrer(): Promise<Contexte> {
     .useValue(publicateur)
     .overrideProvider(MAGASIN_IDEMPOTENCE)
     .useValue(new MagasinIdempotenceMemoire())
-    // Pas de NATS dans les tests d'API : `surCompteSupprime` est appelé directement.
-    .overrideProvider(ConsommateurComptes)
+    // Pas de NATS dans les tests d'API : `surCompteSupprime` et `surPaiement` sont appelés directement.
+    .overrideProvider(AbonnementsNats)
     .useValue({})
     .overrideProvider(HORLOGE)
     .useValue(() => horloge.maintenant)
@@ -136,3 +147,28 @@ export const en = (utilisateurId: string, ...roles: string[]) => ({
   'x-utilisateur-id': utilisateurId,
   'x-roles': roles.join(','),
 });
+
+export function evenementPaiement(
+  etape: 'initie' | 'reussi' | 'echoue' | 'rembourse',
+  reservationId: string,
+  montant = 500,
+): EvenementPaiementReservation {
+  return {
+    id: randomUUID(),
+    sujet: `paiements.reservation.${etape}`,
+    version: 1,
+    produitLe: new Date().toISOString(),
+    donnees: {
+      paiementId: randomUUID(),
+      reservationId,
+      montant,
+      operateur: 'mtn',
+      referenceAgregateur: 'SIM-1',
+      raison: 'REFUS_OPERATEUR',
+    },
+  };
+}
+
+/** Le client a payé la réservation (événement de Paiements appliqué). */
+export const payer = (ctx: Contexte, reservationId: string) =>
+  ctx.app.get(ReservationsService).surPaiement(evenementPaiement('reussi', reservationId));

@@ -25,7 +25,7 @@ export const TAUX_COMMISSION_MAX = 0.05;
  * La même valeur est affichée par l'app (`versionConditions`). La changer redemande l'accord de
  * chaque compte à sa prochaine ouverture de l'app.
  */
-export const VERSION_CONDITIONS = '2026-12-27';
+export const VERSION_CONDITIONS = '2026-12-29';
 
 export type Langue = 'fr' | 'en';
 
@@ -65,6 +65,14 @@ export function calculerCommission(montant: MontantXaf, taux = TAUX_COMMISSION_M
   }
   return Math.floor(montant * taux);
 }
+
+/** Prix minimum d'une réservation, fixé par le restaurant pour chaque type de table (nombre de places indifférent). */
+export const PRIX_RESERVATION_MIN: MontantXaf = 500;
+/**
+ * Part de la plateforme sur chaque réservation payée, quel que soit le prix. Elle reste due, à la charge
+ * du restaurant, quand c'est lui qui refuse ou annule et que le client est remboursé en entier.
+ */
+export const COMMISSION_RESERVATION: MontantXaf = 200;
 
 /**
  * Codes d'erreur communs. Chaque service peut ajouter ses codes métier (liste dans docs/architecture.md),
@@ -129,6 +137,10 @@ export const CODES_ERREUR_METIER = {
     RESERVATIONS_FERMEES: 409,
     CRENEAU_COMPLET: 409,
     CRENEAU_NON_COMMENCE: 422,
+    /** Type de table inconnu du restaurant, ou non précisé alors qu'il y en a plusieurs. */
+    TYPE_TABLE_INVALIDE: 422,
+    /** Confirmation d'une réservation que le client n'a pas encore payée. */
+    PAIEMENT_EN_ATTENTE: 409,
   },
   livraisons: {
     LIVREUR_INTROUVABLE: 404,
@@ -157,6 +169,8 @@ export const CODES_ERREUR_METIER = {
     PAIEMENT_DEJA_REUSSI: 409,
     PAIEMENT_EN_COURS: 409,
     COMMANDE_NON_PAYABLE: 409,
+    RESERVATION_INTROUVABLE: 404,
+    RESERVATION_NON_PAYABLE: 409,
     SIGNATURE_INVALIDE: 401,
   },
 } as const;

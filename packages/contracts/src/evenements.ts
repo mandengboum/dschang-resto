@@ -17,6 +17,8 @@ import type {
   StatutCommande,
   StatutPaiementCommande,
   StatutReservation,
+  TrancheReservation,
+  TypeTable,
 } from './domaine.js';
 
 /** Flux JetStream, un par domaine émetteur. */
@@ -170,6 +172,7 @@ export interface ChargesUtiles {
     titre: { fr: string; en: string };
   };
 
+  /** Réservation payée, à confirmer par le restaurant (une demande pas encore payée n'est pas publiée). */
   'reservations.reservation.creee': {
     reservationId: Uuid;
     restaurantId: Uuid;
@@ -177,6 +180,10 @@ export interface ChargesUtiles {
     date: IsoDate;
     heure: HeureLocale;
     personnes: number;
+    /** Nom du type de table, prix payé et part de la plateforme. Absents des réservations gratuites d'avant. */
+    typeTable?: string;
+    prix?: MontantXaf;
+    commission?: MontantXaf;
   };
   'reservations.reservation.statut_change': {
     reservationId: Uuid;
@@ -184,7 +191,17 @@ export interface ChargesUtiles {
     clientId: Uuid;
     ancien: StatutReservation;
     nouveau: StatutReservation;
+    /** `UTILISATEUR_SYSTEME` quand la plateforme refuse une demande restée sans réponse. */
     parUtilisateurId: Uuid;
+    /** Vrai quand le client est remboursé en entier (refus ou annulation par le restaurant). */
+    rembourse?: boolean;
+  };
+  /** Paiement à rendre en entier au client : consommé par Paiements. */
+  'reservations.reservation.a_rembourser': {
+    reservationId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    montant: MontantXaf;
   };
 
   'paiements.paiement.initie': {
@@ -213,7 +230,22 @@ export interface ChargesUtiles {
     montant: MontantXaf;
     operateur: Operateur;
   };
+  /** Paiement d'une réservation : mêmes étapes que celui d'une commande, sur des sujets séparés. */
+  'paiements.reservation.initie': PaiementReservation;
+  'paiements.reservation.reussi': PaiementReservation & { referenceAgregateur: string };
+  'paiements.reservation.echoue': PaiementReservation & { raison: string };
+  'paiements.reservation.rembourse': PaiementReservation;
 }
+
+export interface PaiementReservation {
+  paiementId: Uuid;
+  reservationId: Uuid;
+  montant: MontantXaf;
+  operateur: Operateur;
+}
+
+/** Auteur des changements faits par la plateforme elle-même (aucun compte). */
+export const UTILISATEUR_SYSTEME: Uuid = '00000000-0000-0000-0000-000000000000';
 
 export type SujetEvenement = keyof ChargesUtiles;
 
@@ -241,10 +273,15 @@ export const SUJETS: readonly SujetEvenement[] = [
   'commandes.commande.paiement_change',
   'reservations.reservation.creee',
   'reservations.reservation.statut_change',
+  'reservations.reservation.a_rembourser',
   'paiements.paiement.initie',
   'paiements.paiement.reussi',
   'paiements.paiement.echoue',
   'paiements.paiement.rembourse',
+  'paiements.reservation.initie',
+  'paiements.reservation.reussi',
+  'paiements.reservation.echoue',
+  'paiements.reservation.rembourse',
   'livraisons.livreur.inscrit',
   'livraisons.livreur.statut_change',
   'livraisons.collaboration.demandee',
@@ -312,12 +349,21 @@ export interface RequetesInternes extends RequetesInternesSprint2 {
       placesParCreneau: number;
       /** Plusieurs plages par jour possibles ; fermeture < ouverture = la plage finit le lendemain. */
       horaires: { jour: number; ouverture: HeureLocale; fermeture: HeureLocale }[];
+      /** Tranches fixées par le restaurant ; vide = grille calculée depuis `horaires`. */
+      tranches: TrancheReservation[];
+      /** Au moins un type : « Standard » au prix minimum si le restaurant n'en a pas créé. */
+      typesTable: TypeTable[];
     };
   };
   /** Paiements → Commandes : montant à encaisser. */
   'commandes.commande.montant': {
     requete: { commandeId: Uuid; clientId: Uuid };
     reponse: { total: MontantXaf; modePaiement: ModePaiement; statut: StatutCommande };
+  };
+  /** Paiements → Réservations : prix à encaisser. `payable` : demande en cours, pas encore payée. */
+  'reservations.reservation.montant': {
+    requete: { reservationId: Uuid; clientId: Uuid };
+    reponse: { total: MontantXaf; payable: boolean };
   };
   /** Passerelle → Commandes : commande complète, pour alimenter les flux SSE à chaque événement. */
   'commandes.commande.lire': {

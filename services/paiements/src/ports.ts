@@ -1,13 +1,15 @@
 import type { Evenement, ModePaiement, MontantXaf, StatutCommande, Uuid } from '@resto/contracts';
 import type { PaiementEnregistre } from './domaine/modele.js';
 
+export type SujetInitie = 'paiements.paiement.initie' | 'paiements.reservation.initie';
+
 /** Persistance des paiements et de l'outbox (même transaction). */
 export interface DepotPaiements {
   /**
    * Enregistre un paiement `en_attente` et son événement `initie`.
    * Lève `ConflitPaiementActif` si la commande a déjà un paiement `en_attente` ou `reussi`.
    */
-  creer(p: PaiementEnregistre, evenement: Evenement<'paiements.paiement.initie'>): Promise<void>;
+  creer(p: PaiementEnregistre, evenement: Evenement<SujetInitie>): Promise<void>;
   lire(id: Uuid): Promise<PaiementEnregistre | null>;
   /** Paiement `en_attente` ou `reussi` de la commande, s'il existe. */
   actifPourCommande(commandeId: Uuid): Promise<PaiementEnregistre | null>;
@@ -66,6 +68,15 @@ export type ReponseMontant =
 export interface SourceCommandes {
   /** Lève `CommandesIndisponible` si Commandes ne répond pas dans le délai. */
   montant(commandeId: Uuid, clientId: Uuid): Promise<ReponseMontant>;
+}
+
+/** Accès à Réservations (requête NATS `reservations.reservation.montant`). */
+export interface SourceReservations {
+  /** Lève `CommandesIndisponible` si Réservations ne répond pas dans le délai. */
+  montant(
+    reservationId: Uuid,
+    clientId: Uuid,
+  ): Promise<{ total: MontantXaf; payable: boolean } | 'introuvable'>;
 }
 
 export class CommandesIndisponible extends Error {}

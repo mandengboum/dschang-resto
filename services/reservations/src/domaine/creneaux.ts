@@ -1,4 +1,4 @@
-import type { HeureLocale, IsoDate } from '@resto/contracts';
+import type { HeureLocale, IsoDate, TrancheReservation, TypeTable } from '@resto/contracts';
 import {
   decalerDate,
   estCommence,
@@ -57,25 +57,69 @@ export function grilleDuJour(
   return [...minutes].sort((a, b) => a - b).map(versHeure);
 }
 
+export interface Tranche {
+  heure: HeureLocale;
+  fin: HeureLocale;
+}
+
+export interface ConfigCreneaux {
+  horaires: readonly Plage[];
+  dureeCreneauMinutes: number;
+  /** Tranches fixées par le restaurant ; vide = grille calculée depuis les horaires. */
+  tranches: readonly TrancheReservation[];
+}
+
+/** Tranches réservables d'une date, triées : celles du restaurant, sinon la grille des horaires. */
+export function tranchesDuJour(date: IsoDate, config: ConfigCreneaux): Tranche[] {
+  if (config.tranches.length) {
+    const jour = jourSemaine(date);
+    return config.tranches
+      .filter((t) => t.jours.includes(jour))
+      .map((t) => ({ heure: t.debut, fin: t.fin }))
+      .sort((a, b) => a.heure.localeCompare(b.heure));
+  }
+  return grilleDuJour(date, config.horaires, config.dureeCreneauMinutes).map((heure) => ({
+    heure,
+    fin: versHeure((versMinutes(heure)! + config.dureeCreneauMinutes) % MINUTES_PAR_JOUR),
+  }));
+}
+
+export interface CreneauDisponible extends Tranche {
+  /** Places du type de table qui en a le plus : une réservation tient dans un seul type. */
+  placesRestantes: number;
+  typesTable: (TypeTable & { placesRestantes: number })[];
+}
+
+/** Clé d'occupation : heure de début et type de table. */
+export const cleOccupation = (heure: HeureLocale, typeTableId: string) => `${heure} ${typeTableId}`;
+
 /** Créneaux encore réservables d'une date : ceux qui n'ont pas commencé, avec leurs places restantes. */
 export function creneauxDisponibles(params: {
   date: IsoDate;
-  horaires: readonly Plage[];
-  dureeCreneauMinutes: number;
-  placesParCreneau: number;
-  /** Personnes déjà placées (réservations `demandee` ou `confirmee`) par heure de début. */
-  occupation: ReadonlyMap<HeureLocale, number>;
+  config: ConfigCreneaux & { typesTable: readonly TypeTable[] };
+  /** Personnes déjà placées (réservations `demandee` ou `confirmee`), par `cleOccupation`. */
+  occupation: ReadonlyMap<string, number>;
   maintenant?: Date;
-}): { heure: HeureLocale; placesRestantes: number }[] {
+}): CreneauDisponible[] {
   const maintenant = params.maintenant ?? new Date();
-  return grilleDuJour(params.date, params.horaires, params.dureeCreneauMinutes)
-    .filter((heure) => !estCommence(params.date, versMinutes(heure)!, maintenant))
-    .map((heure) => ({
-      heure,
-      placesRestantes: placesRestantes(params.placesParCreneau, params.occupation.get(heure) ?? 0),
-    }));
+  return tranchesDuJour(params.date, params.config)
+    .filter((t) => !estCommence(params.date, versMinutes(t.heure)!, maintenant))
+    .map((t) => {
+      const typesTable = params.config.typesTable.map((type) => ({
+        ...type,
+        placesRestantes: placesRestantes(
+          type.places,
+          params.occupation.get(cleOccupation(t.heure, type.id)) ?? 0,
+        ),
+      }));
+      return {
+        ...t,
+        placesRestantes: Math.max(0, ...typesTable.map((x) => x.placesRestantes)),
+        typesTable,
+      };
+    });
 }
 
-export function placesRestantes(placesParCreneau: number, occupees: number): number {
-  return Math.max(0, placesParCreneau - occupees);
+export function placesRestantes(places: number, occupees: number): number {
+  return Math.max(0, places - occupees);
 }

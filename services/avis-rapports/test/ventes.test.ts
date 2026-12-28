@@ -224,6 +224,48 @@ describe('vue de lecture des ventes et statistiques', () => {
     assert.equal(jour15.reservations, 0);
   });
 
+  test('réservations payées : 200 F par réservation, à la charge du restaurant s’il refuse', async () => {
+    const reservation = async (
+      prix: number,
+      nouveau?: 'refusee' | 'annulee',
+      parClient = false,
+    ) => {
+      const reservationId = randomUUID();
+      const base = { reservationId, restaurantId: RESTAURANT, clientId: CLIENT };
+      await appliquer(
+        evenement('reservations.reservation.creee', {
+          ...base,
+          date: '2026-12-16',
+          heure: '19:00',
+          personnes: 2,
+          prix,
+          commission: 200,
+        }),
+      );
+      if (nouveau)
+        await appliquer(
+          evenement('reservations.reservation.statut_change', {
+            ...base,
+            ancien: 'demandee',
+            nouveau,
+            parUtilisateurId: parClient ? CLIENT : PROPRIETAIRE,
+            ...(parClient ? {} : { rembourse: true }),
+          }),
+        );
+    };
+    await reservation(500);
+    await reservation(2000, 'annulee', true); // acquise au restaurant
+    await reservation(1000, 'refusee');
+    await reservation(1500, 'annulee');
+    const s = (await stats('2026-12-16', '2026-12-16')).body;
+    assert.equal(s.reservations, 1);
+    assert.equal(s.reservationsMontant, 2500);
+    assert.equal(s.reservationsCommissions, 800);
+    assert.equal(s.reservationsRemboursements, 2500);
+    assert.equal(s.reservationsNet, 1700);
+    assert.equal(s.net, 0);
+  });
+
   test('admin : toute la plateforme, restaurants actifs et commissions', async () => {
     await jeuDeDonnees();
     const res = await http()
