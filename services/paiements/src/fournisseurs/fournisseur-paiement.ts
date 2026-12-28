@@ -19,6 +19,23 @@ export interface FournisseurPaiement {
 
   /** Statut chez l'agrégateur, pour rattraper une notification perdue. */
   lireStatut(referenceAgregateur: string): Promise<StatutFournisseur>;
+
+  /**
+   * Rend au client la somme d'un paiement réussi, sur le numéro qui a payé. Rappelée avec le même
+   * `remboursementId` (réponse perdue), elle ne doit pas rembourser deux fois.
+   */
+  rembourser(demande: DemandeRemboursement): Promise<{ referenceAgregateur: string }>;
+
+  /** Statut d'un remboursement chez l'agrégateur. */
+  lireStatutRemboursement(referenceAgregateur: string): Promise<StatutFournisseur>;
+}
+
+export interface DemandeRemboursement {
+  /** Notre référence, clé d'idempotence chez l'agrégateur. */
+  remboursementId: Uuid;
+  /** Référence du paiement d'origine chez l'agrégateur. */
+  referencePaiement: string;
+  montant: MontantXaf;
 }
 
 export interface DemandePaiement {

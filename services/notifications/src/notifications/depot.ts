@@ -305,6 +305,18 @@ export class DepotNotifications {
       : null;
   }
 
+  /** Compte supprimé : appareils, boîte, rôles, langue, réservations et rappels effacés. */
+  async effacerUtilisateur(c: Executant, id: string): Promise<void> {
+    await c.query('DELETE FROM appareils WHERE utilisateur_id = $1', [id]);
+    await c.query('DELETE FROM notifications WHERE utilisateur_id = $1', [id]);
+    await c.query('DELETE FROM utilisateurs WHERE id = $1', [id]);
+    await c.query('DELETE FROM proprietaires WHERE proprietaire_id = $1', [id]);
+    await c.query(
+      'DELETE FROM rappels WHERE reservation_id IN (SELECT id FROM reservations WHERE client_id = $1)',
+      [id],
+    );
+  }
+
   async programmerRappel(c: pg.PoolClient, reservationId: string, creneau: Date, envoyerLe: Date) {
     await c.query(
       `INSERT INTO rappels (reservation_id, creneau_le, envoyer_le) VALUES ($1, $2, $3)

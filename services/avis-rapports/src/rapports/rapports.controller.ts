@@ -1,17 +1,27 @@
 import { Controller, Get, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { lirePeriode, type Periode } from '../domaine/periode.js';
+import { lirePeriode } from '../domaine/periode.js';
 import { ErreurMetier, langueDe } from '../http/erreurs.js';
 import { estAdmin, exigerIdentite, exigerRole, type Identite } from '../http/identite.js';
 import { estUuid } from '../http/validation.js';
-import { SOURCES, type SourcesExternes } from '../sources/sources.js';
-import { genererRapportPdf } from './pdf.js';
+import { SOURCES, type ResumeRestaurant, type SourcesExternes } from '../sources/sources.js';
+import { imageUtilisable } from './image.js';
+import { genererRapportPdf, type IdentiteRestaurant } from './pdf.js';
 import { CalculStatistiques } from './statistiques.js';
 
 function restaurantId(id: string): string {
   if (!estUuid(id)) throw new ErreurMetier('RESTAURANT_INTROUVABLE');
   return id;
 }
+
+/** `Chez Mama Ndolé` → `chez-mama-ndole`, pour le nom du fichier. */
+const pourFichier = (nom: string) =>
+  nom
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'restaurant';
 
 const envoyerPdf = (res: Response, pdf: Buffer, nom: string) => {
   res
@@ -70,11 +80,17 @@ export class RapportsController {
     if (!estAdmin(identite) && resume.proprietaireId !== identite.utilisateurId) {
       throw new ErreurMetier('NON_PROPRIETAIRE');
     }
-    const pdf = await this.genererPdf(periode, id, req, {
-      nom: resume.nom,
-      quartier: resume.quartier,
-    });
-    envoyerPdf(res, pdf, `rapport-${periode.du}-${periode.au}.pdf`);
+    const [stats, visuel] = await Promise.all([
+      this.calcul.calculer(periode, id),
+      this.visuel(resume),
+    ]);
+    const { proprietaireId: _, logoUrl: _l, photoUrl: _p, ...identiteRestaurant } = resume;
+    const pdf = await genererRapportPdf(
+      stats,
+      { restaurant: { ...identiteRestaurant, ...visuel }, genereLe: new Date() },
+      langueDe(req.header('accept-language')),
+    );
+    envoyerPdf(res, pdf, `rapport-${pourFichier(resume.nom)}-${periode.du}-${periode.au}.pdf`);
   }
 
   @Get('admin/statistiques')
@@ -94,21 +110,25 @@ export class RapportsController {
     const identite = exigerIdentite(req);
     const periode = lirePeriode(q.du, q.au);
     exigerRole(identite, 'admin');
-    const pdf = await this.genererPdf(periode, null, req);
+    const pdf = await genererRapportPdf(
+      await this.calcul.calculer(periode, null),
+      { genereLe: new Date() },
+      langueDe(req.header('accept-language')),
+    );
     envoyerPdf(res, pdf, `rapport-global-${periode.du}-${periode.au}.pdf`);
   }
 
-  private async genererPdf(
-    periode: Periode,
-    id: string | null,
-    req: Request,
-    restaurant?: { nom: string; quartier: string },
-  ): Promise<Buffer> {
-    const stats = await this.calcul.calculer(periode, id);
-    return genererRapportPdf(
-      stats,
-      { ...(restaurant ? { restaurant } : {}), genereLe: new Date() },
-      langueDe(req.header('accept-language')),
-    );
+  /** Logo du restaurant, sinon sa photo de couverture ; rien si aucun des deux n'est utilisable. */
+  private async visuel(
+    resume: ResumeRestaurant,
+  ): Promise<Pick<IdentiteRestaurant, 'logo' | 'photo'>> {
+    for (const [cle, url] of [
+      ['logo', resume.logoUrl],
+      ['photo', resume.photoUrl],
+    ] as const) {
+      const image = url ? await this.sources.lireImage(url) : null;
+      if (image && imageUtilisable(image)) return { [cle]: image };
+    }
+    return {};
   }
 }

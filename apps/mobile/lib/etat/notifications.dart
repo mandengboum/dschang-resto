@@ -174,10 +174,14 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
   final segments = Uri.tryParse(lien ?? '')?.pathSegments ?? const <String>[];
   final id = segments.length > 1 ? segments[1] : null;
   final chemin = switch (type) {
-    'commande_nouvelle' || 'commande_annulee_client' || 'course_refusee' => '/restaurateur/commandes',
+    'commande_nouvelle' ||
+    'commande_annulee_client' ||
+    'commande_remboursee' ||
+    'course_refusee' => '/restaurateur/commandes',
     'commande_statut' ||
     'paiement_reussi' ||
-    'paiement_echoue' => id == null ? '/client/commandes' : '/client/commandes/$id/suivi',
+    'paiement_echoue' ||
+    'paiement_rembourse' => id == null ? '/client/commandes' : '/client/commandes/$id/suivi',
     'reservation_nouvelle' || 'reservation_annulee_client' => '/restaurateur/reservations',
     'reservation_statut' || 'reservation_rappel' => '/client/reservations',
     'course_proposee' || 'livreur_decide' => '/livreur/courses',

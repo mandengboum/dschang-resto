@@ -20,6 +20,8 @@ Inscription et connexion par téléphone (code SMS) ou e-mail, rôles, jetons. C
 - Codes SMS : HMAC (`CODES_SMS_SECRET`) dans Redis. Envoi par `SMS_FOURNISSEUR` : `console` (défaut, le code apparaît dans les logs) ou `twilio` (`TWILIO_*`). Une panne du fournisseur renvoie 503.
 - Compte suspendu : connexion (e-mail ou SMS) et rafraîchissement refusés avec 403 `COMPTE_SUSPENDU` ; le jeton d'accès en cours reste valable au plus 15 min.
 - Au démarrage : comptes de démo si `SEED_DEMO=true`, compte admin si `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE` (`src/outils/amorcage.ts`).
+- Conditions : aucun compte ne se crée sans `conditionsVersion` = `VERSION_CONDITIONS` (400 `CONDITIONS_REQUISES`) ; `POST /moi/conditions` pour un compte déjà ouvert.
+- Suppression : `DELETE /moi` vérifie auprès de Commandes et Restaurants qu'aucune commande n'est en cours, efface le compte et publie `comptes.utilisateur.supprime`.
 - Événement : `comptes.utilisateur.cree`, écrit dans la table `outbox` dans la transaction de création, puis publié sur le flux `COMPTES` (créé au démarrage) avec `Nats-Msg-Id` = `id` de l'enveloppe.
 - Rôles : `client` par défaut ; un restaurateur reçoit `client` et `restaurateur` (il peut commander ailleurs avec le même compte) ; `admin` uniquement par seed.
 - Requêtes internes NATS (groupe `comptes`, `src/nats`) :

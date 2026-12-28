@@ -24,14 +24,14 @@ Sprints suivants : `livraisons`, `notifications` (FCM + SMS), `avis-rapports` (a
 
 ## Responsabilités
 
-| Service      | Possède                                                       | Publie                                                         | Écoute                                                                                                             |
-| ------------ | ------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| comptes      | utilisateurs, rôles, codes SMS, jetons                        | `comptes.utilisateur.cree`                                     | —                                                                                                                  |
-| restaurants  | restaurants, horaires, services, carte, catégories, recherche | `restaurants.restaurant.*`, `restaurants.services.modifies`    | — ; répond à `restaurants.carte.verifier`, `restaurants.restaurant.proprietaire`, `restaurants.reservation.config` |
-| commandes    | commandes, lignes (prix figés), historique de statuts         | `commandes.commande.creee`, `commandes.commande.statut_change` | `paiements.paiement.reussi/echoue` (met à jour `statutPaiement`) ; répond à `commandes.commande.montant`           |
-| reservations | réservations, occupation par créneau                          | `reservations.reservation.*`                                   | —                                                                                                                  |
-| paiements    | paiements, échanges avec l'agrégateur                         | `paiements.paiement.*`                                         | —                                                                                                                  |
-| passerelle   | aucune donnée                                                 | —                                                              | `commandes.*`, `reservations.*` pour les flux SSE                                                                  |
+| Service      | Possède                                                       | Publie                                                                                                              | Écoute                                                                                                             |
+| ------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| comptes      | utilisateurs, rôles, codes SMS, jetons                        | `comptes.utilisateur.cree`, `comptes.utilisateur.supprime` (chaque service efface alors les données de la personne) | —                                                                                                                  |
+| restaurants  | restaurants, horaires, services, carte, catégories, recherche | `restaurants.restaurant.*`, `restaurants.services.modifies`                                                         | — ; répond à `restaurants.carte.verifier`, `restaurants.restaurant.proprietaire`, `restaurants.reservation.config` |
+| commandes    | commandes, lignes (prix figés), historique de statuts         | `commandes.commande.creee`, `commandes.commande.statut_change`                                                      | `paiements.paiement.reussi/echoue` (met à jour `statutPaiement`) ; répond à `commandes.commande.montant`           |
+| reservations | réservations, occupation par créneau                          | `reservations.reservation.*`                                                                                        | —                                                                                                                  |
+| paiements    | paiements, échanges avec l'agrégateur                         | `paiements.paiement.*`                                                                                              | —                                                                                                                  |
+| passerelle   | aucune donnée                                                 | —                                                                                                                   | `commandes.*`, `reservations.*` pour les flux SSE                                                                  |
 
 ## Règles
 
@@ -101,7 +101,12 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - Une commande Mobile Money non payée reste `recue` et le restaurateur la voit. Il ne peut l'accepter qu'une fois le paiement `reussi`, sinon 409 `PAIEMENT_EN_ATTENTE`.
 - Le restaurateur peut annuler une commande `acceptee`, avec un motif. Le client ne peut annuler qu'une commande `recue`.
 - Quand un événement de Paiements change `statutPaiement`, Commandes publie `commandes.commande.paiement_change`, que la passerelle relaie en SSE comme les autres événements `commandes.*`.
-- Remboursements (commande Mobile Money payée puis annulée ou refusée) : sprint 3.
+- Commande Mobile Money payée puis refusée ou annulée : Paiements rembourse le client en entier, livraison comprise
+  (consommateur `paiements-commandes` sur `commandes.commande.statut_change`), puis publie
+  `paiements.paiement.rembourse` ; Commandes passe `statutPaiement` à `rembourse`.
+- La plateforme garde sa commission (5 % du sous-total) quand le restaurant refuse ou annule une commande payée ; elle est à la
+  charge du restaurant. Si le client annule avant l'acceptation, il n'y a pas de commission (règle courante du secteur). Avis et rapports la compte dans `commissions` et la déduit du `net` du restaurant. Le reversement de ce
+  net au restaurant n'est pas automatisé.
 - Flux SSE : la passerelle relit la commande complète par la requête `commandes.commande.lire` à chaque événement. Les événements restent légers.
 - Le filtre `date` s'applique en heure locale (Africa/Douala).
 
@@ -134,6 +139,12 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 3. `recuperee` exige la commande `prete` (lue par `commandes.commande.livraison`). Livraisons n'appelle pas Commandes en HTTP : Commandes écoute `livraisons.course.statut_change` et passe la commande `en_route` quand la course devient `recuperee`.
 4. `livree` exige le code de remise à 4 chiffres, que seul le client voit (5 essais, puis 429). Livraisons publie la course `livree` ; Commandes passe la commande `livree` et, en espèces, `statutPaiement` → `reussi`.
 5. Le restaurateur garde les transitions manuelles `en_route`/`livree` pour une commande sans course attribuée (livreur hors application).
+
+### Localisation et carte
+
+- Solution gratuite et sans clé : GPS de l'appareil (`geolocator`) et fond de carte OpenStreetMap (`flutter_map`).
+- `RestaurantResume.position` place les restaurants sur la carte. Le tri par distance se fait dans l'app : la position du client n'est jamais envoyée au serveur, sauf s'il l'ajoute à son adresse de livraison (`livraison.position`).
+- `PUT /courses/{id}/position` : le livreur envoie sa position pendant la course seulement (`acceptee`, `recuperee`). Livraisons garde la dernière, sans trace, et l'efface à la fin. Le client relit `GET /commandes/{id}/course` toutes les 10 s ; aucun événement NATS n'est publié pour une position.
 
 ### Notifications
 

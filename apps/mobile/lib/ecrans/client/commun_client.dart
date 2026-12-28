@@ -8,6 +8,7 @@ import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/mouvement.dart';
 
 /// Libellé d'un quartier ou d'une cuisine à partir de son code.
 String libelleDe(List<Categorie>? liste, String code, String langue) {
@@ -16,6 +17,27 @@ String libelleDe(List<Categorie>? liste, String code, String langue) {
   }
   return code;
 }
+
+/// Dessin d'une cuisine, pour la reconnaître d'un coup d'œil sans photo.
+/// Une cuisine ajoutée par un restaurateur prend les couverts.
+IconData iconeCuisine(String? code) => switch (code) {
+  'local' => Icons.rice_bowl_rounded,
+  'grillades' => Icons.kebab_dining_rounded,
+  'poisson' => Icons.set_meal_rounded,
+  'poulet' => Icons.outdoor_grill_rounded,
+  'sauces' => Icons.soup_kitchen_rounded,
+  _ => Icons.restaurant_rounded,
+};
+
+/// Dessin d'un plat sans photo, selon sa catégorie.
+IconData iconePlat(String? categorie) => switch (categorie) {
+  'boisson' => Icons.local_drink_rounded,
+  'dessert' => Icons.icecream_rounded,
+  'grillades' => Icons.kebab_dining_rounded,
+  'entree' => Icons.tapas_rounded,
+  'plat' => Icons.rice_bowl_rounded,
+  _ => Icons.restaurant_rounded,
+};
 
 /// Méta d'un restaurant : cuisine · quartier · frais de livraison (ou « Sur place »).
 List<String> metaRestaurant(BuildContext context, WidgetRef ref, RestaurantResume r) {
@@ -59,9 +81,10 @@ Future<void> choisirQuartier(BuildContext context, WidgetRef ref) async {
 
 /// Carte restaurant horizontale (250 px) de l'accueil.
 class CarteRestaurant extends ConsumerWidget {
-  const CarteRestaurant({super.key, required this.restaurant, this.largeur = 250});
+  const CarteRestaurant({super.key, required this.restaurant, this.largeur = 250, this.hauteurPhoto = 140});
   final RestaurantResume restaurant;
   final double largeur;
+  final double hauteurPhoto;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,15 +92,24 @@ class CarteRestaurant extends ConsumerWidget {
     final r = restaurant;
     return SizedBox(
       width: largeur,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Rayons.carte),
+      child: CarteTactile(
         onTap: () => context.push('/client/restaurants/${r.id}'),
-        child: Column(
+        construire: (context, actif) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Stack(
               children: [
-                Visuel(url: r.photoUrl, largeur: largeur, hauteur: 140, rayon: Rayons.carte, graine: r.nom),
+                ZoomDoux(
+                  actif: actif,
+                  rayon: Rayons.carte,
+                  child: Visuel(
+                    url: r.photoUrl,
+                    largeur: largeur,
+                    hauteur: hauteurPhoto,
+                    graine: r.nom,
+                    icone: iconeCuisine(r.cuisines.firstOrNull),
+                  ),
+                ),
                 if (!r.ouvertMaintenant)
                   Positioned(
                     left: 10,
@@ -90,7 +122,12 @@ class CarteRestaurant extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(r.nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(16, graisse: 700)),
+                  child: Text(
+                    r.nom,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: texte(16, graisse: 700, couleur: actif ? Couleurs.indigo : Couleurs.encre),
+                  ),
                 ),
                 if (r.noteMoyenne != null) Note(valeur: r.noteMoyenne!),
               ],
@@ -123,4 +160,42 @@ Future<void> ajouterAuPanier(BuildContext context, WidgetRef ref, RestaurantResu
     if (ok != true) return;
   }
   panier.ajouter(r, p);
+}
+
+/// Bouton « + » qui devient un compteur dès que le plat est au panier.
+class AjoutPanier extends ConsumerWidget {
+  const AjoutPanier({super.key, required this.restaurant, required this.plat, required this.quantite});
+  final RestaurantResume restaurant;
+  final Plat plat;
+  final int quantite;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final commandable = plat.disponible && restaurant.ouvertMaintenant;
+    return AnimatedSwitcher(
+      duration: duree(context, Mouvement.moyen),
+      switchInCurve: Mouvement.courbe,
+      transitionBuilder: (enfant, a) => FadeTransition(
+        opacity: a,
+        child: SizeTransition(sizeFactor: a, axis: Axis.horizontal, alignment: Alignment.centerRight, child: enfant),
+      ),
+      layoutBuilder: (actuel, anciens) => Stack(
+        alignment: Alignment.centerRight,
+        children: [
+          ...anciens.map((w) => IgnorePointer(child: w)),
+          ?actuel,
+        ],
+      ),
+      child: quantite > 0
+          ? Compteur(
+              valeur: quantite,
+              onMoins: () => ref.read(panierProvider.notifier).retirer(plat.id),
+              onPlus: quantite < quantiteMax ? () => ref.read(panierProvider.notifier).ajouter(restaurant, plat) : null,
+            )
+          : BoutonAjouter(
+              libelle: AppLocalizations.of(context).actionAjouterPlat(plat.nom),
+              onPressed: commandable ? () => ajouterAuPanier(context, ref, restaurant, plat) : null,
+            ),
+    );
+  }
 }

@@ -1,3 +1,5 @@
+import type { RequetesInternes } from '@resto/contracts';
+
 /** Ligne figée d'une commande, telle que relue par `commandes.commande.lire`. */
 export interface LigneLue {
   platId: string;
@@ -22,11 +24,8 @@ export interface CommandeLue {
   creeLe: string;
 }
 
-export interface ResumeRestaurant {
-  nom: string;
-  quartier: string;
-  proprietaireId: string;
-}
+/** Identité du restaurant ; les champs facultatifs manquent s'ils ne sont pas renseignés. */
+export type ResumeRestaurant = RequetesInternes['restaurants.restaurant.resume']['reponse'];
 
 /**
  * Lectures auprès des autres services (requêtes NATS request/reply, 2 s au plus).
@@ -41,6 +40,11 @@ export interface SourcesExternes {
   estProprietaire(restaurantId: string, utilisateurId: string): Promise<boolean>;
   /** Restaurants : en-tête du rapport ; `null` si le restaurant est inconnu. */
   resumeRestaurant(restaurantId: string): Promise<ResumeRestaurant | null>;
+  /**
+   * Restaurants : octets d'une image de la plateforme (`/api/v1/images/<id>`). `null` si l'adresse est
+   * extérieure (jamais téléchargée), l'image inconnue ou le service injoignable (jamais d'erreur).
+   */
+  lireImage(url: string): Promise<Buffer | null>;
   /** Commandes : commande complète ; `null` si inconnue. */
   lireCommande(commandeId: string): Promise<CommandeLue | null>;
 }

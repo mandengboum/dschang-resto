@@ -11,10 +11,18 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
+import '../auth/cadre_auth.dart' show normaliserTelephone;
 import 'commun_client.dart';
 
 const _uuid = Uuid();
 const personnesMax = 50;
+
+/// Jours proposés d'un geste ; au-delà, le calendrier.
+const joursRapides = 14;
+
+/// Dernier jour réservable dans le calendrier, à partir d'aujourd'hui.
+const joursMax = 90;
 
 String dateApi(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
@@ -36,6 +44,9 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
   String? _heure;
   int _personnes = 2;
   final _note = TextEditingController();
+  late final TextEditingController _nom;
+  late final TextEditingController _tel;
+  bool _tente = false;
   Future<List<Creneau>>? _creneaux;
   bool _enCours = false;
 
@@ -45,12 +56,17 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
   @override
   void initState() {
     super.initState();
+    final u = ref.read(sessionProvider).utilisateur;
+    _nom = TextEditingController(text: u?.nom);
+    _tel = TextEditingController(text: u?.telephone?.replaceFirst('+237', ''));
     _charger();
   }
 
   @override
   void dispose() {
     _note.dispose();
+    _nom.dispose();
+    _tel.dispose();
     super.dispose();
   }
 
@@ -75,6 +91,15 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
 
   Future<void> _reserver(Restaurant r) async {
     final l = AppLocalizations.of(context);
+    final nom = _nom.text.trim();
+    final telephone = normaliserTelephone(_tel.text);
+    if (nom.length < 2 || telephone == null) {
+      setState(() => _tente = true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l.reservationCompleterInfos)));
+      return;
+    }
     setState(() => _enCours = true);
     try {
       final res = await ref
@@ -85,6 +110,8 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
               date: dateApi(_date),
               heure: _heure!,
               personnes: _personnes,
+              clientNom: nom,
+              clientTelephone: telephone,
               note: _note.text.trim().isEmpty ? null : _note.text.trim(),
             ),
             cleIdempotence: _cle,
@@ -110,6 +137,12 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
                   textAlign: TextAlign.center,
                   style: texte(15, couleur: Couleurs.gris),
                 ),
+                const SizedBox(height: Espace.e8),
+                Text(
+                  '${l.reservationAuNom(nom)} · $telephone',
+                  textAlign: TextAlign.center,
+                  style: texte(15, graisse: 600),
+                ),
                 const SizedBox(height: Espace.e16),
                 ElevatedButton(onPressed: () => Navigator.of(c).pop(), child: Text(l.actionCompris)),
               ],
@@ -127,6 +160,23 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     }
   }
 
+  Future<void> _autreDate() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: _debut,
+      lastDate: _debut.add(const Duration(days: joursMax)),
+    );
+    if (d != null && mounted) _changer(() => _date = d, recharger: true);
+  }
+
+  /// Ajoute une demande courante au texte libre, ou l'en retire.
+  void _basculerDemande(String demande) => _changer(() {
+    final parties = _note.text.split(', ').where((x) => x.trim().isNotEmpty).toList();
+    parties.contains(demande) ? parties.remove(demande) : parties.add(demande);
+    _note.text = parties.join(', ');
+  });
+
   String _libelleDate(AppLocalizations l, DateTime d, {bool court = true}) =>
       DateFormat(court ? 'E d' : 'EEEE d MMMM', l.localeName).format(d);
 
@@ -139,7 +189,7 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     return Scaffold(
       backgroundColor: Couleurs.blanc,
       body: fiche.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SqueletteListe(),
         error: (e, _) => SafeArea(
           child: BlocErreur(
             message: messageErreur(l, e),
@@ -163,12 +213,24 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
                   const SizedBox(height: Espace.e20),
                   Text(l.reservationDate, style: texte(15, graisse: 700)),
                   const SizedBox(height: Espace.e12),
+                  SizedBox(
+                    height: 68,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: joursRapides,
+                      separatorBuilder: (_, _) => const SizedBox(width: Espace.e8),
+                      itemBuilder: (_, i) =>
+                          SizedBox(width: 62, child: _caseDate(l, DateUtils.addDaysToDate(_debut, i))),
+                    ),
+                  ),
                   Row(
                     children: [
-                      for (var i = 0; i < 5; i++) ...[
-                        if (i > 0) const SizedBox(width: Espace.e8),
-                        Expanded(child: _caseDate(l, _debut.add(Duration(days: i)))),
-                      ],
+                      Expanded(child: Text(_libelleDate(l, _date, court: false), style: texte(14, graisse: 600))),
+                      TextButton.icon(
+                        onPressed: _autreDate,
+                        icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                        label: Text(l.reservationAutreDate),
+                      ),
                     ],
                   ),
                   const SizedBox(height: Espace.e20),
@@ -218,13 +280,57 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
                     ),
                   ),
                   const SizedBox(height: Espace.e20),
+                  Text(l.reservationVosInfos, style: texte(15, graisse: 700)),
+                  const SizedBox(height: Espace.e4),
+                  Text(l.reservationVosInfosAide, style: texte(13, couleur: Couleurs.gris)),
+                  const SizedBox(height: Espace.e12),
+                  TextField(
+                    controller: _nom,
+                    maxLength: 100,
+                    autofillHints: const [AutofillHints.name],
+                    textCapitalization: TextCapitalization.words,
+                    onChanged: (_) => _changer(() {}),
+                    decoration: InputDecoration(
+                      labelText: l.reservationNom,
+                      counterText: '',
+                      errorText: _tente && _nom.text.trim().length < 2 ? l.erreurNomRequis : null,
+                    ),
+                  ),
+                  const SizedBox(height: Espace.e12),
+                  TextField(
+                    controller: _tel,
+                    keyboardType: TextInputType.phone,
+                    autofillHints: const [AutofillHints.telephoneNumberNational],
+                    onChanged: (_) => _changer(() {}),
+                    decoration: InputDecoration(
+                      labelText: l.profilTelephone,
+                      prefixText: '+237 ',
+                      hintText: '6XX XX XX XX',
+                      errorText: _tente && normaliserTelephone(_tel.text) == null ? l.erreurTelephoneFormat : null,
+                    ),
+                  ),
+                  const SizedBox(height: Espace.e20),
+                  Wrap(
+                    spacing: Espace.e8,
+                    runSpacing: Espace.e8,
+                    children: [
+                      for (final d in [
+                        l.reservationRapideAnniversaire,
+                        l.reservationRapideBebe,
+                        l.reservationRapideTerrasse,
+                        l.reservationRapideAcces,
+                      ])
+                        Puce(libelle: d, active: _note.text.split(', ').contains(d), onTap: () => _basculerDemande(d)),
+                    ],
+                  ),
+                  const SizedBox(height: Espace.e12),
                   TextField(
                     controller: _note,
                     maxLength: 300,
                     minLines: 1,
                     maxLines: 3,
                     textCapitalization: TextCapitalization.sentences,
-                    onChanged: (_) => _cle = _uuid.v4(),
+                    onChanged: (_) => _changer(() {}),
                     decoration: InputDecoration(labelText: l.reservationDemande, hintText: l.reservationDemandeExemple),
                   ),
                 ],

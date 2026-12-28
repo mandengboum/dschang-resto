@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { signatureValide, signer } from '../domaine/signature.js';
 import type {
   DemandePaiement,
+  DemandeRemboursement,
   EnTetes,
   FournisseurPaiement,
   NotificationPaiement,
@@ -81,6 +82,15 @@ export class Simulateur implements FournisseurPaiement {
     if (Date.now() < op.echeance) return { statut: 'en_attente' };
     const { statut, raison } = op.resultat;
     return raison ? { statut, raison } : { statut };
+  }
+
+  /** Remboursement simulé : toujours accepté. */
+  async rembourser(d: DemandeRemboursement) {
+    return { referenceAgregateur: `SIMR-${d.remboursementId}` };
+  }
+
+  async lireStatutRemboursement(): Promise<StatutFournisseur> {
+    return { statut: 'reussi' };
   }
 
   /** Corps envoyé : `{ reference, referenceMarchand, statut, raison?, montant }`. */

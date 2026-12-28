@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { signer } from '../src/domaine/signature.js';
 import { ErreurMetier } from '../src/erreurs.js';
-import type { FournisseurPaiement } from '../src/fournisseurs/fournisseur-paiement.js';
+import type {
+  DemandePaiement,
+  DemandeRemboursement,
+  FournisseurPaiement,
+} from '../src/fournisseurs/fournisseur-paiement.js';
 import { Simulateur } from '../src/fournisseurs/simulateur.js';
 import { DELAI_EXPIRATION_MS, PaiementsService } from '../src/paiements.service.js';
 import { CommandesFaux, DepotMemoire } from './doubles.js';
@@ -39,6 +43,11 @@ function monter(options: { fournisseur?: FournisseurPaiement } = {}) {
   };
   return { depot, commandes, service, commande, simulateur, envois };
 }
+
+const sansRemboursement = {
+  rembourser: async () => assert.fail('aucun remboursement attendu'),
+  lireStatutRemboursement: async () => assert.fail('aucun remboursement attendu'),
+};
 
 async function rejette(p: Promise<unknown>, code: string) {
   await assert.rejects(p, (e) => e instanceof ErreurMetier && e.code === code);
@@ -108,6 +117,7 @@ test('initier : agrégateur en panne → paiement échoué, événement echoue, 
     },
     verifierNotification: () => null,
     lireStatut: async () => ({ statut: 'en_attente' }),
+    ...sansRemboursement,
   };
   const { service, commande, depot } = monter({ fournisseur: enPanne });
   await rejette(service.initier(CLIENT, saisie(commande())), 'SERVICE_INDISPONIBLE');
@@ -232,6 +242,7 @@ test('rattrapage : relit le statut chez l’agrégateur, puis expire les paiemen
     initier: async (d) => ({ referenceAgregateur: `L-${d.paiementId}` }),
     verifierNotification: () => null,
     lireStatut: async () => ({ statut }),
+    ...sansRemboursement,
   };
   const { service, commande, depot } = monter({ fournisseur: lent });
   const a = await service.initier(CLIENT, saisie(commande()));
@@ -253,4 +264,90 @@ test('rattrapage : relit le statut chez l’agrégateur, puis expire les paiemen
 
   await service.rattraper(60_000, new Date(Date.now() + DELAI_EXPIRATION_MS + 1000));
   assert.equal((await depot.lire(b.id))!.raison, 'DELAI_DEPASSE');
+});
+
+// --- Remboursements -------------------------------------------------------
+
+/** Agrégateur factice : paiement réussi d'emblée, remboursements réglés par le test. */
+function agregateurRemboursant() {
+  const demandes: DemandeRemboursement[] = [];
+  const f = {
+    nom: 'faux',
+    initier: async (d: DemandePaiement) => ({ referenceAgregateur: `P-${d.paiementId}` }),
+    verifierNotification: () => null,
+    lireStatut: async () => ({ statut: 'reussi' as const }),
+    rembourser: async (d: DemandeRemboursement) => {
+      demandes.push(d);
+      if (f.panne) throw new Error('réponse perdue');
+      return { referenceAgregateur: `R-${demandes.length}` };
+    },
+    lireStatutRemboursement: async () => ({ statut: f.statut }),
+    panne: false,
+    statut: 'reussi' as 'reussi' | 'echoue' | 'en_attente',
+  };
+  return { f, demandes };
+}
+
+async function payer(m: ReturnType<typeof monter>, total = 4200) {
+  const id = m.commande({ total });
+  const p = await m.service.initier(CLIENT, saisie(id));
+  await m.service.rattraper(-1000);
+  assert.equal(m.depot.paiements.get(p.id)!.statut, 'reussi');
+  return { commandeId: id, paiementId: p.id };
+}
+
+test('commande payée puis refusée : remboursée en entier, une seule fois', async () => {
+  const { f, demandes } = agregateurRemboursant();
+  const m = monter({ fournisseur: f });
+  const { commandeId, paiementId } = await payer(m, 7300);
+  await m.service.commandeClose(commandeId);
+  await m.service.commandeClose(commandeId);
+  await m.service.traiterRemboursements();
+  assert.equal(demandes.length, 1);
+  assert.equal(demandes[0]!.montant, 7300);
+  assert.equal(demandes[0]!.referencePaiement, `P-${paiementId}`);
+  assert.equal(m.depot.paiements.get(paiementId)!.statut, 'rembourse');
+  assert.deepEqual(m.depot.sujets().slice(-2), [
+    'paiements.paiement.reussi',
+    'paiements.paiement.rembourse',
+  ]);
+});
+
+test('commande annulée avant que le paiement aboutisse : remboursée après coup', async () => {
+  const { f, demandes } = agregateurRemboursant();
+  const m = monter({ fournisseur: f });
+  const id = m.commande();
+  const p = await m.service.initier(CLIENT, saisie(id));
+  await m.service.commandeClose(id);
+  assert.equal(demandes.length, 0, 'rien à rendre tant que rien n’est payé');
+  await m.service.rattraper(-1000);
+  await m.service.traiterRemboursements();
+  assert.equal(m.depot.paiements.get(p.id)!.statut, 'rembourse');
+});
+
+test('réponse perdue : même référence au nouvel essai ; échec confirmé : nouvelle référence', async () => {
+  const { f, demandes } = agregateurRemboursant();
+  const m = monter({ fournisseur: f });
+  const { commandeId, paiementId } = await payer(m);
+  const plusTard = () => {
+    const t = new Date(m.depot.maintenant().getTime() + 24 * 3600_000);
+    m.depot.maintenant = () => t;
+    return m.service.traiterRemboursements(t);
+  };
+  f.panne = true;
+  await m.service.commandeClose(commandeId);
+  await m.service.traiterRemboursements();
+  assert.equal(demandes.length, 1, 'pas de nouvel essai avant le délai');
+  f.panne = false;
+  f.statut = 'echoue';
+  await plusTard();
+  assert.equal(demandes[1]!.remboursementId, demandes[0]!.remboursementId);
+  assert.equal(m.depot.paiements.get(paiementId)!.statut, 'reussi');
+  f.statut = 'en_attente';
+  await plusTard();
+  assert.notEqual(demandes[2]!.remboursementId, demandes[1]!.remboursementId);
+  f.statut = 'reussi';
+  await plusTard();
+  assert.equal(demandes.length, 3, 'en attente : on relit le statut, on ne renvoie rien');
+  assert.equal(m.depot.paiements.get(paiementId)!.statut, 'rembourse');
 });

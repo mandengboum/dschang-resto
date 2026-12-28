@@ -9,6 +9,7 @@ import 'etat/notifications.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'routeur.dart';
 import 'theme/app_theme.dart';
+import 'ui/mouvement.dart';
 import 'ui/notifications.dart';
 
 class AppDschang extends ConsumerWidget {
@@ -25,6 +26,7 @@ class AppDschang extends ConsumerWidget {
       },
       debugShowCheckedModeBanner: false,
       theme: construireTheme(),
+      scrollBehavior: const DefilementSite(),
       locale: ref.watch(langueProvider),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [

@@ -6,6 +6,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../../ui/mouvement.dart';
 import 'onglets_a_venir.dart';
 
 /// Coquille des onglets client : Accueil, Recherche, Commandes, Réservations, Profil.
@@ -16,7 +17,7 @@ class CoquilleClient extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     backgroundColor: Couleurs.blanc,
-    body: coquille,
+    body: FonduChangement(cle: coquille.currentIndex, child: coquille),
     bottomNavigationBar: estLarge(context)
         ? null
         : BarreOngletsClient(
@@ -67,10 +68,12 @@ class BarreOngletsClient extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
+                          AnimatedContainer(
+                            duration: duree(context, Mouvement.moyen),
+                            curve: Mouvement.courbe,
                             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
                             decoration: BoxDecoration(
-                              color: i == actif ? Couleurs.indigoClair : null,
+                              color: i == actif ? Couleurs.indigoClair : Couleurs.indigoClair.withValues(alpha: 0),
                               borderRadius: BorderRadius.circular(Rayons.pilule),
                             ),
                             child: Icon(onglets[i].$1, size: 22, color: i == actif ? Couleurs.indigo : Couleurs.gris),

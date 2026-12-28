@@ -20,6 +20,8 @@ import 'composants.dart';
 (IconData, Color, Color) aspectNotification(String type) => switch (type) {
   'commande_nouvelle' || 'commande_statut' => (Icons.shopping_bag_outlined, Couleurs.indigoClair, Couleurs.indigo),
   'paiement_reussi' ||
+  'paiement_rembourse' ||
+  'commande_remboursee' ||
   'restaurant_decide' ||
   'livreur_decide' => (Icons.verified_outlined, Couleurs.feuilleClair, Couleurs.feuilleTexte),
   'commande_annulee_client' ||

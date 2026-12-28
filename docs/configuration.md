@@ -160,6 +160,11 @@ CamPay peut appeler cette adresse en GET ou en POST ; les deux sont acceptés. L
 vérifiée avec `CAMPAY_CLE_WEBHOOK` : sans la bonne clé, le rappel est refusé (401) et le paiement est rattrapé par une
 lecture de statut toutes les 30 s.
 
+**Remboursements.** Une commande payée puis refusée ou annulée est remboursée automatiquement. Avec CamPay, c'est un
+retrait depuis votre solde : autorisez les retraits par API dans les réglages de l'application CamPay et gardez un solde
+suffisant. Avec Notch Pay, renseignez `NOTCHPAY_CLE_PRIVEE`. Tant que l'agrégateur refuse, la demande est retentée et
+l'erreur est dans les journaux du service Paiements.
+
 **Notch Pay (repli).** Compte sur <https://business.notchpay.co>, clés dans _Settings > API keys_. Adresse du webhook :
 `https://<passerelle>/api/v1/paiements/notifications/notchpay`. À vérifier en mode test avant la production : la
 documentation de Notch Pay varie d'une page à l'autre sur la forme des réponses ; le code lit les deux formes connues.
@@ -220,10 +225,22 @@ Pour le push web, lancer aussi `dart run tool/config_firebase_web.dart` dans `ap
 
 ## App Flutter : réel ou démo
 
-| Variable (`--dart-define`) | Rôle                                                                                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`                  | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)   |
-| `GOOGLE_CLIENT_ID`         | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif |
+| Variable (`--dart-define`)             | Rôle                                                                                                                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                              | adresse de la passerelle, ex. `http://localhost:3000/api/v1`. Absente : mode démo (données simulées, aucun serveur)                                                                 |
+| `CARTE_TUILES_URL`                     | fond de carte. Absente : tuiles publiques OpenStreetMap, gratuites et sans clé                                                                                                      |
+| `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP`    | contacts affichés dans « Aide », « À propos » et les règles. Absents : la rubrique « Nous contacter » est masquée                                                                   |
+| `EXPLOITANT_NOM`, `EXPLOITANT_ADRESSE` | qui exploite l'application, affiché dans les conditions d'utilisation et la politique de confidentialité. Absents : la ligne n'apparaît pas. **À remplir avant d'ouvrir au public** |
+| `GOOGLE_CLIENT_ID`                     | client Web Google (voir [Connexion Google](#connexion-google)). En mode démo, le bouton Google ouvre un compte fictif                                                               |
+
+**Conditions et confidentialité** : textes dans `apps/mobile/lib/ecrans/regles_textes.dart`. Après un changement qui
+touche les droits ou les données, augmenter `versionConditions` (`apps/mobile/lib/api/modeles.dart`) et
+`VERSION_CONDITIONS` (`packages/contracts/src/common.ts`) ensemble : l'accord est alors redemandé à chaque compte. Pages
+publiques à donner aux magasins d'applications : `/#/confidentialite` et `/#/suppression-compte`.
+
+**Site en ligne (GitHub Pages)** : saisir ces variables dans le dépôt, _Settings > Secrets and variables > Actions >
+Variables_, puis relancer le workflow « pages ». Elles sont lisibles par tout visiteur du site : y mettre une clé de
+carte limitée à l'adresse du site, jamais une clé secrète (paiement, e-mail, SMS), qui va sur le serveur.
 
 En mode démo, le code e-mail est toujours `123456` ; `admin@gmail.com` demande le mot de passe, comme en vrai.
 

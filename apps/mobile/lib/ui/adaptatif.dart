@@ -13,6 +13,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import 'composants.dart';
 import 'logo.dart';
+import 'mouvement.dart';
 import 'notifications.dart';
 
 /// Largeur à partir de laquelle l'app prend une mise en page de site web
@@ -148,19 +149,21 @@ class CadreEspace extends StatelessWidget {
   Widget build(BuildContext context) {
     final espace = espaceDuChemin(chemin);
     if (!estLarge(context) || espace == null) return child;
+    // Côté client, chaque page occupe toute la largeur et centre elle-même son contenu.
+    final pleineLargeur = espace == Role.client;
     return Scaffold(
-      backgroundColor: Couleurs.brume,
+      backgroundColor: pleineLargeur ? Couleurs.blanc : Couleurs.brume,
       body: Column(
         children: [
           BarreSiteWeb(espace: espace, chemin: chemin),
           Expanded(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: largeurContenuMax),
+                constraints: BoxConstraints(maxWidth: pleineLargeur ? double.infinity : largeurContenuMax),
                 child: DecoratedBox(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: Couleurs.blanc,
-                    border: Border.symmetric(vertical: BorderSide(color: Couleurs.ligne)),
+                    border: pleineLargeur ? null : const Border.symmetric(vertical: BorderSide(color: Couleurs.ligne)),
                   ),
                   // Les écrans gardent leur propre Scaffold : MediaQuery sans marge haute pour éviter un double SafeArea.
                   child: MediaQuery.removePadding(context: context, removeTop: true, child: child),
@@ -221,15 +224,18 @@ class BarreSiteWeb extends ConsumerWidget {
                         ),
                       ),
                       if (espace == Role.client) ...[
-                        Badge(
-                          isLabelVisible: articles > 0,
-                          label: Text('$articles'),
-                          backgroundColor: Couleurs.piment,
-                          child: BoutonIcone(
-                            icone: Icons.shopping_basket_outlined,
-                            libelle: l.panierTitre,
-                            fond: Couleurs.brume,
-                            onPressed: () => context.push('/client/panier'),
+                        Rebond(
+                          valeur: articles,
+                          child: Badge(
+                            isLabelVisible: articles > 0,
+                            label: Text('$articles'),
+                            backgroundColor: Couleurs.piment,
+                            child: BoutonIcone(
+                              icone: Icons.shopping_basket_outlined,
+                              libelle: l.panierTitre,
+                              fond: Couleurs.brume,
+                              onPressed: () => context.push('/client/panier'),
+                            ),
                           ),
                         ),
                         const SizedBox(width: Espace.e12),
@@ -272,10 +278,12 @@ class _LienBarre extends ConsumerWidget {
           relireOnglet(ref, onglet.chemin);
           context.go(onglet.chemin);
         },
-        child: Container(
+        child: AnimatedContainer(
+          duration: duree(context, Mouvement.moyen),
+          curve: Mouvement.courbe,
           padding: const EdgeInsets.symmetric(horizontal: Espace.e14, vertical: Espace.e8),
           decoration: BoxDecoration(
-            color: actif ? Couleurs.indigoClair : null,
+            color: actif ? Couleurs.indigoClair : Couleurs.indigoClair.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(Rayons.pilule),
           ),
           child: Row(
@@ -283,10 +291,7 @@ class _LienBarre extends ConsumerWidget {
             children: [
               Icon(onglet.icone, size: 18, color: actif ? Couleurs.indigo : Couleurs.gris),
               const SizedBox(width: Espace.e8),
-              Text(
-                onglet.libelle,
-                style: texte(14, graisse: actif ? 700 : 500, couleur: actif ? Couleurs.indigo : Couleurs.encre),
-              ),
+              Text(onglet.libelle, style: texte(14, graisse: 600, couleur: actif ? Couleurs.indigo : Couleurs.encre)),
             ],
           ),
         ),
@@ -407,6 +412,25 @@ class _MenuCompte extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Page centrée sur grand écran, pour que les formulaires et les listes restent faciles à lire.
+/// Sur téléphone, ne change rien.
+class ContenuCentre extends StatelessWidget {
+  const ContenuCentre({super.key, required this.child, this.largeurMax = 760});
+  final Widget child;
+  final double largeurMax;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Couleurs.blanc,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: estLarge(context) ? largeurMax : double.infinity),
+        child: child,
+      ),
+    ),
+  );
 }
 
 /// Grille de cartes qui s'adapte à la largeur : une colonne sur téléphone, plusieurs sur grand écran.

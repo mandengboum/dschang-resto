@@ -73,7 +73,46 @@ class _EtatVentesResto extends ConsumerState<EcranVentesResto> {
   }
 }
 
-/// Carte du chiffre d'affaires, barres par jour et plats les plus vendus (réutilisé par l'admin).
+/// Ce qui revient au restaurant : ventes moins commissions, celles des commandes remboursées comprises.
+class BlocNet extends StatelessWidget {
+  const BlocNet({super.key, required this.stats});
+  final Statistiques stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final s = stats;
+    Widget ligne(String libelle, String valeur, {bool fort = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: Espace.e4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(libelle, style: texte(14, graisse: fort ? 700 : 400)),
+          ),
+          const SizedBox(width: Espace.e8),
+          Text(valeur, style: texte(fort ? 16 : 14, graisse: 700, couleur: fort ? Couleurs.indigo : Couleurs.encre)),
+        ],
+      ),
+    );
+    return CartePro(
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ligne(l.ventesNet, formaterXaf(context, s.net), fort: true),
+          ligne(l.ventesCommissions, formaterXaf(context, s.commissions)),
+          if (s.remboursements > 0) ...[
+            ligne(l.ventesDontRemboursees, formaterXaf(context, s.commissionsRemboursements)),
+            ligne(l.ventesRembourse, formaterXaf(context, s.remboursements)),
+          ],
+          const SizedBox(height: Espace.e4),
+          Text(l.ventesNetAide, style: texte(12, couleur: Couleurs.gris)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Carte du chiffre d'affaires, net du restaurant, barres par jour et plats les plus vendus (réutilisé par l'admin).
 class BlocVentes extends StatelessWidget {
   const BlocVentes({super.key, required this.stats, required this.periode, this.plats = true});
   final Statistiques stats;
@@ -111,6 +150,8 @@ class BlocVentes extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: Espace.e12),
+        BlocNet(stats: s),
         if (periode != Periode.jour && s.parJour.isNotEmpty) ...[
           const SizedBox(height: Espace.e20),
           BarresJours(jours: s.parJour),

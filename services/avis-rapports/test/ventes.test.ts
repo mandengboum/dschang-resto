@@ -58,7 +58,13 @@ describe('vue de lecture des ventes et statistiques', () => {
     le: string,
     fin: keyof typeof CHEMINS,
     lignes: { platId: string; nom: string; prixUnitaire: number; quantite: number }[],
-    options: { mode?: ModeCommande; restaurantId?: string; fraisLivraison?: number } = {},
+    options: {
+      mode?: ModeCommande;
+      restaurantId?: string;
+      fraisLivraison?: number;
+      modePaiement?: 'especes' | 'mobile_money';
+      par?: string;
+    } = {},
   ): Promise<string> {
     const commandeId = randomUUID();
     const mode = options.mode ?? (fin === 'livree' ? 'livraison' : 'sur_place');
@@ -70,7 +76,7 @@ describe('vue de lecture des ventes et statistiques', () => {
       restaurantId,
       clientId: CLIENT,
       mode,
-      modePaiement: 'especes',
+      modePaiement: options.modePaiement ?? 'especes',
       statut: fin,
       sousTotal,
       fraisLivraison: frais,
@@ -86,7 +92,7 @@ describe('vue de lecture des ventes et statistiques', () => {
           restaurantId,
           clientId: CLIENT,
           mode,
-          modePaiement: 'especes',
+          modePaiement: options.modePaiement ?? 'especes',
           sousTotal,
           fraisLivraison: frais,
           total: sousTotal + frais,
@@ -107,7 +113,7 @@ describe('vue de lecture des ventes et statistiques', () => {
             mode,
             ancien,
             nouveau,
-            parUtilisateurId: PROPRIETAIRE,
+            parUtilisateurId: options.par ?? PROPRIETAIRE,
           },
           le,
         ),
@@ -238,6 +244,74 @@ describe('vue de lecture des ventes et statistiques', () => {
       .get('/admin/statistiques?du=2026-12-15&au=2026-12-16')
       .set(en(PROPRIETAIRE, 'restaurateur'));
     assert.equal(refuse.status, 403);
+  });
+
+  test('commande payée puis annulée par le restaurant : commission gardée, à la charge du restaurant', async () => {
+    const plat = (prixUnitaire: number) => [
+      { platId: NDOLE, nom: 'Ndolé', prixUnitaire, quantite: 1 },
+    ];
+    const mobile = { modePaiement: 'mobile_money' as const, mode: 'livraison' as const };
+    await commande('2026-12-15T10:00:00Z', 'livree', plat(10_000), mobile);
+    const annulee = await commande('2026-12-15T11:00:00Z', 'annulee', plat(4000), mobile);
+    await commande('2026-12-15T12:00:00Z', 'annulee', plat(2000), mobile); // jamais payée
+    const paiement = (nouveau: 'reussi' | 'echoue' | 'rembourse') =>
+      appliquer(
+        evenement('commandes.commande.paiement_change', {
+          commandeId: annulee,
+          restaurantId: RESTAURANT,
+          clientId: CLIENT,
+          ancien: 'en_attente',
+          nouveau,
+        }),
+      );
+    const lire = async () => {
+      const { commissions, commissionsRemboursements, remboursements, net, chiffreAffaires } = (
+        await stats('2026-12-15', '2026-12-15')
+      ).body;
+      return { commissions, commissionsRemboursements, remboursements, net, chiffreAffaires };
+    };
+    const attendu = {
+      chiffreAffaires: 10_000,
+      commissions: 700, // 500 sur la commande livrée, 200 sur la commande remboursée
+      commissionsRemboursements: 200,
+      remboursements: 4500, // livraison comprise
+      net: 9300,
+    };
+    await paiement('reussi');
+    assert.deepEqual(await lire(), attendu, 'remboursement en cours');
+    await paiement('rembourse');
+    await paiement('reussi');
+    await paiement('echoue');
+    assert.deepEqual(await lire(), attendu, 'rien ne remplace un remboursement');
+    const { rows } = await ctx.base.pool.query(
+      'SELECT statut_paiement FROM ventes_commandes WHERE commande_id = $1',
+      [annulee],
+    );
+    assert.equal(rows[0].statut_paiement, 'rembourse');
+  });
+
+  test('commande payée puis annulée par le client : remboursée, sans commission', async () => {
+    const commandeId = await commande(
+      '2026-12-15T10:00:00Z',
+      'annulee',
+      [{ platId: NDOLE, nom: 'Ndolé', prixUnitaire: 4000, quantite: 1 }],
+      { modePaiement: 'mobile_money', mode: 'emporter', par: CLIENT },
+    );
+    for (const nouveau of ['reussi', 'rembourse'] as const)
+      await appliquer(
+        evenement('commandes.commande.paiement_change', {
+          commandeId,
+          restaurantId: RESTAURANT,
+          clientId: CLIENT,
+          ancien: 'en_attente',
+          nouveau,
+        }),
+      );
+    const s = (await stats('2026-12-15', '2026-12-15')).body;
+    assert.equal(s.remboursements, 4000);
+    assert.equal(s.commissions, 0);
+    assert.equal(s.commissionsRemboursements, 0);
+    assert.equal(s.net, 0);
   });
 
   test('note moyenne des avis publiés pendant la période', async () => {

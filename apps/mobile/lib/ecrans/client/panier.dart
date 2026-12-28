@@ -11,6 +11,7 @@ import '../../etat/fournisseurs.dart';
 import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/choix_position.dart';
 import '../../ui/composants.dart';
 import 'commun_client.dart';
 import 'fiche_restaurant.dart';
@@ -176,7 +177,16 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
             EnTeteSimple(intitule: l.panierTitre),
             Expanded(
               child: Center(
-                child: Text(l.panierVide, style: texte(15, couleur: Couleurs.gris)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.shopping_basket_outlined, size: 40, color: Couleurs.gris),
+                    const SizedBox(height: Espace.e12),
+                    Text(l.panierVide, style: texte(16, graisse: 700)),
+                    const SizedBox(height: Espace.e16),
+                    FilledButton(onPressed: () => context.go('/client/accueil'), child: Text(l.commandesExplorer)),
+                  ],
+                ),
               ),
             ),
           ],
@@ -454,6 +464,7 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
   late final _tel = TextEditingController(
     text: (widget.initiale?.telephone ?? widget.telephoneParDefaut)?.replaceFirst('+237', ''),
   );
+  late Position? _position = widget.initiale?.position;
   String? _erreurAdresse;
   String? _erreurTel;
 
@@ -479,6 +490,7 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
         adresse: _adresse.text.trim(),
         indications: _indications.text.trim().isEmpty ? null : _indications.text.trim(),
         telephone: tel,
+        position: _position,
       ),
     );
   }
@@ -486,7 +498,8 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Padding(
+    // Défile quand le clavier ne laisse plus assez de place.
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -513,6 +526,13 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
             controller: _indications,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: l.adresseIndications),
+          ),
+          const SizedBox(height: Espace.e12),
+          ChampPosition(
+            libelle: l.positionLivraison,
+            aide: l.positionLivraisonAide,
+            valeur: _position,
+            onChanged: (p) => setState(() => _position = p),
           ),
           const SizedBox(height: Espace.e12),
           TextField(

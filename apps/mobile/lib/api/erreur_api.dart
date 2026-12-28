@@ -24,6 +24,7 @@ class ErreurApi implements Exception {
 /// Texte affiché à l'utilisateur pour un code d'erreur, dans sa langue.
 String messageErreur(AppLocalizations l, Object erreur) {
   final code = erreur is ErreurApi ? erreur.code : ErreurApi.inconnue;
+  final details = erreur is ErreurApi ? erreur.details : null;
   return switch (code) {
     ErreurApi.reseau => l.erreurReseau,
     'NON_AUTHENTIFIE' || 'JETON_INVALIDE' || 'SIGNATURE_INVALIDE' => l.erreurSessionExpiree,
@@ -31,6 +32,9 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'COMPTE_SUSPENDU' => l.erreurCompteSuspendu,
     'CODE_INVALIDE' || 'CODE_EXPIRE' => l.erreurCodeInvalide,
     'NOM_REQUIS' => l.erreurNomRequis,
+    'CONDITIONS_REQUISES' => l.erreurConditions,
+    'SUPPRESSION_IMPOSSIBLE' =>
+      details?['raison'] == 'administrateur' ? l.suppressionAdmin : l.erreurSuppressionEnCours,
     'MOT_DE_PASSE_REQUIS' => l.erreurMotDePasseRequis,
     'GOOGLE_JETON_INVALIDE' => l.erreurGoogle,
     'EMAIL_DEJA_UTILISE' => l.erreurEmailDejaUtilise,

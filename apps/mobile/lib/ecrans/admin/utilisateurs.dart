@@ -10,6 +10,8 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
+import '../auth/cadre_auth.dart' show MessageErreurFormulaire, emailPlausible, normaliserTelephone;
 import '../pro/commun_pro.dart';
 
 String libelleRole(AppLocalizations l, Role r) => switch (r) {
@@ -19,7 +21,8 @@ String libelleRole(AppLocalizations l, Role r) => switch (r) {
   Role.admin => l.roleAdmin,
 };
 
-/// 32 · Comptes > Utilisateurs : tous les comptes, recherche, filtre par rôle, suspension.
+/// 32 · Comptes > Utilisateurs : tous les comptes, recherche, filtre par rôle, création, modification,
+/// suspension et suppression.
 class ListeUtilisateursAdmin extends ConsumerStatefulWidget {
   const ListeUtilisateursAdmin({super.key});
 
@@ -134,6 +137,72 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
     }, succes: l.adminRolesEnregistres);
   }
 
+  void _remplacer(UtilisateurAdmin n) {
+    final i = _comptes.indexWhere((x) => x.id == n.id);
+    if (i >= 0) setState(() => _comptes[i] = n);
+  }
+
+  void _annoncer(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _creer() async {
+    final l = AppLocalizations.of(context);
+    final n = await showDialog<UtilisateurAdmin>(context: context, builder: (_) => const _DialogueCompte());
+    if (n == null || !mounted) return;
+    _annoncer(l.adminCompteCree(n.utilisateur.nom));
+    _charge = false;
+    await _recharger();
+  }
+
+  Future<void> _modifier(UtilisateurAdmin c) async {
+    final l = AppLocalizations.of(context);
+    final n = await showDialog<UtilisateurAdmin>(
+      context: context,
+      builder: (_) => _DialogueCompte(compte: c),
+    );
+    if (n == null || !mounted) return;
+    _remplacer(n);
+    _annoncer(l.adminCompteModifie);
+  }
+
+  Future<void> _supprimer(UtilisateurAdmin c) async {
+    final l = AppLocalizations.of(context);
+    if (c.utilisateur.roles.contains(Role.admin)) return _annoncer(l.adminSupprimerAdmin);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(l.adminSupprimerTitre(c.utilisateur.nom)),
+        content: SizedBox(
+          width: 420,
+          child: Text(
+            [
+              l.adminSupprimerTexte,
+              if (c.utilisateur.roles.contains(Role.restaurateur)) l.adminSupprimerResto,
+            ].join('\n\n'),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(l.actionAnnuler)),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Couleurs.pimentTexte, foregroundColor: Couleurs.blanc),
+            onPressed: () => Navigator.of(d).pop(true),
+            child: Text(l.suppressionAction),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await executer(context, () async {
+      await ref.read(apiProvider).supprimerUtilisateurAdmin(c.id);
+      if (!mounted) return;
+      setState(() {
+        _comptes.removeWhere((x) => x.id == c.id);
+        _total--;
+      });
+    }, succes: l.adminCompteSupprime);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -177,13 +246,31 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _comptes.isEmpty ? '' : l.adminNombreComptes(_total),
+                  style: texte(13, couleur: Couleurs.gris),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: _creer,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                label: Text(l.adminCreerCompte),
+              ),
+            ],
+          ),
+        ),
         Expanded(child: _liste(l, moi)),
       ],
     );
   }
 
   Widget _liste(AppLocalizations l, String? moi) {
-    if (_comptes.isEmpty && _charge) return const Center(child: CircularProgressIndicator());
+    if (_comptes.isEmpty && _charge) return const SqueletteListe(nombre: 6, hauteur: 84);
     if (_comptes.isEmpty && _erreur != null) {
       return BlocErreur(message: messageErreur(l, _erreur!), onReessayer: _recharger);
     }
@@ -197,14 +284,14 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
       child: ListView(
         padding: const EdgeInsets.all(Espace.e16),
         children: [
-          Text(l.adminNombreComptes(_total), style: texte(13, couleur: Couleurs.gris)),
-          const SizedBox(height: Espace.e8),
           for (final c in _comptes)
             _CarteCompte(
               compte: c,
               estMoi: c.id == moi,
               onStatut: () => _changerStatut(c),
               onRoles: () => _changerRoles(c, estMoi: c.id == moi),
+              onModifier: () => _modifier(c),
+              onSupprimer: () => _supprimer(c),
             ),
           if (_comptes.length < _total)
             Center(
@@ -219,11 +306,20 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
 }
 
 class _CarteCompte extends StatelessWidget {
-  const _CarteCompte({required this.compte, required this.estMoi, required this.onStatut, required this.onRoles});
+  const _CarteCompte({
+    required this.compte,
+    required this.estMoi,
+    required this.onStatut,
+    required this.onRoles,
+    required this.onModifier,
+    required this.onSupprimer,
+  });
   final UtilisateurAdmin compte;
   final bool estMoi;
   final VoidCallback onStatut;
   final VoidCallback onRoles;
+  final VoidCallback onModifier;
+  final VoidCallback onSupprimer;
 
   @override
   Widget build(BuildContext context) {
@@ -283,6 +379,22 @@ class _CarteCompte extends StatelessWidget {
                   onPressed: onStatut,
                   child: Text(suspendu ? l.adminReactiver : l.adminSuspendre),
                 ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: l.adminModifierCompte,
+                    onPressed: onModifier,
+                    icon: const Icon(Icons.edit_outlined, size: 20, color: Couleurs.indigo),
+                  ),
+                  if (!estMoi)
+                    IconButton(
+                      tooltip: l.adminSupprimerCompte,
+                      onPressed: onSupprimer,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Couleurs.pimentTexte),
+                    ),
+                ],
+              ),
             ],
           ),
         ],
@@ -347,6 +459,185 @@ class _EtatDialogueRoles extends State<_DialogueRoles> {
               ? null
               : () => Navigator.of(context).pop(Role.values.where(_roles.contains).toList()),
           child: Text(l.actionEnregistrer),
+        ),
+      ],
+    );
+  }
+}
+
+/// Création d'un compte, ou modification du nom, des contacts et de la langue de [compte].
+/// Le dialogue enregistre lui-même : une erreur (numéro déjà pris) s'affiche sans perdre la saisie.
+class _DialogueCompte extends ConsumerStatefulWidget {
+  const _DialogueCompte({this.compte});
+  final UtilisateurAdmin? compte;
+
+  @override
+  ConsumerState<_DialogueCompte> createState() => _EtatDialogueCompte();
+}
+
+class _EtatDialogueCompte extends ConsumerState<_DialogueCompte> {
+  late final _nom = TextEditingController(text: widget.compte?.utilisateur.nom);
+  late final _tel = TextEditingController(text: widget.compte?.utilisateur.telephone?.replaceFirst('+237', ''));
+  late final _email = TextEditingController(text: widget.compte?.utilisateur.email);
+  final _motDePasse = TextEditingController();
+  late Langue _langue = widget.compte?.utilisateur.langue ?? Langue.fr;
+  final _roles = {Role.client};
+  bool _envoi = false;
+  String? _erreur;
+
+  bool get _creation => widget.compte == null;
+  bool get _admin => (widget.compte?.utilisateur.roles ?? _roles).contains(Role.admin);
+
+  @override
+  void dispose() {
+    for (final c in [_nom, _tel, _email, _motDePasse]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Premier problème de la saisie, ou `null`.
+  String? _probleme(AppLocalizations l) {
+    final tel = _tel.text.trim();
+    final email = _email.text.trim();
+    if (_nom.text.trim().isEmpty) return l.adminCompteNomRequis;
+    if (tel.isNotEmpty && normaliserTelephone(tel) == null) return l.erreurTelephoneFormat;
+    if (email.isNotEmpty && !emailPlausible(email)) return l.erreurEmailFormat;
+    if (_admin && email.isEmpty) return l.adminCompteAdminEmail;
+    if (tel.isEmpty && email.isEmpty) return l.adminCompteContactRequis;
+    if (_creation && _roles.isEmpty) return l.adminRolesAuMoinsUn;
+    if (_creation && _admin && _motDePasse.text.length < 8) return l.erreurMotDePasseCourt;
+    return null;
+  }
+
+  Future<void> _enregistrer() async {
+    final l = AppLocalizations.of(context);
+    final probleme = _probleme(l);
+    setState(() => _erreur = probleme);
+    if (probleme != null) return;
+    final api = ref.read(apiProvider);
+    final telephone = normaliserTelephone(_tel.text);
+    final email = _email.text.trim().isEmpty ? null : _email.text.trim().toLowerCase();
+    setState(() => _envoi = true);
+    try {
+      final n = _creation
+          ? await api.creerUtilisateurAdmin(
+              nom: _nom.text.trim(),
+              roles: Role.values.where(_roles.contains).toList(),
+              langue: _langue,
+              telephone: telephone,
+              email: email,
+              motDePasse: _admin ? _motDePasse.text : null,
+            )
+          : await api.modifierUtilisateurAdmin(
+              widget.compte!.id,
+              nom: _nom.text.trim(),
+              langue: _langue,
+              telephone: telephone,
+              email: email,
+            );
+      if (mounted) Navigator.of(context).pop(n);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _envoi = false;
+          _erreur = messageErreur(l, e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    const ecart = SizedBox(height: Espace.e12);
+    return AlertDialog(
+      title: Text(_creation ? l.adminCreerCompte : l.adminModifierCompte),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: Espace.e4),
+              TextField(
+                controller: _nom,
+                textCapitalization: TextCapitalization.words,
+                maxLength: 100,
+                decoration: InputDecoration(labelText: l.champNom, counterText: ''),
+              ),
+              ecart,
+              TextField(
+                controller: _tel,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: l.profilTelephone,
+                  prefixText: '+237 ',
+                  hintText: '6XX XX XX XX',
+                ),
+              ),
+              ecart,
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l.champEmail),
+              ),
+              ecart,
+              Text(l.langue, style: texte(13, couleur: Couleurs.gris)),
+              const SizedBox(height: Espace.e4),
+              Wrap(
+                spacing: Espace.e8,
+                children: [
+                  for (final (v, nom) in const [(Langue.fr, 'Français'), (Langue.en, 'English')])
+                    Puce(libelle: nom, active: _langue == v, onTap: () => setState(() => _langue = v)),
+                ],
+              ),
+              if (_creation) ...[
+                ecart,
+                Text(l.adminModifierRoles, style: texte(13, couleur: Couleurs.gris)),
+                const SizedBox(height: Espace.e4),
+                Wrap(
+                  spacing: Espace.e8,
+                  runSpacing: Espace.e8,
+                  children: [
+                    for (final r in Role.values)
+                      Puce(
+                        libelle: libelleRole(l, r),
+                        active: _roles.contains(r),
+                        onTap: () => setState(() => _roles.contains(r) ? _roles.remove(r) : _roles.add(r)),
+                      ),
+                  ],
+                ),
+                if (_admin) ...[
+                  ecart,
+                  TextField(
+                    controller: _motDePasse,
+                    obscureText: true,
+                    decoration: InputDecoration(labelText: l.champMotDePasse),
+                  ),
+                ],
+              ],
+              ecart,
+              Text(
+                !_creation
+                    ? l.adminCompteModifierAide
+                    : _admin
+                    ? l.adminCompteAideAdmin
+                    : l.adminCompteAide,
+                style: texte(12, couleur: Couleurs.gris),
+              ),
+              if (_erreur != null) ...[ecart, MessageErreurFormulaire(_erreur!)],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _envoi ? null : () => Navigator.of(context).pop(), child: Text(l.actionAnnuler)),
+        FilledButton(
+          onPressed: _envoi ? null : _enregistrer,
+          child: Text(_creation ? l.adminCreerCompte : l.actionEnregistrer),
         ),
       ],
     );

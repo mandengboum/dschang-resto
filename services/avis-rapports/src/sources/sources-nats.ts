@@ -10,6 +10,11 @@ import { ErreurMetier } from '../http/erreurs.js';
 import { ConnexionNats } from '../nats/connexion.js';
 import type { CommandeLue, ResumeRestaurant, SourcesExternes } from './sources.js';
 
+const IMAGE_PLATEFORME =
+  /^\/api\/v1\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+/** Limite d'envoi du service Restaurants. */
+const TAILLE_MAX_IMAGE = 2 * 1024 * 1024;
+
 @Injectable()
 export class SourcesNats implements SourcesExternes {
   constructor(private readonly nats: ConnexionNats) {}
@@ -62,6 +67,28 @@ export class SourcesNats implements SourcesExternes {
     if (!estErreurInterne(r)) return r;
     if (r.erreur.code === 'RESTAURANT_INTROUVABLE') return null;
     this.indisponible('restaurants.restaurant.resume');
+  }
+
+  async lireImage(url: string): Promise<Buffer | null> {
+    const imageId = IMAGE_PLATEFORME.exec(url)?.[1];
+    if (!imageId) return null;
+    try {
+      const morceaux: Buffer[] = [];
+      let lus = 0;
+      let taille: number;
+      do {
+        const r = await this.requete('restaurants.image.lire', { imageId, debut: lus });
+        if (estErreurInterne(r) || r.taille > TAILLE_MAX_IMAGE) return null;
+        const morceau = Buffer.from(r.contenuBase64, 'base64');
+        if (morceau.length === 0) return null;
+        morceaux.push(morceau);
+        lus += morceau.length;
+        taille = r.taille;
+      } while (lus < taille);
+      return Buffer.concat(morceaux);
+    } catch {
+      return null;
+    }
   }
 
   async lireCommande(commandeId: string): Promise<CommandeLue | null> {

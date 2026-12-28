@@ -201,6 +201,37 @@ export class DepotCommandes {
     return rows[0]?.id ?? null;
   }
 
+  /** Commandes non terminées où l'utilisateur est client ou livreur, ou d'un des restaurants donnés. */
+  async compterEnCours(utilisateurId: string, restaurantIds: readonly string[]): Promise<number> {
+    const { rows } = await this.base.pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM commandes
+       WHERE statut NOT IN ('refusee', 'livree', 'servie', 'annulee')
+         AND (client_id = $1 OR restaurant_id = ANY ($2::uuid[])
+              OR (livreur_id = $1 AND statut_course IN ('proposee', 'acceptee', 'recuperee')))`,
+      [utilisateurId, restaurantIds],
+    );
+    return rows[0]!.n;
+  }
+
+  /**
+   * Compte supprimé : les commandes du client restent pour la comptabilité (articles, montants,
+   * quartier), sans adresse, téléphone, position ni note.
+   */
+  async anonymiserClient(c: pg.PoolClient, clientId: string): Promise<void> {
+    await c.query(
+      `UPDATE lignes_commande SET note = NULL
+       WHERE note IS NOT NULL AND commande_id IN (SELECT id FROM commandes WHERE client_id = $1)`,
+      [clientId],
+    );
+    await c.query(
+      `UPDATE commandes
+       SET livraison = jsonb_build_object('quartier', livraison->'quartier', 'adresse', '', 'telephone', ''),
+           modifie_le = now()
+       WHERE client_id = $1 AND livraison IS NOT NULL`,
+      [clientId],
+    );
+  }
+
   /** `verrouiller` : `FOR UPDATE`, à utiliser dans une transaction. */
   async lire(id: string, e: Executeur = this.base.pool, verrouiller = false) {
     const { rows } = await e.query<LigneSql>(

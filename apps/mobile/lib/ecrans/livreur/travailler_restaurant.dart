@@ -8,6 +8,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
 import '../pro/commun_pro.dart';
 import 'courses.dart' show monProfilLivreurProvider;
 
@@ -60,7 +61,7 @@ class EcranTravaillerRestaurant extends ConsumerWidget {
           ),
           Expanded(
             child: restos.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const SqueletteListe(),
               error: (e, _) => Center(
                 child: TextButton(
                   onPressed: () => ref.invalidate(restaurantsPourLivreurProvider),

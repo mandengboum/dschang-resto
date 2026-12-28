@@ -47,6 +47,8 @@ void main() {
       expect(d('commande_nouvelle', '/commandes/42', [Role.client, Role.restaurateur]), '/restaurateur/commandes');
       expect(d('course_proposee', '/commandes/42/course', [Role.livreur]), '/livreur/courses');
       expect(d('avis_reponse', '/restaurants/7/avis', [Role.client]), '/client/restaurants/7');
+      expect(d('paiement_rembourse', '/commandes/42', [Role.client]), '/client/commandes/42/suivi');
+      expect(d('commande_remboursee', '/commandes/42', [Role.restaurateur]), '/restaurateur/commandes');
       expect(d('annonce', '/notifications', [Role.client]), isNull);
       expect(d('type_inconnu', null, [Role.client]), isNull);
     });

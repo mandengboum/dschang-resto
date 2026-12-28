@@ -3,13 +3,13 @@ import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/routeur.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-EtatSession avec(List<Role> roles) => EtatSession(
+EtatSession avec(List<Role> roles, {String? accord = versionConditions}) => EtatSession(
   chargee: true,
   session: Session(
     jetonAcces: 'a',
     jetonRafraichissement: 'r',
     expireDans: 900,
-    utilisateur: Utilisateur(id: 'u', nom: 'Ange', roles: roles, langue: Langue.fr),
+    utilisateur: Utilisateur(id: 'u', nom: 'Ange', roles: roles, langue: Langue.fr, conditionsVersion: accord),
   ),
 );
 
@@ -36,6 +36,26 @@ void main() {
     expect(redirection(avec([Role.livreur]), '/restaurateur/carte'), '/livreur/courses');
     expect(redirection(avec([Role.livreur]), '/livreur'), '/livreur/courses');
     expect(redirection(avec([Role.client]), '/client/restaurants/abc'), isNull);
+  });
+
+  test('sans accord aux conditions en vigueur, un compte connecté ne voit que la page d\'accord et les textes', () {
+    for (final accord in [null, '2020-01-01']) {
+      final etat = avec([Role.client], accord: accord);
+      expect(redirection(etat, '/client/accueil'), pageAccord);
+      expect(redirection(etat, '/connexion'), pageAccord);
+      expect(redirection(etat, pageAccord), isNull);
+      for (final page in ['/conditions', '/confidentialite', '/suppression-compte']) {
+        expect(redirection(etat, page), isNull);
+      }
+    }
+    expect(redirection(avec([Role.client]), pageAccord), '/client/accueil');
+    expect(redirection(const EtatSession(chargee: true), pageAccord), '/connexion');
+  });
+
+  test('les règles et la suppression du compte se lisent sans compte', () {
+    for (final page in ['/conditions', '/confidentialite', '/suppression-compte']) {
+      expect(redirection(const EtatSession(chargee: true), page), isNull);
+    }
   });
 
   test('la création de compte est publique ; une fois connecté, elle renvoie à l\'espace', () {

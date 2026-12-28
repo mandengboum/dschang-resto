@@ -9,6 +9,7 @@ import '../etat/fournisseurs.dart' show urlApi;
 import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import 'composants.dart';
+import 'mouvement.dart';
 
 /// Photo choisie dans la galerie ou prise avec l'appareil, pas encore envoyée.
 class PhotoChoisie {
@@ -63,6 +64,22 @@ String adresseImage(String url, {String base = urlApi}) {
   return '${u.scheme}://${u.authority}$url';
 }
 
+/// Fond gris pendant le téléchargement, puis la photo apparaît en fondu (sans délai si elle est déjà en mémoire).
+Widget _enFondu(BuildContext context, Widget image, int? trame, bool immediate) => immediate
+    ? image
+    : Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Couleurs.ligne),
+          AnimatedOpacity(
+            opacity: trame == null ? 0 : 1,
+            duration: duree(context, Mouvement.moyen),
+            curve: Mouvement.courbe,
+            child: image,
+          ),
+        ],
+      );
+
 /// Image depuis une adresse https, une image de la plateforme ou une adresse `data:` (mode démo).
 Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli}) {
   if (url.startsWith('data:')) {
@@ -73,7 +90,7 @@ Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli
       return repli;
     }
   }
-  return Image.network(adresseImage(url), fit: fit, errorBuilder: (_, _, _) => repli);
+  return Image.network(adresseImage(url), fit: fit, frameBuilder: _enFondu, errorBuilder: (_, _, _) => repli);
 }
 
 /// Ouvre le choix galerie / appareil photo, puis renvoie la photo choisie.

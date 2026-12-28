@@ -103,6 +103,11 @@ export class TraitementEvenements {
         await this.depot.remplacerRoles(c, d.utilisateurId, d.roles);
         break;
       }
+      case 'comptes.utilisateur.supprime': {
+        const d = (e as Evenement<'comptes.utilisateur.supprime'>).donnees;
+        await this.depot.effacerUtilisateur(c, d.utilisateurId);
+        break;
+      }
       case 'restaurants.restaurant.soumis': {
         const d = (e as Evenement<'restaurants.restaurant.soumis'>).donnees;
         await this.depot.retenirProprietaire(c, d.restaurantId, d.proprietaireId, d.nom);

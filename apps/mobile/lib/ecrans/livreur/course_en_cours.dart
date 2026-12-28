@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/erreur_api.dart';
 import '../../api/modeles_sprint2.dart';
-import '../../etat/donnees_client.dart' show categoriesProvider;
+import '../../etat/donnees_client.dart' show categoriesProvider, restaurantProvider;
 import '../../etat/fournisseurs.dart';
+import '../../etat/localisation.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
+import '../../ui/carte.dart';
 import '../../ui/composants.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
@@ -57,6 +59,9 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
             codeRemise: s == StatutCourse.livree ? _code.text : null,
             especesEncaissees: s == StatutCourse.livree && (k.aEncaisser ?? 0) > 0 ? k.aEncaisser : null,
           );
+      if (n.statut != StatutCourse.acceptee && n.statut != StatutCourse.recuperee) {
+        ref.read(partagePositionProvider.notifier).arreter();
+      }
       if (mounted) setState(() => _course = n);
       ref.invalidate(coursesActivesProvider);
     } on ErreurApi catch (e) {
@@ -91,6 +96,7 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
     quartier: k.quartier,
     indications: k.indications,
     telephoneClient: k.telephoneClient,
+    position: k.position,
     aEncaisser: k.aEncaisser,
     fraisLivraison: k.fraisLivraison,
     essaisCodeRestants: essais,
@@ -144,7 +150,17 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Positioned(left: 0, right: 0, top: 0, height: 340, child: PlanStylise(versClient: versClient)),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 340,
+              child: _CarteCourse(
+                course: k,
+                // La consigne en haut, la feuille en bas (elle commence à 300).
+                marges: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 72, bottom: 40),
+              ),
+            ),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, 0),
@@ -242,6 +258,10 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
                           style: texte(14, graisse: 700),
                         ),
                       ),
+                    ],
+                    if (k.statut == StatutCourse.acceptee || k.statut == StatutCourse.recuperee) ...[
+                      const SizedBox(height: Espace.e12),
+                      _BandeauPartage(courseId: k.id),
                     ],
                     const SizedBox(height: Espace.e20),
                     ..._actions(l, k),
@@ -439,68 +459,88 @@ class _EtatSaisieCode extends State<SaisieCode> {
   }
 }
 
-/// Plan stylisé (pas de vraie carte en mode démo) : rues, trajet indigo, restaurant et client.
-class PlanStylise extends StatelessWidget {
-  const PlanStylise({super.key, required this.versClient});
-  final bool versClient;
+/// Carte de la course : restaurant, client et position du livreur s'il la partage.
+class _CarteCourse extends ConsumerWidget {
+  const _CarteCourse({required this.course, required this.marges});
+  final Course course;
+  final EdgeInsets marges;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: _PeintrePlan(versClient), size: Size.infinite);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final k = course;
+    final resto = ref.watch(restaurantProvider(k.restaurantId)).value?.position;
+    final partage = ref.watch(partagePositionProvider);
+    final moi = partage.courseId == k.id ? partage.position : null;
+    final trajet = k.statut == StatutCourse.recuperee
+        ? [moi ?? resto, k.position]
+        : [moi, resto, k.position].skip(moi == null ? 1 : 0).toList();
+    return CarteOsm(
+      marges: marges,
+      reperes: [
+        if (resto != null) repereRestaurant(resto, k.restaurantNom ?? ''),
+        if (k.position != null) repereAdresse(k.position!, l.repereClient),
+        if (moi != null) repereLivreur(l, moi),
+      ],
+      trajet: trajet.nonNulls.toList(),
+    );
+  }
 }
 
-class _PeintrePlan extends CustomPainter {
-  _PeintrePlan(this.versClient);
-  final bool versClient;
+/// Dit au livreur si le client voit sa position, et lui permet de la partager.
+class _BandeauPartage extends ConsumerStatefulWidget {
+  const _BandeauPartage({required this.courseId});
+  final String courseId;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFE8ECE4));
-    final rue = Paint()
-      ..color = Couleurs.blanc
-      ..strokeWidth = 14;
-    for (final x in [0.18, 0.55, 0.85]) {
-      canvas.drawLine(Offset(size.width * x, 0), Offset(size.width * x, size.height), rue);
-    }
-    for (final y in [0.3, 0.62]) {
-      canvas.drawLine(Offset(0, size.height * y), Offset(size.width, size.height * y), rue);
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.24, size.height * 0.36, size.width * 0.25, size.height * 0.2),
-        const Radius.circular(8),
-      ),
-      Paint()..color = const Color(0xFFCFE3C6),
-    );
-    final a = Offset(size.width * 0.18, size.height * 0.78);
-    final b = Offset(size.width * 0.85, size.height * 0.3);
-    final trajet = Path()
-      ..moveTo(a.dx, a.dy)
-      ..lineTo(a.dx, size.height * 0.62)
-      ..lineTo(size.width * 0.55, size.height * 0.62)
-      ..lineTo(size.width * 0.55, b.dy)
-      ..lineTo(b.dx, b.dy);
-    canvas.drawPath(
-      trajet,
-      Paint()
-        ..color = Couleurs.indigo
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
-        ..strokeJoin = StrokeJoin.round,
-    );
-    void point(Offset o, Color c) {
-      canvas.drawCircle(o, 11, Paint()..color = Couleurs.blanc);
-      canvas.drawCircle(o, 8, Paint()..color = c);
-    }
+  ConsumerState<_BandeauPartage> createState() => _EtatBandeauPartage();
+}
 
-    point(a, Couleurs.piment);
-    point(b, Couleurs.indigo);
-    final livreur = versClient
-        ? Offset(size.width * 0.55, size.height * 0.45)
-        : Offset(size.width * 0.4, size.height * 0.62);
-    canvas.drawCircle(livreur, 13, Paint()..color = Couleurs.safran);
-    canvas.drawCircle(livreur, 5, Paint()..color = Couleurs.encre);
+class _EtatBandeauPartage extends ConsumerState<_BandeauPartage> {
+  bool _enCours = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Après la construction : un fournisseur ne change pas pendant celle-ci.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(partagePositionProvider.notifier).reprendre(widget.courseId);
+    });
+  }
+
+  Future<void> _partager() async {
+    setState(() => _enCours = true);
+    try {
+      await ref.read(partagePositionProvider.notifier).demarrer(widget.courseId);
+    } on ErreurLocalisation catch (e) {
+      if (mounted) signalerLocalisation(context, ref, e.probleme);
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
   }
 
   @override
-  bool shouldRepaint(_PeintrePlan old) => old.versClient != versClient;
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final actif = ref.watch(partagePositionProvider).courseId == widget.courseId;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Espace.e12, vertical: Espace.e8),
+      decoration: BoxDecoration(
+        color: actif ? Couleurs.feuilleClair : Couleurs.brume,
+        borderRadius: BorderRadius.circular(Rayons.champ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            actif ? Icons.my_location_rounded : Icons.location_disabled_rounded,
+            size: 20,
+            color: actif ? Couleurs.feuilleTexte : Couleurs.gris,
+          ),
+          const SizedBox(width: Espace.e12),
+          Expanded(child: Text(actif ? l.partageActif : l.partageInactif, style: texte(13))),
+          if (!actif) TextButton(onPressed: _enCours ? null : _partager, child: Text(l.partageActiver)),
+        ],
+      ),
+    );
+  }
 }
