@@ -370,6 +370,7 @@ class ApiSimulee implements ApiDschang {
       ),
     );
     _amorcerPro();
+    _amorcerNotifications();
   }
 
   // ------------------------------------------------------------ comptes
@@ -563,6 +564,7 @@ class ApiSimulee implements ApiDschang {
     if (_commandes.values.any((c) => c.clientId == u.id && !c.statut.estFinal)) throw refus('commandes_en_cours');
     _comptesEmail.remove(u.email);
     _reservations.removeWhere((_, r) => r.clientId == u.id);
+    _boites.remove(u.id);
     _utilisateur = null;
   });
 
@@ -661,6 +663,13 @@ class ApiSimulee implements ApiDschang {
   Future<Restaurant> inscrireRestaurant(Json saisie) => _attendre(() {
     final u = _moi;
     final id = _uuid.v4();
+    _notifier(
+      _idDemo(Role.admin),
+      'restaurant_a_valider',
+      fr: ('Restaurant à valider', '${saisie['nom']} attend votre validation.'),
+      en: ('Restaurant to review', '${saisie['nom']} is awaiting your approval.'),
+      lien: '/restaurants/$id',
+    );
     return _restaurants[id] = Restaurant.fromJson({
       ...saisie,
       'id': id,
@@ -909,6 +918,13 @@ class ApiSimulee implements ApiDschang {
       );
       _commandes[c.id] = c;
       _fluxCommandes.add(c);
+      _notifier(
+        _proprietaire(c.restaurantId),
+        'commande_nouvelle',
+        fr: ('Nouvelle commande', 'Commande ${c.numero} de ${c.total} FCFA à traiter.'),
+        en: ('New order', 'Order ${c.numero} of ${c.total} FCFA is waiting.'),
+        lien: '/commandes/${c.id}',
+      );
       return c;
     });
   });
@@ -938,6 +954,32 @@ class ApiSimulee implements ApiDschang {
     );
     _commandes[n.id] = n;
     _fluxCommandes.add(n);
+    if (s != c.statut) _notifierStatut(n, s);
+    if (paiement == StatutPaiementCommande.reussi && c.statutPaiement == StatutPaiementCommande.enAttente) {
+      _notifier(
+        c.clientId,
+        'paiement_reussi',
+        fr: ('Paiement reçu', '${c.restaurantNom} : votre paiement Mobile Money est confirmé.'),
+        en: ('Payment received', '${c.restaurantNom}: your Mobile Money payment is confirmed.'),
+        lien: '/commandes/${c.id}',
+      );
+    }
+    if (paiement == StatutPaiementCommande.rembourse && c.statutPaiement == StatutPaiementCommande.reussi) {
+      _notifier(
+        _proprietaire(c.restaurantId),
+        'commande_remboursee',
+        fr: ('Commande remboursée', 'Le client a été remboursé en entier. Le détail est dans vos ventes.'),
+        en: ('Order refunded', 'The customer has been refunded in full. Details are in your sales.'),
+        lien: '/commandes/${c.id}',
+      );
+      _notifier(
+        c.clientId,
+        'paiement_rembourse',
+        fr: ('Remboursement effectué', '${c.restaurantNom} : votre commande a été remboursée sur votre Mobile Money.'),
+        en: ('Refund sent', '${c.restaurantNom}: your order has been refunded to your Mobile Money.'),
+        lien: '/commandes/${c.id}',
+      );
+    }
     return n;
   }
 
@@ -1077,11 +1119,19 @@ class ApiSimulee implements ApiDschang {
         creeLe: DateTime.now().toUtc(),
       );
       _reservations[res.id] = res;
+      _notifier(
+        _proprietaire(res.restaurantId),
+        'reservation_nouvelle',
+        fr: ('Nouvelle réservation', 'Table pour ${res.personnes} le ${res.date} à ${res.heure}, à confirmer.'),
+        en: ('New booking', 'Table for ${res.personnes} on ${res.date} at ${res.heure}, awaiting confirmation.'),
+        lien: '/reservations/${res.id}',
+      );
       // Le restaurant « confirme » la table au bout de quelques secondes.
       Timer(const Duration(seconds: 5), () {
         final r = _reservations[res.id];
         if (r != null && r.statut == StatutReservation.demandee) {
           _reservations[res.id] = r.avecStatut(StatutReservation.confirmee, table: 'Table 4');
+          _notifierReservation(r, StatutReservation.confirmee);
         }
       });
       return res;
@@ -1100,6 +1150,7 @@ class ApiSimulee implements ApiDschang {
     String? message,
   }) => _attendre(() {
     final r = _reservations[reservationId] ?? (throw const ErreurApi('RESERVATION_INTROUVABLE', statutHttp: 404));
+    _notifierReservation(r, statut);
     return _reservations[r.id] = r.avecStatut(statut, table: table, message: message);
   });
 
@@ -1165,6 +1216,27 @@ class ApiSimulee implements ApiDschang {
         if (decision != StatutRestaurant.valide && (motif == null || motif.trim().isEmpty)) {
           throw const ErreurApi('MOTIF_REQUIS', statutHttp: 400);
         }
+        final (tFr, tEn) = switch (decision) {
+          StatutRestaurant.valide => (
+            ('Restaurant validé', 'votre restaurant est validé et visible des clients.'),
+            ('Restaurant approved', 'your restaurant is approved and visible to customers.'),
+          ),
+          StatutRestaurant.suspendu => (
+            ('Restaurant suspendu', 'votre restaurant est suspendu. Motif : $motif'),
+            ('Restaurant suspended', 'your restaurant is suspended. Reason: $motif'),
+          ),
+          _ => (
+            ('Restaurant refusé', 'votre restaurant n’a pas été validé. Motif : $motif'),
+            ('Restaurant declined', 'your restaurant was not approved. Reason: $motif'),
+          ),
+        };
+        _notifier(
+          _proprietaire(r.id),
+          'restaurant_decide',
+          fr: (tFr.$1, '${r.nom} : ${tFr.$2}'),
+          en: (tEn.$1, '${r.nom}: ${tEn.$2}'),
+          lien: '/restaurants/${r.id}',
+        );
         return _restaurants[r.id] = _copieResto(r, statut: decision);
       });
 
@@ -1381,7 +1453,156 @@ class ApiSimulee implements ApiDschang {
   final _livreurs = <String, Livreur>{};
   final _collaborations = <String, Collaboration>{};
   final _courses = <String, Course>{};
-  final _notifications = <NotificationApp>[];
+
+  /// Boîte de chaque utilisateur de la démo, plus récentes d'abord.
+  final _boites = <String, List<NotificationApp>>{};
+  List<NotificationApp> get _notifications => _boites[_utilisateur?.id ?? ''] ??= [];
+
+  static String _idDemo(Role r) => 'c0000000-0000-4000-8000-00000000000${r.index + 1}';
+
+  /// Mêmes types, textes et liens que le service Notifications.
+  void _notifier(
+    String? utilisateurId,
+    String type, {
+    required (String, String) fr,
+    required (String, String) en,
+    String? lien,
+    Duration ilYA = Duration.zero,
+    bool lue = false,
+  }) {
+    if (utilisateurId == null) return;
+    final (titre, texte) = _utilisateur?.langue == Langue.en ? en : fr;
+    (_boites[utilisateurId] ??= []).insert(
+      0,
+      NotificationApp(
+        id: _uuid.v4(),
+        type: type,
+        titre: titre,
+        texte: texte,
+        lien: lien,
+        lue: lue,
+        creeLe: DateTime.now().toUtc().subtract(ilYA),
+      ),
+    );
+  }
+
+  String? _proprietaire(String restaurantId) =>
+      restaurantId == restaurantDemo ? _idDemo(Role.restaurateur) : _restaurants[restaurantId]?.proprietaireId;
+
+  static const _textesStatut = {
+    StatutCommande.acceptee: ('votre commande a été acceptée.', 'your order has been accepted.'),
+    StatutCommande.refusee: ('votre commande a été refusée.', 'your order has been declined.'),
+    StatutCommande.enPreparation: ('votre commande est en préparation.', 'your order is being prepared.'),
+    StatutCommande.prete: ('votre commande est prête.', 'your order is ready.'),
+    StatutCommande.enRoute: ('votre commande est en route.', 'your order is on its way.'),
+    StatutCommande.livree: (
+      'votre commande a été livrée. Bon appétit !',
+      'your order has been delivered. Enjoy your meal!',
+    ),
+    StatutCommande.servie: (
+      'votre commande a été servie. Bon appétit !',
+      'your order has been served. Enjoy your meal!',
+    ),
+    StatutCommande.annulee: ('votre commande a été annulée.', 'your order has been cancelled.'),
+  };
+
+  void _notifierStatut(Commande c, StatutCommande s) {
+    final lien = '/commandes/${c.id}';
+    if (s == StatutCommande.annulee && c.clientId == _utilisateur?.id) {
+      return _notifier(
+        _proprietaire(c.restaurantId),
+        'commande_annulee_client',
+        fr: ('Commande annulée', 'Le client a annulé sa commande.'),
+        en: ('Order cancelled', 'The customer cancelled their order.'),
+        lien: lien,
+      );
+    }
+    final t = _textesStatut[s];
+    if (t == null) return;
+    _notifier(
+      c.clientId,
+      'commande_statut',
+      fr: ('Suivi de commande', '${c.restaurantNom} : ${t.$1}'),
+      en: ('Order update', '${c.restaurantNom}: ${t.$2}'),
+      lien: lien,
+    );
+  }
+
+  void _notifierReservation(Reservation r, StatutReservation s) {
+    final lien = '/reservations/${r.id}';
+    if (s == StatutReservation.annulee && r.clientId == _utilisateur?.id) {
+      return _notifier(
+        _proprietaire(r.restaurantId),
+        'reservation_annulee_client',
+        fr: ('Réservation annulée', 'Le client a annulé sa réservation (${r.date} à ${r.heure}).'),
+        en: ('Booking cancelled', 'The customer cancelled their booking (${r.date} at ${r.heure}).'),
+        lien: lien,
+      );
+    }
+    final t = switch (s) {
+      StatutReservation.confirmee => (
+        ('Réservation confirmée', 'votre réservation est confirmée'),
+        ('Booking confirmed', 'your booking is confirmed'),
+      ),
+      StatutReservation.refusee => (
+        ('Réservation refusée', 'votre réservation n’a pas pu être acceptée'),
+        ('Booking declined', 'your booking could not be accepted'),
+      ),
+      StatutReservation.annulee => (
+        ('Réservation annulée', 'votre réservation a été annulée'),
+        ('Booking cancelled', 'your booking has been cancelled'),
+      ),
+      _ => null,
+    };
+    if (t == null) return;
+    _notifier(
+      r.clientId,
+      'reservation_statut',
+      fr: (t.$1.$1, '${r.restaurantNom} : ${t.$1.$2} (${r.date} à ${r.heure}).'),
+      en: (t.$2.$1, '${r.restaurantNom}: ${t.$2.$2} (${r.date} at ${r.heure}).'),
+      lien: lien,
+    );
+  }
+
+  /// Quelques notifications dans chaque espace, pour que la démo ne s'ouvre pas sur une boîte vide.
+  void _amorcerNotifications() {
+    _notifier(
+      _idDemo(Role.client),
+      'annonce',
+      fr: ('Bienvenue sur Dschang Saveurs', 'Commandez ou réservez dans les restaurants de la ville.'),
+      en: ('Welcome to Dschang Saveurs', 'Order from or book the restaurants in town.'),
+      ilYA: const Duration(days: 1),
+    );
+    _notifier(
+      _idDemo(Role.restaurateur),
+      'reservation_nouvelle',
+      fr: ('Nouvelle réservation', 'Table pour 6 aujourd’hui à 20:00, à confirmer.'),
+      en: ('New booking', 'Table for 6 today at 20:00, awaiting confirmation.'),
+      ilYA: const Duration(hours: 3),
+    );
+    _notifier(
+      _idDemo(Role.restaurateur),
+      'collaboration_demandee',
+      fr: ('Demande de collaboration', 'Un livreur indépendant souhaite livrer pour votre restaurant.'),
+      en: ('Partnership request', 'An independent rider would like to deliver for your restaurant.'),
+      ilYA: const Duration(hours: 2),
+    );
+    _notifier(
+      _idDemo(Role.livreur),
+      'course_proposee',
+      fr: ('Nouvelle course', 'Le Menoua Grill : une livraison vous est proposée.'),
+      en: ('New delivery', 'Le Menoua Grill: a delivery is offered to you.'),
+      ilYA: const Duration(minutes: 4),
+    );
+    _notifier(
+      _idDemo(Role.admin),
+      'livreur_a_valider',
+      fr: ('Livreur à valider', 'Un nouveau livreur attend votre validation.'),
+      en: ('Rider to review', 'A new rider is awaiting your approval.'),
+      ilYA: const Duration(hours: 5),
+    );
+  }
+
   final _avis = <String, Avis>{};
 
   Livreur _livreur(String id) => _livreurs[id] ?? (throw const ErreurApi('LIVREUR_INTROUVABLE', statutHttp: 404));
@@ -1393,6 +1614,13 @@ class ApiSimulee implements ApiDschang {
     if (!u.roles.contains(Role.livreur)) {
       _utilisateur = u.avec(roles: [...u.roles, Role.livreur]);
     }
+    _notifier(
+      _idDemo(Role.admin),
+      'livreur_a_valider',
+      fr: ('Livreur à valider', 'Un nouveau livreur attend votre validation.'),
+      en: ('Rider to review', 'A new rider is awaiting your approval.'),
+      lien: '/livreurs/${u.id}',
+    );
     return _livreurs[u.id] = Livreur(
       id: u.id,
       nom: saisie.nom,
@@ -1455,6 +1683,13 @@ class ApiSimulee implements ApiDschang {
       statut: StatutCollaboration.demandee,
       message: message,
       creeLe: DateTime.now().toUtc(),
+    );
+    _notifier(
+      _proprietaire(restaurantId),
+      'collaboration_demandee',
+      fr: ('Demande de collaboration', 'Un livreur indépendant souhaite livrer pour votre restaurant.'),
+      en: ('Partnership request', 'An independent rider would like to deliver for your restaurant.'),
+      lien: '/collaborations/${c.id}',
     );
     return _collaborations[c.id] = c;
   });
@@ -1546,6 +1781,22 @@ class ApiSimulee implements ApiDschang {
           ...lv.restaurants,
           RestaurantDuLivreur(restaurantId: c.restaurantId, restaurantNom: c.restaurantNom),
         ],
+      );
+    }
+    if (statut == StatutCollaboration.acceptee || statut == StatutCollaboration.refusee) {
+      final ok = statut == StatutCollaboration.acceptee;
+      _notifier(
+        c.livreurId,
+        'collaboration_decidee',
+        fr: (
+          ok ? 'Collaboration acceptée' : 'Collaboration refusée',
+          '${c.restaurantNom} : votre demande de collaboration est ${ok ? 'acceptée' : 'refusée'}.',
+        ),
+        en: (
+          ok ? 'Partnership accepted' : 'Partnership declined',
+          '${c.restaurantNom}: your partnership request was ${ok ? 'accepted' : 'declined'}.',
+        ),
+        lien: '/collaborations/${c.id}',
       );
     }
     return _collaborations[c.id] = Collaboration(
@@ -1701,7 +1952,15 @@ class ApiSimulee implements ApiDschang {
   Future<Course> attribuerCourse(String courseId, String livreurId) => _attendre(() {
     final l = _livreur(livreurId);
     if (!l.disponible) throw const ErreurApi('LIVREUR_INDISPONIBLE', statutHttp: 409);
-    return _majCourse(_course(courseId), statut: StatutCourse.proposee, livreurId: l.id);
+    final k = _course(courseId);
+    _notifier(
+      l.id,
+      'course_proposee',
+      fr: ('Nouvelle course', '${k.restaurantNom} : une livraison vous est proposée.'),
+      en: ('New delivery', '${k.restaurantNom}: a delivery is offered to you.'),
+      lien: '/commandes/${k.commandeId}/course',
+    );
+    return _majCourse(k, statut: StatutCourse.proposee, livreurId: l.id);
   });
 
   @override
@@ -1719,6 +1978,15 @@ class ApiSimulee implements ApiDschang {
         _majCourse(k, essais: essais - 1);
         throw const ErreurApi('CODE_REMISE_INVALIDE', statutHttp: 422);
       }
+    }
+    if (statut == StatutCourse.aAttribuer && k.livreurId == _moi.id) {
+      _notifier(
+        _proprietaire(k.restaurantId),
+        'course_refusee',
+        fr: ('Livreur indisponible', 'Le livreur a renoncé à la course. Choisissez un autre livreur.'),
+        en: ('Rider unavailable', 'The rider gave up the delivery. Please choose another rider.'),
+        lien: '/commandes/${k.commandeId}',
+      );
     }
     final n = _majCourse(k, statut: statut);
     // La commande suit sa course : récupérée = en route, livrée = livrée.
@@ -2055,8 +2323,25 @@ class ApiSimulee implements ApiDschang {
   );
 
   @override
-  Future<Livreur> deciderLivreur(String livreurId, StatutLivreur decision, {String? motif}) =>
-      _attendre(() => _livreurs[livreurId] = _livreur(livreurId).avec(statut: decision));
+  Future<Livreur> deciderLivreur(String livreurId, StatutLivreur decision, {String? motif}) => _attendre(() {
+    final l = _livreur(livreurId);
+    final (fr, en) = switch (decision) {
+      StatutLivreur.valide => (
+        ('Profil validé', 'Votre profil livreur est validé. Vous pouvez recevoir des courses.'),
+        ('Profile approved', 'Your rider profile is approved. You can now receive deliveries.'),
+      ),
+      StatutLivreur.suspendu => (
+        ('Profil suspendu', 'Votre profil livreur est suspendu.'),
+        ('Profile suspended', 'Your rider profile is suspended.'),
+      ),
+      _ => (
+        ('Profil refusé', 'Votre profil livreur n’a pas été validé.'),
+        ('Profile declined', 'Your rider profile was not approved.'),
+      ),
+    };
+    _notifier(l.id, 'livreur_decide', fr: fr, en: en, lien: '/livreurs/${l.id}');
+    return _livreurs[livreurId] = l.avec(statut: decision);
+  });
 
   // ---------------------------------------------- notifications (sprint 2)
 
@@ -2079,15 +2364,7 @@ class ApiSimulee implements ApiDschang {
     for (var i = 0; i < _notifications.length; i++) {
       final n = _notifications[i];
       if (ids == null || ids.contains(n.id)) {
-        _notifications[i] = NotificationApp(
-          id: n.id,
-          type: n.type,
-          titre: n.titre,
-          texte: n.texte,
-          lue: true,
-          creeLe: n.creeLe,
-          lien: n.lien,
-        );
+        _notifications[i] = n.marqueeLue();
       }
     }
   });
@@ -2096,17 +2373,14 @@ class ApiSimulee implements ApiDschang {
   Future<String> publierAnnonce(CibleAnnonce cible, {required TexteBilingue titre, required TexteBilingue texte}) =>
       _attendre(() {
         final id = _uuid.v4();
-        _notifications.insert(
-          0,
-          NotificationApp(
-            id: id,
-            type: 'annonce',
-            titre: (_utilisateur?.langue ?? Langue.fr) == Langue.en ? titre.en : titre.fr,
-            texte: (_utilisateur?.langue ?? Langue.fr) == Langue.en ? texte.en : texte.fr,
-            lue: false,
-            creeLe: DateTime.now().toUtc(),
-          ),
-        );
+        final destinataires = {
+          for (final r in Role.values)
+            if (cible == CibleAnnonce.tous || cible.valeur == r.valeur) _idDemo(r),
+          if (cible == CibleAnnonce.tous && _utilisateur != null) _utilisateur!.id,
+        };
+        for (final d in destinataires) {
+          _notifier(d, 'annonce', fr: (titre.fr, texte.fr), en: (titre.en, texte.en), lien: '/notifications');
+        }
         return id;
       });
 
@@ -2156,12 +2430,27 @@ class ApiSimulee implements ApiDschang {
       statut: StatutAvis.publie,
       creeLe: DateTime.now().toUtc(),
     );
+    _notifier(
+      _proprietaire(restaurantId),
+      'avis_publie',
+      fr: ('Nouvel avis', 'Un client a laissé un avis $note/5.'),
+      en: ('New review', 'A customer left a $note/5 review.'),
+      lien: '/restaurants/$restaurantId/avis',
+    );
     return _avis[a.id] = a;
   });
 
   @override
   Future<Avis> repondreAvis(String avisId, String texte) => _attendre(() {
     final a = _avis[avisId] ?? (throw const ErreurApi('AVIS_INTROUVABLE', statutHttp: 404));
+    final nom = _restaurants[a.restaurantId]?.nom ?? '';
+    _notifier(
+      a.clientId,
+      'avis_reponse',
+      fr: ('Réponse à votre avis', '$nom : le restaurant a répondu à votre avis.'),
+      en: ('Reply to your review', '$nom: the restaurant replied to your review.'),
+      lien: '/restaurants/${a.restaurantId}/avis',
+    );
     return _majAvis(
       a,
       reponse: ReponseAvis(texte: texte, le: DateTime.now().toUtc()),

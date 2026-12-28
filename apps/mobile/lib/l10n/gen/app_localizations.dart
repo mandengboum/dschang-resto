@@ -3827,6 +3827,102 @@ abstract class AppLocalizations {
   /// **'Ouvrir la photo {numero} sur {total}'**
   String galerieOuvrir(int numero, int total);
 
+  /// No description provided for @notificationsToutLire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tout marquer comme lu'**
+  String get notificationsToutLire;
+
+  /// No description provided for @notificationsAujourdhui.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aujourd\'hui'**
+  String get notificationsAujourdhui;
+
+  /// No description provided for @notificationsHier.
+  ///
+  /// In fr, this message translates to:
+  /// **'Hier'**
+  String get notificationsHier;
+
+  /// No description provided for @notificationsPlusTot.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plus tôt'**
+  String get notificationsPlusTot;
+
+  /// No description provided for @notificationsInstant.
+  ///
+  /// In fr, this message translates to:
+  /// **'À l\'instant'**
+  String get notificationsInstant;
+
+  /// No description provided for @notificationsVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune notification'**
+  String get notificationsVide;
+
+  /// No description provided for @notificationsVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos commandes, réservations et annonces apparaîtront ici.'**
+  String get notificationsVideAide;
+
+  /// No description provided for @notificationsNonLue.
+  ///
+  /// In fr, this message translates to:
+  /// **'Non lue'**
+  String get notificationsNonLue;
+
+  /// No description provided for @notificationsAlertesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Être prévenu dans le navigateur'**
+  String get notificationsAlertesTitre;
+
+  /// No description provided for @notificationsAlertesAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Recevez une alerte même quand vous regardez un autre onglet.'**
+  String get notificationsAlertesAide;
+
+  /// No description provided for @notificationsAlertesActiver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Activer les alertes'**
+  String get notificationsAlertesActiver;
+
+  /// No description provided for @notificationsAlertesActivees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Alertes activées sur ce navigateur.'**
+  String get notificationsAlertesActivees;
+
+  /// No description provided for @notificationsAlertesRefusees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les alertes sont bloquées pour ce site. Vous pouvez les autoriser dans les réglages du navigateur.'**
+  String get notificationsAlertesRefusees;
+
+  /// No description provided for @notificationsNombre.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 notification non lue} other{{n} notifications non lues}}'**
+  String notificationsNombre(int n);
+
+  /// No description provided for @notificationsIlYA.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il y a {n} min'**
+  String notificationsIlYA(int n);
+
+  /// No description provided for @notificationsNouvelles.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} nouvelles notifications'**
+  String notificationsNouvelles(int n);
+
   /// No description provided for @carteTitre.
   ///
   /// In fr, this message translates to:

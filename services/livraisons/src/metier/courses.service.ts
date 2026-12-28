@@ -70,6 +70,7 @@ async function enregistrerStatut(
       ...((livreurId ?? course.livreurId) ? { livreurId: (livreurId ?? course.livreurId)! } : {}),
       ancien: course.statut,
       nouveau: vers,
+      ...(par ? { parUtilisateurId: par } : {}),
     },
     correlationId,
   );
