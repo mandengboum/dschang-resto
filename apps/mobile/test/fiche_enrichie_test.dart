@@ -111,13 +111,13 @@ void main() {
     await t.pumpAndSettle();
     expect(t.widget<FilterChip>(find.widgetWithText(FilterChip, 'Sénégalaise')).selected, isTrue);
 
-    // Deux photos d'un coup, puis la seconde passe en couverture.
+    // Deux photos d'un coup, à la suite de celle de la démo ; la première ajoutée passe en couverture.
     await toucher(t, find.bySemanticsLabel('Ajouter : Ajouter une photo'));
     await t.tap(find.text('Choisir dans la galerie'));
     await t.pumpAndSettle();
     expect(find.text('Couverture'), findsOneWidget);
-    expect(find.text('Photo 2'), findsOneWidget);
-    await toucher(t, find.byTooltip('Mettre en couverture'));
+    expect(find.text('Photo 3'), findsOneWidget);
+    await toucher(t, find.byTooltip('Mettre en couverture').first);
 
     // Vidéo trop lourde : message clair ; puis une vidéo valide.
     videos.erreur = const ErreurApi('FICHIER_TROP_LOURD');
@@ -136,8 +136,9 @@ void main() {
     await toucher(t, find.text('Enregistrer'));
     final r = (await t.runAsync(() => api.lireRestaurant(ApiSimulee.restaurantDemo)))!;
     expect(r.cuisines, [...avant.cuisines, 'senegalaise']);
-    expect(r.photos, hasLength(2));
-    expect(r.photos.first.length, greaterThan(r.photos.last.length));
+    expect(r.photos, hasLength(3));
+    expect(r.photos[1], avant.photos.single);
+    expect(r.photos.first, startsWith('data:image/png;base64,'));
     expect(r.photoUrl, r.photos.first);
     expect(r.videoUrl, startsWith('data:video/mp4;base64,'));
     expect(
@@ -157,12 +158,15 @@ void main() {
     await toucher(t, find.text('Chez Mama Ngo').first);
     await t.pumpAndSettle();
     expect(find.text('Sénégalaise'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('Ouvrir la photo 2 sur 3'));
+    await t.tap(find.bySemanticsLabel('Ouvrir la photo 2 sur 4'));
     await t.pumpAndSettle();
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2 / 4'), findsOneWidget);
     await t.tap(find.byTooltip('Suivant'));
     await t.pumpAndSettle();
-    expect(find.text('3 / 3'), findsOneWidget);
+    expect(find.text('3 / 4'), findsOneWidget);
+    await t.tap(find.byTooltip('Suivant'));
+    await t.pumpAndSettle();
+    expect(find.text('4 / 4'), findsOneWidget);
     expect(find.byTooltip('Suivant'), findsNothing);
     await t.tap(find.byTooltip('Fermer'));
     await t.pumpAndSettle();
