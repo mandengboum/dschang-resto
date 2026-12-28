@@ -70,6 +70,23 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Trop d’essais : demandez au restaurant de réinitialiser le code.',
     en: 'Too many attempts: ask the restaurant to reset the code.',
   },
+  TROP_LOIN_DU_CLIENT: {
+    fr: 'Vous êtes trop loin de l’adresse du client pour signaler un problème.',
+    en: 'You are too far from the customer’s address to report a problem.',
+  },
+  PROBLEME_DEJA_SIGNALE: {
+    fr: 'Le problème est déjà signalé : attendez la fin du délai.',
+    en: 'The problem is already reported: wait for the countdown to end.',
+  },
+  RECLAMATION_INTROUVABLE: { fr: 'Réclamation introuvable.', en: 'Complaint not found.' },
+  RECLAMATION_EXISTANTE: {
+    fr: 'Vous avez déjà signalé un problème sur cette commande.',
+    en: 'You have already reported a problem with this order.',
+  },
+  RECLAMATION_IMPOSSIBLE: {
+    fr: 'Vous ne pouvez pas signaler de problème sur cette commande.',
+    en: 'You cannot report a problem with this order.',
+  },
   ROUTE_INCONNUE: { fr: 'Route inconnue.', en: 'Unknown route.' },
   ERREUR_INTERNE: { fr: 'Erreur interne.', en: 'Internal error.' },
 };

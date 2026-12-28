@@ -10,11 +10,19 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import type { StatutCollaboration, StatutCourse, StatutLivreur } from '@resto/contracts';
+import type {
+  MotifReclamation,
+  StatutCollaboration,
+  StatutCourse,
+  StatutLivreur,
+  StatutReclamation,
+  TypeProbleme,
+} from '@resto/contracts';
 import type { Request } from 'express';
 import { STATUTS_COLLABORATION, STATUTS_COURSE, STATUTS_LIVREUR } from '../domaine/statuts.js';
 import { joursInclus } from '../domaine/temps.js';
 import { CoursesService } from '../metier/courses.service.js';
+import { LitigesService } from '../metier/litiges.service.js';
 import { LivreursService } from '../metier/livreurs.service.js';
 import type { DossierLivreur } from '../depot.js';
 import { ErreurMetier, type CodeErreur } from './erreurs.js';
@@ -23,6 +31,15 @@ import { estUuid, Verificateur } from './validation.js';
 
 const MOYENS = ['moto', 'velo', 'pied', 'voiture'] as const;
 const PERIODE_MAX_JOURS = 366;
+const TYPES_PROBLEME: readonly TypeProbleme[] = ['client_absent', 'code_refuse', 'repas_pris'];
+const MOTIFS_RECLAMATION: readonly MotifReclamation[] = [
+  'non_recue',
+  'incomplete',
+  'mauvais_etat',
+  'signalement_injuste',
+  'autre',
+];
+const STATUTS_RECLAMATION: readonly StatutReclamation[] = ['ouverte', 'acceptee', 'refusee'];
 type Corps = Record<string, unknown> | undefined;
 
 const correlation = (req: Request) => req.header('x-request-id') ?? undefined;
@@ -48,12 +65,33 @@ function estUrl(v: unknown): boolean {
   }
 }
 
+/** Photo de preuve facultative : seulement une image envoyée sur la plateforme, jamais un lien externe. */
+function photoPlateforme(v: Verificateur, brut: unknown): string | undefined {
+  if (brut === undefined || brut === null) return undefined;
+  if (typeof brut === 'string' && IMAGE_PLATEFORME.test(brut)) return brut;
+  v.invalide('photoUrl', 'image de la plateforme attendue');
+  return undefined;
+}
+
 function booleen(v: Verificateur, nom: string, brut: unknown): boolean | undefined {
   if (brut === undefined) return undefined;
   if (brut === 'true' || brut === true) return true;
   if (brut === 'false' || brut === false) return false;
   v.invalide(nom, 'true ou false attendu');
   return undefined;
+}
+
+/** Période `du`-`au` (dates locales incluses), de 366 jours au plus. */
+function lirePeriode(du: unknown, au: unknown): { du: string; au: string } {
+  const v = new Verificateur();
+  const p = { du: v.date('du', du), au: v.date('au', au) };
+  v.verifier();
+  const jours = joursInclus(p.du, p.au);
+  if (jours < 1) throw new ErreurMetier('VALIDATION', { champs: { au: 'doit suivre du' } });
+  if (jours > PERIODE_MAX_JOURS) {
+    throw new ErreurMetier('VALIDATION', { champs: { au: `${PERIODE_MAX_JOURS} jours au plus` } });
+  }
+  return p;
 }
 
 /** Champ facultatif : absent = inchangé, `null` ou vide = effacé. */
@@ -209,18 +247,21 @@ export class LivreursController {
   @Get('livreurs/moi/gains')
   gains(@Req() req: Request, @Query('du') du: unknown, @Query('au') au: unknown) {
     const identite = exigerIdentite(req);
-    const v = new Verificateur();
-    const d = v.date('du', du);
-    const a = v.date('au', au);
-    v.verifier();
-    const jours = joursInclus(d, a);
-    if (jours < 1) throw new ErreurMetier('VALIDATION', { champs: { au: 'doit suivre du' } });
-    if (jours > PERIODE_MAX_JOURS) {
-      throw new ErreurMetier('VALIDATION', {
-        champs: { au: `${PERIODE_MAX_JOURS} jours au plus` },
-      });
-    }
-    return this.livreurs.gains(identite, d, a);
+    const p = lirePeriode(du, au);
+    return this.livreurs.gains(identite, p.du, p.au);
+  }
+
+  @Get('restaurants/:restaurantId/livreurs/gains')
+  gainsDuRestaurant(
+    @Req() req: Request,
+    @Param('restaurantId') restaurantId: string,
+    @Query('du') du: unknown,
+    @Query('au') au: unknown,
+  ) {
+    const identite = exigerIdentite(req);
+    idOuIntrouvable(restaurantId, 'RESTAURANT_INTROUVABLE');
+    const p = lirePeriode(du, au);
+    return this.livreurs.gainsDuRestaurant(identite, restaurantId, p.du, p.au);
   }
 
   @Get('restaurants/:restaurantId/livreurs')
@@ -399,6 +440,90 @@ export class CoursesController {
     return this.courses.reinitialiserCode(
       identite,
       idOuIntrouvable(courseId, 'COURSE_INTROUVABLE'),
+      correlation(req),
+    );
+  }
+}
+
+/** Livraisons qui se passent mal : signalement du livreur, réclamation du client, décision de l'admin. */
+@Controller()
+export class LitigesController {
+  constructor(private readonly litiges: LitigesService) {}
+
+  @Post('courses/:courseId/probleme')
+  @HttpCode(200)
+  signaler(@Req() req: Request, @Param('courseId') courseId: string, @Body() corps: Corps) {
+    const identite = exigerIdentite(req);
+    idOuIntrouvable(courseId, 'COURSE_INTROUVABLE');
+    const v = new Verificateur();
+    const type = v.parmi('type', corps?.type, TYPES_PROBLEME);
+    const photoUrl = photoPlateforme(v, corps?.photoUrl);
+    if (!photoUrl) v.invalide('photoUrl', 'photo requise');
+    const p = (corps?.position ?? {}) as Record<string, unknown>;
+    const position = {
+      lat: v.nombre('position.lat', p.lat, -90, 90),
+      lng: v.nombre('position.lng', p.lng, -180, 180),
+    };
+    const especes =
+      corps?.especesEncaissees === undefined
+        ? undefined
+        : v.entier('especesEncaissees', corps.especesEncaissees, 0, 10_000_000);
+    v.verifier();
+    return this.litiges.signalerProbleme(
+      identite,
+      courseId,
+      {
+        type,
+        photoUrl: photoUrl!,
+        position,
+        ...(especes !== undefined ? { especesEncaissees: especes } : {}),
+      },
+      correlation(req),
+    );
+  }
+
+  @Post('commandes/:commandeId/reclamation')
+  reclamer(@Req() req: Request, @Param('commandeId') commandeId: string, @Body() corps: Corps) {
+    const identite = exigerIdentite(req);
+    idOuIntrouvable(commandeId, 'COURSE_INTROUVABLE');
+    const v = new Verificateur();
+    const motif = v.parmi('motif', corps?.motif, MOTIFS_RECLAMATION);
+    const description = v.texteOptionnel('description', corps?.description, 500);
+    if (motif === 'autre' && !description) v.invalide('description', 'requise pour autre');
+    const photoUrl = photoPlateforme(v, corps?.photoUrl);
+    v.verifier();
+    return this.litiges.reclamer(
+      identite,
+      commandeId,
+      { motif, ...(description ? { description } : {}), ...(photoUrl ? { photoUrl } : {}) },
+      correlation(req),
+    );
+  }
+
+  @Get('admin/reclamations')
+  lister(@Req() req: Request, @Query('statut') statut: unknown) {
+    const identite = exigerIdentite(req);
+    const v = new Verificateur();
+    const s = statut === undefined ? undefined : v.parmi('statut', statut, STATUTS_RECLAMATION);
+    v.verifier();
+    return this.litiges.listerReclamations(identite, s);
+  }
+
+  @Post('admin/reclamations/:reclamationId/decision')
+  @HttpCode(200)
+  trancher(@Req() req: Request, @Param('reclamationId') id: string, @Body() corps: Corps) {
+    const identite = exigerIdentite(req);
+    idOuIntrouvable(id, 'RECLAMATION_INTROUVABLE');
+    const v = new Verificateur();
+    const decision = v.parmi('decision', corps?.decision, ['acceptee', 'refusee'] as const);
+    const reponse = v.texteOptionnel('reponse', corps?.reponse, 500);
+    const rembourser = booleen(v, 'rembourser', corps?.rembourser) ?? false;
+    const retirerGain = booleen(v, 'retirerGain', corps?.retirerGain) ?? false;
+    v.verifier();
+    return this.litiges.trancher(
+      identite,
+      id,
+      { decision, rembourser, retirerGain, ...(reponse ? { reponse } : {}) },
       correlation(req),
     );
   }

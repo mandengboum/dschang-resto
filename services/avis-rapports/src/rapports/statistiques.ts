@@ -5,14 +5,22 @@ import { arrondirMoyenne } from '../domaine/avis.js';
 import type { Periode } from '../domaine/periode.js';
 import { bornesPeriode, joursDeLaPeriode } from '../domaine/temps.js';
 
-/** Statuts qui terminent une commande : seuls ceux-là comptent dans le chiffre d'affaires. */
-export const STATUTS_TERMINES = ['livree', 'servie'] as const;
 /** Réservations qui ne comptent pas (jamais tenues). */
 export const RESERVATIONS_EXCLUES = ['refusee', 'annulee'] as const;
 export const NOMBRE_PLATS_CLASSEMENT = 10;
-/** Commande payée puis refusée ou annulée : remboursée, ou en cours de remboursement. */
-const REMBOURSEE = `statut IN ('refusee', 'annulee') AND statut_paiement IN ('reussi', 'rembourse')
-                  AND mode_paiement = 'mobile_money'`;
+/**
+ * Commande payée puis refusée ou annulée (remboursée, ou en cours de remboursement), ou remboursée par
+ * l'admin après une réclamation du client.
+ */
+const REMBOURSEE = `mode_paiement = 'mobile_money' AND (statut_paiement = 'rembourse'
+                  OR (statut IN ('refusee', 'annulee') AND statut_paiement = 'reussi'))`;
+/**
+ * Vente : commande terminée et non remboursée. Une livraison `non_remise` n'en est une que si le
+ * restaurant a été payé.
+ */
+const vente = (t = '') => `(${t}statut_paiement IS DISTINCT FROM 'rembourse' AND
+                  (${t}statut IN ('livree', 'servie')
+                   OR (${t}statut = 'non_remise' AND ${t}statut_paiement = 'reussi')))`;
 const MODES: readonly ModeCommande[] = ['sur_place', 'emporter', 'livraison'];
 
 /** Objet `Statistiques` de l'OpenAPI (plus les champs admin). */
@@ -45,7 +53,7 @@ export interface Statistiques {
  * - Une commande appartient à la journée locale (heure de Dschang) de sa création.
  * - `commandes`, `commandesParStatut`, `parMode.nombre`, `parJour.commandes` : toutes les commandes créées.
  * - Chiffre d'affaires (`chiffreAffaires`, `parMode.montant`, `parJour`, plats) : commandes terminées
- *   (`livree`, `servie`), sur le sous-total des plats, hors frais de livraison, comme la commission.
+ *   (`livree`, `servie`, et `non_remise` si elle est payée) et non remboursées, sur le sous-total des plats, hors frais de livraison, comme la commission.
  * - `panierMoyen` : chiffre d'affaires / commandes terminées, arrondi à l'inférieur.
  * - `reservations` : réservations dont la date tombe dans la période, hors refusées et annulées.
  * - `noteMoyenne` : avis publiés pendant la période (absent s'il n'y en a aucun).
@@ -61,7 +69,6 @@ export class CalculStatistiques {
 
   async calculer(periode: Periode, restaurantId: string | null): Promise<Statistiques> {
     const { debut, fin } = bornesPeriode(periode.du, periode.au);
-    const termines = [...STATUTS_TERMINES];
     const filtre = `cree_le >= $1 AND cree_le < $2 AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)`;
     const q = this.base.pool;
 
@@ -72,24 +79,26 @@ export class CalculStatistiques {
         n: string;
         montant: string;
         commission: string;
+        ventes: string;
         commission_remboursee: string;
         rembourse: string;
       }>(
         `SELECT statut, mode, count(*) AS n,
-                COALESCE(sum(sous_total) FILTER (WHERE statut = ANY($4)), 0) AS montant,
-                COALESCE(sum(commission) FILTER (WHERE statut = ANY($4)), 0) AS commission,
+                count(*) FILTER (WHERE ${vente()}) AS ventes,
+                COALESCE(sum(sous_total) FILTER (WHERE ${vente()}), 0) AS montant,
+                COALESCE(sum(commission) FILTER (WHERE ${vente()}), 0) AS commission,
                 COALESCE(sum(commission) FILTER (WHERE ${REMBOURSEE} AND NOT annulee_par_client), 0) AS commission_remboursee,
                 COALESCE(sum(total) FILTER (WHERE ${REMBOURSEE}), 0) AS rembourse
          FROM ventes_commandes WHERE ${filtre}
          GROUP BY statut, mode`,
-        [debut, fin, restaurantId, termines],
+        [debut, fin, restaurantId],
       ),
       q.query<{ jour: string; n: string; montant: string }>(
         `SELECT to_char((cree_le AT TIME ZONE $4::text), 'YYYY-MM-DD') AS jour, count(*) AS n,
-                COALESCE(sum(sous_total) FILTER (WHERE statut = ANY($5::text[])), 0) AS montant
+                COALESCE(sum(sous_total) FILTER (WHERE ${vente()}), 0) AS montant
          FROM ventes_commandes WHERE ${filtre}
          GROUP BY 1`,
-        [debut, fin, restaurantId, FUSEAU_HORAIRE, termines],
+        [debut, fin, restaurantId, FUSEAU_HORAIRE],
       ),
       q.query<{ plat_id: string; nom: string; quantite: string; montant: string }>(
         `SELECT l.plat_id,
@@ -99,11 +108,11 @@ export class CalculStatistiques {
          FROM ventes_lignes l JOIN ventes_commandes c USING (commande_id)
          WHERE c.cree_le >= $1 AND c.cree_le < $2
            AND ($3::uuid IS NULL OR c.restaurant_id = $3::uuid)
-           AND c.statut = ANY($4)
+           AND ${vente('c.')}
          GROUP BY l.plat_id
          ORDER BY quantite DESC, montant DESC, nom
          LIMIT ${NOMBRE_PLATS_CLASSEMENT}`,
-        [debut, fin, restaurantId, termines],
+        [debut, fin, restaurantId],
       ),
       q.query<{ n: string }>(
         `SELECT count(*) AS n FROM ventes_reservations
@@ -135,7 +144,7 @@ export class CalculStatistiques {
       const montant = Number(r.montant);
       commandes += n;
       commandesParStatut[r.statut] = (commandesParStatut[r.statut] ?? 0) + n;
-      if ((STATUTS_TERMINES as readonly string[]).includes(r.statut)) terminees += n;
+      terminees += Number(r.ventes);
       chiffreAffaires += montant;
       commissions += Number(r.commission) + Number(r.commission_remboursee);
       commissionsRemboursements += Number(r.commission_remboursee);

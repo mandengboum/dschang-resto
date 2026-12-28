@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles_sprint2.dart';
@@ -8,6 +9,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../pro/commun_pro.dart';
 import 'etat_restaurateur.dart';
+import 'paie_livreurs.dart';
 
 /// 12 · Livreurs du restaurant et demandes de collaboration.
 class EcranLivreursResto extends ConsumerWidget {
@@ -123,6 +125,7 @@ class EcranLivreursResto extends ConsumerWidget {
                       ),
                     ),
                 ],
+                const _LienPaie(),
                 titreSection(l.restoMesLivreurs),
                 if (ls.isEmpty)
                   VidePro(
@@ -137,6 +140,44 @@ class EcranLivreursResto extends ConsumerWidget {
           }),
         ),
       ],
+    );
+  }
+}
+
+/// Accès à la paie, avec le total de la semaine en cours.
+class _LienPaie extends ConsumerWidget {
+  const _LienPaie();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final total = ref.watch(paieLivreursProvider(0)).value?.total;
+    return Padding(
+      padding: const EdgeInsets.only(top: Espace.e8),
+      child: CartePro(
+        fond: Couleurs.indigoClair,
+        onTap: () async {
+          await context.push('/restaurateur/paie-livreurs');
+          ref.invalidate(paieLivreursProvider);
+        },
+        enfant: Row(
+          children: [
+            const Icon(Icons.payments_outlined, color: Couleurs.indigo),
+            const SizedBox(width: Espace.e12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.paieTitre, style: texte(15, graisse: 700)),
+                  Text(l.paieSemaineEnCours, style: texte(13, couleur: Couleurs.gris)),
+                ],
+              ),
+            ),
+            if (total != null) Text(formaterXaf(context, total), style: texte(15, graisse: 700)),
+            const Icon(Icons.chevron_right_rounded, color: Couleurs.gris),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -170,6 +211,11 @@ class LigneLivreur extends StatelessWidget {
                   lv.type == TypeLivreur.independant ? l.proLivreurIndependant : l.proLivreurRestaurant,
                   if (lv.moyen != null) libelleMoyen(l, lv.moyen!),
                 ]),
+                if (lv.aSurveiller)
+                  Text(
+                    l.livreurASurveiller('${lv.nonRemises}'),
+                    style: texte(13, graisse: 600, couleur: Couleurs.pimentTexte),
+                  ),
               ],
             ),
           ),

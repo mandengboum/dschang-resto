@@ -201,11 +201,28 @@ export class DepotCommandes {
     return rows[0]?.id ?? null;
   }
 
+  /** Livraisons `non_remise` retenues contre le client. */
+  async compterSignalements(clientId: string): Promise<number> {
+    const { rows } = await this.base.pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM commandes
+       WHERE client_id = $1 AND statut = 'non_remise' AND NOT signalement_annule`,
+      [clientId],
+    );
+    return rows[0]!.n;
+  }
+
+  async annulerSignalement(c: pg.PoolClient, commandeId: string) {
+    await c.query(
+      'UPDATE commandes SET signalement_annule = true, modifie_le = now() WHERE id = $1',
+      [commandeId],
+    );
+  }
+
   /** Commandes non terminées où l'utilisateur est client ou livreur, ou d'un des restaurants donnés. */
   async compterEnCours(utilisateurId: string, restaurantIds: readonly string[]): Promise<number> {
     const { rows } = await this.base.pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM commandes
-       WHERE statut NOT IN ('refusee', 'livree', 'servie', 'annulee')
+       WHERE statut NOT IN ('refusee', 'livree', 'servie', 'annulee', 'non_remise')
          AND (client_id = $1 OR restaurant_id = ANY ($2::uuid[])
               OR (livreur_id = $1 AND statut_course IN ('proposee', 'acceptee', 'recuperee')))`,
       [utilisateurId, restaurantIds],
