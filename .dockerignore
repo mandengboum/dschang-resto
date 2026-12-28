@@ -3,4 +3,5 @@
 **/.test-dist
 .git
 .env
+.env.railway
 apps

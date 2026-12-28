@@ -1,7 +1,7 @@
-// Lance toute la plateforme dans UN conteneur (hébergement gratuit Render, 512 Mo) :
-// nats-server en processus enfant, puis chaque service NestJS dans son propre worker thread,
+// Lance toute la plateforme dans UN conteneur (offre gratuite de Railway, 512 Mo) :
+// nats-server et redis-server en processus enfants, puis chaque service NestJS dans son propre worker thread,
 // avec son propre process.env (PORT…). Les services se parlent en localhost.
-// Si un service ou NATS s'arrête, tout le conteneur s'arrête et Render le redémarre.
+// Si un service, NATS ou Redis s'arrête, tout le conteneur s'arrête et l'hébergeur le redémarre.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -54,12 +54,26 @@ const nats = spawn('nats-server', ['-js', '-sd', '/tmp/nats', '-a', '127.0.0.1',
   stdio: 'inherit',
 });
 nats.on('exit', (code) => arreter(`nats-server terminé (${code})`));
-await attendrePort(4222);
 
-// 2. Services métier, puis la passerelle sur le port public fourni par Render.
+// Redis : celui de REDIS_URL s'il est donné, sinon un petit Redis en mémoire dans le conteneur
+// (codes de connexion en cours, clés d'idempotence : vidés au redémarrage).
+let redis;
+if (!process.env.REDIS_URL) {
+  const options = '--bind 127.0.0.1 --port 6379 --appendonly no --maxmemory 32mb';
+  redis = spawn(
+    'redis-server',
+    ['--save', '', ...options.split(' '), '--maxmemory-policy', 'allkeys-lru'],
+    { stdio: 'inherit' },
+  );
+  redis.on('exit', (code) => arreter(`redis-server terminé (${code})`));
+}
+await Promise.all([attendrePort(4222), redis && attendrePort(6379)]);
+
+// 2. Services métier, puis la passerelle sur le port public (PORT).
 const commun = {
   NODE_ENV: 'production',
   NATS_URL,
+  REDIS_URL: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
   ...Object.fromEntries(
     Object.entries(PORTS).map(([s, p]) => [`${variable(s)}_URL`, `http://127.0.0.1:${p}`]),
   ),
@@ -82,13 +96,17 @@ function demarrer(service, port) {
 
 for (const s of services) demarrer(s, PORTS[s]);
 await Promise.all(services.map((s) => attendrePort(PORTS[s], 60_000)));
-demarrer('gateway', Number(process.env.PORT ?? 10000));
-console.log(`[lanceur] démarré : NATS, ${services.join(', ') || 'aucun service'}, passerelle`);
+demarrer('gateway', Number(process.env.PORT ?? 3000));
+console.log(
+  `[lanceur] démarré : NATS, ${redis ? 'Redis, ' : ''}${services.join(', ') || 'aucun service'}, passerelle`,
+);
 
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     nats.removeAllListeners('exit');
     nats.kill('SIGTERM');
+    redis?.removeAllListeners('exit');
+    redis?.kill('SIGTERM');
     process.exit(0);
   });
 }

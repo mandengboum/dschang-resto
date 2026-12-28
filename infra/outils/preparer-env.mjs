@@ -4,42 +4,12 @@
 //   - ajoute les clés apparues dans .env.example depuis la dernière fois ;
 //   - ne modifie jamais une valeur déjà saisie.
 // Usage : pnpm env:preparer
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { GENERATEURS, lire, racine } from './env-commun.mjs';
 
-const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const cheminExemple = resolve(racine, '.env.example');
 const cheminEnv = resolve(racine, process.argv[2] ?? '.env');
-
-const uneLigne = (pem) => pem.trim().replace(/\n/g, '\\n');
-let paire;
-const jwt = () => {
-  paire ??= generateKeyPairSync('ed25519');
-  return paire;
-};
-
-const GENERATEURS = {
-  JWT_CLE_PRIVEE: () =>
-    `"${uneLigne(jwt().privateKey.export({ type: 'pkcs8', format: 'pem' }).toString())}"`,
-  JWT_CLE_PUBLIQUE: () =>
-    `"${uneLigne(jwt().publicKey.export({ type: 'spki', format: 'pem' }).toString())}"`,
-  CODES_SMS_SECRET: () => randomBytes(32).toString('hex'),
-  PAIEMENTS_SIMULATEUR_SECRET: () => randomBytes(32).toString('hex'),
-  LIVRAISONS_CLE_CODE: () => randomBytes(32).toString('base64'),
-  // Mot de passe du compte administrateur par défaut (ADMIN_EMAIL), affiché une seule fois ci-dessous.
-  ADMIN_MOT_DE_PASSE: () => randomBytes(12).toString('base64url'),
-};
-
-const lire = (texte) => {
-  const valeurs = new Map();
-  for (const ligne of texte.split('\n')) {
-    const m = ligne.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) valeurs.set(m[1], m[2]);
-  }
-  return valeurs;
-};
 
 const exemple = readFileSync(cheminExemple, 'utf8');
 const existant = existsSync(cheminEnv) ? lire(readFileSync(cheminEnv, 'utf8')) : new Map();
@@ -57,7 +27,8 @@ const sortie = exemple.split('\n').map((ligne) => {
   const estJwt = cle.startsWith('JWT_CLE_');
   if (GENERATEURS[cle] && (!estJwt || jwtVides)) {
     generees.push(cle);
-    return `${cle}=${GENERATEURS[cle]()}`;
+    const valeur = GENERATEURS[cle]();
+    return estJwt ? `${cle}="${valeur}"` : `${cle}=${valeur}`;
   }
   if (actuelle === undefined && existant.size) ajoutees.push(cle);
   return `${cle}=${actuelle ?? defaut}`;

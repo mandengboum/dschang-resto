@@ -1,7 +1,7 @@
 # Configuration : les clés du fichier `.env`
 
 Toute la configuration passe par des variables d'environnement. En local, elles vivent dans le fichier `.env` à la
-racine du dépôt (jamais commité), lu par Docker Compose. En ligne (Render), elles se saisissent dans le tableau de
+racine du dépôt (jamais commité), lu par Docker Compose. En ligne (Railway), elles se saisissent dans le tableau de
 bord de l'hébergeur (voir [deploiement.md](deploiement.md)).
 
 ## En bref
@@ -55,7 +55,7 @@ Pour utiliser **MongoDB Atlas** (en ligne, offre gratuite) :
 1. Créer un compte sur <https://cloud.mongodb.com>, puis un cluster **Free** en région Francfort (`eu-central-1`).
 2. **Database Access** : créer un utilisateur avec le droit _Read and write to any database_. Prendre un mot de passe
    fait seulement de lettres et de chiffres : un caractère comme `@` ou `/` casserait l'adresse.
-3. **Network Access** : autoriser votre adresse IP. Pour Render, dont l'adresse change, autoriser `0.0.0.0/0` (toutes) :
+3. **Network Access** : autoriser votre adresse IP. Pour Railway, dont l'adresse change, autoriser `0.0.0.0/0` (toutes) :
    le mot de passe est alors la seule protection, il doit être long.
 4. **Connect > Drivers** : copier l'adresse, y mettre l'utilisateur et le mot de passe, et la coller dans `MONGODB_URL`.
    Forme : `mongodb+srv://<utilisateur>:<mot de passe>@<cluster>.mongodb.net/`.
@@ -219,7 +219,7 @@ continue de traiter ses rappels même s'il n'est plus l'agrégateur actif.
 1. Créer un compte gratuit sur <https://cloudinary.com>.
 2. Dans la console, _Settings > API Keys_ : copier la ligne `CLOUDINARY_URL=…` et y remettre l'API key et l'API secret
    s'ils sont masqués.
-3. La coller dans `.env` (en local) ou dans Render > `dschang-resto` > _Environment_ (en ligne), puis relancer. Elle
+3. La coller dans `.env` (en local) ou dans Railway > _Variables_ (en ligne), puis relancer. Elle
    contient un secret : ne jamais la mettre dans le code, un message ou une variable GitHub du site.
 4. Le journal du service Restaurants affiche `Photos et vidéos : Cloudinary`.
 
@@ -290,7 +290,9 @@ touche les droits ou les données, augmenter `versionConditions` (`apps/mobile/l
 publiques à donner aux magasins d'applications : `/#/confidentialite` et `/#/suppression-compte`.
 
 **Site en ligne (GitHub Pages)** : saisir ces variables dans le dépôt, _Settings > Secrets and variables > Actions >
-Variables_, puis relancer le workflow « pages ». Elles sont lisibles par tout visiteur du site : y mettre une clé de
+Variables_, puis relancer le workflow « Site web (GitHub Pages) ».
+Avec `API_URL`, la publication vérifie d'abord que le serveur et sa base répondent ; sinon le site en place ne change
+pas (voir [deploiement.md](deploiement.md)). Elles sont lisibles par tout visiteur du site : y mettre une clé de
 carte limitée à l'adresse du site, jamais une clé secrète (paiement, e-mail, SMS), qui va sur le serveur.
 
 En mode démo, le code e-mail est toujours `123456` ; `admin@gmail.com` demande le mot de passe, comme en vrai.

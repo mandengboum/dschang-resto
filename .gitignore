@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 .env
+.env.railway
 *.log
 .DS_Store
 .idea/
