@@ -231,12 +231,14 @@ export class CommandesService {
         motif,
         correlationId,
       );
-      return vers === 'livree' ? this.encaisserEspeces(c, apres, correlationId) : apres;
+      return vers === 'livree' || vers === 'servie'
+        ? this.encaisserEspeces(c, apres, correlationId)
+        : apres;
     });
     return versApi((await this.depot.lire(maj.id))!);
   }
 
-  /** Commande en espèces livrée : l'argent est encaissé à la remise (`statutPaiement` → `reussi`). */
+  /** Commande en espèces livrée, retirée ou servie : l'argent est encaissé à la remise (`statutPaiement` → `reussi`). */
   async encaisserEspeces(
     c: pg.PoolClient,
     cmd: CommandeStockee,

@@ -16,6 +16,7 @@ import '../../ui/composants.dart';
 import '../../ui/mouvement.dart';
 import '../../ui/squelettes.dart';
 import 'commun_client.dart';
+import 'fiche_plat.dart';
 
 /// 02 · Recherche par plat. Sans texte saisi, liste les restaurants (filtre de cuisine possible).
 class EcranRecherche extends ConsumerStatefulWidget {
@@ -404,7 +405,7 @@ class _LigneResultat extends ConsumerWidget {
     final q = ref.watch(panierProvider.select((pa) => pa.quantite(p.id)));
 
     return InkWell(
-      onTap: () => context.push('/client/restaurants/${r.id}'),
+      onTap: () => ouvrirPlat(context, r, p, lienRestaurant: true),
       child: Container(
         padding: const EdgeInsets.only(bottom: Espace.e14),
         margin: const EdgeInsets.only(bottom: Espace.e14),

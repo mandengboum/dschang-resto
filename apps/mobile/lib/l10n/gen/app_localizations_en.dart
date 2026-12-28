@@ -327,15 +327,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get panierTotal => 'Total';
 
   @override
-  String get panierNouveauTitre => 'Start a new basket?';
-
-  @override
-  String panierNouveauTexte(String ancien, String nouveau) {
-    return 'Your basket has dishes from $ancien. Remove them to order from $nouveau?';
+  String modeLivraisonAide(String montant) {
+    return 'Delivery: $montant for the whole order, however many dishes.';
   }
 
   @override
-  String get panierNouveauConfirmer => 'New basket';
+  String get modeEmporterAide => 'You pick up your order at the restaurant: no delivery fee.';
+
+  @override
+  String get modeSurPlaceAide => 'You eat at the restaurant: no delivery fee.';
+
+  @override
+  String panierRestaurants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n restaurants', one: '1 restaurant');
+    return '$_temp0';
+  }
+
+  @override
+  String panierPlusieurs(int n) {
+    return '$n restaurants, one order for each';
+  }
+
+  @override
+  String get panierAutreRestaurant => 'Add another restaurant';
+
+  @override
+  String get panierTotalRestaurant => 'Total for this restaurant';
+
+  @override
+  String panierEnvoyees(int n) {
+    return '$n orders sent, one per restaurant.';
+  }
+
+  @override
+  String panierEnvoiPartiel(String envoyees, String echecs) {
+    return 'Order sent: $envoyees. Not sent yet: $echecs.';
+  }
+
+  @override
+  String get paiementEspecesRemise => 'Cash on receipt';
+
+  @override
+  String paiementConfirmerPlusieurs(int n) {
+    return 'You will receive $n payment requests, one per restaurant. Confirm each with your MoMo code.';
+  }
+
+  @override
+  String get platAjouter => 'Add to basket';
+
+  @override
+  String get platSansDescription => 'The restaurant has not described this dish yet.';
+
+  @override
+  String platVoirRestaurant(String restaurant) {
+    return 'See the menu of $restaurant';
+  }
+
+  @override
+  String get suiviPaiementEspecesRecu => 'Paid in cash.';
 
   @override
   String get adresseTitre => 'Delivery address';

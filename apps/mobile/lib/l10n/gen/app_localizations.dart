@@ -677,23 +677,95 @@ abstract class AppLocalizations {
   /// **'Total'**
   String get panierTotal;
 
-  /// No description provided for @panierNouveauTitre.
+  /// No description provided for @modeLivraisonAide.
   ///
   /// In fr, this message translates to:
-  /// **'Nouveau panier ?'**
-  String get panierNouveauTitre;
+  /// **'Livraison : {montant} pour toute la commande, quel que soit le nombre de plats.'**
+  String modeLivraisonAide(String montant);
 
-  /// No description provided for @panierNouveauTexte.
+  /// No description provided for @modeEmporterAide.
   ///
   /// In fr, this message translates to:
-  /// **'Votre panier contient des plats de {ancien}. Les retirer pour commander chez {nouveau} ?'**
-  String panierNouveauTexte(String ancien, String nouveau);
+  /// **'Vous venez chercher votre commande au restaurant : pas de frais de livraison.'**
+  String get modeEmporterAide;
 
-  /// No description provided for @panierNouveauConfirmer.
+  /// No description provided for @modeSurPlaceAide.
   ///
   /// In fr, this message translates to:
-  /// **'Nouveau panier'**
-  String get panierNouveauConfirmer;
+  /// **'Vous mangez au restaurant : pas de frais de livraison.'**
+  String get modeSurPlaceAide;
+
+  /// No description provided for @panierRestaurants.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 restaurant} other{{n} restaurants}}'**
+  String panierRestaurants(int n);
+
+  /// No description provided for @panierPlusieurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} restaurants, une commande pour chacun'**
+  String panierPlusieurs(int n);
+
+  /// No description provided for @panierAutreRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un autre restaurant'**
+  String get panierAutreRestaurant;
+
+  /// No description provided for @panierTotalRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Total de ce restaurant'**
+  String get panierTotalRestaurant;
+
+  /// No description provided for @panierEnvoyees.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} commandes envoyées, une par restaurant.'**
+  String panierEnvoyees(int n);
+
+  /// No description provided for @panierEnvoiPartiel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commande envoyée : {envoyees}. Pas encore envoyée : {echecs}.'**
+  String panierEnvoiPartiel(String envoyees, String echecs);
+
+  /// No description provided for @paiementEspecesRemise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espèces à la remise'**
+  String get paiementEspecesRemise;
+
+  /// No description provided for @paiementConfirmerPlusieurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous recevrez {n} demandes de paiement, une par restaurant. Confirmez chacune avec votre code MoMo.'**
+  String paiementConfirmerPlusieurs(int n);
+
+  /// No description provided for @platAjouter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter au panier'**
+  String get platAjouter;
+
+  /// No description provided for @platSansDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant n\'a pas encore décrit ce plat.'**
+  String get platSansDescription;
+
+  /// No description provided for @platVoirRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir la carte de {restaurant}'**
+  String platVoirRestaurant(String restaurant);
+
+  /// No description provided for @suiviPaiementEspecesRecu.
+  ///
+  /// In fr, this message translates to:
+  /// **'Payé en espèces.'**
+  String get suiviPaiementEspecesRecu;
 
   /// No description provided for @adresseTitre.
   ///

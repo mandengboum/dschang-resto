@@ -251,7 +251,7 @@ class CarteCommandeResto extends ConsumerWidget {
           ModeCommande.emporter => [
             PaireBoutons(
               principal: l.restoRemiseClient,
-              onPrincipal: () => _statut(context, ref, StatutCommande.livree),
+              onPrincipal: () => _statut(context, ref, StatutCommande.servie),
             ),
           ],
           ModeCommande.surPlace => [

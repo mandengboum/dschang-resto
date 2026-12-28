@@ -98,6 +98,7 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
             nouveau: d.nouveau,
             ...(restaurant ? { restaurant } : {}),
             ...(d.motif ? { motif: d.motif } : {}),
+            ...(d.mode === 'emporter' ? { aEmporter: true } : {}),
           },
           lien,
         },

@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
 import '../../ui/mouvement.dart';
+import 'fiche_restaurant.dart';
 import 'onglets_a_venir.dart';
 
 /// Coquille des onglets client : Accueil, Recherche, Commandes, Réservations, Profil.
@@ -15,21 +17,36 @@ class CoquilleClient extends ConsumerWidget {
   final StatefulNavigationShell coquille;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    backgroundColor: Couleurs.blanc,
-    body: FonduChangement(cle: coquille.currentIndex, child: coquille),
-    bottomNavigationBar: estLarge(context)
-        ? null
-        : BarreOngletsClient(
-            actif: coquille.currentIndex,
-            onChoisir: (i) {
-              // Les listes Commandes et Réservations sont relues à chaque ouverture de leur onglet.
-              if (i == 2) ref.invalidate(mesCommandesProvider);
-              if (i == 3) ref.invalidate(mesReservationsProvider);
-              coquille.goBranch(i, initialLocation: i == coquille.currentIndex);
-            },
-          ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final panier = ref.watch(panierProvider);
+    // Accueil et Recherche : le panier reste à portée pendant qu'on passe d'un restaurant à l'autre.
+    final montrerPanier = !panier.vide && coquille.currentIndex <= 1;
+    return Scaffold(
+      backgroundColor: Couleurs.blanc,
+      body: FonduChangement(cle: coquille.currentIndex, child: coquille),
+      bottomNavigationBar: estLarge(context)
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (montrerPanier)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e8),
+                    child: BarrePanier(panier: panier),
+                  ),
+                BarreOngletsClient(
+                  actif: coquille.currentIndex,
+                  onChoisir: (i) {
+                    // Les listes Commandes et Réservations sont relues à chaque ouverture de leur onglet.
+                    if (i == 2) ref.invalidate(mesCommandesProvider);
+                    if (i == 3) ref.invalidate(mesReservationsProvider);
+                    coquille.goBranch(i, initialLocation: i == coquille.currentIndex);
+                  },
+                ),
+              ],
+            ),
+    );
+  }
 }
 
 class BarreOngletsClient extends StatelessWidget {

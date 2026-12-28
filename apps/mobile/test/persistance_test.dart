@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dschang_saveurs/api/api_simulee.dart';
 import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
@@ -39,25 +41,42 @@ void main() {
     c1.read(panierProvider.notifier)
       ..ajouter(resto, ndole)
       ..ajouter(resto, ndole)
-      ..choisirMode(ModeCommande.emporter);
-    final avant = c1.read(panierProvider);
+      ..choisirMode(resto, ModeCommande.emporter);
+    final avant = c1.read(panierProvider).groupes.single;
     await attendre();
     c1.dispose();
 
     final c2 = lancement(prefs);
     c2.read(panierProvider);
     await attendre();
-    final apres = c2.read(panierProvider);
+    final apres = c2.read(panierProvider).groupes.single;
     expect(apres.nombre, 2);
     expect(apres.mode, ModeCommande.emporter);
-    expect(apres.restaurant?.nom, 'Chez Mama Ngo');
-    expect(apres.restaurant?.services.zoneLivraison, ['foreke']);
+    expect(apres.restaurant.nom, 'Chez Mama Ngo');
+    expect(apres.restaurant.services.zoneLivraison, ['foreke']);
     expect(apres.cleIdempotence, avant.cleIdempotence);
 
     c2.read(panierProvider.notifier).vider();
     await attendre();
     expect(prefs.valeurs.containsKey(ClesPreferences.panier), isFalse);
     c2.dispose();
+  });
+
+  test('un panier enregistré avant les paniers multi-restaurants est repris', () async {
+    final ancien = jsonEncode({
+      'restaurant': resto.toJsonResume(),
+      'lignes': [
+        {'plat': ndole.toJson(), 'quantite': 2},
+      ],
+      'mode': 'emporter',
+      'cle': 'cle-1',
+    });
+    final c = lancement(PreferencesMemoire({ClesPreferences.panier: ancien}));
+    c.read(panierProvider);
+    await attendre();
+    final g = c.read(panierProvider).groupes.single;
+    expect((g.restaurant.id, g.nombre, g.mode, g.cleIdempotence), ('r1', 2, ModeCommande.emporter, 'cle-1'));
+    c.dispose();
   });
 
   test('un panier enregistré illisible est ignoré', () async {

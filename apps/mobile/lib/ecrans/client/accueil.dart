@@ -14,6 +14,7 @@ import '../../ui/mouvement.dart';
 import '../../ui/squelettes.dart';
 import '../connexion.dart';
 import 'commun_client.dart';
+import 'fiche_plat.dart';
 
 /// 01 · Accueil client.
 class EcranAccueil extends ConsumerWidget {
@@ -256,7 +257,7 @@ class _PlatDuJour extends ConsumerWidget {
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.push('/client/restaurants/${resto.id}'),
+          onTap: () => ouvrirPlat(context, resto, plat, lienRestaurant: true),
           child: SizedBox(
             height: 112,
             child: Stack(
@@ -521,7 +522,7 @@ class _PlatDuJourLarge extends ConsumerWidget {
               height: 264,
               child: CarteTactile(
                 rayon: Rayons.feuille,
-                onTap: () => context.push('/client/restaurants/${v.$2.id}'),
+                onTap: () => ouvrirPlat(context, v.$2, v.$1, lienRestaurant: true),
                 construire: (context, actif) => ClipRRect(
                   borderRadius: BorderRadius.circular(Rayons.feuille),
                   child: ColoredBox(

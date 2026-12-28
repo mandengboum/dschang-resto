@@ -35,7 +35,7 @@ List<StatutCommande> etapesSuivi(ModeCommande m) => switch (m) {
     StatutCommande.recue,
     StatutCommande.enPreparation,
     StatutCommande.prete,
-    StatutCommande.livree,
+    StatutCommande.servie,
   ],
   ModeCommande.surPlace => const [
     StatutCommande.recue,
@@ -146,8 +146,8 @@ class _Feuille extends ConsumerWidget {
     StatutCommande.enPreparation => l.suiviEnPreparation,
     StatutCommande.prete => c.mode == ModeCommande.livraison ? l.suiviPreteLivraison : l.suiviPreteRetrait,
     StatutCommande.enRoute => l.suiviEnRoute,
-    StatutCommande.livree => c.mode == ModeCommande.livraison ? l.suiviLivree : l.suiviRecuperee,
-    StatutCommande.servie => l.suiviServie,
+    StatutCommande.livree => l.suiviLivree,
+    StatutCommande.servie => c.mode == ModeCommande.emporter ? l.suiviRecuperee : l.suiviServie,
     StatutCommande.refusee => l.suiviRefusee,
     StatutCommande.annulee => l.suiviAnnulee,
   };
@@ -157,8 +157,8 @@ class _Feuille extends ConsumerWidget {
     StatutCommande.enPreparation => l.etapePreparee,
     StatutCommande.prete => l.etapePrete,
     StatutCommande.enRoute => l.etapeEnRoute,
-    StatutCommande.livree => m == ModeCommande.livraison ? l.etapeLivree : l.etapeRecuperee,
-    StatutCommande.servie => l.etapeServie,
+    StatutCommande.livree => l.etapeLivree,
+    StatutCommande.servie => m == ModeCommande.emporter ? l.etapeRecuperee : l.etapeServie,
     _ => '',
   };
 
@@ -358,7 +358,11 @@ class _EncartPaiement extends StatelessWidget {
         Couleurs.safranClair,
         const Color(0xFF6B4E00),
       ),
-      StatutPaiementCommande.reussi => (l.suiviPaiementReussi, Couleurs.feuilleClair, Couleurs.feuilleTexte),
+      StatutPaiementCommande.reussi => (
+        commande.modePaiement == ModePaiement.especes ? l.suiviPaiementEspecesRecu : l.suiviPaiementReussi,
+        Couleurs.feuilleClair,
+        Couleurs.feuilleTexte,
+      ),
       StatutPaiementCommande.enAttente => (l.suiviPaiementEnAttente, Couleurs.safranClair, const Color(0xFF6B4E00)),
       StatutPaiementCommande.echoue => (l.erreurPaiementEchoue, Couleurs.pimentClair, Couleurs.pimentTexte),
       StatutPaiementCommande.rembourse => (l.suiviPaiementRembourse, Couleurs.brume, Couleurs.gris),

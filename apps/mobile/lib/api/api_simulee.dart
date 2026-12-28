@@ -891,13 +891,29 @@ class ApiSimulee implements ApiDschang {
   @override
   Future<Commande> changerStatutCommande(String commandeId, StatutCommande statut, {String? motif}) => _attendre(() {
     final c = _commande(commandeId);
-    if (c.statut.estFinal) throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    // Comme le serveur : en route et livrée en livraison seulement, servie pour les autres modes.
+    final livraison = c.mode == ModeCommande.livraison;
+    final horsMode = livraison
+        ? statut == StatutCommande.servie
+        : statut == StatutCommande.enRoute || statut == StatutCommande.livree;
+    if (c.statut.estFinal || horsMode) throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
     // Commande payée puis refusée ou annulée : le client est remboursé.
     final rembourser =
         (statut == StatutCommande.refusee || statut == StatutCommande.annulee) &&
         c.statutPaiement == StatutPaiementCommande.reussi &&
         c.modePaiement == ModePaiement.mobileMoney;
-    return _avecStatut(c, statut, motif: motif, paiement: rembourser ? StatutPaiementCommande.rembourse : null);
+    // Espèces : encaissées quand la commande est remise au client.
+    final encaisser = statut == StatutCommande.servie && c.modePaiement == ModePaiement.especes;
+    return _avecStatut(
+      c,
+      statut,
+      motif: motif,
+      paiement: rembourser
+          ? StatutPaiementCommande.rembourse
+          : encaisser
+          ? StatutPaiementCommande.reussi
+          : null,
+    );
   });
 
   @override
@@ -940,8 +956,6 @@ class ApiSimulee implements ApiDschang {
             StatutCommande.enRoute,
             StatutCommande.livree,
           ]
-        : c.mode == ModeCommande.emporter
-        ? const [StatutCommande.acceptee, StatutCommande.enPreparation, StatutCommande.prete, StatutCommande.livree]
         : const [StatutCommande.acceptee, StatutCommande.enPreparation, StatutCommande.prete, StatutCommande.servie];
 
     sortie = StreamController<Commande>(
@@ -1834,9 +1848,9 @@ class ApiSimulee implements ApiDschang {
             k % 3 == 0 ? ModePaiement.especes : ModePaiement.mobileMoney,
             k == 3
                 ? StatutCommande.annulee
-                : mode == ModeCommande.surPlace
-                ? StatutCommande.servie
-                : StatutCommande.livree,
+                : mode == ModeCommande.livraison
+                ? StatutCommande.livree
+                : StatutCommande.servie,
             Duration(days: j, hours: k * 2 + 1),
             quartier: quartiersLivraison[(j + k) % 4],
           ),
@@ -1885,7 +1899,7 @@ class ApiSimulee implements ApiDschang {
       [(2, 1)],
       ModeCommande.emporter,
       ModePaiement.mobileMoney,
-      StatutCommande.livree,
+      StatutCommande.servie,
       const Duration(hours: 2),
     );
 
