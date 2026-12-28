@@ -25,6 +25,9 @@ enum Role with ValeurApi {
   @override
   String get valeur => name;
   static Role depuis(Object? v) => _enum(values, v);
+
+  /// Tout compte est d'abord client (même règle que le serveur), puis a ses rôles en plus.
+  static List<Role> avecClient(Iterable<Role> roles) => values.where((r) => r == client || roles.contains(r)).toList();
 }
 
 enum Langue with ValeurApi {
@@ -74,7 +77,7 @@ class Utilisateur {
   factory Utilisateur.fromJson(Json j) => Utilisateur(
     id: j['id'] as String,
     nom: j['nom'] as String,
-    roles: (j['roles'] as List).map(Role.depuis).toList(),
+    roles: Role.avecClient((j['roles'] as List).map(Role.depuis)),
     langue: Langue.depuis(j['langue']),
     telephone: j['telephone'] as String?,
     email: j['email'] as String?,

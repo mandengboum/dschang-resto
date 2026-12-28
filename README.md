@@ -95,7 +95,7 @@ Créer d'autres comptes se fait depuis l'app, écran de connexion, lien **Créer
 - **Livreur** : téléphone, n° de CNI et quartiers desservis obligatoires ; photo, photo de la CNI (visible de l'admin seulement), permis et immatriculation pour une moto, compte Mobile Money et contact d'urgence facultatifs. Le profil reste « en attente » jusqu'à validation par un admin (Admin, Comptes, Livreurs). Une fois validé, le livreur peut **demander à travailler avec un restaurant** depuis son profil ; le restaurateur accepte dans son onglet Livreurs.
 - **Admin** : jamais depuis l'app. Le compte de `ADMIN_EMAIL`, ou un admin existant qui coche « Administrateur » dans Admin, Comptes, bouton **Rôles**.
 
-Un client peut aussi devenir restaurateur ou livreur plus tard depuis son profil ; un compte qui a plusieurs rôles passe d'un espace à l'autre depuis son profil (ou le menu « Espace » en haut, sur grand écran).
+**Tout compte est d'abord client** : un restaurateur, un livreur et un admin commandent et réservent avec le même compte, en plus de leurs propres écrans. Ils passent d'un espace à l'autre avec la barre « Client | Restaurateur » en haut des onglets sur téléphone, ou le menu des espaces en haut sur grand écran. Un client peut aussi devenir restaurateur ou livreur plus tard depuis son profil.
 
 | Outil                  | Adresse locale                         |
 | ---------------------- | -------------------------------------- |

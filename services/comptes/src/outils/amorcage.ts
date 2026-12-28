@@ -57,7 +57,7 @@ export async function creerAdmin(
     {
       nom: a.nom?.trim() || 'Administrateur',
       email,
-      roles: ['admin'],
+      roles: ['client', 'admin'],
       hashMotDePasse: await bcrypt.hash(a.motDePasse, 12),
     },
     { langue: 'fr' },

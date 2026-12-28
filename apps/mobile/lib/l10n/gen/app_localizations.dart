@@ -2756,7 +2756,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminRoleAideClient.
   ///
   /// In fr, this message translates to:
-  /// **'Commande et réserve.'**
+  /// **'Toujours actif : chaque compte peut commander et réserver.'**
   String get adminRoleAideClient;
 
   /// No description provided for @adminRoleAideLivreur.
@@ -2770,12 +2770,6 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Gère un restaurant (à inscrire puis valider).'**
   String get adminRoleAideRestaurateur;
-
-  /// No description provided for @adminRolesAuMoinsUn.
-  ///
-  /// In fr, this message translates to:
-  /// **'Gardez au moins un rôle.'**
-  String get adminRolesAuMoinsUn;
 
   /// No description provided for @adminRolesDe.
   ///
@@ -2954,7 +2948,7 @@ abstract class AppLocalizations {
   /// No description provided for @espacesAide.
   ///
   /// In fr, this message translates to:
-  /// **'Votre compte a plusieurs rôles : passez d\'un espace à l\'autre.'**
+  /// **'Un seul compte : commandez comme client et gérez votre activité.'**
   String get espacesAide;
 
   /// No description provided for @espacesTitre.

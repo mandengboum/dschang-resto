@@ -9,6 +9,7 @@ import 'package:dschang_saveurs/ecrans/chargement.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/ui/adaptatif.dart';
 import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/composants.dart';
 import 'package:flutter/rendering.dart';
@@ -193,6 +194,29 @@ void main() {
     await t.pumpAndSettle();
     await capturer(t, '23-livreur-toutes-courses');
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('captures espaces : chaque rôle est aussi client', (t) async {
+    for (final (role, nom) in const [
+      ('Restaurateur', 'restaurateur'),
+      ('Livreur', 'livreur'),
+      ('Administrateur', 'admin'),
+    ]) {
+      await demarrer(t);
+      await t.ensureVisible(find.text(role));
+      await t.pumpAndSettle();
+      await t.tap(find.text(role));
+      await t.pumpAndSettle();
+      await capturer(t, '40-$nom-ses-ecrans');
+      await onglet(t, 'Client');
+      await capturer(t, '41-$nom-espace-client');
+      t.view.physicalSize = const Size(1280, 800);
+      await t.pumpAndSettle();
+      await t.tap(find.byType(SelecteurEspace));
+      await t.pumpAndSettle();
+      await capturer(t, '42-$nom-grand-ecran');
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('captures admin', (t) async {
