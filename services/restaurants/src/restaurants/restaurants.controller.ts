@@ -18,8 +18,8 @@ export class RestaurantsController {
   constructor(@Inject(RestaurantsService) private readonly service: RestaurantsService) {}
 
   @Get('categories')
-  categories() {
-    return this.service.categories();
+  categories(@Moi() moi: Identite) {
+    return this.service.categories(moi);
   }
 
   @Get('restaurants')

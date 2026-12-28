@@ -65,12 +65,19 @@ abstract interface class ApiDschang {
   /// `logoUrl` ou `photoUrl`. [privee] : pièce d'identité, visible du propriétaire et de l'admin.
   Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false});
 
+  /// Envoie la vidéo de présentation d'un restaurant (MP4, MOV ou WebM, 20 Mo max) ; renvoie
+  /// l'adresse à mettre dans `videoUrl`. [onProgres] reçoit l'avancement, de 0 à 1.
+  Future<String> envoyerVideo(Uint8List octets, {required String type, void Function(double)? onProgres});
+
   /// Devenir aussi restaurateur (ou client). Renvoie une session neuve qui porte le rôle.
   /// Livreur passe par [inscrireLivreur] ; admin ne s'obtient jamais soi-même.
   Future<Session> ajouterMonRole(Role role);
 
   // Restaurants
   Future<Categories> listerCategories();
+
+  /// Ajoute un type de cuisine, ou renvoie celui qui porte déjà ce nom.
+  Future<Categorie> ajouterCuisine(String libelle);
   Future<PageResultat<RestaurantResume>> listerRestaurants({
     String? quartier,
     String? cuisine,

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles.dart';
@@ -52,6 +53,7 @@ class EcranCarteResto extends ConsumerWidget {
             if (r.carte.isEmpty) {
               return ListView(
                 children: [
+                  const _LienFiche(),
                   VidePro(icone: Icons.menu_book_outlined, titreVide: l.restoCarteVide, aide: l.restoCarteVideAide),
                 ],
               );
@@ -64,6 +66,7 @@ class EcranCarteResto extends ConsumerWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e24),
               children: [
+                const _LienFiche(),
                 for (final cat in ordre) ...[
                   titreSection(libelleCategorie(l, cat)),
                   for (final p in parCat[cat]!)
@@ -78,6 +81,28 @@ class EcranCarteResto extends ConsumerWidget {
           }),
         ),
       ],
+    );
+  }
+}
+
+/// Raccourci vers la fiche : photos, vidéo et types de cuisine sont vus à côté de la carte.
+class _LienFiche extends StatelessWidget {
+  const _LienFiche();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Material(
+      color: Couleurs.indigoClair,
+      borderRadius: BorderRadius.circular(Rayons.champ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: const Icon(Icons.storefront_outlined, color: Couleurs.indigo),
+        title: Text(l.restoMaFiche, style: texte(15, graisse: 700)),
+        subtitle: Text(l.restoMaFicheAide, style: texte(13, couleur: Couleurs.gris)),
+        trailing: const Icon(Icons.chevron_right_rounded, color: Couleurs.indigo),
+        onTap: () => context.push('/restaurateur/mon-restaurant'),
+      ),
     );
   }
 }
@@ -178,7 +203,10 @@ class _EtatFeuillePlat extends ConsumerState<_FeuillePlat> {
       'nom': _nom.text.trim(),
       'prix': int.parse(_prix.text),
       'categorie': _categorie,
-      if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
+      if (_desc.text.trim().isNotEmpty)
+        'description': _desc.text.trim()
+      else if (widget.plat != null)
+        'description': null,
       if (_photo != null) 'photoUrl': _photo else if (widget.plat?.photoUrl != null) 'photoUrl': null,
     };
     final ok = await executer(context, () async {

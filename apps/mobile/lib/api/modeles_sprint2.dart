@@ -324,6 +324,10 @@ class NotificationApp {
   /// Route de l'app, ex. `/commandes/{id}`.
   final String? lien;
 
+  NotificationApp marqueeLue() => lue
+      ? this
+      : NotificationApp(id: id, type: type, titre: titre, texte: texte, lue: true, creeLe: creeLe, lien: lien);
+
   factory NotificationApp.fromJson(Json j) => NotificationApp(
     id: j['id'] as String,
     type: j['type'] as String,

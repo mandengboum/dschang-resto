@@ -12,8 +12,10 @@ import { FiltreErreurs } from './commun/erreurs.js';
 import { HealthController } from './health/health.controller.js';
 import { ImagesController, ImagesService } from './images/images.js';
 import { BusNats, CONFIG_NATS, type ConfigNats } from './nats/bus.js';
+import { CuisinesController, CuisinesService } from './cuisines/cuisines.js';
 import { RestaurantsController } from './restaurants/restaurants.controller.js';
 import { HORLOGE, RestaurantsService, type Horloge } from './restaurants/restaurants.service.js';
+import { TAILLE_MAX_VIDEO, TYPES_VIDEO, VideosController, VideosService } from './videos/videos.js';
 
 export interface OptionsApp {
   base: Base;
@@ -26,9 +28,10 @@ export interface OptionsApp {
   espaceNats?: string;
 }
 
-/** Corps JSON jusqu'à 4 Mo : une photo de 2 Mo pèse environ 2,7 Mo en base64. */
+/** Corps JSON jusqu'à 4 Mo (une photo de 2 Mo pèse environ 2,7 Mo en base64) ; vidéos en binaire. */
 export function configurerApp(app: NestExpressApplication) {
   app.useBodyParser('json', { limit: '4mb' });
+  app.useBodyParser('raw', { type: TYPES_VIDEO, limit: TAILLE_MAX_VIDEO });
   return app;
 }
 
@@ -37,7 +40,13 @@ export class AppModule implements NestModule {
   static avec({ base, horloge, natsUrl, reessaiAvisMs, espaceNats }: OptionsApp): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, RestaurantsController, ImagesController],
+      controllers: [
+        HealthController,
+        CuisinesController,
+        RestaurantsController,
+        ImagesController,
+        VideosController,
+      ],
       providers: [
         { provide: BASE, useValue: base },
         { provide: HORLOGE, useValue: horloge ?? { maintenant: () => new Date() } },
@@ -51,7 +60,9 @@ export class AppModule implements NestModule {
           } satisfies ConfigNats,
         },
         RestaurantsService,
+        CuisinesService,
         ImagesService,
+        VideosService,
         BusNats,
       ],
     };

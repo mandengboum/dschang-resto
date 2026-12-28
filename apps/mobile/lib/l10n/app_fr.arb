@@ -955,7 +955,7 @@
   "restoInscrireAide": "Présentez votre restaurant. L'équipe le vérifie puis le rend visible aux clients de Dschang.",
   "restoInscrireTitre": "Inscrire mon restaurant",
   "restoMonRestaurant": "Mon restaurant",
-  "restoMonRestaurantAide": "Nom, adresse, horaires et services",
+  "restoMonRestaurantAide": "Photos, vidéo, cuisines, horaires et services",
   "restoOuverture": "Ouverture",
   "actionChangerEmail": "Changer d'e-mail",
   "actionContinuerGoogle": "Continuer avec Google",
@@ -1073,6 +1073,87 @@
     "placeholders": {
       "nom": {
         "type": "String"
+      }
+    }
+  },
+  "cuisineAjouter": "Ajouter un type",
+  "cuisineAjouterTitre": "Ajouter un type de cuisine",
+  "cuisineChampNom": "Type de cuisine",
+  "cuisineChampExemple": "Ex. : Sénégalaise",
+  "cuisineErreurNom": "Écrivez un nom de 2 à 40 lettres, par exemple « Sénégalaise ».",
+  "erreurFichierTropLourd": "Cette vidéo dépasse 20 Mo. Choisissez-en une plus courte, ou envoyez-la-vous sur WhatsApp pour l'alléger.",
+  "erreurVideoInvalide": "Ce format de vidéo n'est pas pris en charge. Choisissez une vidéo MP4, MOV ou WebM.",
+  "erreurTropDeCuisines": "Vous avez déjà ajouté 20 types de cuisine. Choisissez parmi ceux de la liste.",
+  "galerieFermer": "Fermer",
+  "galeriePrecedent": "Précédent",
+  "galerieSuivant": "Suivant",
+  "photoMettreEnCouverture": "Mettre en couverture",
+  "restoMaFiche": "Ma fiche",
+  "restoMaFicheAide": "Photos, vidéo et types de cuisine",
+  "videoSection": "Vidéo (facultatif)",
+  "videoAide": "Montrez la salle, la cuisine ou un plat. Les clients la lancent depuis votre fiche.",
+  "videoAjouter": "Ajouter une vidéo",
+  "videoChanger": "Changer la vidéo",
+  "videoRetirer": "Retirer la vidéo",
+  "videoRegarder": "Regarder la vidéo",
+  "videoFilmer": "Filmer",
+  "videoLimite": "20 Mo au maximum, environ 10 secondes en HD",
+  "videoLecture": "Lire",
+  "videoPause": "Mettre en pause",
+  "videoIllisible": "Impossible de lire la vidéo.",
+  "videoEnvoi": "Envoi de la vidéo : {pourcent} %",
+  "@videoEnvoi": {
+    "placeholders": {
+      "pourcent": {
+        "type": "int"
+      }
+    }
+  },
+  "galerieOuvrir": "Ouvrir la photo {numero} sur {total}",
+  "@galerieOuvrir": {
+    "placeholders": {
+      "numero": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsToutLire": "Tout marquer comme lu",
+  "notificationsAujourdhui": "Aujourd'hui",
+  "notificationsHier": "Hier",
+  "notificationsPlusTot": "Plus tôt",
+  "notificationsInstant": "À l'instant",
+  "notificationsVide": "Aucune notification",
+  "notificationsVideAide": "Vos commandes, réservations et annonces apparaîtront ici.",
+  "notificationsNonLue": "Non lue",
+  "notificationsAlertesTitre": "Être prévenu dans le navigateur",
+  "notificationsAlertesAide": "Recevez une alerte même quand vous regardez un autre onglet.",
+  "notificationsAlertesActiver": "Activer les alertes",
+  "notificationsAlertesActivees": "Alertes activées sur ce navigateur.",
+  "notificationsAlertesRefusees": "Les alertes sont bloquées pour ce site. Vous pouvez les autoriser dans les réglages du navigateur.",
+  "notificationsNombre": "{n, plural, =1{1 notification non lue} other{{n} notifications non lues}}",
+  "@notificationsNombre": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsIlYA": "Il y a {n} min",
+  "@notificationsIlYA": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsNouvelles": "{n} nouvelles notifications",
+  "@notificationsNouvelles": {
+    "placeholders": {
+      "n": {
+        "type": "int"
       }
     }
   },
