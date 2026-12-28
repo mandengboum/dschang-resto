@@ -147,7 +147,9 @@ class _EtatHistorique extends ConsumerState<EcranHistoriqueLivreur> {
                                     couleur: k.statut == StatutCourse.livree ? Couleurs.feuilleTexte : Couleurs.gris,
                                   ),
                                   const SizedBox(height: Espace.e4),
-                                  if (k.statut == StatutCourse.livree)
+                                  if (k.statut == StatutCourse.livree ||
+                                      (k.statut == StatutCourse.nonRemise &&
+                                          k.probleme?.statut != StatutProbleme.annule))
                                     Text(
                                       '+ ${formaterXaf(context, k.fraisLivraison ?? 0)}',
                                       style: texte(14, graisse: 700, couleur: Couleurs.feuilleTexte),

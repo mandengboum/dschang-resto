@@ -13,6 +13,7 @@ import {
   connecterNats,
   declarerFlux,
   ecouterCommandesCloses,
+  ecouterReclamations,
   publieur,
   SourceCommandesNats,
 } from './infra/nats.js';
@@ -73,18 +74,20 @@ async function bootstrap() {
       30_000,
     ),
   ];
-  // Le flux de Commandes peut ne pas exister encore : nouvel essai toutes les 5 s.
+  // Les flux de Commandes et de Livraisons peuvent ne pas exister encore : nouvel essai toutes les 5 s.
   let arret = false;
-  const ecouter = async (): Promise<void> => {
+  const ecouter = async (nom: string, demarrer: () => Promise<unknown>): Promise<void> => {
     try {
-      await ecouterCommandesCloses(nc, (id) => service.commandeClose(id));
+      await demarrer();
     } catch (e) {
       if (arret) return;
-      logger.warn(`Commandes closes : ${(e as Error).message} ; nouvel essai dans 5 s`);
-      setTimeout(() => void ecouter(), 5_000).unref();
+      logger.warn(`${nom} : ${(e as Error).message} ; nouvel essai dans 5 s`);
+      setTimeout(() => void ecouter(nom, demarrer), 5_000).unref();
     }
   };
-  void ecouter();
+  const rembourser = (id: string) => service.commandeClose(id);
+  void ecouter('Commandes closes', () => ecouterCommandesCloses(nc, rembourser));
+  void ecouter('Réclamations', () => ecouterReclamations(nc, rembourser));
   process.once('SIGTERM', async () => {
     arret = true;
     minuteurs.forEach(clearInterval);

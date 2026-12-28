@@ -11,8 +11,10 @@ import { FLUX, type Evenement } from '@resto/contracts';
 import { SUJETS_COMPTE, TraitementSuppressions } from '../comptes/traitement-suppressions.js';
 import {
   SUJETS_COURSE,
+  SUJETS_RECLAMATION,
   TraitementCourses,
   type EvenementCourse,
+  type EvenementReclamation,
 } from '../livraisons/traitement-courses.js';
 import {
   SUJETS_PAIEMENT,
@@ -28,7 +30,7 @@ const REESSAI_MS = 5_000;
  * Branche Commandes sur NATS : répond aux requêtes internes (`commandes.commande.lire`, `.montant`,
  * `commandes.client.a_commande`, `commandes.commande.livraison`, `commandes.utilisateur.en_cours`) et
  * consomme, par des consommateurs JetStream durables, `paiements.paiement.reussi/echoue/rembourse`,
- * `livraisons.course.statut_change` et `comptes.utilisateur.supprime`.
+ * `livraisons.course.statut_change`, `livraisons.reclamation.tranchee` et `comptes.utilisateur.supprime`.
  * Tout est retenté en arrière-plan tant que NATS ou les flux de ces services n'existent pas.
  */
 @Injectable()
@@ -57,6 +59,11 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     void this.reessayer('consommateur des courses', () =>
       this.consommer(FLUX.LIVRAISONS, 'commandes-courses', SUJETS_COURSE, (e) =>
         this.courses.traiter(e as EvenementCourse),
+      ),
+    );
+    void this.reessayer('consommateur des réclamations', () =>
+      this.consommer(FLUX.LIVRAISONS, 'commandes-reclamations', SUJETS_RECLAMATION, (e) =>
+        this.courses.traiterReclamation(e as EvenementReclamation),
       ),
     );
     void this.reessayer('consommateur des comptes supprimés', () =>

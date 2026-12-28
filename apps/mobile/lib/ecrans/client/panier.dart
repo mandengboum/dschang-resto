@@ -40,6 +40,8 @@ const _refusCommande = {
   'MODE_NON_PROPOSE',
   'HORS_ZONE_LIVRAISON',
   'PLAT_INDISPONIBLE',
+  'ESPECES_REFUSEES',
+  'CLIENT_BLOQUE',
   'VALIDATION',
 };
 

@@ -42,12 +42,12 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
 - **Événement `creee`** : porte aussi les `lignes` aux prix figés (sans les notes du client), pour Avis et rapports.
 - **Livraison par course (sprint 2)** : `livraisons.course.statut_change` (consommateur durable `commandes-courses` sur
   le flux `LIVRAISONS`) tient la course sur la commande (id, livreur, statut). `recuperee` fait passer une commande
-  `prete` à `en_route`, `livree` la fait passer à `livree` (via `en_route` si besoin) ; en espèces, `statutPaiement`
-  passe alors à `reussi` (+ `paiement_change`). Le livreur qui tient la course peut aussi faire `en_route`/`livree`
-  par `POST /commandes/{id}/statut` ; s'il arrive après l'événement, il reçoit la commande telle quelle (200).
-  Course attribuée (proposée, acceptée, récupérée, livrée) : le restaurateur ne fait plus `en_route`/`livree`
-  lui-même (409 `TRANSITION_INTERDITE`, `details.raison` = `course_attribuee`) ; sans course attribuée (livreur hors
-  application), il les garde. Livrée ainsi par le restaurateur, une commande en espèces passe aussi à `reussi`.
+  `prete` à `en_route`, `livree` ou `non_remise` la terminent (via `en_route` si besoin). En espèces,
+  `statutPaiement` passe à `reussi` (+ `paiement_change`) si l'argent est encaissé. Personne ne demande `en_route`,
+  `livree` ou `non_remise` par `POST /commandes/{id}/statut` pour une livraison (409, `raison: passer_par_la_course`) :
+  un restaurateur qui livre lui-même s'ajoute comme livreur et saisit le code du client.
+- **Livraisons non remises** : après 2 retenues contre un client, 403 `ESPECES_REFUSEES` pour les espèces ; après 3,
+  403 `CLIENT_BLOQUE`. Une réclamation acceptée (`livraisons.reclamation.tranchee`) retire le signalement.
 - **Remboursement** : une commande Mobile Money payée puis refusée ou annulée est remboursée par Paiements ;
   `paiements.paiement.rembourse` fait passer `statutPaiement` de `reussi` à `rembourse`, définitif.
 - **Idempotence** : `Idempotency-Key` (UUID) obligatoire sur `POST /commandes`, par utilisateur, réponse conservée 24 h

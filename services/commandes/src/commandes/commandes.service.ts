@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ModeCommande, ModePaiement, StatutCommande } from '@resto/contracts';
+import {
+  SIGNALEMENTS_BLOCAGE,
+  SIGNALEMENTS_SANS_ESPECES,
+  type ModeCommande,
+  type ModePaiement,
+  type StatutCommande,
+} from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
 import { figerCommande, type LigneSaisie } from '../domaine/prix.js';
 import {
@@ -53,6 +59,11 @@ export class CommandesService {
     correlationId?: string,
   ): Promise<Commande> {
     exigerRole(identite, 'client');
+    const signalements = await this.depot.compterSignalements(identite.utilisateurId);
+    if (signalements >= SIGNALEMENTS_BLOCAGE) throw new ErreurMetier('CLIENT_BLOQUE');
+    if (signalements >= SIGNALEMENTS_SANS_ESPECES && demande.modePaiement === 'especes') {
+      throw new ErreurMetier('ESPECES_REFUSEES');
+    }
     const platIds = [...new Set(demande.lignes.map((l) => l.platId.toLowerCase()))];
     const carte = await this.restaurants.verifierCarte(demande.restaurantId, platIds);
     if (!carte) throw new ErreurMetier('RESTAURANT_INTROUVABLE');
@@ -207,9 +218,9 @@ export class CommandesService {
 
     const maj = await this.depot.base.transaction(async (c) => {
       const cmd = (await this.depot.lire(commandeId, c, true))!;
-      // La course a pu faire la transition juste avant (événement de Livraisons) : même résultat, pas d'erreur.
+      // Déjà fait par la course (événement de Livraisons) : même résultat, pas d'erreur.
       if (acteur === 'livreur' && cmd.statut === vers) return cmd;
-      const refus = refusTransition(acteur, cmd, vers, identite.utilisateurId);
+      const refus = refusTransition(acteur, cmd, vers);
       if (refus?.code === 'ROLE_REQUIS') {
         throw new ErreurMetier(refus.code, {
           roles: acteur === 'livreur' ? ['restaurateur'] : ['restaurateur', 'livreur'],
@@ -231,9 +242,8 @@ export class CommandesService {
         motif,
         correlationId,
       );
-      return vers === 'livree' || vers === 'servie'
-        ? this.encaisserEspeces(c, apres, correlationId)
-        : apres;
+      // Retrait ou service en salle : les espèces sont encaissées ici ; en livraison, c'est la course qui le fait.
+      return vers === 'servie' ? this.encaisserEspeces(c, apres, correlationId) : apres;
     });
     return versApi((await this.depot.lire(maj.id))!);
   }

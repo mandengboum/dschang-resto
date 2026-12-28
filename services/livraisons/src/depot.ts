@@ -76,6 +76,7 @@ export interface Course {
   codeChiffre: string;
   essaisCode: number;
   livreeLe?: string;
+  nonRemiseLe?: string;
   creeLe: string;
 }
 
@@ -141,6 +142,7 @@ function courseDepuis(r: Record<string, any>): Course {
     codeChiffre: r.code_chiffre,
     essaisCode: r.essais_code,
     ...(r.livree_le ? { livreeLe: iso(r.livree_le) } : {}),
+    ...(r.non_remise_le ? { nonRemiseLe: iso(r.non_remise_le) } : {}),
     creeLe: iso(r.cree_le)!,
   };
 }
@@ -434,6 +436,7 @@ export class Depot {
          livreur_id = CASE WHEN $3::boolean THEN $4::uuid ELSE livreur_id END,
          especes_encaissees = COALESCE($5, especes_encaissees),
          livree_le = CASE WHEN $2 = 'livree' THEN now() ELSE livree_le END,
+         non_remise_le = CASE WHEN $2 = 'non_remise' THEN now() ELSE non_remise_le END,
          livreur_lat = CASE WHEN $2 = 'recuperee' THEN livreur_lat END,
          livreur_lng = CASE WHEN $2 = 'recuperee' THEN livreur_lng END,
          livreur_position_le = CASE WHEN $2 = 'recuperee' THEN livreur_position_le END,
@@ -452,7 +455,7 @@ export class Depot {
   async majInfosLivraison(id: string, infos: { livraison: AdresseLivraison; aEncaisser: number }) {
     await this.base.pool.query(
       `UPDATE courses SET livraison = $2, a_encaisser = $3, modifie_le = now()
-       WHERE id = $1 AND statut NOT IN ('livree', 'annulee')`,
+       WHERE id = $1 AND statut NOT IN ('livree', 'annulee', 'non_remise')`,
       [id, JSON.stringify(infos.livraison), infos.aEncaisser],
     );
   }
@@ -521,6 +524,7 @@ export class Depot {
     return rows.map(courseDepuis);
   }
 
+  /** Gain compté : course livrée ou non remise, sauf si l'admin l'a retiré. */
   async gains(livreurId: string, debut: Date, fin: Date) {
     const { rows } = await this.base.pool.query<{
       restaurant_id: string;
@@ -530,10 +534,13 @@ export class Depot {
       especes: string;
     }>(
       `SELECT c.restaurant_id, r.nom AS restaurant_nom, count(*) AS courses,
-              sum(c.frais_livraison) AS gains, sum(COALESCE(c.especes_encaissees, 0)) AS especes
+              sum(c.frais_livraison) FILTER (WHERE NOT c.gain_retire) AS gains,
+              sum(COALESCE(c.especes_encaissees, 0)) AS especes
        FROM courses c LEFT JOIN restaurants_noms r ON r.restaurant_id = c.restaurant_id
-       WHERE c.livreur_id = $1 AND c.statut = 'livree' AND c.livree_le >= $2 AND c.livree_le < $3
-       GROUP BY c.restaurant_id, r.nom ORDER BY sum(c.frais_livraison) DESC, c.restaurant_id`,
+       WHERE c.livreur_id = $1 AND c.statut IN ('livree', 'non_remise')
+         AND COALESCE(c.livree_le, c.non_remise_le) >= $2
+         AND COALESCE(c.livree_le, c.non_remise_le) < $3
+       GROUP BY c.restaurant_id, r.nom ORDER BY gains DESC NULLS LAST, c.restaurant_id`,
       [livreurId, debut, fin],
     );
     return rows.map((r) => ({
@@ -542,6 +549,31 @@ export class Depot {
       courses: Number(r.courses),
       gains: Number(r.gains),
       especes: Number(r.especes),
+    }));
+  }
+
+  /** Ce que le restaurant doit à chaque livreur sur la période, même s'il ne livre plus pour lui. */
+  async gainsDuRestaurant(restaurantId: string, debut: Date, fin: Date) {
+    const { rows } = await this.base.pool.query<Record<string, string>>(
+      `SELECT c.livreur_id, l.nom, l.telephone, count(*) AS courses,
+              count(*) FILTER (WHERE c.statut = 'non_remise') AS non_remises,
+              sum(c.frais_livraison) FILTER (WHERE NOT c.gain_retire) AS gains,
+              sum(COALESCE(c.especes_encaissees, 0)) AS especes
+       FROM courses c JOIN livreurs l ON l.id = c.livreur_id
+       WHERE c.restaurant_id = $1 AND c.statut IN ('livree', 'non_remise')
+         AND COALESCE(c.livree_le, c.non_remise_le) >= $2
+         AND COALESCE(c.livree_le, c.non_remise_le) < $3
+       GROUP BY c.livreur_id, l.nom, l.telephone ORDER BY l.nom, c.livreur_id`,
+      [restaurantId, debut, fin],
+    );
+    return rows.map((r) => ({
+      livreurId: r.livreur_id!,
+      livreurNom: r.nom!,
+      ...(r.telephone ? { livreurTelephone: r.telephone } : {}),
+      courses: Number(r.courses),
+      nonRemises: Number(r.non_remises),
+      gains: Number(r.gains),
+      especesEncaissees: Number(r.especes),
     }));
   }
 

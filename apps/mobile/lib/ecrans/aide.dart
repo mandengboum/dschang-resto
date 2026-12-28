@@ -41,6 +41,7 @@ List<QuestionAide> questionsEspace(AppLocalizations l, Role r) => switch (r) {
     (l.aidePayerQ, l.aidePayerR),
     (l.aideSuivreQ, l.aideSuivreR),
     (l.aideCodeQ, l.aideCodeR),
+    (l.aideNonRemiseQ, l.aideNonRemiseR),
     (l.aideReserverQ, l.aideReserverR),
     (l.aideProchesQ, l.aideProchesR),
   ],
@@ -49,14 +50,20 @@ List<QuestionAide> questionsEspace(AppLocalizations l, Role r) => switch (r) {
     (l.aideRestoCarteQ, l.aideRestoCarteR),
     (l.aideRestoPositionQ, l.aideRestoPositionR),
     (l.aideRestoLivreurQ, l.aideRestoLivreurR),
+    (l.aideRestoPaieQ, l.aideRestoPaieR),
   ],
   Role.livreur => [
     (l.aideLivreurValidationQ, l.aideLivreurValidationR),
     (l.aideLivreurRestaurantQ, l.aideLivreurRestaurantR),
     (l.aideLivreurPositionQ, l.aideLivreurPositionR),
     (l.aideLivreurCodeQ, l.aideLivreurCodeR),
+    (l.aideLivreurProblemeQ, l.aideLivreurProblemeR),
   ],
-  Role.admin => [(l.aideAdminValiderQ, l.aideAdminValiderR), (l.aideAdminRolesQ, l.aideAdminRolesR)],
+  Role.admin => [
+    (l.aideAdminValiderQ, l.aideAdminValiderR),
+    (l.aideAdminRolesQ, l.aideAdminRolesR),
+    (l.aideAdminReclamationQ, l.aideAdminReclamationR),
+  ],
 };
 
 List<QuestionAide> questionsCompte(AppLocalizations l) => [

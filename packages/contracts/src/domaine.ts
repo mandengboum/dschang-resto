@@ -18,12 +18,16 @@ export type StatutCommande =
   | 'en_route'
   | 'livree'
   | 'servie'
-  | 'annulee';
+  | 'annulee'
+  | 'non_remise';
 
 /**
  * Machine à états d'une commande. Toute transition absente est refusée par le service Commandes.
  * - `servie` termine une commande sur place ou à emporter.
  * - `en_route` et `livree` n'existent que pour le mode livraison.
+ * - `non_remise` : le livreur est venu, mais n'a pas reçu le code de remise (voir `TypeProbleme`).
+ * - En livraison, `en_route`, `livree` et `non_remise` viennent seulement de la course, jamais d'une
+ *   demande directe : aucune commande n'est « livrée » sans le code du client.
  * - Le client peut annuler tant que la commande est `recue`.
  */
 export const TRANSITIONS_COMMANDE: Readonly<Record<StatutCommande, readonly StatutCommande[]>> = {
@@ -31,11 +35,12 @@ export const TRANSITIONS_COMMANDE: Readonly<Record<StatutCommande, readonly Stat
   acceptee: ['en_preparation', 'annulee'],
   en_preparation: ['prete'],
   prete: ['en_route', 'servie'],
-  en_route: ['livree'],
+  en_route: ['livree', 'non_remise'],
   refusee: [],
   livree: [],
   servie: [],
   annulee: [],
+  non_remise: [],
 };
 
 export function transitionCommandePermise(
@@ -44,7 +49,8 @@ export function transitionCommandePermise(
   mode: ModeCommande,
 ): boolean {
   if (!TRANSITIONS_COMMANDE[de].includes(vers)) return false;
-  if (vers === 'en_route' || vers === 'livree') return mode === 'livraison';
+  if (vers === 'en_route' || vers === 'livree' || vers === 'non_remise')
+    return mode === 'livraison';
   if (vers === 'servie') return mode !== 'livraison';
   return true;
 }
@@ -95,15 +101,36 @@ export const TRANSITIONS_COLLABORATION: Readonly<
  * Refus : retour à `a_attribuer`. `livree` exige le code de remise donné par le client.
  */
 export type StatutCourse =
-  'a_attribuer' | 'proposee' | 'acceptee' | 'recuperee' | 'livree' | 'annulee';
+  'a_attribuer' | 'proposee' | 'acceptee' | 'recuperee' | 'livree' | 'annulee' | 'non_remise';
 
 export const TRANSITIONS_COURSE: Readonly<Record<StatutCourse, readonly StatutCourse[]>> = {
   a_attribuer: ['proposee', 'annulee'],
   proposee: ['acceptee', 'a_attribuer', 'annulee'],
   acceptee: ['recuperee', 'a_attribuer', 'annulee'],
-  recuperee: ['livree'],
+  recuperee: ['livree', 'non_remise'],
   livree: [],
   annulee: [],
+  non_remise: [],
 };
+
+/**
+ * Problème signalé par le livreur à l'adresse du client, avec photo et position.
+ * - `client_absent`, `code_refuse` : le client a `DELAI_PROBLEME_MINUTES` pour donner son code, puis la
+ *   course se clôt seule en `non_remise`.
+ * - `repas_pris` : le client a gardé le repas sans donner le code ; la course se clôt tout de suite.
+ */
+export type TypeProbleme = 'client_absent' | 'code_refuse' | 'repas_pris';
+export const DELAI_PROBLEME_MINUTES = 10;
+/** Distance maximale entre le livreur et l'adresse du client pour signaler un problème. */
+export const DISTANCE_PROBLEME_METRES = 200;
+
+/** Commandes `non_remise` d'un client à partir desquelles il ne paie plus en espèces, puis ne commande plus. */
+export const SIGNALEMENTS_SANS_ESPECES = 2;
+export const SIGNALEMENTS_BLOCAGE = 3;
+
+/** Problème signalé par le client sur sa livraison, traité par l'admin. */
+export type MotifReclamation =
+  'non_recue' | 'incomplete' | 'mauvais_etat' | 'signalement_injuste' | 'autre';
+export type StatutReclamation = 'ouverte' | 'acceptee' | 'refusee';
 
 export type StatutAvis = 'publie' | 'masque';

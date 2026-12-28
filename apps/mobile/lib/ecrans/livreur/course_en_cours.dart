@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +16,9 @@ import '../../ui/carte.dart';
 import '../../ui/composants.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
+import '../pro/deblocage_code.dart' show codeBloque;
 import 'courses.dart';
+import 'probleme_course.dart';
 
 /// Une course du livreur, lue dans sa liste de courses.
 final courseLivreurProvider = FutureProvider.autoDispose.family<Course, String>((ref, id) async {
@@ -36,9 +40,11 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
   final _code = TextEditingController();
   String? _erreurCode;
   bool _enCours = false;
+  Timer? _relecture;
 
   @override
   void dispose() {
+    _relecture?.cancel();
     _code.dispose();
     super.dispose();
   }
@@ -59,20 +65,18 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
             codeRemise: s == StatutCourse.livree ? _code.text : null,
             especesEncaissees: s == StatutCourse.livree && (k.aEncaisser ?? 0) > 0 ? k.aEncaisser : null,
           );
-      if (n.statut != StatutCourse.acceptee && n.statut != StatutCourse.recuperee) {
-        ref.read(partagePositionProvider.notifier).arreter();
-      }
-      if (mounted) setState(() => _course = n);
       ref.invalidate(coursesActivesProvider);
+      if (mounted) _recevoir(n);
     } on ErreurApi catch (e) {
       if (!mounted) return;
       if (e.code == 'CODE_REMISE_INVALIDE') {
         final restants = ((k.essaisCodeRestants ?? 5) - 1).clamp(0, 5);
         setState(() {
-          _course = _avecEssais(k, restants);
-          _erreurCode = l.livreurCodeIncorrect(restants);
+          _course = k.avec(essaisCodeRestants: restants);
+          _erreurCode = restants == 0 ? null : l.livreurCodeIncorrect(restants);
           _code.clear();
         });
+        _suivreAttente();
       } else {
         setState(() => _erreurCode = messageErreur(l, e));
       }
@@ -83,25 +87,42 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
     }
   }
 
-  Course _avecEssais(Course k, int essais) => Course(
-    id: k.id,
-    commandeId: k.commandeId,
-    restaurantId: k.restaurantId,
-    statut: k.statut,
-    numeroCommande: k.numeroCommande,
-    restaurantNom: k.restaurantNom,
-    livreurId: k.livreurId,
-    livreurNom: k.livreurNom,
-    adresse: k.adresse,
-    quartier: k.quartier,
-    indications: k.indications,
-    telephoneClient: k.telephoneClient,
-    position: k.position,
-    aEncaisser: k.aEncaisser,
-    fraisLivraison: k.fraisLivraison,
-    essaisCodeRestants: essais,
-    historique: k.historique,
-  );
+  /// Le livreur attend le client ou un déblocage : la course change sans qu'il touche l'écran.
+  void _suivreAttente() {
+    final k = _course;
+    final attend =
+        k?.statut == StatutCourse.recuperee && (k?.probleme?.statut == StatutProbleme.attente || codeBloque(k!));
+    if (!attend) {
+      _relecture?.cancel();
+      _relecture = null;
+      return;
+    }
+    _relecture ??= Timer.periodic(ref.read(intervalleSuiviProvider), (_) => _relire());
+  }
+
+  Future<void> _relire() async {
+    if (_enCours) return;
+    try {
+      final n = (await ref.read(apiProvider).listerMesCourses()).where((x) => x.id == widget.courseId).firstOrNull;
+      if (mounted && !_enCours && n != null) _recevoir(n);
+    } catch (_) {
+      // Réseau coupé : nouvel essai au prochain passage.
+    }
+  }
+
+  void _recevoir(Course n) {
+    if (n.statut != StatutCourse.acceptee && n.statut != StatutCourse.recuperee) {
+      ref.read(partagePositionProvider.notifier).arreter();
+      ref.invalidate(coursesActivesProvider);
+    }
+    setState(() => _course = n);
+    _suivreAttente();
+  }
+
+  Future<void> _probleme(Course k) async {
+    final n = await signalerProbleme(context, k);
+    if (n != null && mounted) _recevoir(n);
+  }
 
   void _appeler(Course k) {
     final l = AppLocalizations.of(context);
@@ -143,7 +164,11 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
     return Scaffold(
       backgroundColor: Couleurs.blanc,
       body: asynchrone(context, lue, () => ref.invalidate(courseLivreurProvider(widget.courseId)), (initiale) {
-        final k = _course ??= initiale;
+        if (_course == null) {
+          _course = initiale;
+          _suivreAttente();
+        }
+        final k = _course!;
         final cat = ref.watch(categoriesProvider).value;
         final quartier = libelleDe(cat?.quartiers, k.quartier ?? '', l.localeName);
         final versClient = k.statut == StatutCourse.recuperee;
@@ -245,7 +270,9 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
                         ),
                       ],
                     ),
-                    if ((k.aEncaisser ?? 0) > 0 && k.statut != StatutCourse.livree) ...[
+                    if ((k.aEncaisser ?? 0) > 0 &&
+                        k.statut != StatutCourse.livree &&
+                        k.statut != StatutCourse.nonRemise) ...[
                       const SizedBox(height: Espace.e12),
                       Container(
                         padding: const EdgeInsets.all(Espace.e12),
@@ -294,20 +321,34 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
           ),
         ];
       case StatutCourse.recuperee:
+        final attente = k.probleme?.statut == StatutProbleme.attente;
+        final bloque = codeBloque(k);
         return [
+          if (attente) ...[AttenteClient(probleme: k.probleme!), const SizedBox(height: Espace.e20)],
           Text(l.livreurCodeRemise, style: texte(15, graisse: 700)),
           const SizedBox(height: Espace.e12),
-          SaisieCode(controleur: _code, onChanged: () => setState(() => _erreurCode = null)),
+          if (bloque)
+            Text(l.problemeCodeBloque, style: texte(14, graisse: 600, couleur: Couleurs.pimentTexte))
+          else
+            SaisieCode(controleur: _code, onChanged: () => setState(() => _erreurCode = null)),
           if (_erreurCode != null) ...[
             const SizedBox(height: Espace.e8),
             Text(_erreurCode!, style: texte(13, graisse: 600, couleur: Couleurs.pimentTexte)),
           ],
           const SizedBox(height: Espace.e16),
           FilledButton(
-            onPressed: _enCours || _code.text.length != 4 ? null : () => _changer(StatutCourse.livree),
+            onPressed: _enCours || bloque || _code.text.length != 4 ? null : () => _changer(StatutCourse.livree),
             child: Text(l.livreurConfirmerLivraison),
           ),
+          const SizedBox(height: Espace.e8),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Couleurs.pimentTexte),
+            onPressed: _enCours ? null : () => _probleme(k),
+            child: Text(attente ? l.problemeRepasPris : l.problemeSignaler),
+          ),
         ];
+      case StatutCourse.nonRemise:
+        return [CourseNonRemise(course: k)];
       case StatutCourse.livree:
         return [
           Container(
@@ -344,12 +385,14 @@ class _Progression extends StatelessWidget {
     final etapes = [
       (StatutCourse.acceptee, l.livreurStatutAcceptee),
       (StatutCourse.recuperee, l.livreurStatutRecuperee),
-      (StatutCourse.livree, l.proStatutLivree),
+      statut == StatutCourse.nonRemise
+          ? (StatutCourse.nonRemise, l.nonRemiseCourt)
+          : (StatutCourse.livree, l.proStatutLivree),
     ];
     final atteint = switch (statut) {
       StatutCourse.acceptee => 0,
       StatutCourse.recuperee => 1,
-      StatutCourse.livree => 2,
+      StatutCourse.livree || StatutCourse.nonRemise => 2,
       _ => -1,
     };
     return Row(

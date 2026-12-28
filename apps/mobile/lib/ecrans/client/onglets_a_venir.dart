@@ -36,11 +36,14 @@ String libelleStatutCommande(AppLocalizations l, Commande c) => switch (c.statut
   StatutCommande.servie => c.mode == ModeCommande.emporter ? l.suiviRecuperee : l.suiviServie,
   StatutCommande.refusee => l.suiviRefusee,
   StatutCommande.annulee => l.suiviAnnulee,
+  StatutCommande.nonRemise => l.suiviNonRemise,
 };
 
 /// Couleurs de statut de la charte : reçue (piment), préparation (safran), en route (indigo), livrée (feuille).
 (Color, Color) couleursStatutCommande(StatutCommande s) => switch (s) {
-  StatutCommande.recue || StatutCommande.acceptee => (Couleurs.pimentClair, Couleurs.pimentTexte),
+  StatutCommande.recue ||
+  StatutCommande.acceptee ||
+  StatutCommande.nonRemise => (Couleurs.pimentClair, Couleurs.pimentTexte),
   StatutCommande.enPreparation || StatutCommande.prete => (Couleurs.safranClair, const Color(0xFF7A5200)),
   StatutCommande.enRoute => (Couleurs.indigoClair, Couleurs.indigo),
   StatutCommande.livree || StatutCommande.servie => (Couleurs.feuilleClair, Couleurs.feuilleTexte),

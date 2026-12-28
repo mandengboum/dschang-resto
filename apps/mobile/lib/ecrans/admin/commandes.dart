@@ -11,6 +11,7 @@ import '../../ui/composants.dart';
 import '../../ui/squelettes.dart';
 import '../client/onglets_a_venir.dart' show couleursStatutCommande;
 import '../pro/commun_pro.dart';
+import '../pro/deblocage_code.dart';
 import 'tableau.dart';
 
 /// Regroupement des statuts proposé en filtre.
@@ -27,7 +28,7 @@ extension on FiltreCommandes {
       StatutCommande.enRoute,
     ],
     FiltreCommandes.terminees => const [StatutCommande.livree, StatutCommande.servie],
-    FiltreCommandes.echouees => const [StatutCommande.refusee, StatutCommande.annulee],
+    FiltreCommandes.echouees => const [StatutCommande.refusee, StatutCommande.annulee, StatutCommande.nonRemise],
   };
 
   String libelle(AppLocalizations l) => switch (this) {
@@ -293,6 +294,8 @@ class _CarteCommandeAdmin extends StatelessWidget {
                   style: texte(14, couleur: Couleurs.gris),
                 ),
               ],
+              if (c.mode == ModeCommande.livraison && c.statut == StatutCommande.enRoute)
+                DeblocageCode(commandeId: c.id),
               if (c.historique.isNotEmpty) ...[
                 titreSection(l.adminHistorique),
                 for (final e in c.historique)

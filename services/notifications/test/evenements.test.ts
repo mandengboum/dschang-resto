@@ -215,6 +215,69 @@ describe('routage des événements vers les destinataires', () => {
     ]);
   });
 
+  test('livraison qui se passe mal : client, restaurateur, et réponse de l’admin', async () => {
+    const d = {
+      courseId: randomUUID(),
+      commandeId: '0c000000-0000-4000-8000-000000000003',
+      restaurantId: RESTAURANT,
+      clientId: CLIENT,
+    };
+    const types = async (qui: string) => (await boite(ctx.base, qui)).map((n) => n.type);
+    await ctx.traitement.traiter(
+      evt('livraisons.course.code_bloque', { ...d, livreurId: LIVREUR }),
+    );
+    assert.deepEqual(await types(PROPRIETAIRE), ['code_bloque']);
+    await ctx.traitement.traiter(
+      evt('livraisons.probleme.signale', {
+        ...d,
+        livreurId: LIVREUR,
+        type: 'client_absent',
+        echeance: '2026-12-27T13:32:00.000Z',
+      }),
+    );
+    assert.equal(
+      (await boite(ctx.base, CLIENT))[0]!.texte,
+      'Chez Mama Dschang : le livreur est à votre adresse. Donnez-lui votre code avant 14:32, sinon la commande sera notée « non remise ».',
+    );
+    await ctx.traitement.traiter(
+      evt('livraisons.course.statut_change', {
+        ...d,
+        livreurId: LIVREUR,
+        ancien: 'recuperee',
+        nouveau: 'non_remise',
+        probleme: 'client_absent',
+      }),
+    );
+    await ctx.traitement.traiter(
+      evt('livraisons.reclamation.ouverte', {
+        ...d,
+        reclamationId: randomUUID(),
+        motif: 'signalement_injuste',
+      }),
+    );
+    await ctx.traitement.traiter(
+      evt('livraisons.reclamation.tranchee', {
+        ...d,
+        reclamationId: randomUUID(),
+        adminId: randomUUID(),
+        decision: 'acceptee',
+        annulerSignalement: true,
+        rembourser: true,
+      }),
+    );
+    assert.deepEqual((await types(CLIENT)).sort(), [
+      'livraison_non_remise',
+      'livraison_probleme',
+      'reclamation_tranchee',
+    ]);
+    assert.deepEqual((await types(PROPRIETAIRE)).sort(), [
+      'code_bloque',
+      'course_non_remise',
+      'reclamation_ouverte',
+    ]);
+    assert.deepEqual(await types(LIVREUR), []);
+  });
+
   test('collaboration demandée : restaurateur ; acceptée ou refusée : livreur', async () => {
     const d = { collaborationId: randomUUID(), livreurId: LIVREUR, restaurantId: RESTAURANT };
     await ctx.traitement.traiter(evt('livraisons.collaboration.demandee', d));
@@ -324,9 +387,19 @@ describe('routage des événements vers les destinataires', () => {
         restaurantId: RESTAURANT,
       }),
     );
+    await ctx.traitement.traiter(
+      evt('livraisons.reclamation.ouverte', {
+        reclamationId: randomUUID(),
+        courseId: randomUUID(),
+        commandeId: randomUUID(),
+        restaurantId: randomUUID(),
+        clientId: CLIENT,
+        motif: 'incomplete',
+      }),
+    );
     assert.deepEqual(
       (await boite(ctx.base, ADMIN)).map((n) => n.type),
-      ['restaurant_a_valider', 'livreur_a_valider'],
+      ['restaurant_a_valider', 'livreur_a_valider', 'reclamation_a_trancher'],
     );
     assert.deepEqual(await boite(ctx.base, PROPRIETAIRE), []);
 

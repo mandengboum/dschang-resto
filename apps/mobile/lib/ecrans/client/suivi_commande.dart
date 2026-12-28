@@ -13,6 +13,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/carte.dart';
 import '../../ui/composants.dart';
 import '../../ui/squelettes.dart';
+import 'reclamation.dart';
 
 /// Commande suivie en temps réel : état initial lu par `lireCommande`, puis chaque
 /// mise à jour du flux SSE `/commandes/{id}/flux` (la reconnexion est gérée par l'API).
@@ -150,6 +151,7 @@ class _Feuille extends ConsumerWidget {
     StatutCommande.servie => c.mode == ModeCommande.emporter ? l.suiviRecuperee : l.suiviServie,
     StatutCommande.refusee => l.suiviRefusee,
     StatutCommande.annulee => l.suiviAnnulee,
+    StatutCommande.nonRemise => l.suiviNonRemise,
   };
 
   String _etiquette(AppLocalizations l, StatutCommande s, ModeCommande m) => switch (s) {
@@ -224,7 +226,9 @@ class _Feuille extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: Espace.e16),
-        if (echec)
+        if (c.statut == StatutCommande.nonRemise)
+          ExplicationNonRemise(commandeId: c.id)
+        else if (echec)
           Container(
             padding: const EdgeInsets.all(Espace.e14),
             decoration: BoxDecoration(color: Couleurs.pimentClair, borderRadius: BorderRadius.circular(Rayons.bouton)),
@@ -268,9 +272,16 @@ class _Feuille extends ConsumerWidget {
             ],
           ),
         ],
+        if (c.statut == StatutCommande.enRoute) AlerteLivreurAttend(commandeId: c.id),
         if (suitLivreur(c)) ...[_CodeRemise(commande: c), _LigneLivreur(commande: c)],
-        const SizedBox(height: Espace.e16),
-        _EncartPaiement(commande: c),
+        // Non remise et rien d'encaissé : il n'y a plus rien à payer.
+        if (c.statut != StatutCommande.nonRemise || c.statutPaiement != StatutPaiementCommande.aEncaisser) ...[
+          const SizedBox(height: Espace.e16),
+          _EncartPaiement(commande: c),
+        ],
+        if (c.mode == ModeCommande.livraison &&
+            const {StatutCommande.enRoute, StatutCommande.livree, StatutCommande.nonRemise}.contains(c.statut))
+          BlocReclamation(commande: c),
         if (c.statut == StatutCommande.recue) _BoutonAnnuler(commande: c),
         const SizedBox(height: Espace.e16),
         Row(

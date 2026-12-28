@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { StatutCourse } from '@resto/contracts';
 import request from 'supertest';
-import { TraitementCourses, type EvenementCourse } from '../src/livraisons/traitement-courses.js';
+import {
+  TraitementCourses,
+  type EvenementCourse,
+  type EvenementReclamation,
+} from '../src/livraisons/traitement-courses.js';
 import { RepondeurRequetes } from '../src/nats/repondeur.js';
 import {
+  ADMIN,
   AUTRE_CLIENT,
   CLIENT,
   demarrer,
@@ -164,45 +169,96 @@ describe('livraison par course (sprint 2)', () => {
     assert.equal((await lire(c.id)).historique.filter((h) => h.statut === 'en_route').length, 1);
   });
 
-  test('le livreur de la course fait en_route et livree par l’API ; rejouer après l’événement ne casse rien', async () => {
+  test('personne ne livre par l’API de la commande : le code de remise est obligatoire', async () => {
     const c = await commandePrete();
-    await courses.traiter(course(c.id, 'acceptee', 'proposee'));
-    const r = await statut(c.id, 'en_route', LIVREUR, 'livreur');
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    // L'événement recuperee arrive ensuite : rien de plus.
-    await courses.traiter(course(c.id, 'recuperee', 'acceptee'));
-    assert.equal((await lire(c.id)).historique.filter((h) => h.statut === 'en_route').length, 1);
-    // Et l'inverse : livree par l'événement puis par l'API, même résultat sans erreur.
-    await courses.traiter(course(c.id, 'livree', 'recuperee'));
-    const bis = await statut(c.id, 'livree', LIVREUR, 'livreur');
-    assert.equal(bis.status, 200);
-    assert.equal(bis.body.statut, 'livree');
-  });
-
-  test('un autre livreur ne peut rien faire ; le livreur ne fait pas les autres transitions', async () => {
-    const c = await commandePrete();
-    await courses.traiter(course(c.id, 'acceptee', 'proposee'));
-    assert.equal((await statut(c.id, 'en_route', AUTRE_LIVREUR, 'livreur')).status, 404);
-    const r = await statut(c.id, 'annulee', LIVREUR, 'livreur');
-    assert.ok([400, 403].includes(r.status), JSON.stringify(r.body));
-  });
-
-  test('course attribuée : le restaurateur ne fait plus en_route lui-même', async () => {
-    const c = await commandePrete();
-    await courses.traiter(course(c.id, 'acceptee', 'proposee'));
-    const r = await statut(c.id, 'en_route');
-    assert.equal(r.status, 409);
-    assert.equal(r.body.code, 'TRANSITION_INTERDITE');
-    assert.equal(r.body.details.raison, 'course_attribuee');
-  });
-
-  test('sans course attribuée (livreur hors application), le restaurateur livre lui-même', async () => {
-    const c = await commandePrete();
+    const refuse = async (vers: string, qui?: string, role?: string) => {
+      const r = await statut(c.id, vers, qui, role);
+      assert.equal(r.status, 409, `${role} ${vers}`);
+      assert.equal(r.body.details.raison, 'passer_par_la_course');
+    };
+    // Sans livreur attribué.
     await courses.traiter(course(c.id, 'a_attribuer', null, undefined));
-    assert.equal((await statut(c.id, 'en_route')).status, 200);
-    const r = await statut(c.id, 'livree');
-    assert.equal(r.status, 200);
-    assert.equal(r.body.statutPaiement, 'reussi', 'espèces encaissées à la remise');
+    await refuse('en_route');
+    // Avec un livreur.
+    await courses.traiter(course(c.id, 'acceptee', 'proposee'));
+    await refuse('en_route');
+    await refuse('en_route', LIVREUR, 'livreur');
+    await courses.traiter(course(c.id, 'recuperee', 'acceptee'));
+    await refuse('livree');
+    await refuse('livree', LIVREUR, 'livreur');
+    await refuse('livree', ADMIN, 'admin');
+    await refuse('non_remise', LIVREUR, 'livreur');
+    assert.equal((await lire(c.id)).statut, 'en_route');
+    assert.equal((await statut(c.id, 'livree', AUTRE_LIVREUR, 'livreur')).status, 404);
+  });
+
+  /** Livraison close sans code ; renvoie la commande. */
+  const nonRemise = async (donnees: Partial<EvenementCourse['donnees']> = {}, corps = {}) => {
+    const c = await commandePrete(corps);
+    await courses.traiter(course(c.id, 'recuperee', 'acceptee'));
+    const e = course(c.id, 'non_remise', 'recuperee');
+    Object.assign(e.donnees, { probleme: 'client_absent', especesEncaissees: 0, ...donnees });
+    await courses.traiter(e);
+    return c;
+  };
+
+  test('non_remise : commande close, paiement en espèces compté seulement si tout est encaissé', async () => {
+    const absent = await lire((await nonRemise()).id);
+    assert.equal(absent.statut, 'non_remise');
+    assert.equal(absent.statutPaiement, 'a_encaisser');
+    const pris = await lire(
+      (await nonRemise({ probleme: 'repas_pris', especesEncaissees: 1_000_000 })).id,
+    );
+    assert.equal(pris.statutPaiement, 'reussi');
+    assert.deepEqual(await repondeur.enCours({ utilisateurId: CLIENT, restaurantIds: [] }), {
+      enCours: 0,
+    });
+  });
+
+  test('après 2 livraisons non remises, plus d’espèces ; après 3, plus de commande ; l’admin peut annuler', async () => {
+    const essai = (modePaiement: string) =>
+      http()
+        .post('/commandes')
+        .set(en(CLIENT, 'client'))
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          restaurantId: RESTAURANT,
+          mode: 'livraison',
+          modePaiement,
+          livraison: LIVRAISON,
+          lignes: [{ platId: NDOLE, quantite: 1 }],
+        });
+    await nonRemise();
+    assert.equal((await essai('especes')).status, 201);
+    await nonRemise();
+    const refus = await essai('especes');
+    assert.equal(refus.status, 403);
+    assert.equal(refus.body.code, 'ESPECES_REFUSEES');
+    assert.equal((await essai('mobile_money')).status, 201);
+    const troisieme = await nonRemise({}, { modePaiement: 'mobile_money' });
+    assert.equal((await essai('mobile_money')).body.code, 'CLIENT_BLOQUE');
+
+    const reclamation = (annulerSignalement: boolean): EvenementReclamation => ({
+      id: randomUUID(),
+      sujet: 'livraisons.reclamation.tranchee',
+      version: 1,
+      produitLe: new Date().toISOString(),
+      donnees: {
+        reclamationId: randomUUID(),
+        courseId: randomUUID(),
+        commandeId: troisieme.id,
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        adminId: ADMIN,
+        decision: annulerSignalement ? 'acceptee' : 'refusee',
+        annulerSignalement,
+        rembourser: false,
+      },
+    });
+    assert.equal(await courses.traiterReclamation(reclamation(false)), 'ignore');
+    assert.equal((await essai('mobile_money')).body.code, 'CLIENT_BLOQUE');
+    assert.equal(await courses.traiterReclamation(reclamation(true)), 'applique');
+    assert.equal((await essai('mobile_money')).status, 201);
   });
 
   test('course rendue (a_attribuer) : le livreur n’est plus rattaché', async () => {
@@ -210,7 +266,6 @@ describe('livraison par course (sprint 2)', () => {
     await courses.traiter(course(c.id, 'acceptee', 'proposee'));
     await courses.traiter(course(c.id, 'a_attribuer', 'acceptee'));
     assert.equal((await statut(c.id, 'en_route', LIVREUR, 'livreur')).status, 404);
-    assert.equal((await statut(c.id, 'en_route')).status, 200, 'le restaurateur reprend la main');
   });
 
   test('commandes.commande.livraison : adresse et somme à encaisser', async () => {

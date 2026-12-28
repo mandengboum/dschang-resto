@@ -18,15 +18,8 @@ const etat = (statut: StatutCommande, mode: ModeCommande = 'sur_place'): EtatCom
 });
 
 describe('machine à états des commandes', () => {
-  test('parcours complet en livraison', () => {
-    const chemin: StatutCommande[] = [
-      'recue',
-      'acceptee',
-      'en_preparation',
-      'prete',
-      'en_route',
-      'livree',
-    ];
+  test('parcours du restaurateur en livraison, jusqu’à prete', () => {
+    const chemin: StatutCommande[] = ['recue', 'acceptee', 'en_preparation', 'prete'];
     for (let i = 1; i < chemin.length; i++) {
       assert.equal(code('gestionnaire', etat(chemin[i - 1]!, 'livraison'), chemin[i]!), null);
     }
@@ -53,7 +46,7 @@ describe('machine à états des commandes', () => {
   });
 
   test('les statuts finaux ne bougent plus', () => {
-    for (const fin of ['refusee', 'livree', 'servie', 'annulee'] as const) {
+    for (const fin of ['refusee', 'livree', 'servie', 'annulee', 'non_remise'] as const) {
       assert.equal(code('gestionnaire', etat(fin, 'livraison'), 'annulee'), 'TRANSITION_INTERDITE');
     }
   });
@@ -92,64 +85,25 @@ describe('machine à états des commandes', () => {
   });
 });
 
-describe('livraison et course (sprint 2)', () => {
-  const LIVREUR = '0b000000-0000-4000-8000-000000000001';
-  const AUTRE_LIVREUR = '0b000000-0000-4000-8000-000000000002';
-  const enLivraison = (statut: StatutCommande, course?: EtatCommande['course']): EtatCommande => ({
-    ...etat(statut, 'livraison'),
-    ...(course ? { course } : {}),
-  });
-
-  test('le livreur de la course fait en_route puis livree, rien d’autre', () => {
-    const c = { livreurId: LIVREUR, statut: 'acceptee' as const };
-    assert.equal(code('livreur', enLivraison('prete', c), 'en_route', LIVREUR), null);
-    assert.equal(
-      code('livreur', enLivraison('en_route', { ...c, statut: 'recuperee' }), 'livree', LIVREUR),
-      null,
-    );
-    assert.equal(code('livreur', enLivraison('recue', c), 'acceptee', LIVREUR), 'ROLE_REQUIS');
-    assert.equal(code('livreur', enLivraison('prete', c), 'annulee', LIVREUR), 'ROLE_REQUIS');
-  });
-
-  test('un autre livreur, ou une course sans livreur, est refusé', () => {
-    const c = { livreurId: LIVREUR, statut: 'acceptee' as const };
-    assert.deepEqual(
-      refusTransition('livreur', enLivraison('prete', c), 'en_route', AUTRE_LIVREUR),
-      {
-        code: 'TRANSITION_INTERDITE',
-        raison: 'pas_le_livreur_de_la_course',
-      },
-    );
-    const sansLivreur = enLivraison('prete', { statut: 'a_attribuer' });
-    assert.equal(code('livreur', sansLivreur, 'en_route', LIVREUR), 'TRANSITION_INTERDITE');
-    assert.equal(
-      code('livreur', enLivraison('prete'), 'en_route', LIVREUR),
-      'TRANSITION_INTERDITE',
-    );
-  });
-
-  test('le restaurateur garde en_route/livree sans course attribuée (livreur hors application)', () => {
-    assert.equal(code('gestionnaire', enLivraison('prete'), 'en_route'), null);
-    assert.equal(
-      code('gestionnaire', enLivraison('prete', { statut: 'a_attribuer' }), 'en_route'),
-      null,
-    );
-    assert.equal(
-      code('gestionnaire', enLivraison('prete', { statut: 'annulee' }), 'en_route'),
-      null,
-    );
-  });
-
-  test('course attribuée : le restaurateur ne fait plus avancer la livraison lui-même', () => {
-    for (const statut of ['proposee', 'acceptee', 'recuperee'] as const) {
-      const cmd = enLivraison('prete', { livreurId: LIVREUR, statut });
-      assert.deepEqual(refusTransition('gestionnaire', cmd, 'en_route'), {
-        code: 'TRANSITION_INTERDITE',
-        raison: 'course_attribuee',
-      });
+describe('livraison : seule la course fait partir et livrer une commande', () => {
+  test('ni le livreur, ni le restaurateur, ni l’admin ne passent en_route, livree ou non_remise', () => {
+    for (const acteur of ['livreur', 'gestionnaire'] as const) {
+      for (const [de, vers] of [
+        ['prete', 'en_route'],
+        ['en_route', 'livree'],
+        ['en_route', 'non_remise'],
+      ] as const) {
+        assert.deepEqual(refusTransition(acteur, etat(de, 'livraison'), vers), {
+          code: 'TRANSITION_INTERDITE',
+          raison: 'passer_par_la_course',
+        });
+      }
     }
-    // Il peut toujours annuler une commande acceptée, même avec une course proposée.
-    const proposee = enLivraison('acceptee', { livreurId: LIVREUR, statut: 'proposee' });
-    assert.equal(code('gestionnaire', proposee, 'annulee'), null);
+  });
+
+  test('le livreur ne fait aucune autre transition ; le restaurateur garde les siennes', () => {
+    assert.equal(code('livreur', etat('recue', 'livraison'), 'acceptee'), 'ROLE_REQUIS');
+    assert.equal(code('livreur', etat('prete', 'livraison'), 'annulee'), 'ROLE_REQUIS');
+    assert.equal(code('gestionnaire', etat('acceptee', 'livraison'), 'annulee'), null);
   });
 });

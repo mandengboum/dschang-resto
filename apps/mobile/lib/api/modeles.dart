@@ -38,7 +38,7 @@ enum Langue with ValeurApi {
 
 /// Version en vigueur des conditions et de la politique de confidentialité (textes dans `ecrans/regles.dart`).
 /// Même valeur que `VERSION_CONDITIONS` côté serveur : la changer redemande l'accord de tout le monde.
-const versionConditions = '2026-12-27';
+const versionConditions = '2026-12-28';
 
 class Utilisateur {
   const Utilisateur({
@@ -566,14 +566,17 @@ enum StatutCommande with ValeurApi {
   enRoute('en_route'),
   livree('livree'),
   servie('servie'),
-  annulee('annulee');
+  annulee('annulee'),
+
+  /// Livraison close sans le code du client (absent, refus du code ou repas gardé).
+  nonRemise('non_remise');
 
   const StatutCommande(this.valeur);
   @override
   final String valeur;
   static StatutCommande depuis(Object? v) => _enum(values, v);
 
-  bool get estFinal => const {refusee, livree, servie, annulee}.contains(this);
+  bool get estFinal => const {refusee, livree, servie, annulee, nonRemise}.contains(this);
 }
 
 enum StatutPaiementCommande with ValeurApi {
