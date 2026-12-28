@@ -18,6 +18,7 @@ export const STATUTS_COMMANDE: readonly StatutCommande[] = [
   'livree',
   'servie',
   'annulee',
+  'non_remise',
 ];
 
 export const estStatut = (v: unknown): v is StatutCommande =>
@@ -32,16 +33,8 @@ export const STATUTS_AVEC_MOTIF: readonly StatutCommande[] = ['refusee', 'annule
  */
 export type Acteur = 'client' | 'gestionnaire' | 'livreur';
 
-/** Statuts de course où un livreur tient la commande : le restaurateur ne la fait plus avancer lui-même. */
-export const COURSE_ATTRIBUEE: readonly StatutCourse[] = [
-  'proposee',
-  'acceptee',
-  'recuperee',
-  'livree',
-];
-
-/** Transitions de livraison, faites par le livreur de la course ou, sans course attribuée, par le restaurateur. */
-export const STATUTS_LIVRAISON: readonly StatutCommande[] = ['en_route', 'livree'];
+/** Statuts que seule la course donne, d'après `livraisons.course.statut_change` : `livree` exige le code du client. */
+export const STATUTS_LIVRAISON: readonly StatutCommande[] = ['en_route', 'livree', 'non_remise'];
 
 /** Statut de paiement d'une nouvelle commande. */
 export function statutPaiementInitial(mode: ModePaiement): StatutPaiementCommande {
@@ -59,16 +52,16 @@ export interface EtatCommande {
 export interface Refus {
   code: CodeErreur;
   /** Précision pour `details.raison`. */
-  raison?: 'course_attribuee' | 'pas_le_livreur_de_la_course';
+  raison?: 'passer_par_la_course';
 }
 
 /**
  * Règles de changement de statut, dans l'ordre où elles sont vérifiées.
  * Renvoie le refus à lever, ou `null` si le changement est permis.
  * - Le client ne peut qu'annuler, et seulement une commande `recue`.
- * - Le livreur ne fait que `en_route` et `livree`, et seulement s'il tient la course.
- * - Le restaurateur ne fait `en_route`/`livree` que pour une commande sans course attribuée
- *   (livreur hors application) ; sinon c'est la course qui les déclenche.
+ * - En livraison, personne ne demande `en_route`, `livree` ni `non_remise` : la course les déclenche,
+ *   et `livree` y exige le code de remise du client. Un restaurateur qui livre lui-même s'ajoute
+ *   comme livreur de son restaurant.
  * - Sinon, `transitionCommandePermise` des contrats (409 `TRANSITION_INTERDITE`).
  * - Une commande Mobile Money ne s'accepte qu'une fois payée (409 `PAIEMENT_EN_ATTENTE`).
  */
@@ -76,30 +69,14 @@ export function refusTransition(
   acteur: Acteur,
   commande: EtatCommande,
   vers: StatutCommande,
-  utilisateurId?: string,
 ): Refus | null {
   if (acteur === 'client') {
     if (vers !== 'annulee') return { code: 'ROLE_REQUIS' };
     if (commande.statut !== 'recue') return { code: 'TRANSITION_INTERDITE' };
   }
-  if (acteur === 'livreur') {
-    if (!STATUTS_LIVRAISON.includes(vers)) return { code: 'ROLE_REQUIS' };
-    const course = commande.course;
-    if (
-      !course?.livreurId ||
-      !COURSE_ATTRIBUEE.includes(course.statut) ||
-      course.livreurId.toLowerCase() !== utilisateurId?.toLowerCase()
-    ) {
-      return { code: 'TRANSITION_INTERDITE', raison: 'pas_le_livreur_de_la_course' };
-    }
-  }
-  if (
-    acteur === 'gestionnaire' &&
-    STATUTS_LIVRAISON.includes(vers) &&
-    commande.course?.livreurId &&
-    COURSE_ATTRIBUEE.includes(commande.course.statut)
-  ) {
-    return { code: 'TRANSITION_INTERDITE', raison: 'course_attribuee' };
+  if (acteur === 'livreur' && !STATUTS_LIVRAISON.includes(vers)) return { code: 'ROLE_REQUIS' };
+  if (commande.mode === 'livraison' && STATUTS_LIVRAISON.includes(vers)) {
+    return { code: 'TRANSITION_INTERDITE', raison: 'passer_par_la_course' };
   }
   if (!transitionCommandePermise(commande.statut, vers, commande.mode)) {
     return { code: 'TRANSITION_INTERDITE' };

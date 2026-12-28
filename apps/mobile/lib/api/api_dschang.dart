@@ -65,6 +65,9 @@ abstract interface class ApiDschang {
   /// `logoUrl` ou `photoUrl`. [privee] : pièce d'identité, visible du propriétaire et de l'admin.
   Future<String> envoyerImage(Uint8List octets, {required String type, bool privee = false});
 
+  /// Octets d'une image privée de la plateforme (adresse renvoyée par [envoyerImage]).
+  Future<Uint8List> lireImage(String url);
+
   /// Envoie la vidéo de présentation d'un restaurant (MP4, MOV ou WebM, 20 Mo max) ; renvoie
   /// l'adresse à mettre dans `videoUrl`. [onProgres] reçoit l'avancement, de 0 à 1.
   Future<String> envoyerVideo(Uint8List octets, {required String type, void Function(double)? onProgres});
@@ -211,6 +214,36 @@ abstract interface class ApiDschang {
   /// Position GPS du livreur, envoyée pendant sa course ; le client la voit sur la carte du suivi.
   Future<void> envoyerPositionCourse(String courseId, Position position);
   Future<Course> reinitialiserCodeRemise(String courseId);
+
+  /// Livreur devant l'adresse, sans le code du client. [photoUrl] : image privée déjà envoyée.
+  Future<Course> signalerProblemeCourse(
+    String courseId, {
+    required TypeProbleme type,
+    required String photoUrl,
+    required Position position,
+    int? especesEncaissees,
+  });
+
+  /// Client : une réclamation par livraison, dans les 7 jours.
+  Future<Reclamation> reclamerCommande(
+    String commandeId, {
+    required MotifReclamation motif,
+    String? description,
+    String? photoUrl,
+  });
+  Future<List<ReclamationAdmin>> listerReclamationsAdmin({StatutReclamation? statut});
+
+  /// [rembourser] : Mobile Money seulement. [retirerGain] : le livreur n'est pas payé pour cette course.
+  Future<ReclamationAdmin> trancherReclamation(
+    String reclamationId, {
+    required bool acceptee,
+    String? reponse,
+    bool rembourser = false,
+    bool retirerGain = false,
+  });
+
+  /// Ce que le restaurant doit à ses livreurs, du et au inclus (AAAA-MM-JJ).
+  Future<GainsLivreurs> lireGainsLivreursRestaurant(String restaurantId, {required String du, required String au});
 
   /// Flux temps réel de la course (événements `course`).
   Stream<Course> suivreCourse(String courseId);

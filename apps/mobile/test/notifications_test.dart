@@ -44,6 +44,9 @@ void main() {
     test('mène à l\'écran du rôle visé', () {
       String? d(String type, String? lien, List<Role> r) => destinationNotification(type, lien, r);
       expect(d('commande_statut', '/commandes/42', [Role.client]), '/client/commandes/42/suivi');
+      expect(d('livraison_probleme', '/commandes/42', [Role.client]), '/client/commandes/42/suivi');
+      expect(d('code_bloque', '/commandes/42', [Role.restaurateur]), '/restaurateur/commandes');
+      expect(d('reclamation_a_trancher', '/commandes/42', [Role.admin]), '/admin/reclamations');
       expect(d('commande_nouvelle', '/commandes/42', [Role.client, Role.restaurateur]), '/restaurateur/commandes');
       expect(d('course_proposee', '/commandes/42/course', [Role.livreur]), '/livreur/courses');
       expect(d('avis_reponse', '/restaurants/7/avis', [Role.client]), '/client/restaurants/7');

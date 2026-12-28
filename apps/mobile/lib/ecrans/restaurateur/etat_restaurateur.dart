@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/erreur_api.dart';
@@ -62,6 +64,12 @@ final collaborationsRestoProvider = FutureProvider.autoDispose<List<Collaboratio
 });
 
 /// Course d'une commande en livraison (pour savoir si un livreur est attribué).
-final courseCommandeProvider = FutureProvider.autoDispose.family<Course, String>(
-  (ref, commandeId) => ref.watch(apiProvider).lireCourseCommande(commandeId),
-);
+/// Relue régulièrement tant que le livreur est en route : son code peut se bloquer à tout moment.
+final courseCommandeProvider = FutureProvider.autoDispose.family<Course, String>((ref, commandeId) async {
+  final k = await ref.watch(apiProvider).lireCourseCommande(commandeId);
+  if (ref.mounted && (k.statut == StatutCourse.acceptee || k.statut == StatutCourse.recuperee)) {
+    final minuteur = Timer(const Duration(seconds: 20), ref.invalidateSelf);
+    ref.onDispose(minuteur.cancel);
+  }
+  return k;
+});

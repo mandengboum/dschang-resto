@@ -19,6 +19,7 @@ import 'ecrans/client/suivi_commande.dart';
 import 'ecrans/admin/commandes.dart';
 import 'ecrans/admin/gestion.dart';
 import 'ecrans/admin/rapports.dart';
+import 'ecrans/admin/reclamations.dart';
 import 'ecrans/admin/tableau.dart';
 import 'ecrans/connexion.dart';
 import 'ecrans/livreur/course_en_cours.dart';
@@ -35,6 +36,7 @@ import 'ecrans/restaurateur/carte.dart';
 import 'ecrans/restaurateur/commandes.dart';
 import 'ecrans/restaurateur/inscription_restaurant.dart';
 import 'ecrans/restaurateur/livreurs.dart';
+import 'ecrans/restaurateur/paie_livreurs.dart';
 import 'ecrans/restaurateur/reservations.dart';
 import 'ecrans/restaurateur/ventes.dart';
 import 'etat/fournisseurs.dart';
@@ -230,6 +232,14 @@ final routeurProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => EcranCourseEnCours(courseId: s.pathParameters['id']!),
           ),
           GoRoute(path: '/admin/commandes', builder: (_, _) => const EcranCommandesAdmin()),
+          GoRoute(
+            path: '/admin/reclamations',
+            builder: (_, _) => const ContenuCentre(child: EcranReclamationsAdmin()),
+          ),
+          GoRoute(
+            path: '/restaurateur/paie-livreurs',
+            builder: (_, _) => const ContenuCentre(child: EcranPaieLivreurs()),
+          ),
           GoRoute(path: '/livreur/toutes', builder: (_, _) => const EcranToutesCourses()),
           GoRoute(path: '/livreur/restaurants', builder: (_, _) => const EcranTravaillerRestaurant()),
           StatefulShellRoute.indexedStack(

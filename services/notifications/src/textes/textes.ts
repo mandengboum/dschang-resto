@@ -1,4 +1,13 @@
-import type { Langue, StatutCommande, StatutReservation } from '@resto/contracts';
+import {
+  FUSEAU_HORAIRE,
+  SIGNALEMENTS_BLOCAGE,
+  SIGNALEMENTS_SANS_ESPECES,
+  type Langue,
+  type MotifReclamation,
+  type StatutCommande,
+  type StatutReservation,
+  type TypeProbleme,
+} from '@resto/contracts';
 
 /** Message prêt à enregistrer dans la boîte et à pousser. */
 export interface Message {
@@ -26,6 +35,13 @@ export type Gabarit =
   | { type: 'reservation_annulee_client'; date?: string; heure?: string }
   | { type: 'reservation_rappel'; restaurant?: string; heure: string; personnes: number }
   | { type: 'course_proposee'; restaurant?: string }
+  | { type: 'code_bloque' }
+  | { type: 'livraison_probleme'; restaurant?: string; echeance: string }
+  | { type: 'livraison_non_remise'; restaurant?: string; probleme: TypeProbleme }
+  | { type: 'course_non_remise'; probleme: TypeProbleme }
+  | { type: 'reclamation_ouverte'; motif: MotifReclamation }
+  | { type: 'reclamation_a_trancher'; motif: MotifReclamation }
+  | { type: 'reclamation_tranchee'; acceptee: boolean; remboursee: boolean; reponse?: string }
   | { type: 'course_refusee' }
   | { type: 'restaurant_a_valider'; restaurant: string }
   | {
@@ -77,6 +93,28 @@ const STATUTS_COMMANDE: Partial<Record<StatutCommande, { fr: string; en: string 
   },
   annulee: { fr: 'Votre commande a été annulée.', en: 'Your order has been cancelled.' },
 };
+
+const PROBLEMES: Record<TypeProbleme, { fr: string; en: string }> = {
+  client_absent: { fr: 'client absent', en: 'customer absent' },
+  code_refuse: { fr: 'code refusé par le client', en: 'code refused by the customer' },
+  repas_pris: { fr: 'repas gardé sans donner le code', en: 'meal kept without giving the code' },
+};
+
+const MOTIFS_RECLAMATION: Record<MotifReclamation, { fr: string; en: string }> = {
+  non_recue: { fr: 'commande non reçue', en: 'order not received' },
+  incomplete: { fr: 'commande incomplète', en: 'incomplete order' },
+  mauvais_etat: { fr: 'repas en mauvais état', en: 'meal in poor condition' },
+  signalement_injuste: { fr: 'signalement du livreur contesté', en: 'courier report disputed' },
+  autre: { fr: 'autre problème', en: 'other problem' },
+};
+
+/** Heure locale de Dschang, « 14:32 ». */
+const heureLocale = (instant: string) =>
+  new Intl.DateTimeFormat('fr-FR', {
+    timeZone: FUSEAU_HORAIRE,
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(instant));
 
 /** Statuts de commande annoncés au client (les autres n'appellent pas de notification). */
 export const STATUTS_COMMANDE_NOTIFIES = Object.keys(STATUTS_COMMANDE) as StatutCommande[];
@@ -216,6 +254,85 @@ export function composer(g: Gabarit, langue: Langue): Message {
             texte: resto(g.restaurant, 'une livraison vous est proposée.'),
           }
         : { titre: 'New delivery', texte: resto(g.restaurant, 'a delivery is offered to you.') };
+    case 'code_bloque':
+      return fr
+        ? {
+            titre: 'Code de remise bloqué',
+            texte: 'Le livreur a saisi 5 codes faux. Vérifiez avec lui, puis débloquez le code.',
+          }
+        : {
+            titre: 'Delivery code locked',
+            texte: 'The courier entered 5 wrong codes. Check with them, then unlock the code.',
+          };
+    case 'livraison_probleme': {
+      const heure = heureLocale(g.echeance);
+      return fr
+        ? {
+            titre: 'Votre livreur vous attend',
+            texte: resto(
+              g.restaurant,
+              `le livreur est à votre adresse. Donnez-lui votre code avant ${heure}, sinon la commande sera notée « non remise ».`,
+            ),
+          }
+        : {
+            titre: 'Your courier is waiting',
+            texte: resto(
+              g.restaurant,
+              `the courier is at your address. Give them your code before ${heure}, or the order will be marked “not handed over”.`,
+            ),
+          };
+    }
+    case 'livraison_non_remise':
+      return fr
+        ? {
+            titre: 'Commande non remise',
+            texte: `${resto(g.restaurant, `livraison close, ${PROBLEMES[g.probleme].fr}.`)} Si c’est une erreur, contestez depuis le suivi. Après ${SIGNALEMENTS_SANS_ESPECES} cas, plus de paiement en espèces ; après ${SIGNALEMENTS_BLOCAGE}, plus de commande.`,
+          }
+        : {
+            titre: 'Order not handed over',
+            texte: `${resto(g.restaurant, `delivery closed, ${PROBLEMES[g.probleme].en}.`)} If this is a mistake, dispute it from the order page. After ${SIGNALEMENTS_SANS_ESPECES} cases you can no longer pay cash; after ${SIGNALEMENTS_BLOCAGE}, you can no longer order.`,
+          };
+    case 'course_non_remise':
+      return {
+        titre: fr ? 'Commande non remise' : 'Order not handed over',
+        texte:
+          majuscule(PROBLEMES[g.probleme][langue]) +
+          (g.probleme === 'repas_pris'
+            ? '.'
+            : fr
+              ? '. Le livreur vous rapporte le repas.'
+              : '. The courier is bringing the meal back to you.'),
+      };
+    case 'reclamation_ouverte':
+      return {
+        titre: fr ? 'Problème signalé par un client' : 'Problem reported by a customer',
+        texte: fr
+          ? `${majuscule(MOTIFS_RECLAMATION[g.motif].fr)}. L’administrateur va examiner la réclamation.`
+          : `${majuscule(MOTIFS_RECLAMATION[g.motif].en)}. The administrator will review the complaint.`,
+      };
+    case 'reclamation_a_trancher':
+      return {
+        titre: fr ? 'Réclamation à trancher' : 'Complaint to settle',
+        texte: `${majuscule(MOTIFS_RECLAMATION[g.motif][langue])}.`,
+      };
+    case 'reclamation_tranchee': {
+      const base = g.acceptee
+        ? fr
+          ? 'Votre réclamation est acceptée.'
+          : 'Your complaint has been accepted.'
+        : fr
+          ? 'Votre réclamation est refusée.'
+          : 'Your complaint has been declined.';
+      const rendu = !g.remboursee
+        ? ''
+        : fr
+          ? ' Vous allez être remboursé sur votre Mobile Money.'
+          : ' You will be refunded to your Mobile Money.';
+      return {
+        titre: fr ? 'Réponse à votre réclamation' : 'Reply to your complaint',
+        texte: base + rendu + (g.reponse ? ` ${g.reponse}` : ''),
+      };
+    }
     case 'course_refusee':
       return fr
         ? {

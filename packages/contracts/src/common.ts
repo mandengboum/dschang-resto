@@ -25,7 +25,7 @@ export const TAUX_COMMISSION_MAX = 0.05;
  * La même valeur est affichée par l'app (`versionConditions`). La changer redemande l'accord de
  * chaque compte à sa prochaine ouverture de l'app.
  */
-export const VERSION_CONDITIONS = '2026-12-27';
+export const VERSION_CONDITIONS = '2026-12-28';
 
 export type Langue = 'fr' | 'en';
 
@@ -121,6 +121,10 @@ export const CODES_ERREUR_METIER = {
     PAIEMENT_EN_ATTENTE: 409,
     /** Requête `commandes.commande.livraison` sur une commande sur place ou à emporter. */
     MODE_NON_LIVRAISON: 422,
+    /** Trop de livraisons non remises : paiement en espèces refusé, Mobile Money accepté. */
+    ESPECES_REFUSEES: 403,
+    /** Trop de livraisons non remises : le client ne peut plus commander. */
+    CLIENT_BLOQUE: 403,
   },
   reservations: {
     RESERVATION_INTROUVABLE: 404,
@@ -141,6 +145,13 @@ export const CODES_ERREUR_METIER = {
     COLLABORATION_EXISTANTE: 409,
     CODE_REMISE_INVALIDE: 422,
     TROP_D_ESSAIS_CODE: 429,
+    /** Le livreur signale un problème loin de l'adresse du client (`details.distanceMetres`). */
+    TROP_LOIN_DU_CLIENT: 422,
+    PROBLEME_DEJA_SIGNALE: 409,
+    RECLAMATION_INTROUVABLE: 404,
+    RECLAMATION_EXISTANTE: 409,
+    /** Course pas encore récupérée, ou terminée depuis trop longtemps. */
+    RECLAMATION_IMPOSSIBLE: 409,
   },
   avis: {
     AVIS_INTROUVABLE: 404,
