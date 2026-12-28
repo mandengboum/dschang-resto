@@ -10,6 +10,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
 import '../auth/cadre_auth.dart' show MessageErreurFormulaire, emailPlausible, normaliserTelephone;
 import '../pro/commun_pro.dart';
 
@@ -269,7 +270,7 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
   }
 
   Widget _liste(AppLocalizations l, String? moi) {
-    if (_comptes.isEmpty && _charge) return const Center(child: CircularProgressIndicator());
+    if (_comptes.isEmpty && _charge) return const SqueletteListe(nombre: 6, hauteur: 84);
     if (_comptes.isEmpty && _erreur != null) {
       return BlocErreur(message: messageErreur(l, _erreur!), onReessayer: _recharger);
     }

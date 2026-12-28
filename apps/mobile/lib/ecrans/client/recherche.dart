@@ -13,6 +13,8 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../../ui/mouvement.dart';
+import '../../ui/squelettes.dart';
 import 'commun_client.dart';
 
 /// 02 · Recherche par plat. Sans texte saisi, liste les restaurants (filtre de cuisine possible).
@@ -51,8 +53,14 @@ class _EtatRecherche extends ConsumerState<EcranRecherche> {
   @override
   void didUpdateWidget(EcranRecherche old) {
     super.didUpdateWidget(old);
-    if (old.cuisine != widget.cuisine) {
+    final requete = widget.requeteInitiale;
+    if (old.cuisine != widget.cuisine || (requete != null && old.requeteInitiale != requete)) {
       _cuisine = widget.cuisine;
+      if (requete != null) {
+        _attente?.cancel();
+        _champ.text = requete;
+        _requete = requete.trim();
+      }
       _lancer();
     }
   }
@@ -162,19 +170,27 @@ class _EtatRecherche extends ConsumerState<EcranRecherche> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e12),
+            padding: EdgeInsets.fromLTRB(
+              Espace.e16,
+              estLarge(context) ? Espace.e24 : Espace.e8,
+              Espace.e16,
+              Espace.e12,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    BoutonIcone(
-                      icone: Icons.arrow_back_ios_new_rounded,
-                      libelle: l.actionRetour,
-                      fond: Couleurs.brume,
-                      onPressed: () => context.canPop() ? context.pop() : context.go('/client/accueil'),
-                    ),
-                    const SizedBox(width: 10),
+                    // Sur grand écran, la barre du haut suffit pour revenir à l'accueil.
+                    if (!estLarge(context)) ...[
+                      BoutonIcone(
+                        icone: Icons.arrow_back_ios_new_rounded,
+                        libelle: l.actionRetour,
+                        fond: Couleurs.brume,
+                        onPressed: () => context.canPop() ? context.pop() : context.go('/client/accueil'),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: SizedBox(
                         height: 48,
@@ -277,53 +293,101 @@ class _EtatRecherche extends ConsumerState<EcranRecherche> {
 
   bool _noteOk(RestaurantResume r) => !_note4 || (r.noteMoyenne ?? 0) >= 4;
 
-  Widget _resultatsPlats(AppLocalizations l) => FutureBuilder(
-    future: _plats,
+  /// Pendant une nouvelle recherche, les résultats précédents restent affichés, atténués :
+  /// la page ne se vide pas à chaque lettre tapée.
+  Widget _resultats<T>(Future<T>? future, Widget squelette, Widget Function(T) construire) => FutureBuilder(
+    future: future,
     builder: (context, s) {
-      if (s.hasError) return BlocErreur(message: messageErreur(l, s.error!), onReessayer: _lancer);
-      if (!s.hasData) return const Center(child: CircularProgressIndicator());
-      final res = s.data!.where((r) => _noteOk(r.restaurant)).toList();
-      final nbRestos = res.map((r) => r.restaurant.id).toSet().length;
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e16),
-        children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: 6,
-            children: [
-              Text(_requete.isEmpty ? '' : _requete[0].toUpperCase() + _requete.substring(1), style: titre(20)),
-              Text(l.rechercheServiDans(nbRestos), style: texte(14, couleur: Couleurs.gris)),
-            ],
-          ),
-          const SizedBox(height: Espace.e14),
-          if (res.isEmpty) Text(l.rechercheAucunResultat, style: texte(15, couleur: Couleurs.gris)),
-          for (final r in res) _LigneResultat(resultat: r),
-        ],
+      final attend = s.connectionState == ConnectionState.waiting;
+      if (s.hasError && !attend) {
+        return BlocErreur(message: messageErreur(AppLocalizations.of(context), s.error!), onReessayer: _lancer);
+      }
+      final donnees = s.data;
+      if (donnees == null) return squelette;
+      return AnimatedOpacity(
+        opacity: attend ? 0.45 : 1,
+        duration: duree(context, Mouvement.court),
+        child: construire(donnees),
       );
     },
   );
 
-  Widget _resultatsRestaurants(AppLocalizations l) => FutureBuilder(
-    future: _restaurants,
-    builder: (context, s) {
-      if (s.hasError) return BlocErreur(message: messageErreur(l, s.error!), onReessayer: _lancer);
-      if (!s.hasData) return const Center(child: CircularProgressIndicator());
-      final res = s.data!.where(_noteOk).toList();
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e16),
-        children: [
-          if (res.isEmpty)
-            Text(l.rechercheAucunResultat, style: texte(15, couleur: Couleurs.gris))
-          else
-            // Une colonne sur téléphone, une grille de cartes sur grand écran.
-            GrilleAdaptative(
-              nombre: res.length,
-              construire: (i, largeur) => CarteRestaurant(restaurant: res[i], largeur: largeur),
-            ),
+  bool get _filtre => _livraison || _quartier != null || _prixMax != null || _note4 || _cuisine != null;
+
+  void _retirerFiltres() {
+    _livraison = false;
+    _quartier = null;
+    _prixMax = null;
+    _note4 = false;
+    _cuisine = null;
+    _lancer();
+  }
+
+  Widget _aucunResultat(AppLocalizations l) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 48),
+    child: Column(
+      children: [
+        const Icon(Icons.search_off_rounded, size: 40, color: Couleurs.gris),
+        const SizedBox(height: Espace.e12),
+        Text(
+          l.rechercheAucunResultat,
+          textAlign: TextAlign.center,
+          style: texte(15, couleur: Couleurs.gris),
+        ),
+        if (_filtre) ...[
+          const SizedBox(height: Espace.e16),
+          OutlinedButton(onPressed: _retirerFiltres, child: Text(l.rechercheEffacerFiltres)),
         ],
-      );
-    },
+      ],
+    ),
   );
+
+  static const _marges = EdgeInsets.fromLTRB(Espace.e16, Espace.e8, Espace.e16, Espace.e16);
+
+  Widget _resultatsPlats(AppLocalizations l) => _resultats(_plats, const SqueletteLignes(), (liste) {
+    final res = liste.where((r) => _noteOk(r.restaurant)).toList();
+    final nbRestos = res.map((r) => r.restaurant.id).toSet().length;
+    return ListView(
+      padding: _marges,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 6,
+          children: [
+            Text(_requete.isEmpty ? '' : _requete[0].toUpperCase() + _requete.substring(1), style: titre(20)),
+            Text(l.rechercheServiDans(nbRestos), style: texte(14, couleur: Couleurs.gris)),
+          ],
+        ),
+        const SizedBox(height: Espace.e14),
+        if (res.isEmpty)
+          _aucunResultat(l)
+        else
+          GrilleAdaptative(
+            nombre: res.length,
+            largeurMin: 480,
+            espacement: estLarge(context) ? Espace.e24 : 0,
+            construire: (i, _) => _LigneResultat(resultat: res[i]),
+          ),
+      ],
+    );
+  });
+
+  Widget _resultatsRestaurants(AppLocalizations l) => _resultats(_restaurants, const SqueletteGrille(), (liste) {
+    final res = liste.where(_noteOk).toList();
+    return ListView(
+      padding: _marges,
+      children: [
+        if (res.isEmpty)
+          _aucunResultat(l)
+        else
+          // Une colonne sur téléphone, une grille de cartes sur grand écran.
+          GrilleAdaptative(
+            nombre: res.length,
+            construire: (i, largeur) => CarteRestaurant(restaurant: res[i], largeur: largeur),
+          ),
+      ],
+    );
+  });
 }
 
 class _LigneResultat extends ConsumerWidget {
@@ -351,7 +415,14 @@ class _LigneResultat extends ConsumerWidget {
           opacity: dispo ? 1 : 0.5,
           child: Row(
             children: [
-              Visuel(url: p.photoUrl, largeur: 92, hauteur: 92, rayon: Rayons.bouton, graine: p.nom),
+              Visuel(
+                url: p.photoUrl,
+                largeur: 92,
+                hauteur: 92,
+                rayon: Rayons.bouton,
+                graine: p.nom,
+                icone: iconePlat(p.categorie),
+              ),
               const SizedBox(width: Espace.e12),
               Expanded(
                 child: Column(
@@ -384,17 +455,7 @@ class _LigneResultat extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (q > 0)
-                Compteur(
-                  valeur: q,
-                  onMoins: () => ref.read(panierProvider.notifier).retirer(p.id),
-                  onPlus: q < quantiteMax ? () => ref.read(panierProvider.notifier).ajouter(r, p) : null,
-                )
-              else
-                BoutonAjouter(
-                  libelle: l.actionAjouterPlat(p.nom),
-                  onPressed: dispo ? () => ajouterAuPanier(context, ref, r, p) : null,
-                ),
+              AjoutPanier(restaurant: r, plat: p, quantite: q),
             ],
           ),
         ),

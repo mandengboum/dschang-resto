@@ -15,6 +15,8 @@ Référence fonctionnelle : le cahier des charges du projet.
 | `infra/`             | Docker Compose local : PostgreSQL 16, Redis 7, NATS JetStream et les services                                                |
 | `docs/`              | Architecture, déploiement et configuration des clés                                                                          |
 
+**Pour lancer rapidement le site ou l'app mobile (démo, APK, iPhone, mise en ligne), suivre [docs/lancement.md](docs/lancement.md).**
+
 ## Lancer le projet en local, pas à pas
 
 ### 1. Installer les outils (une seule fois)
@@ -152,7 +154,7 @@ flutter test tool/captures_test.dart  # captures PNG des écrans dans build/capt
 cd apps/mobile
 flutter build apk --release                                         # mode démo
 flutter build apk --release --dart-define=API_URL=https://<serveur>/api/v1   # branché sur un serveur
-flutter build web --release                                         # site dans build/web
+flutter build web --release --wasm                                  # site dans build/web
 ```
 
 L'APK se trouve dans `apps/mobile/build/app/outputs/flutter-apk/app-release.apk` : copiez-le sur le téléphone et ouvrez-le (autorisez l'installation depuis cette source).

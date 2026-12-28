@@ -9,6 +9,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../../ui/squelettes.dart';
 import '../auth/cadre_auth.dart' show MessageErreurFormulaire, normaliserTelephone;
 import '../restaurateur/inscription_restaurant.dart' show BandeauStatut;
 import 'champs_livreur.dart';
@@ -30,7 +31,7 @@ class PorteLivreur extends ConsumerWidget {
     if (profil.isLoading && !profil.hasValue) {
       return const Scaffold(
         backgroundColor: Couleurs.blanc,
-        body: Center(child: CircularProgressIndicator()),
+        body: Center(child: LosangesAttente(couleur: Couleurs.indigo)),
       );
     }
     final p = profil.value;
