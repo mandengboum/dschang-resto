@@ -78,6 +78,8 @@ services:
       PORT: 3002
       DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/restaurants
       NATS_URL: nats://nats:4222
+      # Vide : photos et vidéos dans PostgreSQL (voir docs/configuration.md).
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
       SEED_DEMO: ${SEED_DEMO:-true}
     ports: ['${RESTAURANTS_PORT:-3002}:3002']
     depends_on:

@@ -363,7 +363,9 @@ paths:
             image/jpeg: {}
             image/png: {}
             image/webp: {}
+        '302': { description: Image publique stockée sur Cloudinary, demandée sans jeton }
         '404': { $ref: '#/components/responses/Erreur' }
+        '503': { $ref: '#/components/responses/Erreur' }
   /videos:
     post:
       operationId: envoyerVideo
@@ -412,6 +414,7 @@ paths:
             video/mp4: {}
             video/webm: {}
         '404': { $ref: '#/components/responses/Erreur' }
+        '302': { description: Vidéo stockée sur Cloudinary }
         '416': { description: Plage hors de la vidéo }
 
   /categories:

@@ -11,6 +11,8 @@ import { middlewareContexte } from './commun/contexte.js';
 import { FiltreErreurs } from './commun/erreurs.js';
 import { HealthController } from './health/health.controller.js';
 import { ImagesController, ImagesService } from './images/images.js';
+import type { Cloudinary } from './medias/cloudinary.js';
+import { CLOUDINARY, StockageMedias } from './medias/stockage.js';
 import { BusNats, CONFIG_NATS, type ConfigNats } from './nats/bus.js';
 import { CuisinesController, CuisinesService } from './cuisines/cuisines.js';
 import { RestaurantsController } from './restaurants/restaurants.controller.js';
@@ -20,6 +22,8 @@ import { TAILLE_MAX_VIDEO, TYPES_VIDEO, VideosController, VideosService } from '
 export interface OptionsApp {
   base: Base;
   horloge?: Horloge;
+  /** Absent : photos et vidéos restent dans PostgreSQL. */
+  cloudinary?: Cloudinary;
   /** Sans URL : ni requêtes internes ni publication des événements (tests). */
   natsUrl?: string;
   /** Délai entre deux tentatives d'abonnement au flux AVIS (5 s par défaut). */
@@ -37,7 +41,14 @@ export function configurerApp(app: NestExpressApplication) {
 
 @Module({})
 export class AppModule implements NestModule {
-  static avec({ base, horloge, natsUrl, reessaiAvisMs, espaceNats }: OptionsApp): DynamicModule {
+  static avec({
+    base,
+    horloge,
+    cloudinary,
+    natsUrl,
+    reessaiAvisMs,
+    espaceNats,
+  }: OptionsApp): DynamicModule {
     return {
       module: AppModule,
       controllers: [
@@ -50,6 +61,7 @@ export class AppModule implements NestModule {
       providers: [
         { provide: BASE, useValue: base },
         { provide: HORLOGE, useValue: horloge ?? { maintenant: () => new Date() } },
+        { provide: CLOUDINARY, useValue: cloudinary ?? null },
         { provide: APP_FILTER, useClass: FiltreErreurs },
         {
           provide: CONFIG_NATS,
@@ -61,6 +73,7 @@ export class AppModule implements NestModule {
         },
         RestaurantsService,
         CuisinesService,
+        StockageMedias,
         ImagesService,
         VideosService,
         BusNats,

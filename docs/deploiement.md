@@ -53,6 +53,7 @@ _Environment_ (Render les demande à la création du Blueprint). Le lanceur tran
 | `PAIEMENTS_SIMULATEUR_SECRET` | Paiements     | chaîne aléatoire : `openssl rand -hex 32`                                                                                                                                        |
 | `LIVRAISONS_CLE_CODE`         | Livraisons    | 32 octets aléatoires : `openssl rand -base64 32` (le service refuse de démarrer sans)                                                                                            |
 | `FCM_COMPTE_SERVICE`          | Notifications | facultatif : JSON du compte de service Firebase (Firebase Cloud Messaging est gratuit), brut ou en base64. Sans lui, les push sont écrits dans le journal au lieu d'être envoyés |
+| `CLOUDINARY_URL`              | Restaurants   | facultatif : `cloudinary://cle:secret@cloud`, stockage des photos et vidéos (voir [configuration.md](configuration.md)). Sans lui, elles sont dans PostgreSQL                    |
 | `REDIS_URL`                   | tous          | rempli automatiquement par le Blueprint (Key Value)                                                                                                                              |
 
 Clés facultatives (paiement CamPay ou Notch Pay, SMS Twilio, compte admin, CORS) : voir [configuration.md](configuration.md).

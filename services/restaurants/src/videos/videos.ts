@@ -14,11 +14,14 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { BASE, type Base } from '../base/base.js';
+import { CACHE_REDIRECTION } from '../images/images.js';
+import { adressePublique } from '../medias/cloudinary.js';
+import { StockageMedias } from '../medias/stockage.js';
 import { ErreurMetier, roleRequis, validation } from '../commun/erreurs.js';
 import { estAdmin, exiger, Moi, type Identite } from '../commun/identite.js';
 import { estUuid } from '../restaurants/restaurants.service.js';
 
-/** 20 Mo par vidéo : une courte présentation, le stockage est dans PostgreSQL. */
+/** 20 Mo par vidéo : une courte présentation. */
 export const TAILLE_MAX_VIDEO = 20 * 1024 * 1024;
 /** Types acceptés à l'envoi ; un `.mov` d'iPhone est un conteneur MP4, servi comme tel. */
 export const TYPES_VIDEO = ['video/mp4', 'video/webm', 'video/quicktime'];
@@ -64,7 +67,10 @@ export function lirePlage(entete: string | undefined, taille: number): Plage | n
 
 @Injectable()
 export class VideosService {
-  constructor(@Inject(BASE) private readonly base: Base) {}
+  constructor(
+    @Inject(BASE) private readonly base: Base,
+    @Inject(StockageMedias) private readonly stockage: StockageMedias,
+  ) {}
 
   /** Enregistre la vidéo reçue telle quelle et renvoie l'adresse à mettre dans `videoUrl`. */
   async enregistrer(moi: Identite, corps: unknown) {
@@ -75,7 +81,7 @@ export class VideosService {
     const type = typeReel(corps);
     if (!type) throw validation({ contenu: 'VIDEO_INVALIDE' });
     const id = randomUUID();
-    await this.base.transaction(async (c) => {
+    await this.stockage.ranger({ id, genre: 'video', privee: false }, corps, type, async (c, r) => {
       // Un envoi jamais enregistré dans une fiche est remplacé : au plus un par compte.
       await c.query(
         `DELETE FROM videos v WHERE v.proprietaire_id = $1
@@ -83,9 +89,9 @@ export class VideosService {
         [proprietaire],
       );
       await c.query(
-        `INSERT INTO videos (id, proprietaire_id, type_mime, octets, taille)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [id, proprietaire, type, corps, corps.length],
+        `INSERT INTO videos (id, proprietaire_id, type_mime, octets, cloudinary_cloud, taille)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, proprietaire, type, r.octets, r.cloudinary_cloud, corps.length],
       );
     });
     return { id, url: `/api/v1/videos/${id}`, type, taille: corps.length };
@@ -93,12 +99,18 @@ export class VideosService {
 
   async infos(id: string) {
     if (!estUuid(id)) throw videoIntrouvable();
-    const { rows } = await this.base.query<{ type_mime: string; taille: number }>(
-      'SELECT type_mime, taille FROM videos WHERE id = $1',
-      [id],
-    );
-    if (!rows[0]) throw videoIntrouvable();
-    return rows[0];
+    const { rows } = await this.base.query<{
+      id: string;
+      type_mime: string;
+      taille: number;
+      cloudinary_cloud: string | null;
+    }>('SELECT id, type_mime, taille, cloudinary_cloud FROM videos WHERE id = $1', [id]);
+    const v = rows[0];
+    if (!v) throw videoIntrouvable();
+    const adresse =
+      v.cloudinary_cloud &&
+      adressePublique(v.cloudinary_cloud, { id: v.id, genre: 'video', privee: false }, v.type_mime);
+    return { type_mime: v.type_mime, taille: v.taille, adresse };
   }
 
   async *morceaux(id: string, { debut, fin }: Plage) {
@@ -130,7 +142,13 @@ export class VideosController {
     @Headers('range') entete: string | undefined,
     @Res() res: Response,
   ) {
-    const { type_mime, taille } = await this.videos.infos(id);
+    const { type_mime, taille, adresse } = await this.videos.infos(id);
+    if (adresse) {
+      // Le CDN de Cloudinary gère lui-même les plages.
+      res.setHeader('Cache-Control', CACHE_REDIRECTION);
+      res.redirect(302, adresse);
+      return;
+    }
     const plage = lirePlage(entete, taille);
     res.setHeader('Accept-Ranges', 'bytes');
     if (plage === null) {
