@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import {
+  occupations,
+  reservations,
   ADMIN,
   AUTRE_CLIENT,
   AUTRE_RESTAURANT,
@@ -36,9 +38,7 @@ describe('API Réservations', () => {
     await ctx.fermer();
   });
   beforeEach(async () => {
-    await ctx.base.pool.query(
-      'TRUNCATE reservations, occupation_creneaux, historique_statuts, outbox RESTART IDENTITY CASCADE',
-    );
+    await ctx.base.vider();
     ctx.publicateur.publies = [];
     horloge.maintenant = MAINTENANT;
     ctx.restaurants.configs.set(RESTAURANT, CONFIG);
@@ -101,10 +101,8 @@ describe('API Réservations', () => {
         .post(`/reservations/${a.body.id}/statut`)
         .set(en(PROPRIETAIRE, 'restaurateur'))
         .send({ statut: 'honoree' });
-      const { rows } = await ctx.base.pool.query(
-        "SELECT places_prises FROM occupation_creneaux WHERE heure = '19:00'",
-      );
-      assert.equal(rows[0].places_prises, 2);
+      const [occupation] = await occupations(ctx).trouver({ heure: '19:00' });
+      assert.equal(occupation!.places_prises, 2);
     });
 
     test('filtre les créneaux sans assez de places pour `personnes`', async () => {
@@ -192,8 +190,7 @@ describe('API Réservations', () => {
       const seconde = await reserver({}, cle);
       assert.equal(seconde.status, 201);
       assert.equal(seconde.body.id, premiere.body.id);
-      const { rows } = await ctx.base.pool.query('SELECT count(*)::int AS n FROM reservations');
-      assert.equal(rows[0].n, 1);
+      assert.equal(await reservations(ctx).compter({}), 1);
 
       const autre = await reserver({ personnes: 3 }, cle);
       assert.equal(autre.status, 409);
@@ -330,15 +327,15 @@ describe('API Réservations', () => {
       const e = supprime(CLIENT);
       assert.equal(await service.surCompteSupprime(e), 'applique');
       assert.equal(await service.surCompteSupprime(e), 'doublon');
-      const { rows } = await ctx.base.pool.query(
-        `SELECT statut, contact_nom, contact_telephone, note FROM reservations WHERE client_id = $1`,
-        [CLIENT],
+      const siennes = await reservations(ctx).trouver(
+        { client_id: CLIENT },
+        { projection: { _id: 0, statut: 1, contact_nom: 1, contact_telephone: 1, note: 1 } },
       );
-      assert.deepEqual(rows, [
+      assert.deepEqual(siennes, [
         { statut: 'annulee', contact_nom: null, contact_telephone: null, note: null },
       ]);
-      const occupation = await ctx.base.pool.query('SELECT places_prises FROM occupation_creneaux');
-      assert.equal(occupation.rows[0].places_prises, 2);
+      const occupation = await occupations(ctx).trouver({});
+      assert.equal(occupation[0]!.places_prises, 2);
       const liste = await http().get('/reservations').set(en(AUTRE_CLIENT, 'client'));
       assert.equal(liste.body[0].id, autre.body.id);
       assert.equal(liste.body[0].statut, 'demandee');
@@ -512,8 +509,9 @@ describe('API Réservations', () => {
 
     test('réservation gratuite d’avant : toujours gérable, jamais remboursée', async () => {
       const { body: r } = await reserver({});
-      await ctx.base.pool.query(
-        'UPDATE reservations SET prix = 0, commission = 0, statut_paiement = NULL, payer_avant = NULL',
+      await reservations(ctx).modifierTous(
+        {},
+        { $set: { prix: 0, commission: 0, statut_paiement: null, payer_avant: null } },
       );
       await statut(r.id, 'confirmee', en(PROPRIETAIRE, 'restaurateur')).expect(200);
       await statut(r.id, 'annulee', en(PROPRIETAIRE, 'restaurateur')).expect(200);
@@ -560,11 +558,7 @@ describe('API Réservations', () => {
         nouveau: 'confirmee',
         parUtilisateurId: PROPRIETAIRE,
       });
-      const { rows } = await ctx.base.pool.query(
-        'SELECT count(*)::int AS n FROM historique_statuts WHERE reservation_id = $1',
-        [r.id],
-      );
-      assert.equal(rows[0].n, 3);
+      assert.equal((await reservations(ctx).un({ _id: r.id }))!.historique.length, 3);
     });
 
     test('transition hors TRANSITIONS_RESERVATION : 409 TRANSITION_INTERDITE', async () => {

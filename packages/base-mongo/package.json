@@ -1,0 +1,27 @@
+{
+  "name": "@resto/base-mongo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc -p tsconfig.json --outDir .test-dist && node --test \".test-dist/test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@resto/contracts": "workspace:*",
+    "mongodb": "^7.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

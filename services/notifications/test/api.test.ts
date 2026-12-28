@@ -61,10 +61,10 @@ describe('API Notifications', () => {
         .set(en(AUTRE_CLIENT, 'client'))
         .send({ jetonFcm: 'j1', plateforme: 'ios' })
         .expect(204);
-      const { rows } = await ctx.base.pool.query(
-        'SELECT utilisateur_id, plateforme FROM appareils',
-      );
-      assert.deepEqual(rows, [{ utilisateur_id: AUTRE_CLIENT, plateforme: 'ios' }]);
+      const appareils = await ctx.base.acces
+        .col('appareils')
+        .trouver({}, { projection: { _id: 0, utilisateur_id: 1, plateforme: 1 } });
+      assert.deepEqual(appareils, [{ utilisateur_id: AUTRE_CLIENT, plateforme: 'ios' }]);
     });
 
     test('corps invalide : 400 VALIDATION ; sans identité : 401', async () => {
@@ -92,12 +92,12 @@ describe('API Notifications', () => {
         .delete(`/appareils/${encodeURIComponent('j:1/a')}`)
         .set(en(AUTRE_CLIENT, 'client'))
         .expect(204);
-      assert.equal((await ctx.base.pool.query('SELECT 1 FROM appareils')).rowCount, 1);
+      assert.equal(await ctx.base.acces.col('appareils').compter({}), 1);
       await http()
         .delete(`/appareils/${encodeURIComponent('j:1/a')}`)
         .set(en(CLIENT, 'client'))
         .expect(204);
-      assert.equal((await ctx.base.pool.query('SELECT 1 FROM appareils')).rowCount, 0);
+      assert.equal(await ctx.base.acces.col('appareils').compter({}), 0);
     });
   });
 

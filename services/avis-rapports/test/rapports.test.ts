@@ -16,7 +16,6 @@ import {
   NDOLE,
   PROPRIETAIRE,
   RESTAURANT,
-  VIDER,
   type Contexte,
 } from './outils.js';
 
@@ -86,7 +85,7 @@ describe('rapports PDF', () => {
     await ctx.fermer();
   });
   beforeEach(async () => {
-    await ctx.base.pool.query(VIDER);
+    await ctx.base.vider();
     const commandeId = randomUUID();
     ctx.sources.commandes.set(commandeId, {
       id: commandeId,

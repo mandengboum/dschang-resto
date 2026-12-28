@@ -2,9 +2,11 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Evenement } from '@resto/contracts';
+import type { DocProbleme } from '../src/db/collections.js';
 import { distanceMetres } from '../src/domaine/distance.js';
 import { LitigesService } from '../src/metier/litiges.service.js';
 import {
+  courses,
   ADMIN,
   ADRESSE,
   AUTRE_INDEPENDANT,
@@ -65,10 +67,7 @@ describe('livraisons qui se passent mal', () => {
     await statut(k.id, { statut: 'acceptee' }).expect(200);
     ctx.sources.commande(k.commandeId, 'prete', autres.modePaiement === 'mobile_money' ? 0 : 3000);
     if (position) {
-      await ctx.base.pool.query('UPDATE courses SET livraison = $2 WHERE id = $1', [
-        k.id,
-        JSON.stringify({ ...ADRESSE, position }),
-      ]);
+      await courses(ctx).modifier({ _id: k.id }, { $set: { livraison: { ...ADRESSE, position } } });
     }
     await statut(k.id, { statut: 'recuperee' }).expect(200);
     return k;
@@ -82,10 +81,9 @@ describe('livraisons qui se passent mal', () => {
       .send({ type: 'client_absent', photoUrl: PHOTO, position: PROCHE, ...corps });
 
   const finirAttente = async (id: string) => {
-    await ctx.base.pool.query(
-      `UPDATE problemes SET echeance = now() - interval '1 second' WHERE course_id = $1`,
-      [id],
-    );
+    await ctx.base.acces
+      .col<DocProbleme>('problemes')
+      .modifier({ _id: id }, { $set: { echeance: new Date(Date.now() - 1000) } });
     return litiges.cloreEcheances();
   };
 
@@ -310,7 +308,10 @@ describe('livraisons qui se passent mal', () => {
       assert.equal((await reclamer(k.commandeId, {}, AUTRE_INDEPENDANT)).status, 404);
       assert.equal((await reclamer(k.commandeId, { motif: 'autre' })).status, 400);
       await statut(k.id, { statut: 'livree', codeRemise: k.codeRemise }).expect(200);
-      await ctx.base.pool.query(`UPDATE courses SET livree_le = now() - interval '8 days'`);
+      await courses(ctx).modifierTous(
+        {},
+        { $set: { livree_le: new Date(Date.now() - 8 * 86_400_000) } },
+      );
       assert.equal((await reclamer(k.commandeId, {})).body.code, 'RECLAMATION_IMPOSSIBLE');
       for (const role of ['client', 'livreur', 'restaurateur']) {
         const r = await ctx.http().get('/admin/reclamations').set(en(CLIENT, role));

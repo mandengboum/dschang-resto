@@ -14,7 +14,7 @@ import { DEPOT_JETONS, DEPOT_UTILISATEURS, ENVOYEUR_SMS } from '../src/domaine/m
 import { CLIENT_REDIS, creerClientRedis } from '../src/infra/codes.redis.js';
 import { PUBLIEUR_OUTBOX } from '../src/infra/outbox.nats.js';
 import { REPONDEUR_NATS } from '../src/nats/repondeur.nats.js';
-import { POOL_PG } from '../src/infra/pg.js';
+import { Base } from '../src/db/base.js';
 import { DepotJetonsMemoire, DepotUtilisateursMemoire, EnvoyeurSmsMemoire } from './fakes.js';
 import { CLES } from './montage.js';
 
@@ -24,8 +24,8 @@ import { CLES } from './montage.js';
 async function monter(urlRedis: string) {
   const redis = creerClientRedis(urlRedis);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(POOL_PG)
-    .useValue({ end: async () => undefined })
+    .overrideProvider(Base)
+    .useValue({})
     .overrideProvider(CLIENT_REDIS)
     .useValue(redis)
     .overrideProvider(PUBLIEUR_OUTBOX)

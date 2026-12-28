@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Evenement } from '@resto/contracts';
 import request from 'supertest';
+import type { DocMorceau, DocRestaurant } from '../src/db/collections.js';
 import { repondre } from '../src/nats/requetes-internes.js';
 import { demarrer, DEMO, PROPRIO_DEMO, type Contexte } from './aide.js';
 
 let ctx: Contexte;
+const restaurants = () => ctx.base.acces.col<DocRestaurant>('restaurants');
 before(async () => {
   ctx = await demarrer();
 });
@@ -36,9 +38,9 @@ test('propriétaire supprimé : restaurants retirés, images et papiers effacés
     .set(PROPRIO_DEMO)
     .send({ videoUrl: video.body.url })
     .expect(200);
-  await ctx.base.query(
-    "UPDATE restaurants SET responsable_cni = '123', momo_numero = '+237690000001' WHERE id = $1",
-    [DEMO.mamaNdole],
+  await restaurants().modifier(
+    { _id: DEMO.mamaNdole },
+    { $set: { responsable_cni: '123', momo_numero: '+237690000001' } },
   );
   const avant = await repondre(ctx.service, 'restaurants.utilisateur.restaurants', {
     utilisateurId: DEMO.proprietaire,
@@ -59,14 +61,10 @@ test('propriétaire supprimé : restaurants retirés, images et papiers effacés
   assert.equal((await http().get(`/images/${image.body.id}`)).status, 404);
   assert.equal((await http().get(`/videos/${video.body.id}`)).status, 404);
   assert.equal((await http().get('/restaurants')).body.elements.length, 0);
-  const { rows } = await ctx.base.query<Record<string, unknown>>(
-    'SELECT nom, statut, telephone, responsable_cni, momo_numero FROM restaurants WHERE id = $1',
-    [DEMO.mamaNdole],
-  );
-  assert.ok(rows[0]!.nom);
-  assert.equal(rows[0]!.statut, 'refuse');
-  assert.deepEqual(
-    [rows[0]!.telephone, rows[0]!.responsable_cni, rows[0]!.momo_numero],
-    ['', null, null],
-  );
+  const r = (await restaurants().un({ _id: DEMO.mamaNdole }))!;
+  assert.ok(r.nom);
+  assert.equal(r.statut, 'refuse');
+  assert.equal(r.video_id, null);
+  assert.equal(await ctx.base.acces.col<DocMorceau>('videos_morceaux').compter({}), 0);
+  assert.deepEqual([r.telephone, r.responsable_cni, r.momo_numero], ['', null, null]);
 });

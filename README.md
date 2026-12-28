@@ -12,7 +12,7 @@ Référence fonctionnelle : le cahier des charges du projet.
 | `services/gateway`   | Passerelle API NestJS, point d'entrée unique `/api/v1`, port 3000                                                            |
 | `services/*`         | Microservices NestJS : comptes, restaurants, commandes, réservations, paiements, livraisons, notifications, avis et rapports |
 | `packages/contracts` | Contrat d'API OpenAPI (`openapi/api-v1.yaml`) et événements NATS partagés                                                    |
-| `infra/`             | Docker Compose local : PostgreSQL 16, Redis 7, NATS JetStream et les services                                                |
+| `infra/`             | Docker Compose local : MongoDB 8, Redis 7, NATS JetStream et les services                                                    |
 | `docs/`              | Architecture, déploiement et configuration des clés                                                                          |
 
 **Pour lancer rapidement le site ou l'app mobile (démo, APK, iPhone, mise en ligne), suivre [docs/lancement.md](docs/lancement.md).**
@@ -71,7 +71,7 @@ Docker Desktop doit être démarré.
 corepack enable
 pnpm install
 pnpm env:preparer        # crée .env et génère les secrets (clés JWT, HMAC…) ; ne touche jamais une valeur saisie
-pnpm infra:up            # construit et lance les 9 services + PostgreSQL, Redis et NATS (2 à 5 min la première fois)
+pnpm infra:up            # construit et lance les 9 services + MongoDB, Redis et NATS (2 à 5 min la première fois)
 curl http://localhost:3000/health         # {"status":"ok",...}
 ```
 
@@ -101,7 +101,7 @@ Créer d'autres comptes se fait depuis l'app, écran de connexion, lien **Créer
 | ---------------------- | -------------------------------------- |
 | Passerelle API         | http://localhost:3000/api/v1           |
 | Santé de la passerelle | http://localhost:3000/health           |
-| PostgreSQL             | localhost:5432 (une base par service)  |
+| MongoDB                | localhost:27017 (une base par service) |
 | Redis                  | localhost:6379                         |
 | NATS / supervision     | localhost:4222 / http://localhost:8222 |
 
@@ -138,7 +138,7 @@ La liste des clés, où les obtenir et ce que fait le mode simulé sont dans [do
 ### 7. Tester
 
 ```bash
-# backend (à la racine ; PostgreSQL, Redis et NATS doivent tourner pour les tests d'intégration)
+# backend (à la racine ; MongoDB, Redis et NATS doivent tourner pour les tests d'intégration)
 pnpm format:check && pnpm build && pnpm lint && pnpm test
 
 # application
@@ -166,16 +166,17 @@ La démo web en ligne est publiée à chaque fusion sur `main` : https://mandeng
 
 ## En cas de problème
 
-| Symptôme                                           | Solution                                                                                           |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `flutter` ou `pnpm` introuvable                    | Ajouter Flutter au `PATH`, lancer `corepack enable`, rouvrir le terminal                           |
-| `port is already allocated` au lancement de Docker | Un autre programme utilise le port : changer `GATEWAY_PORT`, `POSTGRES_PORT`… dans `.env`          |
-| L'app affiche « Pas de connexion » avec le backend | Vérifier `curl http://localhost:3000/health` ; sur émulateur, utiliser `10.0.2.2`, pas `localhost` |
-| Toute route répond 401                             | `JWT_CLE_PUBLIQUE` est vide dans `.env` : lancer `pnpm env:preparer` puis `pnpm infra:up`          |
-| `comptes` redémarre en boucle                      | `JWT_CLE_PRIVEE` vide ou abîmée : la vider avec `JWT_CLE_PUBLIQUE`, puis `pnpm env:preparer`       |
-| Le paiement CamPay reste « en attente » en local   | Normal sans tunnel : CamPay ne joint pas `localhost` ; le statut est relu toutes les 30 s          |
-| Un test Flutter échoue sur `tokens.g.dart`         | `dart run tool/generer_tokens.dart` dans `apps/mobile`                                             |
-| Textes FR/EN modifiés sans effet                   | `flutter gen-l10n` dans `apps/mobile`                                                              |
+| Symptôme                                           | Solution                                                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `flutter` ou `pnpm` introuvable                    | Ajouter Flutter au `PATH`, lancer `corepack enable`, rouvrir le terminal                                 |
+| `port is already allocated` au lancement de Docker | Un autre programme utilise le port : changer `GATEWAY_PORT`, `MONGO_PORT`… dans `.env`                   |
+| L'app affiche « Pas de connexion » avec le backend | Vérifier `curl http://localhost:3000/health` ; sur émulateur, utiliser `10.0.2.2`, pas `localhost`       |
+| Toute route répond 401                             | `JWT_CLE_PUBLIQUE` est vide dans `.env` : lancer `pnpm env:preparer` puis `pnpm infra:up`                |
+| `mongo` s'arrête aussitôt                          | Processeur ancien (sans AVX), que MongoDB 8 refuse : mettre une adresse MongoDB Atlas dans `MONGODB_URL` |
+| `comptes` redémarre en boucle                      | `JWT_CLE_PRIVEE` vide ou abîmée : la vider avec `JWT_CLE_PUBLIQUE`, puis `pnpm env:preparer`             |
+| Le paiement CamPay reste « en attente » en local   | Normal sans tunnel : CamPay ne joint pas `localhost` ; le statut est relu toutes les 30 s                |
+| Un test Flutter échoue sur `tokens.g.dart`         | `dart run tool/generer_tokens.dart` dans `apps/mobile`                                                   |
+| Textes FR/EN modifiés sans effet                   | `flutter gen-l10n` dans `apps/mobile`                                                                    |
 
 ## Contribuer
 

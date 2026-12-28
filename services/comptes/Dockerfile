@@ -5,8 +5,10 @@ WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY services/comptes/package.json services/comptes/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/base-mongo/package.json packages/base-mongo/
 RUN pnpm install --frozen-lockfile --filter @resto/comptes...
 COPY packages/contracts packages/contracts
+COPY packages/base-mongo packages/base-mongo
 COPY services/comptes services/comptes
 RUN pnpm --filter @resto/comptes... build \
  && pnpm --filter @resto/comptes deploy --prod --legacy /out

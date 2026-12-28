@@ -12,11 +12,11 @@ const corpsObjet = (b: unknown) => (b && typeof b === 'object' ? b : {}) as Reco
 
 function avisId(id: string): string {
   if (!estUuid(id)) throw new ErreurMetier('AVIS_INTROUVABLE');
-  return id;
+  return id.toLowerCase();
 }
 function restaurantId(id: string): string {
   if (!estUuid(id)) throw new ErreurMetier('RESTAURANT_INTROUVABLE');
-  return id;
+  return id.toLowerCase();
 }
 
 @Controller()

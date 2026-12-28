@@ -28,7 +28,7 @@ export interface DepotPaiements {
   /** Commande refusée ou annulée : son paiement réussi, présent ou à venir, sera remboursé. */
   clore(commandeId: Uuid): Promise<void>;
   /**
-   * Ouvre les remboursements dus, puis réserve ceux à traiter : `prochain_essai` est repoussé à
+   * Réserve les remboursements dus à traiter : `prochain_essai` est repoussé à
    * `reserveJusque`, pour qu'une autre instance ne prenne pas le même.
    */
   prendreRemboursements(reserveJusque: Date, limite: number): Promise<Remboursement[]>;
@@ -55,11 +55,6 @@ export interface Remboursement {
 }
 
 export class ConflitPaiementActif extends Error {}
-
-export interface Outbox {
-  /** Publie les événements en attente ; renvoie le nombre publié. */
-  publierEnAttente(publier: (e: Evenement) => Promise<void>, limite?: number): Promise<number>;
-}
 
 export type ReponseMontant =
   { total: MontantXaf; modePaiement: ModePaiement; statut: StatutCommande } | 'introuvable';

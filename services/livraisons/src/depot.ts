@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { enJson, type Acces, type Filter } from '@resto/base-mongo';
 import type {
   ModePaiement,
   StatutCollaboration,
@@ -6,11 +7,14 @@ import type {
   StatutLivreur,
   TypeLivreur,
 } from '@resto/contracts';
-import type pg from 'pg';
 import { Base } from './db/base.js';
+import type {
+  DocCollaboration,
+  DocCourse,
+  DocLivreur,
+  DocRestaurantNom,
+} from './db/collections.js';
 import type { InfosLivraison } from './externe/sources.js';
-
-type Executeur = pg.Pool | pg.PoolClient;
 
 export interface Livreur {
   id: string;
@@ -77,14 +81,15 @@ export interface Course {
   essaisCode: number;
   livreeLe?: string;
   nonRemiseLe?: string;
+  historique: { statut: StatutCourse; le: string }[];
   creeLe: string;
 }
 
 const iso = (d: Date | null) => (d ? d.toISOString() : undefined);
 
-function livreurDepuis(r: Record<string, any>): Livreur {
+function livreurDepuis(r: DocLivreur): Livreur {
   return {
-    id: r.id,
+    id: r._id,
     nom: r.nom,
     telephone: r.telephone,
     type: r.type,
@@ -101,36 +106,45 @@ function livreurDepuis(r: Record<string, any>): Livreur {
   };
 }
 
-function collaborationDepuis(r: Record<string, any>): Collaboration {
+function collaborationDepuis(
+  r: DocCollaboration,
+  livreurs: Map<string, DocLivreur>,
+  noms: Map<string, string>,
+): Collaboration {
   return {
-    id: r.id,
+    id: r._id,
     livreurId: r.livreur_id,
-    livreurNom: r.livreur_nom,
+    livreurNom: livreurs.get(r.livreur_id)?.nom ?? '',
     restaurantId: r.restaurant_id,
-    ...(r.restaurant_nom ? { restaurantNom: r.restaurant_nom } : {}),
+    ...(noms.has(r.restaurant_id) ? { restaurantNom: noms.get(r.restaurant_id)! } : {}),
     statut: r.statut,
     ...(r.message ? { message: r.message } : {}),
     creeLe: iso(r.cree_le)!,
   };
 }
 
-function courseDepuis(r: Record<string, any>): Course {
+function courseDepuis(
+  r: DocCourse,
+  livreurs: Map<string, DocLivreur>,
+  noms: Map<string, string>,
+): Course {
+  const livreur = r.livreur_id ? livreurs.get(r.livreur_id) : undefined;
   return {
-    id: r.id,
+    id: r._id,
     commandeId: r.commande_id,
     restaurantId: r.restaurant_id,
-    ...(r.restaurant_nom ? { restaurantNom: r.restaurant_nom } : {}),
+    ...(noms.has(r.restaurant_id) ? { restaurantNom: noms.get(r.restaurant_id)! } : {}),
     clientId: r.client_id,
     ...(r.livreur_id ? { livreurId: r.livreur_id } : {}),
-    ...(r.livreur_nom ? { livreurNom: r.livreur_nom } : {}),
-    ...(r.livreur_telephone ? { livreurTelephone: r.livreur_telephone } : {}),
+    ...(livreur?.nom ? { livreurNom: livreur.nom } : {}),
+    ...(livreur?.telephone ? { livreurTelephone: livreur.telephone } : {}),
     statut: r.statut,
     modePaiement: r.mode_paiement,
     fraisLivraison: r.frais_livraison,
     aEncaisser: r.a_encaisser,
     ...(r.especes_encaissees !== null ? { especesEncaissees: r.especes_encaissees } : {}),
     ...(r.livraison ? { livraison: r.livraison } : {}),
-    ...(r.livreur_position_le
+    ...(r.livreur_position_le && r.livreur_lat !== null && r.livreur_lng !== null
       ? {
           positionLivreur: {
             lat: r.livreur_lat,
@@ -141,23 +155,40 @@ function courseDepuis(r: Record<string, any>): Course {
       : {}),
     codeChiffre: r.code_chiffre,
     essaisCode: r.essais_code,
-    ...(r.livree_le ? { livreeLe: iso(r.livree_le) } : {}),
-    ...(r.non_remise_le ? { nonRemiseLe: iso(r.non_remise_le) } : {}),
+    ...(r.livree_le ? { livreeLe: iso(r.livree_le)! } : {}),
+    ...(r.non_remise_le ? { nonRemiseLe: iso(r.non_remise_le)! } : {}),
+    historique: r.historique.map((h) => ({ statut: h.nouveau, le: iso(h.le)! })),
     creeLe: iso(r.cree_le)!,
   };
 }
 
-const SELECT_COLLABORATION = `
-  SELECT c.*, l.nom AS livreur_nom, r.nom AS restaurant_nom
-  FROM collaborations c
-  JOIN livreurs l ON l.id = c.livreur_id
-  LEFT JOIN restaurants_noms r ON r.restaurant_id = c.restaurant_id`;
+const livreurs = (a: Acces) => a.col<DocLivreur>('livreurs');
+const collaborations = (a: Acces) => a.col<DocCollaboration>('collaborations');
+const courses = (a: Acces) => a.col<DocCourse>('courses');
+const nomsRestaurants = (a: Acces) => a.col<DocRestaurantNom>('restaurants_noms');
 
-const SELECT_COURSE = `
-  SELECT c.*, l.nom AS livreur_nom, l.telephone AS livreur_telephone, r.nom AS restaurant_nom
-  FROM courses c
-  LEFT JOIN livreurs l ON l.id = c.livreur_id
-  LEFT JOIN restaurants_noms r ON r.restaurant_id = c.restaurant_id`;
+/** Statuts où un livreur tient la course. */
+const EN_COURS: StatutCourse[] = ['proposee', 'acceptee', 'recuperee'];
+/** Statuts où la course compte dans les gains du livreur. */
+const FINIES: StatutCourse[] = ['livree', 'non_remise'];
+
+/** Courses finies entre `debut` inclus et `fin` exclue. */
+export const finiesEntre = (debut: Date, fin?: Date): Filter<DocCourse> => {
+  const periode = { $gte: debut, ...(fin ? { $lt: fin } : {}) };
+  return {
+    statut: { $in: FINIES },
+    $or: [{ livree_le: periode }, { non_remise_le: periode }],
+  };
+};
+
+const SANS_POSITION = { livreur_lat: null, livreur_lng: null, livreur_position_le: null };
+
+const parNom = (a: { _id: string; nom: string }, b: { _id: string; nom: string }) =>
+  a.nom.localeCompare(b.nom, 'fr') || a._id.localeCompare(b._id);
+
+/** Gain compté : frais de livraison, sauf si l'admin les a retirés. */
+const GAIN = { $sum: { $cond: ['$gain_retire', 0, '$frais_livraison'] } };
+const ESPECES = { $sum: { $ifNull: ['$especes_encaissees', 0] } };
 
 @Injectable()
 export class Depot {
@@ -165,42 +196,38 @@ export class Depot {
 
   // ---- Livreurs ----
 
-  async lireLivreur(
-    id: string,
-    ex: Executeur = this.base.pool,
-    verrou = false,
-  ): Promise<Livreur | null> {
-    const { rows } = await ex.query(
-      `SELECT * FROM livreurs WHERE id = $1${verrou ? ' FOR UPDATE' : ''}`,
-      [id],
-    );
-    return rows[0] ? livreurDepuis(rows[0]) : null;
+  /** `verrou` : réserve le livreur jusqu'à la fin de la transaction `a`. */
+  async lireLivreur(id: string, a: Acces = this.base.acces, verrou = false) {
+    const doc = verrou
+      ? await livreurs(a).verrouiller({ _id: id })
+      : await livreurs(a).un({ _id: id });
+    return doc ? livreurDepuis(doc) : null;
   }
 
   async insererLivreur(
-    c: pg.PoolClient,
+    c: Acces,
     l: Omit<Livreur, 'creeLe' | 'disponible'> & { disponible?: boolean },
   ): Promise<Livreur> {
-    const { rows } = await c.query(
-      `INSERT INTO livreurs (id, nom, telephone, type, statut, disponible, moyen, piece_identite_url,
-         restaurant_id, photo_url, zones, dossier)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
-      [
-        l.id,
-        l.nom,
-        l.telephone,
-        l.type,
-        l.statut,
-        l.disponible ?? false,
-        l.moyen ?? null,
-        l.pieceIdentiteUrl ?? null,
-        l.restaurantId ?? null,
-        l.photoUrl ?? null,
-        l.zones ?? [],
-        l.dossier ?? {},
-      ],
-    );
-    return livreurDepuis(rows[0]);
+    const maintenant = new Date();
+    const doc: DocLivreur = {
+      _id: l.id,
+      nom: l.nom,
+      telephone: l.telephone,
+      type: l.type,
+      statut: l.statut,
+      disponible: l.disponible ?? false,
+      moyen: l.moyen ?? null,
+      piece_identite_url: l.pieceIdentiteUrl ?? null,
+      photo_url: l.photoUrl ?? null,
+      zones: l.zones ?? [],
+      dossier: enJson(l.dossier ?? {}),
+      restaurant_id: l.restaurantId ?? null,
+      motif: null,
+      cree_le: maintenant,
+      modifie_le: maintenant,
+    };
+    await livreurs(c).inserer(doc);
+    return livreurDepuis(doc);
   }
 
   /** Modifie le profil du livreur : seuls les champs fournis changent ; `null` efface. */
@@ -215,185 +242,236 @@ export class Depot {
       dossier?: DossierLivreur;
     },
   ): Promise<Livreur | null> {
-    const colonnes: [string, unknown][] = [];
-    const champ = (col: string, v: unknown) => v !== undefined && colonnes.push([col, v]);
+    const poser: Record<string, unknown> = {};
+    const retirer: Record<string, ''> = {};
+    const champ = (cle: string, v: unknown) => {
+      if (v !== undefined) poser[cle] = v;
+    };
     champ('nom', champs.nom);
     champ('moyen', champs.moyen);
     champ('piece_identite_url', champs.pieceIdentiteUrl);
     champ('photo_url', champs.photoUrl);
     champ('zones', champs.zones);
-    if (!colonnes.length && !champs.dossier) return this.lireLivreur(id);
-    const sets = colonnes.map(([col], i) => `${col} = $${i + 2}`);
-    const valeurs = [id, ...colonnes.map(([, v]) => v)];
-    if (champs.dossier) {
-      // Fusion : les clés fournies remplacent, les clés à null sont retirées.
-      valeurs.push(JSON.stringify(champs.dossier));
-      sets.push(`dossier = jsonb_strip_nulls(dossier || $${valeurs.length}::jsonb)`);
+    // Fusion : les clés fournies remplacent, les clés à null sont retirées.
+    for (const [cle, v] of Object.entries(enJson(champs.dossier ?? {}))) {
+      if (v === null) retirer[`dossier.${cle}`] = '';
+      else poser[`dossier.${cle}`] = v;
     }
-    const { rows } = await this.base.pool.query(
-      `UPDATE livreurs SET ${sets.join(', ')}, modifie_le = now() WHERE id = $1 RETURNING *`,
-      valeurs,
-    );
-    return rows[0] ? livreurDepuis(rows[0]) : null;
+    const doc = await livreurs(this.base.acces).modifierEtLire({ _id: id }, {
+      $set: { ...poser, modifie_le: new Date() },
+      ...(Object.keys(retirer).length ? { $unset: retirer } : {}),
+    } as Parameters<ReturnType<typeof livreurs>['modifierEtLire']>[1]);
+    return doc ? livreurDepuis(doc) : null;
   }
 
-  async changerStatutLivreur(c: pg.PoolClient, id: string, statut: StatutLivreur, motif?: string) {
-    await c.query(
-      `UPDATE livreurs SET statut = $2, motif = $3,
-         disponible = CASE WHEN $2 = 'valide' THEN disponible ELSE false END, modifie_le = now()
-       WHERE id = $1`,
-      [id, statut, motif ?? null],
+  async changerStatutLivreur(c: Acces, id: string, statut: StatutLivreur, motif?: string) {
+    await livreurs(c).modifier(
+      { _id: id },
+      {
+        $set: {
+          statut,
+          motif: motif ?? null,
+          ...(statut === 'valide' ? {} : { disponible: false }),
+          modifie_le: new Date(),
+        },
+      },
     );
   }
 
   async changerDisponibilite(id: string, disponible: boolean) {
-    await this.base.pool.query(
-      'UPDATE livreurs SET disponible = $2, modifie_le = now() WHERE id = $1',
-      [id, disponible],
+    await livreurs(this.base.acces).modifier(
+      { _id: id },
+      { $set: { disponible, modifie_le: new Date() } },
     );
   }
 
   async listerLivreursAdmin(statut?: StatutLivreur): Promise<Livreur[]> {
-    const { rows } = await this.base.pool.query(
-      `SELECT * FROM livreurs WHERE type = 'independant' AND ($1::text IS NULL OR statut = $1)
-       ORDER BY cree_le, id`,
-      [statut ?? null],
+    const docs = await livreurs(this.base.acces).trouver(
+      { type: 'independant', ...(statut ? { statut } : {}) },
+      { sort: { cree_le: 1, _id: 1 } },
     );
-    return rows.map(livreurDepuis);
+    return docs.map(livreurDepuis);
   }
 
   /** Livreurs rattachés au restaurant : les siens, et les indépendants à collaboration `acceptee`. */
-  async livreursDuRestaurant(
-    restaurantId: string,
-    ex: Executeur = this.base.pool,
-  ): Promise<Livreur[]> {
-    const { rows } = await ex.query(
-      `SELECT l.* FROM livreurs l WHERE l.restaurant_id = $1
-       UNION
-       SELECT l.* FROM livreurs l JOIN collaborations c ON c.livreur_id = l.id
-       WHERE c.restaurant_id = $1 AND c.statut = 'acceptee'
-       ORDER BY nom, id`,
-      [restaurantId],
-    );
-    return rows.map(livreurDepuis);
+  async livreursDuRestaurant(restaurantId: string, a: Acces = this.base.acces): Promise<Livreur[]> {
+    const acceptees = await collaborations(a).trouver({
+      restaurant_id: restaurantId,
+      statut: 'acceptee',
+    });
+    const docs = await livreurs(a).trouver({
+      $or: [{ restaurant_id: restaurantId }, { _id: { $in: acceptees.map((x) => x.livreur_id) } }],
+    });
+    return docs.sort(parNom).map(livreurDepuis);
   }
 
-  async estRattache(livreurId: string, restaurantId: string, ex: Executeur = this.base.pool) {
-    const { rowCount } = await ex.query(
-      `SELECT 1 FROM livreurs WHERE id = $1 AND restaurant_id = $2
-       UNION ALL
-       SELECT 1 FROM collaborations WHERE livreur_id = $1 AND restaurant_id = $2 AND statut = 'acceptee'`,
-      [livreurId, restaurantId],
+  async estRattache(livreurId: string, restaurantId: string, a: Acces = this.base.acces) {
+    return (
+      (await livreurs(a).un({ _id: livreurId, restaurant_id: restaurantId })) !== null ||
+      (await collaborations(a).un({
+        livreur_id: livreurId,
+        restaurant_id: restaurantId,
+        statut: 'acceptee',
+      })) !== null
     );
-    return (rowCount ?? 0) > 0;
   }
 
   /** Restaurants pour lesquels le livreur livre (le sien, ou ses collaborations acceptées). */
   async restaurantsDuLivreur(livreur: Livreur) {
-    const { rows } = await this.base.pool.query<{ restaurant_id: string; nom: string | null }>(
-      `SELECT x.restaurant_id, r.nom FROM (
-         SELECT restaurant_id FROM livreurs WHERE id = $1 AND restaurant_id IS NOT NULL
-         UNION
-         SELECT restaurant_id FROM collaborations WHERE livreur_id = $1 AND statut = 'acceptee'
-       ) x LEFT JOIN restaurants_noms r ON r.restaurant_id = x.restaurant_id
-       ORDER BY r.nom NULLS LAST, x.restaurant_id`,
-      [livreur.id],
-    );
-    return rows.map((r) => ({
-      restaurantId: r.restaurant_id,
-      ...(r.nom ? { restaurantNom: r.nom } : {}),
-    }));
+    const acceptees = await collaborations(this.base.acces).trouver({
+      livreur_id: livreur.id,
+      statut: 'acceptee',
+    });
+    const ids = new Set(acceptees.map((x) => x.restaurant_id));
+    if (livreur.restaurantId) ids.add(livreur.restaurantId);
+    const noms = await this.noms(this.base.acces, [...ids]);
+    return [...ids]
+      .sort((x, y) => {
+        const [nx, ny] = [noms.get(x), noms.get(y)];
+        if (nx && ny) return nx.localeCompare(ny, 'fr') || x.localeCompare(y);
+        return nx ? -1 : ny ? 1 : x.localeCompare(y); // Noms inconnus à la fin.
+      })
+      .map((restaurantId) => ({
+        restaurantId,
+        ...(noms.has(restaurantId) ? { restaurantNom: noms.get(restaurantId)! } : {}),
+      }));
   }
 
   async memoriserNomRestaurant(restaurantId: string, nom: string) {
-    await this.base.pool.query(
-      `INSERT INTO restaurants_noms (restaurant_id, nom) VALUES ($1, $2)
-       ON CONFLICT (restaurant_id) DO UPDATE SET nom = EXCLUDED.nom, lu_le = now()`,
-      [restaurantId, nom],
+    await nomsRestaurants(this.base.acces).modifier(
+      { _id: restaurantId },
+      { $set: { nom, lu_le: new Date() } },
+      { upsert: true },
     );
   }
 
   async nomRestaurantConnu(restaurantId: string): Promise<boolean> {
-    const { rowCount } = await this.base.pool.query(
-      'SELECT 1 FROM restaurants_noms WHERE restaurant_id = $1',
-      [restaurantId],
+    return (await nomsRestaurants(this.base.acces).un({ _id: restaurantId })) !== null;
+  }
+
+  // ---- Livreurs et restaurants à afficher avec une course ou une collaboration ----
+
+  private async noms(a: Acces, ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const docs = await nomsRestaurants(a).trouver({ _id: { $in: [...new Set(ids)] } });
+    return new Map(docs.map((d) => [d._id, d.nom]));
+  }
+
+  private async livreursParId(a: Acces, ids: (string | null)[]): Promise<Map<string, DocLivreur>> {
+    const connus = [...new Set(ids.filter((id) => id !== null))];
+    if (connus.length === 0) return new Map();
+    const docs = await livreurs(a).trouver({ _id: { $in: connus } });
+    return new Map(docs.map((d) => [d._id, d]));
+  }
+
+  private async versCollaborations(docs: DocCollaboration[], a: Acces = this.base.acces) {
+    if (docs.length === 0) return [];
+    const parId = await this.livreursParId(
+      a,
+      docs.map((d) => d.livreur_id),
     );
-    return (rowCount ?? 0) > 0;
+    const noms = await this.noms(
+      a,
+      docs.map((d) => d.restaurant_id),
+    );
+    return docs.map((d) => collaborationDepuis(d, parId, noms));
+  }
+
+  private async versCourses(docs: DocCourse[], a: Acces = this.base.acces): Promise<Course[]> {
+    if (docs.length === 0) return [];
+    const parId = await this.livreursParId(
+      a,
+      docs.map((d) => d.livreur_id),
+    );
+    const noms = await this.noms(
+      a,
+      docs.map((d) => d.restaurant_id),
+    );
+    return docs.map((d) => courseDepuis(d, parId, noms));
   }
 
   // ---- Collaborations ----
 
-  async lireCollaboration(id: string, ex: Executeur = this.base.pool, verrou = false) {
-    const { rows } = await ex.query(
-      `${SELECT_COLLABORATION} WHERE c.id = $1${verrou ? ' FOR UPDATE OF c' : ''}`,
-      [id],
-    );
-    return rows[0] ? collaborationDepuis(rows[0]) : null;
+  async lireCollaboration(id: string, a: Acces = this.base.acces, verrou = false) {
+    const doc = verrou
+      ? await collaborations(a).verrouiller({ _id: id })
+      : await collaborations(a).un({ _id: id });
+    return doc ? (await this.versCollaborations([doc], a))[0]! : null;
   }
 
-  /** Insère une demande ; `null` si une demande ou collaboration active existe déjà (index unique). */
-  async insererCollaboration(
-    c: pg.PoolClient,
+  /** Insère une demande ; `false` si une demande ou collaboration active existe déjà (index unique). */
+  insererCollaboration(
+    c: Acces,
     d: { id: string; livreurId: string; restaurantId: string; message?: string },
   ): Promise<boolean> {
-    const { rowCount } = await c.query(
-      `INSERT INTO collaborations (id, livreur_id, restaurant_id, statut, message)
-       VALUES ($1, $2, $3, 'demandee', $4) ON CONFLICT DO NOTHING`,
-      [d.id, d.livreurId, d.restaurantId, d.message ?? null],
+    const maintenant = new Date();
+    return collaborations(c).insererSiAbsent(
+      {
+        _id: d.id,
+        livreur_id: d.livreurId,
+        restaurant_id: d.restaurantId,
+        statut: 'demandee',
+        message: d.message ?? null,
+        motif: null,
+        cree_le: maintenant,
+        modifie_le: maintenant,
+      },
+      {
+        livreur_id: d.livreurId,
+        restaurant_id: d.restaurantId,
+        statut: { $in: ['demandee', 'acceptee'] },
+      },
     );
-    return (rowCount ?? 0) > 0;
   }
 
   async changerStatutCollaboration(
-    c: pg.PoolClient,
+    c: Acces,
     id: string,
     statut: StatutCollaboration,
     motif?: string,
   ) {
-    await c.query(
-      'UPDATE collaborations SET statut = $2, motif = $3, modifie_le = now() WHERE id = $1',
-      [id, statut, motif ?? null],
+    await collaborations(c).modifier(
+      { _id: id },
+      { $set: { statut, motif: motif ?? null, modifie_le: new Date() } },
     );
   }
 
   async collaborationsDuLivreur(livreurId: string) {
-    const { rows } = await this.base.pool.query(
-      `${SELECT_COLLABORATION} WHERE c.livreur_id = $1 ORDER BY c.cree_le DESC, c.id`,
-      [livreurId],
+    return this.versCollaborations(
+      await collaborations(this.base.acces).trouver(
+        { livreur_id: livreurId },
+        { sort: { cree_le: -1, _id: 1 } },
+      ),
     );
-    return rows.map(collaborationDepuis);
   }
 
   async collaborationsDuRestaurant(restaurantId: string, statut?: StatutCollaboration) {
-    const { rows } = await this.base.pool.query(
-      `${SELECT_COLLABORATION} WHERE c.restaurant_id = $1 AND ($2::text IS NULL OR c.statut = $2)
-       ORDER BY c.cree_le DESC, c.id`,
-      [restaurantId, statut ?? null],
+    return this.versCollaborations(
+      await collaborations(this.base.acces).trouver(
+        { restaurant_id: restaurantId, ...(statut ? { statut } : {}) },
+        { sort: { cree_le: -1, _id: 1 } },
+      ),
     );
-    return rows.map(collaborationDepuis);
   }
 
   // ---- Courses ----
 
-  async lireCourse(id: string, ex: Executeur = this.base.pool, verrou = false) {
-    const { rows } = await ex.query(
-      `${SELECT_COURSE} WHERE c.id = $1${verrou ? ' FOR UPDATE OF c' : ''}`,
-      [id],
-    );
-    return rows[0] ? courseDepuis(rows[0]) : null;
+  private async uneCourse(filtre: Filter<DocCourse>, a: Acces, verrou: boolean) {
+    const doc = verrou ? await courses(a).verrouiller(filtre) : await courses(a).un(filtre);
+    return doc ? (await this.versCourses([doc], a))[0]! : null;
   }
 
-  async lireCourseParCommande(commandeId: string, ex: Executeur = this.base.pool, verrou = false) {
-    const { rows } = await ex.query(
-      `${SELECT_COURSE} WHERE c.commande_id = $1${verrou ? ' FOR UPDATE OF c' : ''}`,
-      [commandeId],
-    );
-    return rows[0] ? courseDepuis(rows[0]) : null;
+  lireCourse(id: string, a: Acces = this.base.acces, verrou = false) {
+    return this.uneCourse({ _id: id }, a, verrou);
   }
 
-  /** Insère la course de la commande ; `false` si elle existe déjà. */
-  async insererCourse(
-    c: pg.PoolClient,
+  lireCourseParCommande(commandeId: string, a: Acces = this.base.acces, verrou = false) {
+    return this.uneCourse({ commande_id: commandeId }, a, verrou);
+  }
+
+  /** Insère la course `a_attribuer` de la commande ; `false` si elle existe déjà. */
+  insererCourse(
+    c: Acces,
     d: Pick<
       Course,
       | 'id'
@@ -406,175 +484,226 @@ export class Depot {
       | 'codeChiffre'
     > & { livraison?: AdresseLivraison },
   ): Promise<boolean> {
-    const { rowCount } = await c.query(
-      `INSERT INTO courses (id, commande_id, restaurant_id, client_id, statut, mode_paiement,
-         frais_livraison, a_encaisser, livraison, code_chiffre)
-       VALUES ($1, $2, $3, $4, 'a_attribuer', $5, $6, $7, $8, $9) ON CONFLICT (commande_id) DO NOTHING`,
-      [
-        d.id,
-        d.commandeId,
-        d.restaurantId,
-        d.clientId,
-        d.modePaiement,
-        d.fraisLivraison,
-        d.aEncaisser,
-        d.livraison ? JSON.stringify(d.livraison) : null,
-        d.codeChiffre,
-      ],
+    const maintenant = new Date();
+    return courses(c).insererSiAbsent(
+      {
+        _id: d.id,
+        commande_id: d.commandeId,
+        restaurant_id: d.restaurantId,
+        client_id: d.clientId,
+        livreur_id: null,
+        statut: 'a_attribuer',
+        mode_paiement: d.modePaiement,
+        frais_livraison: d.fraisLivraison,
+        a_encaisser: d.aEncaisser,
+        especes_encaissees: null,
+        livraison: d.livraison ? enJson(d.livraison) : null,
+        code_chiffre: d.codeChiffre,
+        essais_code: 0,
+        livreur_lat: null,
+        livreur_lng: null,
+        livreur_position_le: null,
+        livree_le: null,
+        non_remise_le: null,
+        gain_retire: false,
+        historique: [
+          {
+            ancien: null,
+            nouveau: 'a_attribuer',
+            livreur_id: null,
+            par_utilisateur_id: null,
+            note: null,
+            le: maintenant,
+          },
+        ],
+        cree_le: maintenant,
+        modifie_le: maintenant,
+      },
+      { commande_id: d.commandeId },
     );
-    return (rowCount ?? 0) > 0;
   }
 
   async changerStatutCourse(
-    c: pg.PoolClient,
+    c: Acces,
     id: string,
     statut: StatutCourse,
     champs: { livreurId?: string | null; especesEncaissees?: number } = {},
   ) {
-    await c.query(
-      `UPDATE courses SET statut = $2,
-         livreur_id = CASE WHEN $3::boolean THEN $4::uuid ELSE livreur_id END,
-         especes_encaissees = COALESCE($5, especes_encaissees),
-         livree_le = CASE WHEN $2 = 'livree' THEN now() ELSE livree_le END,
-         non_remise_le = CASE WHEN $2 = 'non_remise' THEN now() ELSE non_remise_le END,
-         livreur_lat = CASE WHEN $2 = 'recuperee' THEN livreur_lat END,
-         livreur_lng = CASE WHEN $2 = 'recuperee' THEN livreur_lng END,
-         livreur_position_le = CASE WHEN $2 = 'recuperee' THEN livreur_position_le END,
-         modifie_le = now()
-       WHERE id = $1`,
-      [
-        id,
-        statut,
-        'livreurId' in champs,
-        champs.livreurId ?? null,
-        champs.especesEncaissees ?? null,
-      ],
+    const maintenant = new Date();
+    await courses(c).modifier(
+      { _id: id },
+      {
+        $set: {
+          statut,
+          ...('livreurId' in champs ? { livreur_id: champs.livreurId ?? null } : {}),
+          ...(champs.especesEncaissees !== undefined
+            ? { especes_encaissees: champs.especesEncaissees }
+            : {}),
+          ...(statut === 'livree' ? { livree_le: maintenant } : {}),
+          ...(statut === 'non_remise' ? { non_remise_le: maintenant } : {}),
+          ...(statut === 'recuperee' ? {} : SANS_POSITION),
+          modifie_le: maintenant,
+        },
+      },
     );
   }
 
   async majInfosLivraison(id: string, infos: { livraison: AdresseLivraison; aEncaisser: number }) {
-    await this.base.pool.query(
-      `UPDATE courses SET livraison = $2, a_encaisser = $3, modifie_le = now()
-       WHERE id = $1 AND statut NOT IN ('livree', 'annulee', 'non_remise')`,
-      [id, JSON.stringify(infos.livraison), infos.aEncaisser],
+    await courses(this.base.acces).modifier(
+      { _id: id, statut: { $nin: ['livree', 'annulee', 'non_remise'] } },
+      {
+        $set: {
+          livraison: enJson(infos.livraison),
+          a_encaisser: infos.aEncaisser,
+          modifie_le: new Date(),
+        },
+      },
     );
+  }
+
+  async majAEncaisser(c: Acces, id: string, aEncaisser: number) {
+    await courses(c).modifier({ _id: id }, { $set: { a_encaisser: aEncaisser } });
   }
 
   /** Remplace la position du livreur ; `false` si la course n'est plus à lui ou plus en cours. */
   async majPositionLivreur(id: string, livreurId: string, p: { lat: number; lng: number }) {
-    const { rowCount } = await this.base.pool.query(
-      `UPDATE courses SET livreur_lat = $3, livreur_lng = $4, livreur_position_le = now()
-       WHERE id = $1 AND livreur_id = $2 AND statut IN ('acceptee', 'recuperee')`,
-      [id, livreurId, p.lat, p.lng],
+    const n = await courses(this.base.acces).modifier(
+      { _id: id, livreur_id: livreurId, statut: { $in: ['acceptee', 'recuperee'] } },
+      { $set: { livreur_lat: p.lat, livreur_lng: p.lng, livreur_position_le: new Date() } },
     );
-    return (rowCount ?? 0) > 0;
+    return n > 0;
   }
 
-  async compterEssaiCode(c: pg.PoolClient, id: string) {
-    await c.query('UPDATE courses SET essais_code = essais_code + 1 WHERE id = $1', [id]);
+  async compterEssaiCode(c: Acces, id: string) {
+    await courses(c).modifier({ _id: id }, { $inc: { essais_code: 1 } });
   }
 
-  async reinitialiserEssais(c: pg.PoolClient, id: string) {
-    await c.query('UPDATE courses SET essais_code = 0, modifie_le = now() WHERE id = $1', [id]);
+  async reinitialiserEssais(c: Acces, id: string) {
+    await courses(c).modifier({ _id: id }, { $set: { essais_code: 0, modifie_le: new Date() } });
   }
 
   async historiser(
-    c: pg.PoolClient,
+    c: Acces,
     courseId: string,
-    ancien: StatutCourse | null,
+    ancien: StatutCourse,
     nouveau: StatutCourse,
     livreurId: string | undefined,
     parUtilisateurId: string | undefined,
     note?: string,
   ) {
-    await c.query(
-      `INSERT INTO historique_courses (course_id, ancien, nouveau, livreur_id, par_utilisateur_id, note)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [courseId, ancien, nouveau, livreurId ?? null, parUtilisateurId ?? null, note ?? null],
+    await courses(c).modifier(
+      { _id: courseId },
+      {
+        $push: {
+          historique: {
+            ancien,
+            nouveau,
+            livreur_id: livreurId ?? null,
+            par_utilisateur_id: parUtilisateurId ?? null,
+            note: note ?? null,
+            le: new Date(),
+          },
+        },
+      },
     );
   }
 
-  async historique(courseId: string): Promise<{ statut: StatutCourse; le: string }[]> {
-    const { rows } = await this.base.pool.query<{ nouveau: StatutCourse; le: Date }>(
-      'SELECT nouveau, le FROM historique_courses WHERE course_id = $1 ORDER BY id',
-      [courseId],
-    );
-    return rows.map((r) => ({ statut: r.nouveau, le: r.le.toISOString() }));
-  }
-
+  /** Les courses que le livreur tient d'abord, puis les plus récentes. */
   async coursesDuLivreur(livreurId: string, filtres: { restaurantId?: string; enCours?: boolean }) {
-    const { rows } = await this.base.pool.query(
-      `${SELECT_COURSE} WHERE c.livreur_id = $1
-         AND ($2::uuid IS NULL OR c.restaurant_id = $2)
-         AND ($3::boolean IS NULL OR (c.statut IN ('proposee', 'acceptee', 'recuperee')) = $3)
-       ORDER BY (c.statut IN ('proposee', 'acceptee', 'recuperee')) DESC, c.cree_le DESC, c.id
-       LIMIT 200`,
-      [livreurId, filtres.restaurantId ?? null, filtres.enCours ?? null],
-    );
-    return rows.map(courseDepuis);
+    const lire = (statut: Filter<DocCourse>['statut'], limit: number) =>
+      courses(this.base.acces).trouver(
+        {
+          livreur_id: livreurId,
+          ...(filtres.restaurantId ? { restaurant_id: filtres.restaurantId } : {}),
+          statut,
+        },
+        { sort: { cree_le: -1, _id: 1 }, limit },
+      );
+    const max = 200;
+    const docs = filtres.enCours === false ? [] : await lire({ $in: EN_COURS }, max);
+    if (filtres.enCours !== true && docs.length < max) {
+      docs.push(...(await lire({ $nin: EN_COURS }, max - docs.length)));
+    }
+    return this.versCourses(docs);
   }
 
   /** Courses proposées à ce livreur pour ce restaurant (à remettre `a_attribuer` à la fin d'une collaboration). */
-  async coursesProposees(c: pg.PoolClient, livreurId: string, restaurantId: string) {
-    const { rows } = await c.query(
-      `${SELECT_COURSE} WHERE c.livreur_id = $1 AND c.restaurant_id = $2 AND c.statut = 'proposee'
-       FOR UPDATE OF c`,
-      [livreurId, restaurantId],
-    );
-    return rows.map(courseDepuis);
+  async coursesProposees(c: Acces, livreurId: string, restaurantId: string) {
+    const docs = await courses(c).trouver({
+      livreur_id: livreurId,
+      restaurant_id: restaurantId,
+      statut: 'proposee',
+    });
+    return this.versCourses(docs, c);
   }
 
   /** Gain compté : course livrée ou non remise, sauf si l'admin l'a retiré. */
   async gains(livreurId: string, debut: Date, fin: Date) {
-    const { rows } = await this.base.pool.query<{
-      restaurant_id: string;
-      restaurant_nom: string | null;
-      courses: string;
-      gains: string;
-      especes: string;
-    }>(
-      `SELECT c.restaurant_id, r.nom AS restaurant_nom, count(*) AS courses,
-              sum(c.frais_livraison) FILTER (WHERE NOT c.gain_retire) AS gains,
-              sum(COALESCE(c.especes_encaissees, 0)) AS especes
-       FROM courses c LEFT JOIN restaurants_noms r ON r.restaurant_id = c.restaurant_id
-       WHERE c.livreur_id = $1 AND c.statut IN ('livree', 'non_remise')
-         AND COALESCE(c.livree_le, c.non_remise_le) >= $2
-         AND COALESCE(c.livree_le, c.non_remise_le) < $3
-       GROUP BY c.restaurant_id, r.nom ORDER BY gains DESC NULLS LAST, c.restaurant_id`,
-      [livreurId, debut, fin],
+    const lignes = await courses(this.base.acces).agreger<{
+      _id: string;
+      courses: number;
+      gains: number;
+      especes: number;
+    }>([
+      { $match: { livreur_id: livreurId, ...finiesEntre(debut, fin) } },
+      { $group: { _id: '$restaurant_id', courses: { $sum: 1 }, gains: GAIN, especes: ESPECES } },
+      { $sort: { gains: -1, _id: 1 } },
+    ]);
+    const noms = await this.noms(
+      this.base.acces,
+      lignes.map((l) => l._id),
     );
-    return rows.map((r) => ({
-      restaurantId: r.restaurant_id,
-      ...(r.restaurant_nom ? { restaurantNom: r.restaurant_nom } : {}),
-      courses: Number(r.courses),
-      gains: Number(r.gains),
-      especes: Number(r.especes),
+    return lignes.map((l) => ({
+      restaurantId: l._id,
+      ...(noms.has(l._id) ? { restaurantNom: noms.get(l._id)! } : {}),
+      courses: l.courses,
+      gains: l.gains,
+      especes: l.especes,
     }));
   }
 
   /** Ce que le restaurant doit à chaque livreur sur la période, même s'il ne livre plus pour lui. */
   async gainsDuRestaurant(restaurantId: string, debut: Date, fin: Date) {
-    const { rows } = await this.base.pool.query<Record<string, string>>(
-      `SELECT c.livreur_id, l.nom, l.telephone, count(*) AS courses,
-              count(*) FILTER (WHERE c.statut = 'non_remise') AS non_remises,
-              sum(c.frais_livraison) FILTER (WHERE NOT c.gain_retire) AS gains,
-              sum(COALESCE(c.especes_encaissees, 0)) AS especes
-       FROM courses c JOIN livreurs l ON l.id = c.livreur_id
-       WHERE c.restaurant_id = $1 AND c.statut IN ('livree', 'non_remise')
-         AND COALESCE(c.livree_le, c.non_remise_le) >= $2
-         AND COALESCE(c.livree_le, c.non_remise_le) < $3
-       GROUP BY c.livreur_id, l.nom, l.telephone ORDER BY l.nom, c.livreur_id`,
-      [restaurantId, debut, fin],
+    const lignes = await courses(this.base.acces).agreger<{
+      _id: string;
+      courses: number;
+      non_remises: number;
+      gains: number;
+      especes: number;
+    }>([
+      {
+        $match: {
+          restaurant_id: restaurantId,
+          livreur_id: { $ne: null },
+          ...finiesEntre(debut, fin),
+        },
+      },
+      {
+        $group: {
+          _id: '$livreur_id',
+          courses: { $sum: 1 },
+          non_remises: { $sum: { $cond: [{ $eq: ['$statut', 'non_remise'] }, 1, 0] } },
+          gains: GAIN,
+          especes: ESPECES,
+        },
+      },
+    ]);
+    const parId = await this.livreursParId(
+      this.base.acces,
+      lignes.map((l) => l._id),
     );
-    return rows.map((r) => ({
-      livreurId: r.livreur_id!,
-      livreurNom: r.nom!,
-      ...(r.telephone ? { livreurTelephone: r.telephone } : {}),
-      courses: Number(r.courses),
-      nonRemises: Number(r.non_remises),
-      gains: Number(r.gains),
-      especesEncaissees: Number(r.especes),
-    }));
+    return lignes
+      .map((l) => ({ ...l, nom: parId.get(l._id)?.nom ?? '' }))
+      .sort(parNom)
+      .map((l) => ({
+        livreurId: l._id,
+        livreurNom: l.nom,
+        ...(parId.get(l._id)?.telephone ? { livreurTelephone: parId.get(l._id)!.telephone } : {}),
+        courses: l.courses,
+        nonRemises: l.non_remises,
+        gains: l.gains,
+        especesEncaissees: l.especes,
+      }));
   }
 
   // ---- Événements reçus ----
@@ -584,42 +713,48 @@ export class Depot {
    * Livreur : identité, photo, papiers, zones et positions effacés, rattachements terminés ; ses
    * courses et ses gains restent, sans nom.
    */
-  async anonymiserUtilisateur(c: pg.PoolClient, id: string): Promise<void> {
-    await c.query(
-      `UPDATE courses
-       SET livraison = jsonb_build_object('quartier', livraison->'quartier', 'adresse', '', 'telephone', ''),
-           modifie_le = now()
-       WHERE client_id = $1 AND livraison IS NOT NULL`,
-      [id],
+  async anonymiserUtilisateur(c: Acces, id: string): Promise<void> {
+    const maintenant = new Date();
+    await courses(c).modifierTous({ client_id: id, livraison: { $ne: null } }, [
+      {
+        $set: {
+          livraison: {
+            // Remplacé en entier : un simple `$set` garderait les autres champs de l'adresse.
+            $mergeObjects: [{ quartier: '$livraison.quartier', adresse: '', telephone: '' }],
+          },
+          modifie_le: maintenant,
+        },
+      },
+    ]);
+    await courses(c).modifierTous(
+      { $or: [{ client_id: id }, { livreur_id: id }] },
+      { $set: SANS_POSITION },
     );
-    await c.query(
-      `UPDATE courses SET livreur_lat = NULL, livreur_lng = NULL, livreur_position_le = NULL
-       WHERE client_id = $1 OR livreur_id = $1`,
-      [id],
+    await collaborations(c).modifierTous(
+      { livreur_id: id, statut: { $in: ['demandee', 'acceptee'] } },
+      { $set: { statut: 'terminee' } },
     );
-    await c.query(
-      `UPDATE collaborations
-       SET statut = CASE WHEN statut IN ('demandee', 'acceptee') THEN 'terminee' ELSE statut END,
-           message = NULL, modifie_le = now()
-       WHERE livreur_id = $1`,
-      [id],
+    await collaborations(c).modifierTous(
+      { livreur_id: id },
+      { $set: { message: null, modifie_le: maintenant } },
     );
-    await c.query(
-      `UPDATE livreurs
-       SET nom = 'Compte supprimé', telephone = '', statut = 'suspendu', disponible = false,
-           moyen = NULL, piece_identite_url = NULL, photo_url = NULL, zones = '{}', dossier = '{}',
-           motif = NULL, modifie_le = now()
-       WHERE id = $1`,
-      [id],
+    await livreurs(c).modifier(
+      { _id: id },
+      {
+        $set: {
+          nom: 'Compte supprimé',
+          telephone: '',
+          statut: 'suspendu',
+          disponible: false,
+          moyen: null,
+          piece_identite_url: null,
+          photo_url: null,
+          zones: [],
+          dossier: {},
+          motif: null,
+          modifie_le: maintenant,
+        },
+      },
     );
-  }
-
-  /** Marque un événement reçu comme traité ; `false` s'il l'était déjà (règle 6). */
-  async marquerTraite(c: pg.PoolClient, id: string, sujet: string): Promise<boolean> {
-    const { rowCount } = await c.query(
-      'INSERT INTO evenements_traites (id, sujet) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-      [id, sujet],
-    );
-    return (rowCount ?? 0) > 0;
   }
 }

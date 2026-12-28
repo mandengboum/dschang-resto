@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ajouterEvenement, type Acces } from '@resto/base-mongo';
 import {
   SIGNALEMENTS_BLOCAGE,
   SIGNALEMENTS_SANS_ESPECES,
@@ -16,11 +17,9 @@ import {
   type Acteur,
 } from '../domaine/statuts.js';
 import { bornesJourLocal } from '../domaine/temps.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { estAdmin, exigerRole, type Identite } from '../http/identite.js';
 import { SOURCE_RESTAURANTS, type SourceRestaurants } from '../restaurants/source-restaurants.js';
-import type pg from 'pg';
 import {
   DepotCommandes,
   versApi,
@@ -250,7 +249,7 @@ export class CommandesService {
 
   /** Commande en espèces livrée, retirée ou servie : l'argent est encaissé à la remise (`statutPaiement` → `reussi`). */
   async encaisserEspeces(
-    c: pg.PoolClient,
+    c: Acces,
     cmd: CommandeStockee,
     correlationId?: string,
   ): Promise<CommandeStockee> {

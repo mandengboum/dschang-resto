@@ -5,6 +5,8 @@ import type { Evenement, ModeCommande, StatutCommande } from '@resto/contracts';
 import request from 'supertest';
 import type { EvenementVentes } from '../src/ventes/projection.js';
 import {
+  avis,
+  ventes,
   ADMIN,
   AUTRE_PROPRIETAIRE,
   AUTRE_RESTAURANT,
@@ -17,7 +19,6 @@ import {
   POULET_DG,
   PROPRIETAIRE,
   RESTAURANT,
-  VIDER,
   type Contexte,
 } from './outils.js';
 
@@ -43,7 +44,7 @@ describe('vue de lecture des ventes et statistiques', () => {
     await ctx.fermer();
   });
   beforeEach(async () => {
-    await ctx.base.pool.query(VIDER);
+    await ctx.base.vider();
     ctx.sources.commandes.clear();
     ctx.sources.indisponible = false;
     ctx.sources.lecturesCommandes = 0;
@@ -327,11 +328,7 @@ describe('vue de lecture des ventes et statistiques', () => {
     await paiement('reussi');
     await paiement('echoue');
     assert.deepEqual(await lire(), attendu, 'rien ne remplace un remboursement');
-    const { rows } = await ctx.base.pool.query(
-      'SELECT statut_paiement FROM ventes_commandes WHERE commande_id = $1',
-      [annulee],
-    );
-    assert.equal(rows[0].statut_paiement, 'rembourse');
+    assert.equal((await ventes(ctx).un({ _id: annulee }))!.statut_paiement, 'rembourse');
   });
 
   test('commande payée puis annulée par le client : remboursée, sans commission', async () => {
@@ -389,11 +386,24 @@ describe('vue de lecture des ventes et statistiques', () => {
   });
 
   test('note moyenne des avis publiés pendant la période', async () => {
-    await ctx.base.pool.query(
-      `INSERT INTO avis (id, restaurant_id, client_id, note, cree_le) VALUES
-       ($1, $3, $4, 5, '2026-12-15T10:00:00Z'), ($2, $3, $5, 2, '2026-12-15T11:00:00Z'),
-       (gen_random_uuid(), $3, gen_random_uuid(), 1, '2026-11-01T10:00:00Z')`,
-      [randomUUID(), randomUUID(), RESTAURANT, CLIENT, ADMIN],
+    await avis(ctx).insererTous(
+      [
+        { client_id: CLIENT, note: 5, cree_le: new Date('2026-12-15T10:00:00Z') },
+        { client_id: ADMIN, note: 2, cree_le: new Date('2026-12-15T11:00:00Z') },
+        { client_id: randomUUID(), note: 1, cree_le: new Date('2026-11-01T10:00:00Z') },
+      ].map((a) => ({
+        ...a,
+        _id: randomUUID(),
+        restaurant_id: RESTAURANT,
+        client_nom: null,
+        commentaire: null,
+        statut: 'publie',
+        motif_moderation: null,
+        modere_par: null,
+        reponse_texte: null,
+        reponse_le: null,
+        modifie_le: a.cree_le,
+      })),
     );
     assert.equal((await stats('2026-12-15', '2026-12-15')).body.noteMoyenne, 3.5);
     assert.equal((await stats('2026-12-20', '2026-12-21')).body.noteMoyenne, undefined);
@@ -462,12 +472,10 @@ describe('vue de lecture des ventes et statistiques', () => {
         '2026-12-15T10:00:00Z',
       ),
     );
-    const { rows } = await ctx.base.pool.query(
-      'SELECT statut, sous_total, cree_le FROM ventes_commandes',
-    );
-    assert.equal(rows[0].statut, 'servie');
-    assert.equal(rows[0].sous_total, 2500);
-    assert.equal(rows[0].cree_le.toISOString(), '2026-12-15T10:00:00.000Z');
+    const vente = (await ventes(ctx).un({}))!;
+    assert.equal(vente.statut, 'servie');
+    assert.equal(vente.sous_total, 2500);
+    assert.equal(vente.cree_le.toISOString(), '2026-12-15T10:00:00.000Z');
   });
 
   test('lignes relues par commandes.commande.lire, retentées si Commandes est injoignable', async () => {

@@ -1,6 +1,5 @@
 export interface Config {
   port: number;
-  databaseUrl: string;
   redisUrl: string;
   natsUrl: string;
   /** Agrégateur qui reçoit les nouveaux paiements : simulateur | campay | notchpay. */
@@ -49,7 +48,6 @@ export function lireConfig(env = process.env): Config {
 
   return {
     port,
-    databaseUrl: env.DATABASE_URL ?? 'postgres://resto:resto_dev@localhost:5432/paiements',
     redisUrl: env.REDIS_URL ?? 'redis://localhost:6379',
     natsUrl: env.NATS_URL ?? 'nats://localhost:4222',
     fournisseur,

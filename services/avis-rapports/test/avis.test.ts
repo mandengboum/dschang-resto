@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import {
+  avis,
   ADMIN,
   AUTRE_CLIENT,
   AUTRE_PROPRIETAIRE,
@@ -11,7 +12,6 @@ import {
   en,
   PROPRIETAIRE,
   RESTAURANT,
-  VIDER,
   type Contexte,
 } from './outils.js';
 
@@ -26,7 +26,7 @@ describe('avis', () => {
     await ctx.fermer();
   });
   beforeEach(async () => {
-    await ctx.base.pool.query(VIDER);
+    await ctx.base.vider();
     ctx.sources.indisponible = false;
   });
 
@@ -87,8 +87,7 @@ describe('avis', () => {
       const modif = await noter(5, CLIENT, 'Encore mieux');
       assert.equal(modif.status, 201);
 
-      const { rows } = await ctx.base.pool.query('SELECT count(*)::int AS n FROM avis');
-      assert.equal(rows[0].n, 2);
+      assert.equal(await avis(ctx).compter({}), 2);
 
       const publies = (await ctx.evenements()).filter((e) => e.sujet === 'avis.avis.publie');
       assert.equal(publies.length, 3);

@@ -8,7 +8,7 @@ import { PublicateurJetStream } from '../src/evenements/publicateur-jetstream.js
 import { AbonnementsNats } from '../src/nats/abonnements.js';
 import { ConnexionNats } from '../src/nats/connexion.js';
 import { RepondeurRequetes } from '../src/nats/repondeur.js';
-import { demarrer, evenementCommandeCreee, RESTAURANT } from './outils.js';
+import { courses, demarrer, evenementCommandeCreee, RESTAURANT } from './outils.js';
 
 const URL_NATS = process.env.NATS_URL ?? 'nats://localhost:4222';
 const natsJoignable = () =>
@@ -74,9 +74,7 @@ test('NATS : consommation de commandes.commande.creee et requêtes internes serv
     ctx.sources.commande(commandeId);
     const e = evenementCommandeCreee(commandeId);
     await jetstream(nc).publish(e.sujet, JSON.stringify(e), { msgID: e.id });
-    const lue = async () =>
-      (await ctx.base.pool.query('SELECT id FROM courses WHERE commande_id = $1', [commandeId]))
-        .rows[0]?.id as string | undefined;
+    const lue = async () => (await courses(ctx).un({ commande_id: commandeId }))?._id;
     assert.ok(
       await attendre(async () => Boolean(await lue())),
       'course créée depuis le flux COMMANDES',

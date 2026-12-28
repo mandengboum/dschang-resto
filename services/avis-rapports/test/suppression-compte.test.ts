@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import {
+  avis,
   AUTRE_CLIENT,
   CLIENT,
   demarrer,
@@ -30,10 +31,14 @@ test('compte supprimé : la note reste, le nom et le commentaire sont effacés',
   const e = evenement('comptes.utilisateur.supprime', { utilisateurId: CLIENT, restaurantIds: [] });
   assert.equal(await ctx.projection.appliquer(e), 'applique');
   assert.equal(await ctx.projection.appliquer(e), 'doublon');
-  const { rows } = await ctx.base.pool.query(
-    'SELECT client_id, client_nom, commentaire, note FROM avis ORDER BY client_id',
+  const restants = await avis(ctx).trouver(
+    {},
+    {
+      projection: { _id: 0, client_id: 1, client_nom: 1, commentaire: 1, note: 1 },
+      sort: { client_id: 1 },
+    },
   );
-  assert.deepEqual(rows, [
+  assert.deepEqual(restants, [
     { client_id: CLIENT, client_nom: null, commentaire: null, note: 4 },
     { client_id: AUTRE_CLIENT, client_nom: 'Paul F.', commentaire: 'Très bon', note: 4 },
   ]);

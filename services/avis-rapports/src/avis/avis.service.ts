@@ -1,13 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ajouterEvenement, type Acces } from '@resto/base-mongo';
 import type { StatutAvis } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
-import type pg from 'pg';
+import type { DocAvis } from '../db/collections.js';
 import { nomAffiche } from '../domaine/avis.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { estAdmin, exigerRole, type Identite } from '../http/identite.js';
 import { SOURCES, type SourcesExternes } from '../sources/sources.js';
-import { DepotAvis, versApi, type AvisApi, type LigneAvis } from './depot.js';
+import { DepotAvis, versApi, type AvisApi } from './depot.js';
 
 /** Nombre maximal d'avis renvoyés par la liste de modération. */
 export const LIMITE_ADMIN = 500;
@@ -73,7 +73,7 @@ export class AvisService {
       await ajouterEvenement(
         c,
         'avis.reponse.publiee',
-        { avisId: a.id, restaurantId: a.restaurant_id, clientId: a.client_id },
+        { avisId: a._id, restaurantId: a.restaurant_id, clientId: a.client_id },
         correlationId,
       );
       return a;
@@ -105,7 +105,7 @@ export class AvisService {
           c,
           'avis.avis.masque',
           {
-            avisId: a.id,
+            avisId: a._id,
             restaurantId: a.restaurant_id,
             adminId: identite.utilisateurId,
             motif: motif!,
@@ -140,13 +140,13 @@ export class AvisService {
     return (await this.depot.listerAdmin(filtre, LIMITE_ADMIN)).map(versApi);
   }
 
-  private async publierNote(c: pg.PoolClient, a: LigneAvis, correlationId?: string) {
+  private async publierNote(c: Acces, a: DocAvis, correlationId?: string) {
     const note = await this.depot.note(a.restaurant_id, c);
     await ajouterEvenement(
       c,
       'avis.avis.publie',
       {
-        avisId: a.id,
+        avisId: a._id,
         restaurantId: a.restaurant_id,
         clientId: a.client_id,
         note: a.note,

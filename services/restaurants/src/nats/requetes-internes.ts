@@ -35,6 +35,15 @@ export function gestionnaires(service: RestaurantsService): { [S in Sujet]: Gest
   };
 }
 
+/** Les identifiants sont enregistrés en minuscules. */
+const enMinuscules = (requete: object) =>
+  Object.fromEntries(
+    Object.entries(requete).map(([cle, v]) => [
+      cle,
+      typeof v === 'string' ? v.toLowerCase() : (v as unknown),
+    ]),
+  );
+
 export async function repondre<S extends Sujet>(
   service: RestaurantsService,
   sujet: S,
@@ -42,7 +51,9 @@ export async function repondre<S extends Sujet>(
 ): Promise<RequetesInternes[S]['reponse'] | ErreurInterne> {
   try {
     if (typeof requete !== 'object' || requete === null) throw new ErreurMetier('VALIDATION', 400);
-    return await gestionnaires(service)[sujet](requete as RequetesInternes[S]['requete']);
+    return await gestionnaires(service)[sujet](
+      enMinuscules(requete) as RequetesInternes[S]['requete'],
+    );
   } catch (e) {
     if (e instanceof ErreurMetier) return { erreur: { code: e.code } };
     return { erreur: { code: 'ERREUR_INTERNE', message: (e as Error).message } };

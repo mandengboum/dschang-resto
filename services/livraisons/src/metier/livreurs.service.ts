@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ajouterEvenement } from '@resto/base-mongo';
 import type { StatutCollaboration, StatutLivreur } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
 import { DepotLitiges } from '../depot-litiges.js';
 import { Depot, type Collaboration, type DossierLivreur, type Livreur } from '../depot.js';
 import { collaborationPermise, decisionLivreurPermise } from '../domaine/statuts.js';
 import { bornesPeriodeLocale } from '../domaine/temps.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
 import { SOURCES, type Sources } from '../externe/sources.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { exigerRole, type Identite } from '../http/identite.js';
@@ -101,11 +101,10 @@ export class LivreursService {
     }
     await this.sources.ajouterRoleLivreur({ utilisateurId: identite.utilisateurId });
     const livreur = await this.depot.base.transaction(async (c) => {
-      // Deux inscriptions simultanées : la seconde bute sur la clé primaire.
-      const deja = await c.query('SELECT 1 FROM livreurs WHERE id = $1 FOR UPDATE', [
-        identite.utilisateurId,
-      ]);
-      if (deja.rowCount) throw new ErreurMetier('LIVREUR_DEJA_INSCRIT');
+      // Deux inscriptions simultanées : la seconde est rejouée et trouve la première.
+      if (await this.depot.lireLivreur(identite.utilisateurId, c)) {
+        throw new ErreurMetier('LIVREUR_DEJA_INSCRIT');
+      }
       const l = await this.depot.insererLivreur(c, {
         id: identite.utilisateurId,
         nom: d.nom,

@@ -24,7 +24,8 @@ avec `pnpm infra:up` (seuls les services modifiés redémarrent).
 | SMS des codes de connexion    | code écrit dans `docker compose logs`  | Twilio                               | compte Twilio               |
 | Notifications push (serveur)  | push écrits dans le journal            | Firebase Cloud Messaging             | projet Firebase (gratuit)   |
 | Notifications push (app)      | aucune demande d'autorisation          | `--dart-define=FIREBASE_*` au build  | même projet Firebase        |
-| Photos et vidéos              | stockées dans PostgreSQL               | stockées sur Cloudinary              | compte Cloudinary (gratuit) |
+| Base de données               | MongoDB local, lancé par Docker        | MongoDB Atlas, en ligne              | compte Atlas (gratuit)      |
+| Photos et vidéos              | stockées dans MongoDB                  | stockées sur Cloudinary              | compte Cloudinary (gratuit) |
 | Compte administrateur         | `admin@gmail.com`, mot de passe généré | `ADMIN_EMAIL` + `ADMIN_MOT_DE_PASSE` | vous                        |
 
 `pnpm env:preparer` ne remplace jamais une valeur déjà saisie. Relancez-le après une mise à jour du dépôt : il ajoute
@@ -32,14 +33,44 @@ les nouvelles clés de `.env.example` à votre `.env`.
 
 ## Infrastructure locale
 
-| Clé                                                             | Rôle                                                                     |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`             | identifiants du PostgreSQL de Docker (une base par service est créée)    |
-| `POSTGRES_PORT`, `REDIS_PORT`, `NATS_PORT`, `NATS_MONITOR_PORT` | ports publiés sur votre machine                                          |
-| `GATEWAY_PORT` … `AVIS_RAPPORTS_PORT`                           | ports publiés de la passerelle (3000) et de chaque service (3001-3008)   |
-| `SEED_DEMO`                                                     | `true` : 5 restaurants et 3 comptes de démo. `false` sur un vrai serveur |
+| Clé                                                          | Rôle                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `MONGO_PORT`, `REDIS_PORT`, `NATS_PORT`, `NATS_MONITOR_PORT` | ports publiés sur votre machine                                          |
+| `GATEWAY_PORT` … `AVIS_RAPPORTS_PORT`                        | ports publiés de la passerelle (3000) et de chaque service (3001-3008)   |
+| `SEED_DEMO`                                                  | `true` : 5 restaurants et 3 comptes de démo. `false` sur un vrai serveur |
 
-Changez un port s'il est déjà pris sur votre machine (par exemple un PostgreSQL déjà installé : `POSTGRES_PORT=5433`).
+Changez un port s'il est déjà pris sur votre machine (par exemple un MongoDB déjà installé : `MONGO_PORT=27018`).
+
+## Base de données (MongoDB)
+
+| Clé           | Rôle                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| `MONGODB_URL` | adresse du serveur MongoDB, la même pour tous les services. Vide : le MongoDB local de Docker |
+
+En local, il n'y a rien à faire : `pnpm infra:up` lance MongoDB avec le reste. Pour voir les données, ouvrir
+`mongodb://localhost:27017/?directConnection=true` avec [MongoDB Compass](https://www.mongodb.com/products/tools/compass).
+
+Pour utiliser **MongoDB Atlas** (en ligne, offre gratuite) :
+
+1. Créer un compte sur <https://cloud.mongodb.com>, puis un cluster **Free** en région Francfort (`eu-central-1`).
+2. **Database Access** : créer un utilisateur avec le droit _Read and write to any database_. Prendre un mot de passe
+   fait seulement de lettres et de chiffres : un caractère comme `@` ou `/` casserait l'adresse.
+3. **Network Access** : autoriser votre adresse IP. Pour Render, dont l'adresse change, autoriser `0.0.0.0/0` (toutes) :
+   le mot de passe est alors la seule protection, il doit être long.
+4. **Connect > Drivers** : copier l'adresse, y mettre l'utilisateur et le mot de passe, et la coller dans `MONGODB_URL`.
+   Forme : `mongodb+srv://<utilisateur>:<mot de passe>@<cluster>.mongodb.net/`.
+5. Relancer. Chaque service crée tout seul sa base (`comptes`, `restaurants`, `commandes`…), ses collections et ses index.
+
+Cette adresse contient un mot de passe : ne jamais la mettre dans le code, dans `.env.example` ou dans un message.
+La même adresse en local et en ligne veut dire **les mêmes données** : garder `MONGODB_URL` vide en local pour essayer
+sans risque. Un MongoDB installé soi-même doit être en « replica set », sinon les transactions sont refusées.
+
+Limites de l'offre gratuite : 0,5 Go, 100 opérations par seconde, mise en pause après 30 jours sans connexion, pas de
+sauvegarde incluse ([détail](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/)). Ranger les photos et
+vidéos sur Cloudinary pour ne pas remplir la base.
+
+Réglages facultatifs : `MONGODB_POOL_MAX` (connexions par service, 10 par défaut) et `OUTBOX_INTERVALLE_MS` (relecture des
+événements en attente, 2000 par défaut).
 
 ## Passerelle
 
@@ -181,9 +212,9 @@ continue de traiter ses rappels même s'il n'est plus l'agrégateur actif.
 
 ## Photos et vidéos (Cloudinary)
 
-| Clé              | Rôle                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `CLOUDINARY_URL` | `cloudinary://<API key>:<API secret>@<cloud name>`. Vide : les photos et vidéos sont stockées dans PostgreSQL |
+| Clé              | Rôle                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `CLOUDINARY_URL` | `cloudinary://<API key>:<API secret>@<cloud name>`. Vide : les photos et vidéos sont stockées dans MongoDB |
 
 1. Créer un compte gratuit sur <https://cloudinary.com>.
 2. Dans la console, _Settings > API Keys_ : copier la ligne `CLOUDINARY_URL=…` et y remettre l'API key et l'API secret
@@ -192,10 +223,10 @@ continue de traiter ses rappels même s'il n'est plus l'agrégateur actif.
    contient un secret : ne jamais la mettre dans le code, un message ou une variable GitHub du site.
 4. Le journal du service Restaurants affiche `Photos et vidéos : Cloudinary`.
 
-Seuls les nouveaux envois vont sur Cloudinary, dans le dossier `dschang-resto` ; les fichiers déjà dans PostgreSQL y
+Seuls les nouveaux envois vont sur Cloudinary, dans le dossier `dschang-resto` ; les fichiers déjà dans MongoDB y
 restent et continuent de s'afficher. Les photos privées (pièces d'identité, preuves de livraison) y sont en accès
 `authenticated` : le serveur les lit avec une signature et ne donne jamais leur adresse. Si Cloudinary refuse ou ne
-répond pas, l'envoi est gardé dans PostgreSQL et le journal dit pourquoi. **Ne pas vider la clé ni changer de compte**
+répond pas, l'envoi est gardé dans MongoDB et le journal dit pourquoi. **Ne pas vider la clé ni changer de compte**
 une fois en service : les photos privées déjà envoyées ne seraient plus lisibles.
 
 ## Livraisons

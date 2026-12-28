@@ -24,7 +24,7 @@ export class Resolveur {
     const r = await this.annuaire.restaurant(restaurantId);
     if (!r) return connu;
     await this.depot.retenirProprietaire(
-      this.depot.base.pool,
+      this.depot.base.acces,
       restaurantId,
       r.proprietaireId,
       r.nom,
@@ -37,7 +37,7 @@ export class Resolveur {
     try {
       const langue = await this.annuaire.langue(utilisateurId);
       if (langue) {
-        await this.depot.noterUtilisateur(this.depot.base.pool, utilisateurId, [], langue);
+        await this.depot.noterUtilisateur(this.depot.base.acces, utilisateurId, [], langue);
         return langue;
       }
     } catch (e) {

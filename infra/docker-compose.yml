@@ -1,20 +1,27 @@
 name: dschang-resto
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-resto}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resto_dev}
-      POSTGRES_DB: ${POSTGRES_DB:-resto}
-    ports: ['${POSTGRES_PORT:-5432}:5432']
+  # MongoDB local, utilisé quand MONGODB_URL est vide dans .env. Une seule machine, mais en
+  # « replica set » : c'est ce qui permet les transactions. Le premier contrôle de santé l'initialise.
+  # Sans mot de passe, donc joignable depuis votre machine seulement (127.0.0.1).
+  mongo:
+    image: mongo:8.0
+    command: ['--replSet', 'rs0', '--bind_ip_all', '--wiredTigerCacheSizeGB', '0.5']
+    ports: ['127.0.0.1:${MONGO_PORT:-27017}:27017']
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - mongodata:/data/db
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER}']
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { rs.status() } catch { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }
+          if (!db.hello().isWritablePrimary) quit(1)
       interval: 5s
-      retries: 10
+      timeout: 10s
+      retries: 20
 
   redis:
     image: redis:7-alpine
@@ -76,14 +83,14 @@ services:
       dockerfile: services/restaurants/Dockerfile
     environment:
       PORT: 3002
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/restaurants
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       NATS_URL: nats://nats:4222
-      # Vide : photos et vidéos dans PostgreSQL (voir docs/configuration.md).
+      # Vide : photos et vidéos dans MongoDB (voir docs/configuration.md).
       CLOUDINARY_URL: ${CLOUDINARY_URL:-}
       SEED_DEMO: ${SEED_DEMO:-true}
     ports: ['${RESTAURANTS_PORT:-3002}:3002']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       nats: { condition: service_healthy }
 
   comptes:
@@ -93,7 +100,7 @@ services:
       dockerfile: services/comptes/Dockerfile
     environment:
       PORT: 3001
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/comptes
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       REDIS_URL: redis://redis:6379
       NATS_URL: nats://nats:4222
       # Générées par `pnpm --filter @resto/comptes cles:jwt` (voir .env.example).
@@ -121,7 +128,7 @@ services:
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
     ports: ['${COMPTES_PORT:-3001}:3001']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       redis: { condition: service_healthy }
       nats: { condition: service_healthy }
 
@@ -132,12 +139,12 @@ services:
       dockerfile: services/commandes/Dockerfile
     environment:
       PORT: 3003
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/commandes
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       NATS_URL: nats://nats:4222
       REDIS_URL: redis://redis:6379
     ports: ['${COMMANDES_PORT:-3003}:3003']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 
@@ -148,12 +155,12 @@ services:
       dockerfile: services/reservations/Dockerfile
     environment:
       PORT: 3004
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/reservations
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       NATS_URL: nats://nats:4222
       REDIS_URL: redis://redis:6379
     ports: ['${RESERVATIONS_PORT:-3004}:3004']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 
@@ -164,7 +171,7 @@ services:
       dockerfile: services/paiements/Dockerfile
     environment:
       PORT: 3005
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/paiements
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       REDIS_URL: redis://redis:6379
       NATS_URL: nats://nats:4222
       # simulateur (aucun débit) | campay | notchpay — voir docs/configuration.md.
@@ -180,7 +187,7 @@ services:
       NOTCHPAY_HASH_WEBHOOK: ${NOTCHPAY_HASH_WEBHOOK:-}
     ports: ['${PAIEMENTS_PORT:-3005}:3005']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       nats: { condition: service_healthy }
       redis: { condition: service_healthy }
 
@@ -191,13 +198,13 @@ services:
       dockerfile: services/livraisons/Dockerfile
     environment:
       PORT: 3006
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/livraisons
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       NATS_URL: nats://nats:4222
       # Clé de chiffrement des codes de remise (chaîne aléatoire longue, voir .env.example).
       LIVRAISONS_CLE_CODE: ${LIVRAISONS_CLE_CODE:-dev-uniquement-a-changer}
     ports: ['${LIVRAISONS_PORT:-3006}:3006']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       nats: { condition: service_healthy }
 
   avis-rapports:
@@ -207,11 +214,11 @@ services:
       dockerfile: services/avis-rapports/Dockerfile
     environment:
       PORT: 3008
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/avis_rapports
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       NATS_URL: nats://nats:4222
     ports: ['${AVIS_RAPPORTS_PORT:-3008}:3008']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       nats: { condition: service_healthy }
 
   notifications:
@@ -221,14 +228,14 @@ services:
       dockerfile: services/notifications/Dockerfile
     environment:
       PORT: 3007
-      DATABASE_URL: postgres://${POSTGRES_USER:-resto}:${POSTGRES_PASSWORD:-resto_dev}@postgres:5432/notifications
+      MONGODB_URL: ${MONGODB_URL:-mongodb://mongo:27017/?replicaSet=rs0}
       NATS_URL: nats://nats:4222
       # Vide : pushs écrits dans le journal. En production : JSON du compte de service Firebase (ou base64).
       FCM_COMPTE_SERVICE: ${FCM_COMPTE_SERVICE:-}
     ports: ['${NOTIFICATIONS_PORT:-3007}:3007']
     depends_on:
-      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
       nats: { condition: service_healthy }
 
 volumes:
-  pgdata:
+  mongodata:

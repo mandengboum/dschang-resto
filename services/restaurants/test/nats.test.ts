@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { connect, type NatsConnection } from '@nats-io/transport-node';
 import { jetstream, jetstreamManager } from '@nats-io/jetstream';
+import type { DocEvenementTraite } from '@resto/base-mongo';
 import { FLUX, sujetsDuFlux } from '@resto/contracts';
+import type { DocRestaurant } from '../src/db/collections.js';
 import { nommage } from '../src/nats/bus.js';
 import { demarrer, DEMO, evenementAvis, type Contexte } from './aide.js';
 
@@ -68,12 +70,7 @@ test('flux AVIS créé après le démarrage : le consommateur durable s’y abon
   const publier = (e: ReturnType<typeof evenementAvis>, msgID: string) =>
     js.publish(noms.sujet(e.sujet), JSON.stringify(e), { msgID });
   const noteCampus = async () =>
-    (
-      await ctx!.base.query<{ note_moyenne: number | null; nombre_avis: number }>(
-        'SELECT note_moyenne, nombre_avis FROM restaurants WHERE id = $1',
-        [DEMO.campus],
-      )
-    ).rows[0]!;
+    (await ctx!.base.acces.col<DocRestaurant>('restaurants').un({ _id: DEMO.campus }))!;
 
   const e = evenementAvis(DEMO.campus, 4.5, 2, new Date().toISOString());
   await publier(e, e.id);
@@ -90,6 +87,8 @@ test('flux AVIS créé après le démarrage : le consommateur durable s’y abon
       (await jsm.consumers.info(noms.fluxAvis, noms.consommateurAvis)).num_ack_pending === 0,
   );
   assert.equal((await noteCampus()).note_moyenne, 3);
-  const traites = await ctx!.base.query('SELECT 1 FROM evenements_traites WHERE id = $1', [e.id]);
-  assert.equal(traites.rowCount, 1);
+  assert.equal(
+    await ctx!.base.acces.col<DocEvenementTraite>('evenements_traites').compter({ _id: e.id }),
+    1,
+  );
 });

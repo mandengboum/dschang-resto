@@ -22,13 +22,13 @@ Inscription et connexion par téléphone (code SMS) ou e-mail, rôles, jetons. C
 - Au démarrage : comptes de démo si `SEED_DEMO=true`, compte admin si `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE` (`src/outils/amorcage.ts`).
 - Conditions : aucun compte ne se crée sans `conditionsVersion` = `VERSION_CONDITIONS` (400 `CONDITIONS_REQUISES`) ; `POST /moi/conditions` pour un compte déjà ouvert.
 - Suppression : `DELETE /moi` vérifie auprès de Commandes et Restaurants qu'aucune commande n'est en cours, efface le compte et publie `comptes.utilisateur.supprime`.
-- Événement : `comptes.utilisateur.cree`, écrit dans la table `outbox` dans la transaction de création, puis publié sur le flux `COMPTES` (créé au démarrage) avec `Nats-Msg-Id` = `id` de l'enveloppe.
+- Événement : `comptes.utilisateur.cree`, écrit dans la collection `outbox` dans la transaction de création, puis publié sur le flux `COMPTES` (créé au démarrage) avec `Nats-Msg-Id` = `id` de l'enveloppe.
 - Rôles : tout compte a toujours `client`, y compris un restaurateur, un livreur ou un admin (il commande et réserve avec le même compte) ; `POST /admin/utilisateurs` et `.../roles` l'ajoutent s'il manque. `admin` : par le seed ou par un autre admin.
 - Requêtes internes NATS (groupe `comptes`, `src/nats`) :
   - `comptes.utilisateur.ajouter_role` (Livraisons) : ajoute `livreur` par `utilisateurId` ou `telephone`. Par téléphone inconnu, crée le compte (`client` + `livreur`, nom « Livreur » par défaut), qui se connecte ensuite par SMS. Idempotent (`cree=false` si le rôle est déjà là). Publie `comptes.utilisateur.roles_modifies` via l'outbox ; le rôle entre dans le jeton au rafraîchissement suivant.
   - `comptes.utilisateur.contact` (Notifications) : langue, nom, téléphone.
   - Erreurs `{ erreur: { code } }` : `VALIDATION`, `UTILISATEUR_INTROUVABLE`, `SERVICE_INDISPONIBLE`.
-- Migrations : `src/infra/migrations`, appliquées au démarrage.
+- Collections, règles et index : `src/db/collections.ts`, créés au démarrage.
 
 ## Commandes
 
@@ -38,7 +38,7 @@ pnpm --filter @resto/comptes cles:jwt >> .env      # paire Ed25519 de développe
 ADMIN_EMAIL=... ADMIN_MOT_DE_PASSE=... pnpm --filter @resto/comptes seed:admin   # seul moyen de créer un admin
 pnpm --filter @resto/comptes seed:demo               # comptes de démo ci-dessous (idempotent)
 pnpm --filter @resto/comptes test                    # règles métier (sans infrastructure)
-DATABASE_URL=postgres://resto:resto_dev@localhost:5432/resto \
+MONGODB_URL='mongodb://localhost:27017/?directConnection=true' \
   NATS_URL=nats://localhost:4222 pnpm --filter @resto/comptes test   # + intégration (base jetable comptes_test)
 ```
 

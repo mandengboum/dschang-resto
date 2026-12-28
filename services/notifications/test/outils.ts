@@ -3,9 +3,9 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Evenement, Langue, SujetEvenement, ChargesUtiles } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { AppModule } from '../src/app.module.js';
 import { Base } from '../src/db/base.js';
+import type { DocNotification } from '../src/db/collections.js';
 import { ANNUAIRE, type Annuaire } from '../src/destinataires/annuaire.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
@@ -19,9 +19,8 @@ import {
 } from '../src/push/envoyeur.js';
 import { PlanificateurRappels } from '../src/rappels/planificateur.js';
 
-/** Base de test : DATABASE_URL_TEST, sinon `notifications_test` sur le PostgreSQL de Docker Compose ou de la CI. */
-export const URL_TEST =
-  process.env.DATABASE_URL_TEST ?? 'postgres://resto:resto_dev@localhost:5432/notifications_test';
+/** Base de test, vidée à chaque lancement, sur le MongoDB de Docker Compose ou de `MONGODB_URL`. */
+export const BASE_TEST = 'notifications_test';
 
 export const RESTAURANT = '11111111-1111-4111-8111-111111111111';
 export const AUTRE_RESTAURANT = '22222222-2222-4222-8222-222222222222';
@@ -71,20 +70,6 @@ export class FauxPublicateur implements Publicateur {
   }
 }
 
-async function creerBaseSiAbsente() {
-  const url = new URL(URL_TEST);
-  const nom = url.pathname.slice(1);
-  url.pathname = '/postgres';
-  const client = new pg.Client({ connectionString: url.toString() });
-  await client.connect();
-  const { rowCount } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [nom]);
-  if (!rowCount) await client.query(`CREATE DATABASE "${nom.replace(/"/g, '')}"`);
-  await client.end();
-}
-
-export const VIDER =
-  'TRUNCATE appareils, notifications, utilisateurs, proprietaires, rappels, reservations, annonces, outbox, evenements_traites CASCADE';
-
 export interface Contexte {
   app: INestApplication;
   base: Base;
@@ -101,10 +86,9 @@ export interface Contexte {
 export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
   process.env.RAPPELS_INTERVALLE_MS = '0';
-  await creerBaseSiAbsente();
-  const base = new Base(URL_TEST);
+  const base = new Base(BASE_TEST);
   await base.migrer();
-  await base.pool.query(VIDER);
+  await base.vider();
   const annuaire = new FauxAnnuaire();
   const envoyeur = new FauxEnvoyeur();
   const publicateur = new FauxPublicateur();
@@ -133,7 +117,7 @@ export async function demarrer(): Promise<Contexte> {
     traitement: app.get(TraitementEvenements),
     rappels: app.get(PlanificateurRappels),
     vider: async () => {
-      await base.pool.query(VIDER);
+      await base.vider();
       envoyeur.envois = [];
       envoyeur.invalides.clear();
       publicateur.publies = [];
@@ -163,14 +147,8 @@ export const en = (utilisateurId: string, ...roles: string[]) => ({
 });
 
 export async function boite(base: Base, utilisateurId: string) {
-  const { rows } = await base.pool.query<{
-    type: string;
-    titre: string;
-    texte: string;
-    lien: string | null;
-  }>(
-    'SELECT type, titre, texte, lien FROM notifications WHERE utilisateur_id = $1 ORDER BY cree_le',
-    [utilisateurId],
-  );
-  return rows;
+  const docs = await base.acces
+    .col<DocNotification>('notifications')
+    .trouver({ utilisateur_id: utilisateurId }, { sort: { cree_le: 1 } });
+  return docs.map(({ type, titre, texte, lien }) => ({ type, titre, texte, lien }));
 }

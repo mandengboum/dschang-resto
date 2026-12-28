@@ -18,7 +18,7 @@ import {
   NDOLE,
   PROPRIETAIRE,
   RESTAURANT,
-  VIDER,
+  commandes,
   type Contexte,
 } from './outils.js';
 
@@ -41,7 +41,7 @@ describe('livraison par course (sprint 2)', () => {
     await ctx.fermer();
   });
   beforeEach(async () => {
-    await ctx.base.pool.query(VIDER);
+    await ctx.base.vider();
     ctx.publicateur.publies = [];
   });
 
@@ -68,9 +68,7 @@ describe('livraison par course (sprint 2)', () => {
   const commandePrete = async (corps: Record<string, unknown> = {}) => {
     const c = await commander(corps);
     if (corps.modePaiement === 'mobile_money') {
-      await ctx.base.pool.query(`UPDATE commandes SET statut_paiement = 'reussi' WHERE id = $1`, [
-        c.id,
-      ]);
+      await commandes(ctx).modifier({ _id: c.id }, { $set: { statut_paiement: 'reussi' } });
     }
     for (const s of ['acceptee', 'en_preparation', 'prete']) {
       assert.equal((await statut(c.id, s)).status, 200);

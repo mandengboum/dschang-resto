@@ -11,7 +11,7 @@ import { CalculStatistiques } from './statistiques.js';
 
 function restaurantId(id: string): string {
   if (!estUuid(id)) throw new ErreurMetier('RESTAURANT_INTROUVABLE');
-  return id;
+  return id.toLowerCase();
 }
 
 /** `Chez Mama Ndolé` → `chez-mama-ndole`, pour le nom du fichier. */

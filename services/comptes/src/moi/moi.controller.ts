@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** `X-Utilisateur-Id` est posé par la passerelle après vérification du jeton (le service n'est pas exposé). */
 function utilisateurId(entete?: string): string {
   if (!entete || !UUID.test(entete)) throw new ErreurMetier('NON_AUTHENTIFIE');
-  return entete;
+  return entete.toLowerCase();
 }
 
 @Controller('moi')

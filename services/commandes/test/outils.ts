@@ -2,9 +2,9 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Evenement } from '@resto/contracts';
-import pg from 'pg';
 import { AppModule } from '../src/app.module.js';
 import { Base } from '../src/db/base.js';
+import type { DocCommande } from '../src/db/collections.js';
 import type { Carte } from '../src/domaine/prix.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
@@ -15,9 +15,8 @@ import {
   type SourceRestaurants,
 } from '../src/restaurants/source-restaurants.js';
 
-/** Base de test : DATABASE_URL_TEST, sinon la base `commandes_test` du PostgreSQL de Docker Compose. */
-export const URL_TEST =
-  process.env.DATABASE_URL_TEST ?? 'postgres://resto:resto_dev@localhost:5432/commandes_test';
+/** Base de test, vidée à chaque lancement, sur le MongoDB de Docker Compose ou de `MONGODB_URL`. */
+export const BASE_TEST = 'commandes_test';
 
 export const RESTAURANT = '11111111-1111-4111-8111-111111111111';
 export const AUTRE_RESTAURANT = '22222222-2222-4222-8222-222222222222';
@@ -76,20 +75,6 @@ export class FauxPublicateur implements Publicateur {
   }
 }
 
-async function creerBaseSiAbsente() {
-  const url = new URL(URL_TEST);
-  const nom = url.pathname.slice(1);
-  url.pathname = '/postgres';
-  const client = new pg.Client({ connectionString: url.toString() });
-  await client.connect();
-  const { rowCount } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [nom]);
-  if (!rowCount) await client.query(`CREATE DATABASE "${nom.replace(/"/g, '')}"`);
-  await client.end();
-}
-
-export const VIDER =
-  'TRUNCATE commandes, lignes_commande, compteurs_numeros, historique_statuts, outbox, evenements_traites RESTART IDENTITY CASCADE';
-
 export interface Contexte {
   app: INestApplication;
   base: Base;
@@ -101,10 +86,9 @@ export interface Contexte {
 
 export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
-  await creerBaseSiAbsente();
-  const base = new Base(URL_TEST);
+  const base = new Base(BASE_TEST);
   await base.migrer();
-  await base.pool.query(VIDER);
+  await base.vider();
   const restaurants = new FausseSourceRestaurants();
   const publicateur = new FauxPublicateur();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -131,6 +115,9 @@ export async function demarrer(): Promise<Contexte> {
     fermer: () => app.close(),
   };
 }
+
+/** Collection des commandes, pour préparer ou vérifier un cas directement en base. */
+export const commandes = (ctx: Contexte) => ctx.base.acces.col<DocCommande>('commandes');
 
 /** En-têtes posés par la passerelle pour un utilisateur connecté. */
 export const en = (utilisateurId: string, ...roles: string[]) => ({

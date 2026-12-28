@@ -2,50 +2,40 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
-import pg from 'pg';
 import { connect } from '@nats-io/transport-node';
 import { jetstreamManager } from '@nats-io/jetstream';
+import type { DocOutbox } from '@resto/base-mongo';
 import { FLUX, sujetsDuFlux, type Evenement, type Role } from '@resto/contracts';
+import { Base } from '../src/db/base.js';
+import type { DocJeton, DocUtilisateur } from '../src/db/collections.js';
 import { StockageCodesRedis } from '../src/infra/codes.redis.js';
-import { DepotJetonsPg } from '../src/infra/depot-jetons.pg.js';
-import { DepotUtilisateursPg } from '../src/infra/depot-utilisateurs.pg.js';
+import { DepotJetonsMongo } from '../src/infra/depot-jetons.mongo.js';
+import { DepotUtilisateursMongo } from '../src/infra/depot-utilisateurs.mongo.js';
 import { PublieurOutboxNats } from '../src/infra/outbox.nats.js';
-import { migrer } from '../src/infra/pg.js';
 
-// Intégration sur PostgreSQL, Redis et NATS de Docker Compose ou de la CI (voir CONTRIBUTING.md).
-// Travaille dans une base jetable `comptes_test`, créée à partir de DATABASE_URL, jamais dans `comptes`.
-// Ignorée sans DATABASE_URL, pour que `pnpm test` passe sans infrastructure.
-const URL_BASE = process.env.DATABASE_URL;
-const ignorer = URL_BASE ? false : 'DATABASE_URL absente';
+// Intégration sur MongoDB, Redis et NATS de Docker Compose ou de la CI (voir CONTRIBUTING.md).
+// Travaille dans une base jetable `comptes_test`, jamais dans `comptes`.
+// Ignorée sans MONGODB_URL, pour que `pnpm test` passe sans infrastructure.
+const ignorer = process.env.MONGODB_URL ? false : 'MONGODB_URL absente';
 
-async function preparerBaseDeTest(): Promise<string> {
-  const admin = new pg.Client({ connectionString: URL_BASE });
-  await admin.connect();
-  const { rowCount } = await admin.query(
-    "SELECT 1 FROM pg_database WHERE datname = 'comptes_test'",
-  );
-  if (!rowCount) await admin.query('CREATE DATABASE comptes_test');
-  await admin.end();
-  const url = new URL(URL_BASE!);
-  url.pathname = '/comptes_test';
-  return url.toString();
-}
-
-describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
-  let pool: pg.Pool;
+describe('intégration MongoDB / Redis / NATS', { skip: ignorer }, () => {
+  let base: Base;
   let redis: Redis;
 
   before(async () => {
-    pool = new pg.Pool({ connectionString: await preparerBaseDeTest() });
-    await pool.query(
-      'DROP TABLE IF EXISTS outbox, jetons_rafraichissement, utilisateurs, schema_migrations',
-    );
+    base = new Base('comptes_test');
+    await base.migrer();
+    await base.vider();
     redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379');
   });
   after(async () => {
-    await pool?.end();
+    await base?.fermer();
     redis?.disconnect();
   });
+
+  const outbox = () => base.acces.col<DocOutbox>('outbox');
+  const jetons = () => base.acces.col<DocJeton>('jetons_rafraichissement');
+  const utilisateurs = () => base.acces.col<DocUtilisateur>('utilisateurs');
 
   function evenement(utilisateurId: string): Evenement<'comptes.utilisateur.cree'> {
     return {
@@ -57,40 +47,13 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     };
   }
 
-  test('migrations appliquées une seule fois', async () => {
-    assert.deepEqual(await migrer(pool), [
-      '001_initial',
-      '002_statut_compte',
-      '003_profil_google',
-      '004_conditions',
-      '005_role_client_pour_tous',
-    ]);
-    assert.deepEqual(await migrer(pool), []);
-  });
-
-  test('migration 005 : un compte sans le rôle client le reçoit, avec son événement', async () => {
-    const id = randomUUID();
-    await pool.query("INSERT INTO utilisateurs (id, nom, email, roles) VALUES ($1, 'A', $2, $3)", [
-      id,
-      `${id}@ex.cm`,
-      ['admin'],
-    ]);
-    await pool.query("DELETE FROM schema_migrations WHERE version = '005_role_client_pour_tous'");
-    await migrer(pool);
-    const depot = new DepotUtilisateursPg(pool);
-    assert.deepEqual((await depot.parId(id))?.roles, ['client', 'admin']);
-    const { rows } = await pool.query('SELECT id, enveloppe FROM outbox WHERE sujet = $1', [
-      'comptes.utilisateur.roles_modifies',
-    ]);
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].enveloppe.id, rows[0].id);
-    assert.equal(new Date(rows[0].enveloppe.produitLe).toISOString(), rows[0].enveloppe.produitLe);
-    assert.deepEqual(rows[0].enveloppe.donnees, { utilisateurId: id, roles: ['client', 'admin'] });
-    await pool.query('DELETE FROM outbox');
+  test('création des collections rejouable sans effet', async () => {
+    await base.migrer();
+    await base.migrer();
   });
 
   test('utilisateur et outbox dans la même transaction ; doublons traduits en codes métier', async () => {
-    const depot = new DepotUtilisateursPg(pool);
+    const depot = new DepotUtilisateursMongo(base);
     const id = randomUUID();
     const tel = `+2376${Math.floor(Math.random() * 1e8)
       .toString()
@@ -100,13 +63,12 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       evenement(id),
     );
     assert.equal((await depot.parTelephone(tel))?.id, id);
-    const { rows } = await pool.query(
-      "SELECT sujet FROM outbox WHERE enveloppe->>'id' IS NOT NULL",
-    );
-    assert.ok(rows.some((r) => r.sujet === 'comptes.utilisateur.cree'));
+    const [ecrit] = await outbox().trouver({ 'enveloppe.donnees.utilisateurId': id });
+    assert.equal(ecrit?.sujet, 'comptes.utilisateur.cree');
+    assert.equal(ecrit.enveloppe.id, ecrit._id);
 
     const autre = randomUUID();
-    const avant = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    const avant = await outbox().compter({});
     await assert.rejects(
       depot.creer(
         { id: autre, nom: 'X', telephone: tel, roles: ['client'], langue: 'fr' },
@@ -114,7 +76,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       ),
       { code: 'TELEPHONE_DEJA_UTILISE' },
     );
-    const apres = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    const apres = await outbox().compter({});
     assert.equal(apres, avant, 'pas d’événement sans utilisateur');
 
     const e1 = randomUUID();
@@ -139,16 +101,12 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       produitLe: new Date().toISOString(),
       donnees: { utilisateurId: e1, roles },
     });
-    const avantRoles = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    const avantRoles = await outbox().compter({});
     assert.deepEqual(await depot.ajouterRole(e1, 'admin', evt), ['client', 'admin']);
     assert.equal(await depot.ajouterRole(e1, 'admin', evt), null, 'déjà présent : rien');
-    assert.equal(
-      (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n,
-      avantRoles + 1,
-      'un seul roles_modifies',
-    );
+    assert.equal(await outbox().compter({}), avantRoles + 1, 'un seul roles_modifies');
     assert.deepEqual((await depot.parId(e1))?.roles, ['client', 'admin']);
-    const n0 = (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n;
+    const n0 = await outbox().compter({});
     const defini = await depot.definirRoles(e1, ['client', 'livreur'], evt);
     assert.deepEqual(defini?.roles, ['client', 'livreur']);
     assert.equal(defini?.statut, 'actif');
@@ -156,16 +114,12 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       'client',
       'livreur',
     ]);
-    assert.equal(
-      (await pool.query('SELECT count(*)::int AS n FROM outbox')).rows[0].n,
-      n0 + 1,
-      'inchangé : pas de second événement',
-    );
+    assert.equal(await outbox().compter({}), n0 + 1, 'inchangé : pas de second événement');
     assert.equal(await depot.definirRoles(randomUUID(), ['client'], evt), null);
   });
 
   test('profil : photo, quartier, adresse, téléphone ; identifiant Google', async () => {
-    const depot = new DepotUtilisateursPg(pool);
+    const depot = new DepotUtilisateursMongo(base);
     const id = randomUUID();
     const g = randomUUID();
     await depot.creer(
@@ -209,7 +163,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   });
 
   test('admin : liste filtrée, recherche littérale, suspension', async () => {
-    const depot = new DepotUtilisateursPg(pool);
+    const depot = new DepotUtilisateursMongo(base);
     const marque = `Zz${Date.now()}`;
     const ids = [randomUUID(), randomUUID()];
     for (const [i, id] of ids.entries()) {
@@ -238,7 +192,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
   });
 
   test('admin : modification, contacts en double, Google détaché si l’e-mail change', async () => {
-    const depot = new DepotUtilisateursPg(pool);
+    const depot = new DepotUtilisateursMongo(base);
     const creer = async (champs: { telephone?: string; email?: string; googleSub?: string }) => {
       const id = randomUUID();
       await depot.creer(
@@ -284,16 +238,16 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       code('VALIDATION'),
     );
     assert.equal(await depot.modifierAdmin(randomUUID(), { nom: 'X' }), null);
-    await pool.query('DELETE FROM utilisateurs WHERE id = ANY($1)', [[id, autre]]);
+    await utilisateurs().effacerTous({ _id: { $in: [id, autre] } });
   });
 
   test('un jeton de rafraîchissement ne se consomme qu’une fois, même en parallèle', async () => {
     const u = randomUUID();
-    await new DepotUtilisateursPg(pool).creer(
+    await new DepotUtilisateursMongo(base).creer(
       { id: u, nom: 'J', email: `${u}@ex.cm`, roles: ['client'], langue: 'fr' },
       evenement(u),
     );
-    const depot = new DepotJetonsPg(pool);
+    const depot = new DepotJetonsMongo(base);
     const id = randomUUID();
     const famille = randomUUID();
     await depot.enregistrer({
@@ -306,14 +260,11 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     const resultats = await Promise.all([1, 2, 3, 4].map(() => depot.consommer(id, new Date())));
     assert.equal(resultats.filter(Boolean).length, 1);
     await depot.revoquerFamille(famille, new Date());
-    const [{ revoque_le }] = (
-      await pool.query('SELECT revoque_le FROM jetons_rafraichissement WHERE id = $1', [id])
-    ).rows;
-    assert.ok(revoque_le);
+    assert.ok((await jetons().un({ _id: id }))?.revoque_le);
   });
 
   test('accord aux conditions enregistré, puis suppression : compte et jetons effacés', async () => {
-    const depot = new DepotUtilisateursPg(pool);
+    const depot = new DepotUtilisateursMongo(base);
     const id = randomUUID();
     await depot.creer(
       { id, nom: 'A', email: `${id}@ex.cm`, roles: ['client'], langue: 'fr' },
@@ -322,7 +273,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     assert.equal((await depot.parId(id))?.conditionsVersion, undefined);
     const accord = { version: '2026-12-27', le: new Date('2026-12-27T10:00:00Z') };
     assert.equal((await depot.accepterConditions(id, accord))?.conditionsVersion, '2026-12-27');
-    await new DepotJetonsPg(pool).enregistrer({
+    await new DepotJetonsMongo(base).enregistrer({
       id: randomUUID(),
       utilisateurId: id,
       familleId: randomUUID(),
@@ -339,20 +290,25 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     assert.equal(await depot.supprimer(id, e), true);
     assert.equal(await depot.supprimer(id, { ...e, id: randomUUID() }), false);
     assert.equal(await depot.parId(id), null);
-    const compter = async (sql: string) =>
-      Number((await pool.query<{ n: string }>(sql, [id])).rows[0]!.n);
+    assert.equal(await jetons().compter({ utilisateur_id: id }), 0);
     assert.equal(
-      await compter(
-        'SELECT count(*) AS n FROM jetons_rafraichissement WHERE utilisateur_id = $1::uuid',
-      ),
-      0,
-    );
-    assert.equal(
-      await compter(
-        "SELECT count(*) AS n FROM outbox WHERE sujet = 'comptes.utilisateur.supprime' AND enveloppe->'donnees'->>'utilisateurId' = $1::text",
-      ),
+      await outbox().compter({
+        sujet: 'comptes.utilisateur.supprime',
+        'enveloppe.donnees.utilisateurId': id,
+      }),
       1,
     );
+    await assert.rejects(
+      new DepotJetonsMongo(base).enregistrer({
+        id: randomUUID(),
+        utilisateurId: id,
+        familleId: randomUUID(),
+        hash: randomUUID(),
+        expireLe: new Date(Date.now() + 1e6),
+      }),
+      'pas de jeton pour un compte supprimé',
+    );
+    assert.equal(await jetons().compter({ utilisateur_id: id }), 0);
   });
 
   test('Redis : code avec TTL de 5 min, essais comptés, fenêtre d’envoi de 15 min', async () => {
@@ -381,11 +337,12 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     'requêtes internes par NATS (request/reply, groupe comptes)',
     { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
     async () => {
-      const { DepotUtilisateursPg: D } = await import('../src/infra/depot-utilisateurs.pg.js');
+      const { DepotUtilisateursMongo: D } =
+        await import('../src/infra/depot-utilisateurs.mongo.js');
       const { ComptesService } = await import('../src/domaine/comptes.service.js');
       const { ServiceRequetesInternes } = await import('../src/nats/requetes-internes.js');
       const { RepondeurNats } = await import('../src/nats/repondeur.nats.js');
-      const depot = new D(pool);
+      const depot = new D(base);
       const comptes = new ComptesService(
         depot,
         {} as never,
@@ -444,10 +401,9 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       const nc = await connect({ servers: process.env.NATS_URL });
       const jsm = await jetstreamManager(nc);
       await jsm.streams.delete(FLUX.COMPTES).catch(() => undefined);
-      const { rows } = await pool.query<{ id: string }>(
-        'UPDATE outbox SET publie_le = now() WHERE publie_le IS NULL RETURNING id',
-      );
-      const publieur = new PublieurOutboxNats(pool);
+      const ids = (await outbox().trouver({ publie_le: null })).map((e) => e._id);
+      await outbox().modifierTous({ _id: { $in: ids } }, { $set: { publie_le: new Date() } });
+      const publieur = new PublieurOutboxNats(base);
       try {
         await publieur.onApplicationBootstrap();
         const info = await jsm.streams.info(FLUX.COMPTES);
@@ -455,9 +411,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         assert.equal(info.state.messages, 0);
       } finally {
         await publieur.onModuleDestroy();
-        await pool.query('UPDATE outbox SET publie_le = NULL WHERE id = ANY($1)', [
-          rows.map((r) => r.id),
-        ]);
+        await outbox().modifierTous({ _id: { $in: ids } }, { $set: { publie_le: null } });
         await nc.close();
       }
     },
@@ -467,7 +421,7 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
     'outbox : publie sur le flux COMPTES avec déduplication par id',
     { skip: process.env.NATS_URL ? false : 'NATS_URL absente' },
     async () => {
-      const publieur = new PublieurOutboxNats(pool);
+      const publieur = new PublieurOutboxNats(base);
       try {
         let n = 0;
         while ((await publieur.publierLot()) > 0) n++;
@@ -475,12 +429,11 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
         const jsm = await jetstreamManager(nc);
         const info = await jsm.streams.info(FLUX.COMPTES);
         assert.deepEqual(info.config.subjects, sujetsDuFlux(FLUX.COMPTES));
-        const publies = (await pool.query('SELECT id FROM outbox WHERE publie_le IS NOT NULL'))
-          .rows;
+        const publies = await outbox().trouver({ publie_le: { $ne: null } });
         assert.ok(publies.length >= 3);
         // Republier le même id (reprise après panne) ne crée pas de doublon.
         const avant = info.state.messages;
-        await pool.query('UPDATE outbox SET publie_le = NULL WHERE id = $1', [publies[0].id]);
+        await outbox().modifier({ _id: publies[0]!._id }, { $set: { publie_le: null } });
         assert.equal(await publieur.publierLot(), 1);
         assert.equal((await jsm.streams.info(FLUX.COMPTES)).state.messages, avant);
         await nc.close();

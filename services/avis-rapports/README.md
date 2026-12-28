@@ -68,12 +68,12 @@ Construite uniquement depuis les événements (jamais la base Commandes), par de
 
 ## Variables
 
-`PORT` (3008), `DATABASE_URL`, `NATS_URL`, `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais),
+`PORT` (3008), `MONGODB_URL`, `NATS_URL`, `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais),
 `LIGNES_INTERVALLE_MS` (30000 ; 0 désactive la relecture), `VENTES_RECONSTRUIRE` (`1` : reconstruction au démarrage).
-Les migrations (`migrations/NNN_*.sql`) s'appliquent au démarrage.
+Collections, règles et index (`src/db/collections.ts`) sont créés au démarrage.
 
 ## Tests
 
 `pnpm --filter @resto/avis-rapports test` : unitaires (nom affiché, moyenne, bornes de période) et intégration sur
-PostgreSQL (`pnpm infra:up` ; base `avis_rapports_test` créée au besoin, ou `DATABASE_URL_TEST`). Le test JetStream
+MongoDB (`pnpm infra:up` ; base jetable `avis_rapports_test`). Le test JetStream
 utilise des flux temporaires et est ignoré si NATS n'est pas joignable.

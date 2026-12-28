@@ -14,7 +14,8 @@ import {
   type ConsumerMessages,
 } from '@nats-io/jetstream';
 import { FLUX, sujetsDuFlux, type Evenement } from '@resto/contracts';
-import { BASE, type Base } from '../base/base.js';
+import { ReveilOutbox } from '@resto/base-mongo';
+import { Base } from '../db/base.js';
 import { RestaurantsService } from '../restaurants/restaurants.service.js';
 import { repondre, SUJETS_REQUETES } from './requetes-internes.js';
 
@@ -62,19 +63,29 @@ export function nommage(espace?: string) {
 export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('NATS');
   private nc?: NatsConnection;
-  private minuterie?: NodeJS.Timeout;
-  private enCours = false;
+  private readonly outbox: ReveilOutbox;
   private messages: ConsumerMessages[] = [];
   private readonly reessais = new Set<NodeJS.Timeout>();
   private arrete = false;
   private readonly noms: ReturnType<typeof nommage>;
 
   constructor(
-    @Inject(BASE) private readonly base: Base,
+    @Inject(Base) base: Base,
     @Inject(RestaurantsService) private readonly service: RestaurantsService,
     @Inject(CONFIG_NATS) private readonly config: ConfigNats,
   ) {
     this.noms = nommage(config.espace);
+    this.outbox = new ReveilOutbox(
+      base,
+      // L'id de l'enveloppe sert de Nats-Msg-Id (dédoublonnage).
+      async (e) => {
+        await jetstream(this.nc!).publish(this.noms.sujet(e.sujet), JSON.stringify(e), {
+          msgID: e.id,
+        });
+      },
+      (e, erreur) => this.logger.warn(`Publication reportée (${e.sujet}) : ${erreur.message}`),
+      (erreur) => this.logger.warn(`Outbox illisible : ${erreur.message}`),
+    );
   }
 
   async onApplicationBootstrap() {
@@ -103,7 +114,7 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
         },
       });
     }
-    this.minuterie = setInterval(() => void this.publierOutbox(), 500);
+    this.outbox.demarrer();
     void this.consommer(this.noms.fluxAvis, this.noms.consommateurAvis, SUJETS_AVIS, (e) =>
       this.service.appliquerNoteAvis(e as Evenement<'avis.avis.publie' | 'avis.avis.masque'>),
     );
@@ -196,32 +207,9 @@ export class BusNats implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** Publie les événements en attente ; l'id de l'enveloppe sert de Nats-Msg-Id (dédoublonnage). */
-  async publierOutbox() {
-    if (!this.nc || this.enCours) return;
-    this.enCours = true;
-    try {
-      const js = jetstream(this.nc);
-      await this.base.transaction(async (c) => {
-        const { rows } = await c.query<{ id: string; sujet: string; enveloppe: unknown }>(
-          `SELECT id, sujet, enveloppe FROM outbox WHERE publie_le IS NULL
-           ORDER BY cree_le LIMIT 100 FOR UPDATE SKIP LOCKED`,
-        );
-        for (const r of rows) {
-          await js.publish(this.noms.sujet(r.sujet), JSON.stringify(r.enveloppe), { msgID: r.id });
-          await c.query('UPDATE outbox SET publie_le = now() WHERE id = $1', [r.id]);
-        }
-      });
-    } catch (e) {
-      this.logger.warn(`Publication de l'outbox : ${(e as Error).message}`);
-    } finally {
-      this.enCours = false;
-    }
-  }
-
   async onModuleDestroy() {
     this.arrete = true;
-    if (this.minuterie) clearInterval(this.minuterie);
+    await this.outbox.arreter();
     this.reessais.forEach(clearTimeout);
     await Promise.all(this.messages.map((m) => m.close().catch(() => undefined)));
     await this.nc?.drain().catch(() => undefined);

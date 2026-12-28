@@ -1,12 +1,12 @@
 import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import type { Redis } from 'ioredis';
-import type pg from 'pg';
 import { AdminController } from './admin/admin.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { FiltreErreurs } from './commun/erreurs.js';
 import { HORLOGE, horlogeSysteme } from './commun/horloge.js';
 import { pemDepuisEnv } from './config.js';
+import { Base } from './db/base.js';
 import { CodesEmailService } from './domaine/codes-email.service.js';
 import { CodesSmsService, SECRET_CODES } from './domaine/codes-sms.service.js';
 import { COUT_BCRYPT, ComptesService } from './domaine/comptes.service.js';
@@ -23,10 +23,9 @@ import {
 } from './domaine/modele.js';
 import { HealthController } from './health/health.controller.js';
 import { CLIENT_REDIS, creerClientRedis, StockageCodesRedis } from './infra/codes.redis.js';
-import { DepotJetonsPg } from './infra/depot-jetons.pg.js';
-import { DepotUtilisateursPg } from './infra/depot-utilisateurs.pg.js';
+import { DepotJetonsMongo } from './infra/depot-jetons.mongo.js';
+import { DepotUtilisateursMongo } from './infra/depot-utilisateurs.mongo.js';
 import { PUBLIEUR_OUTBOX, PublieurOutboxNats } from './infra/outbox.nats.js';
-import { creerPool, migrer, POOL_PG } from './infra/pg.js';
 import { creerEnvoyeurEmail } from './infra/email.js';
 import { audiencesGoogle, VerificateurGoogleHttp } from './infra/google.js';
 import { creerEnvoyeurSms } from './infra/sms.js';
@@ -47,11 +46,11 @@ function requis(nom: string): string {
     { provide: APP_FILTER, useClass: FiltreErreurs },
     { provide: HORLOGE, useValue: horlogeSysteme },
     {
-      provide: POOL_PG,
+      provide: Base,
       useFactory: async () => {
-        const pool = creerPool();
-        await migrer(pool);
-        return pool;
+        const base = new Base();
+        await base.migrer();
+        return base;
       },
     },
     { provide: CLIENT_REDIS, useFactory: () => creerClientRedis() },
@@ -61,8 +60,8 @@ function requis(nom: string): string {
     },
     { provide: SECRET_CODES, useFactory: () => requis('CODES_SMS_SECRET') },
     { provide: COUT_BCRYPT, useValue: Number(process.env.BCRYPT_COUT ?? 12) },
-    { provide: DEPOT_UTILISATEURS, useClass: DepotUtilisateursPg },
-    { provide: DEPOT_JETONS, useClass: DepotJetonsPg },
+    { provide: DEPOT_UTILISATEURS, useClass: DepotUtilisateursMongo },
+    { provide: DEPOT_JETONS, useClass: DepotJetonsMongo },
     { provide: STOCKAGE_CODES, useClass: StockageCodesRedis },
     { provide: ENVOYEUR_SMS, useFactory: () => creerEnvoyeurSms() },
     { provide: ENVOYEUR_EMAIL, useFactory: () => creerEnvoyeurEmail() },
@@ -81,13 +80,9 @@ function requis(nom: string): string {
   ],
 })
 export class AppModule implements OnApplicationShutdown {
-  constructor(
-    @Inject(POOL_PG) private readonly pool: pg.Pool,
-    @Inject(CLIENT_REDIS) private readonly redis: Redis,
-  ) {}
+  constructor(@Inject(CLIENT_REDIS) private readonly redis: Redis) {}
 
-  async onApplicationShutdown() {
+  onApplicationShutdown() {
     this.redis.disconnect();
-    await this.pool.end();
   }
 }

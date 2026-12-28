@@ -5,9 +5,9 @@ import { Diffuseur } from '../push/diffuseur.js';
 import { composer } from '../textes/textes.js';
 
 /**
- * Relit la table `rappels` chaque minute (`RAPPELS_INTERVALLE_MS`) et envoie ceux qui sont dus.
+ * Relit les rappels programmés chaque minute (`RAPPELS_INTERVALLE_MS`) et envoie ceux qui sont dus.
  * Un rappel dont le créneau a déjà commencé est clos sans envoi. Plusieurs instances peuvent tourner :
- * chaque rappel est verrouillé (`SKIP LOCKED`) et n'est envoyé qu'une fois.
+ * chaque rappel est pris par une seule et n'est envoyé qu'une fois.
  */
 @Injectable()
 export class PlanificateurRappels implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -70,10 +70,8 @@ export class PlanificateurRappels implements OnApplicationBootstrap, OnApplicati
       langue,
     );
     const creee = await this.depot.base.transaction(async (c) => {
-      const rappel = await this.depot.verrouillerRappel(c, reservationId);
-      if (!rappel) return null;
-      await this.depot.marquerRappelEnvoye(c, reservationId);
-      if (rappel.creneauLe <= maintenant) return null;
+      const rappel = await this.depot.prendreRappel(c, reservationId);
+      if (!rappel || rappel.creneauLe <= maintenant) return null;
       return this.depot.inserer(c, {
         utilisateurId: resa.clientId,
         type: 'reservation_rappel',

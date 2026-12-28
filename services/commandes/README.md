@@ -55,10 +55,10 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
 
 ## Variables
 
-`PORT` (3003), `DATABASE_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais).
-Les migrations (`migrations/NNN_*.sql`) s'appliquent au démarrage.
+`PORT` (3003), `MONGODB_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais).
+Collections, règles et index (`src/db/collections.ts`) sont créés au démarrage.
 
 ## Tests
 
-`pnpm --filter @resto/commandes test` : unitaires (machine à états, recalcul des prix) et intégration sur PostgreSQL
-(`pnpm infra:up` ; base `commandes_test` créée au besoin, ou `DATABASE_URL_TEST`).
+`pnpm --filter @resto/commandes test` : unitaires (machine à états, recalcul des prix) et intégration sur MongoDB
+(`pnpm infra:up` ; base jetable `commandes_test`).

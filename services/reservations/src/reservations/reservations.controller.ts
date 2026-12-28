@@ -9,7 +9,7 @@ import { ReservationsService } from './reservations.service.js';
 
 function idOuIntrouvable(id: string, code: 'RESTAURANT_INTROUVABLE' | 'RESERVATION_INTROUVABLE') {
   if (!estUuid(id)) throw new ErreurMetier(code);
-  return id;
+  return id.toLowerCase();
 }
 
 const correlation = (req: Request) => req.header('x-request-id') ?? undefined;

@@ -45,7 +45,7 @@ Un consommateur JetStream durable par flux (`notifications-<flux>`), filtré sur
 - **Annonces** : enregistrées puis publiées par l'outbox ; le consommateur du flux `NOTIFICATIONS` crée une
   notification par utilisateur connu de la cible. Les rôles viennent de `comptes.utilisateur.cree` et `comptes.utilisateur.roles_modifies` (liste complète, qui remplace la précédente), complétés par `X-Roles` sur les routes de ce service, `livraisons.livreur.inscrit` et `restaurants.restaurant.soumis`.
 - **Rappels** : date et heure retenues depuis `reservations.reservation.creee` ; `confirmee` programme le rappel à
-  créneau − 2 h (heure de Dschang, UTC+1) ; `annulee`, `refusee`, `honoree`, `absent` le suppriment. La table `rappels`
+  créneau − 2 h (heure de Dschang, UTC+1) ; `annulee`, `refusee`, `honoree`, `absent` le suppriment. La collection `rappels`
   est relue chaque minute ; un rappel dont le créneau a commencé est clos sans envoi.
 - **Idempotence** : `evenements_traites` (règle 6), et une seule notification par origine et destinataire.
 - **Push** : chaque notification est enregistrée, puis poussée après validation à tous les appareils du destinataire.
@@ -55,12 +55,12 @@ Un consommateur JetStream durable par flux (`notifications-<flux>`), filtré sur
 
 ## Variables
 
-`PORT` (3007), `DATABASE_URL`, `NATS_URL`, `FCM_COMPTE_SERVICE` (JSON du compte de service Firebase, brut ou en
-base64 ; jamais dans le dépôt), `RAPPELS_INTERVALLE_MS` (60000 ; 0 désactive), `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive).
-Les migrations (`migrations/NNN_*.sql`) s'appliquent au démarrage.
+`PORT` (3007), `MONGODB_URL`, `NATS_URL`, `FCM_COMPTE_SERVICE` (JSON du compte de service Firebase, brut ou en
+base64 ; jamais dans le dépôt), `RAPPELS_INTERVALLE_MS` (60000 ; 0 désactive), `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive).
+Collections, règles et index (`src/db/collections.ts`) sont créés au démarrage.
 
 ## Tests
 
 `pnpm --filter @resto/notifications test` : textes et horaires (unitaires), routage, langues, rappels, jetons, API et
-annonces sur PostgreSQL (base `notifications_test` créée au besoin, ou `DATABASE_URL_TEST`), client FCM avec un faux
+annonces sur MongoDB (base jetable `notifications_test`), client FCM avec un faux
 Google, consommateur durable sur un vrai NATS JetStream (ignoré s'il est injoignable).

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { ajouterEvenement } from '@resto/base-mongo';
 import {
   DELAI_PROBLEME_MINUTES,
   DISTANCE_PROBLEME_METRES,
@@ -10,7 +11,6 @@ import { randomUUID } from 'node:crypto';
 import { DepotLitiges, type Reclamation } from '../depot-litiges.js';
 import { Depot, type Course } from '../depot.js';
 import { distanceMetres, type Position } from '../domaine/distance.js';
-import { ajouterEvenement } from '../evenements/outbox.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { exigerRole, type Identite } from '../http/identite.js';
 import { CoursesService, enregistrerStatut } from './courses.service.js';
@@ -144,19 +144,20 @@ export class LitigesService implements OnApplicationBootstrap, OnApplicationShut
   async cloreEcheances(): Promise<number> {
     let closes = 0;
     for (const id of await this.litiges.echues()) {
-      await this.depot.base.transaction(async (c) => {
+      const close = await this.depot.base.transaction(async (c) => {
         const k = await this.depot.lireCourse(id, c, true);
         const p = await this.litiges.lireProbleme(id, c);
         // Relu sous verrou : le code a pu être saisi, ou une autre instance passer, entre-temps.
-        if (!k || k.statut !== 'recuperee' || p?.statut !== 'attente') return;
+        if (!k || k.statut !== 'recuperee' || p?.statut !== 'attente') return false;
         await this.litiges.changerStatutProbleme(c, id, 'attente', 'clos');
         await enregistrerStatut(this.depot, c, k, 'non_remise', undefined, {
           especesEncaissees: 0,
           note: p.type,
           probleme: p.type,
         });
-        closes++;
+        return true;
       });
+      if (close) closes++;
     }
     return closes;
   }

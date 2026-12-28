@@ -138,7 +138,7 @@ obtenir chaque clé est dans [configuration.md](configuration.md).
 
 La démo web est déjà publique. Pour une plateforme réelle, dans cet ordre :
 
-1. **Le serveur** : créer un compte Neon (base de données) et un compte Render, puis suivre
+1. **Le serveur** : créer un compte MongoDB Atlas (base de données) et un compte Render, puis suivre
    [deploiement.md](deploiement.md). Vérifier que `https://<votre-service>.onrender.com/health` répond.
 2. **Les comptes de démo** : dans `render.yaml`, passer `SEED_DEMO` à `'false'` **avant le premier déploiement**.
    Sinon le serveur crée un administrateur de démo dont le mot de passe est public dans ce dépôt.

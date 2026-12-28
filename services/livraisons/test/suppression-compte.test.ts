@@ -1,8 +1,10 @@
+import type { DocLivreur } from '../src/db/collections.js';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Evenement } from '@resto/contracts';
 import {
+  courses,
   CLIENT,
   demarrer,
   en,
@@ -39,19 +41,14 @@ describe('compte supprimé', () => {
     const e = supprime(CLIENT);
     assert.equal(await ctx.courses.surCompteSupprime(e), 'applique');
     assert.equal(await ctx.courses.surCompteSupprime(e), 'doublon');
-    const { rows } = await ctx.base.pool.query('SELECT livraison FROM courses WHERE id = $1', [
-      course.id,
-    ]);
-    assert.deepEqual(rows[0].livraison, { quartier: 'Foto', adresse: '', telephone: '' });
+    const doc = await courses(ctx).un({ _id: course.id });
+    assert.deepEqual(doc!.livraison, { quartier: 'Foto', adresse: '', telephone: '' });
   });
 
   test('livreur : identité et papiers effacés, plus proposé au restaurant', async () => {
     await independantRattache(ctx);
     await ctx.courses.surCompteSupprime(supprime(INDEPENDANT));
-    const { rows } = await ctx.base.pool.query('SELECT * FROM livreurs WHERE id = $1', [
-      INDEPENDANT,
-    ]);
-    const l = rows[0];
+    const l = (await ctx.base.acces.col<DocLivreur>('livreurs').un({ _id: INDEPENDANT }))!;
     assert.deepEqual(
       [l.nom, l.telephone, l.statut, l.disponible, l.piece_identite_url, l.photo_url, l.dossier],
       ['Compte supprimé', '', 'suspendu', false, null, null, {}],

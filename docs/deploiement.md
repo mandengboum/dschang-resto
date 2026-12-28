@@ -10,32 +10,33 @@ On déploie donc **une seule image** (`infra/render/Dockerfile`) qui contient to
 
 - `nats-server` (JetStream) en processus enfant, sur `127.0.0.1:4222` ;
 - chaque service NestJS de `services/*` dans son propre _worker thread_ (`infra/render/lanceur.mjs`), avec son propre
-  `PORT` (3001 à 3005) et sa propre `DATABASE_URL` ; ils se parlent en `localhost` ;
+  `PORT` (3001 à 3008) ; ils partagent `MONGODB_URL`, avec une base chacun, et se parlent en `localhost` ;
 - la passerelle sur le port public fourni par Render.
 
 Mesuré en local : passerelle + Restaurants + NATS ≈ 75 Mo. Un nouveau service dans `services/` est pris en compte
 automatiquement s'il a son port dans `lanceur.mjs`.
 
-| Élément          | Outil gratuit                                              | Limite à connaître                                                                |
-| ---------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Application      | Render, service web gratuit (Docker)                       | s'endort après 15 min, réveil ≈ 1 min                                             |
-| PostgreSQL       | Neon, offre gratuite (une base par service dans un projet) | 1 Go, s'endort après 5 min (réveil en quelques centaines de ms)                   |
-| Redis            | Render Key Value gratuit                                   | en mémoire : vidé à chaque redémarrage                                            |
-| NATS             | dans le conteneur                                          | événements en transit perdus au redémarrage (les données restent dans PostgreSQL) |
-| HTTPS et domaine | Render (`https://dschang-resto.onrender.com`)              | —                                                                                 |
-
-La base PostgreSQL gratuite de Render n'est **pas** utilisée, car elle expire au bout de 30 jours.
+| Élément          | Outil gratuit                                         | Limite à connaître                                                             |
+| ---------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Application      | Render, service web gratuit (Docker)                  | s'endort après 15 min, réveil ≈ 1 min                                          |
+| MongoDB          | MongoDB Atlas, cluster gratuit (une base par service) | 0,5 Go, 100 opérations par seconde, en pause après 30 jours sans connexion     |
+| Redis            | Render Key Value gratuit                              | en mémoire : vidé à chaque redémarrage                                         |
+| NATS             | dans le conteneur                                     | événements en transit perdus au redémarrage (les données restent dans MongoDB) |
+| HTTPS et domaine | Render (`https://dschang-resto.onrender.com`)         | —                                                                              |
 
 ## Mise en place (une seule fois, par MB)
 
-1. **Neon** : créer un compte sur <https://neon.com> (sans carte), puis un projet `dschang-resto` en région Europe (Francfort).
-   Dans l'éditeur SQL du projet, exécuter le contenu de `infra/postgres/init/01-databases.sql` (une base par service).
-   Copier la chaîne de connexion (bouton _Connect_), de la forme
-   `postgresql://utilisateur:motdepasse@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require`.
+1. **MongoDB Atlas** : créer un cluster gratuit en région Francfort, un utilisateur et l'accès réseau `0.0.0.0/0` (l'adresse
+   de Render change), puis copier l'adresse de connexion. Étapes détaillées :
+   [configuration.md](configuration.md#base-de-données-mongodb). Il n'y a aucune base à créer à la main.
 2. **Render** : créer un compte sur <https://render.com> avec GitHub (sans carte), puis _New → Blueprint_ et choisir
    le dépôt `dschang-resto`. Render lit `render.yaml` et crée le service web et le Key Value.
-   À la question `DATABASE_URL_BASE`, coller la chaîne Neon. Le lanceur remplace `neondb` par le nom de chaque service.
+   À la question `MONGODB_URL`, coller l'adresse Atlas.
 3. Attendre le premier déploiement, puis ouvrir `https://dschang-resto.onrender.com/health`.
+
+**Service Render déjà en place** (ancienne version sur PostgreSQL) : ajouter `MONGODB_URL` dans _Environment_ **avant** de
+fusionner, sinon le service s'arrête au démarrage en le disant dans son journal. `DATABASE_URL_BASE` ne sert plus. Les
+données de l'ancienne base ne sont pas copiées.
 
 Ensuite, chaque fusion dans `main` redéploie automatiquement.
 
@@ -46,14 +47,14 @@ _Environment_ (Render les demande à la création du Blueprint). Le lanceur tran
 
 | Variable                      | Service       | Valeur                                                                                                                                                                           |
 | ----------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL_BASE`           | tous          | chaîne de connexion Neon (demandée à la création du Blueprint)                                                                                                                   |
+| `MONGODB_URL`                 | tous          | adresse de connexion MongoDB Atlas (demandée à la création du Blueprint)                                                                                                         |
 | `JWT_CLE_PRIVEE`              | Comptes       | clé privée Ed25519 au format PEM (voir ci-dessous)                                                                                                                               |
 | `JWT_CLE_PUBLIQUE`            | passerelle    | clé publique Ed25519 correspondante, au format PEM                                                                                                                               |
 | `CODES_SMS_SECRET`            | Comptes       | chaîne aléatoire : `openssl rand -hex 32`                                                                                                                                        |
 | `PAIEMENTS_SIMULATEUR_SECRET` | Paiements     | chaîne aléatoire : `openssl rand -hex 32`                                                                                                                                        |
 | `LIVRAISONS_CLE_CODE`         | Livraisons    | 32 octets aléatoires : `openssl rand -base64 32` (le service refuse de démarrer sans)                                                                                            |
 | `FCM_COMPTE_SERVICE`          | Notifications | facultatif : JSON du compte de service Firebase (Firebase Cloud Messaging est gratuit), brut ou en base64. Sans lui, les push sont écrits dans le journal au lieu d'être envoyés |
-| `CLOUDINARY_URL`              | Restaurants   | facultatif : `cloudinary://cle:secret@cloud`, stockage des photos et vidéos (voir [configuration.md](configuration.md)). Sans lui, elles sont dans PostgreSQL                    |
+| `CLOUDINARY_URL`              | Restaurants   | facultatif : `cloudinary://cle:secret@cloud`, stockage des photos et vidéos (voir [configuration.md](configuration.md)). Sans lui, elles sont dans MongoDB                       |
 | `REDIS_URL`                   | tous          | rempli automatiquement par le Blueprint (Key Value)                                                                                                                              |
 
 Clés facultatives (paiement CamPay ou Notch Pay, SMS Twilio, compte admin, CORS) : voir [configuration.md](configuration.md).
@@ -77,10 +78,10 @@ openssl pkey -in jwt-prive.pem -pubout -out jwt-public.pem
 Les clés PEM peuvent être collées sur plusieurs lignes, ou sur une seule ligne avec des `\n`. Ne commitez jamais ces fichiers.
 
 **Compte administrateur** : l'offre gratuite de Render n'a pas de terminal. On crée le premier admin depuis son
-ordinateur, directement sur la base Neon :
+ordinateur, directement sur la base Atlas (autoriser d'abord votre adresse IP dans _Network Access_) :
 
 ```bash
-DATABASE_URL="<chaîne Neon avec /comptes à la place de /neondb>" \
+MONGODB_URL="<adresse Atlas>" \
 ADMIN_EMAIL=... ADMIN_MOT_DE_PASSE=... ADMIN_NOM=... \
 pnpm --filter @resto/comptes seed:admin
 ```
@@ -90,8 +91,8 @@ pnpm --filter @resto/comptes seed:admin
 Render redémarre le service quand il s'endort, à chaque déploiement, ou quand il le décide.
 
 - **NATS JetStream** est stocké dans `/tmp` du conteneur : les événements déjà publiés mais pas encore traités par
-  leurs consommateurs sont perdus. Les données métier restent dans PostgreSQL, et ce qui n'était pas encore sorti de
-  la table `outbox` d'un service est publié au redémarrage. C'est acceptable pour la démo. Un flux SSE coupé repart
+  leurs consommateurs sont perdus. Les données métier restent dans MongoDB, et ce qui n'était pas encore sorti de
+  la collection `outbox` d'un service est publié au redémarrage. C'est acceptable pour la démo. Un flux SSE coupé repart
   sans reprise `Last-Event-ID`.
 - **Redis** (Key Value gratuit) est vidé : codes SMS en cours, clés d'idempotence et compteurs de limite de débit.
 

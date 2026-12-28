@@ -15,7 +15,7 @@ import {
   en,
   NDOLE,
   RESTAURANT,
-  VIDER,
+  commandes,
   type Contexte,
 } from './outils.js';
 
@@ -60,7 +60,7 @@ describe('requêtes internes et événements de paiement', () => {
     await ctx.fermer();
   });
   beforeEach(async () => {
-    await ctx.base.pool.query(VIDER);
+    await ctx.base.vider();
   });
 
   const commander = async (modePaiement = 'mobile_money') =>
@@ -78,8 +78,7 @@ describe('requêtes internes et événements de paiement', () => {
     ).body;
 
   const statutPaiement = async (id: string) =>
-    (await ctx.base.pool.query('SELECT statut_paiement FROM commandes WHERE id = $1', [id])).rows[0]
-      .statut_paiement;
+    (await commandes(ctx).un({ _id: id }))!.statut_paiement;
 
   test('commandes.commande.lire renvoie la même Commande que l’API', async () => {
     const creee = await commander();

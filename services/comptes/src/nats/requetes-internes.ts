@@ -16,7 +16,7 @@ export type SujetServi = (typeof SUJETS_SERVIS)[number];
 function uuid(c: v.Corps, champ: string): string {
   const val = c[champ];
   if (typeof val !== 'string' || !UUID.test(val)) throw new ErreurMetier('VALIDATION', { champ });
-  return val;
+  return val.toLowerCase();
 }
 
 /**

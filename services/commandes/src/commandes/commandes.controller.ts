@@ -16,7 +16,7 @@ const LIGNES_MAX = 50;
 
 function idOuIntrouvable(id: string, code: 'RESTAURANT_INTROUVABLE' | 'COMMANDE_INTROUVABLE') {
   if (!estUuid(id)) throw new ErreurMetier(code);
-  return id;
+  return id.toLowerCase();
 }
 
 const correlation = (req: Request) => req.header('x-request-id') ?? undefined;

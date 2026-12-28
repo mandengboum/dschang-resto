@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { marquerTraite } from '@resto/base-mongo';
 import type { Evenement } from '@resto/contracts';
 import { DepotCommandes } from '../commandes/depot.js';
 import { appliquerStatutPaiement } from '../commandes/transitions.js';
@@ -36,7 +37,7 @@ export class TraitementPaiements {
   /** Renvoie ce qui a été fait, pour les journaux et les tests. */
   async traiter(e: EvenementPaiement): Promise<'applique' | 'doublon' | 'ignore'> {
     return this.depot.base.transaction(async (c) => {
-      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       const commande = await this.depot.lire(e.donnees.commandeId, c, true);
       if (!commande || commande.modePaiement !== 'mobile_money') {
         this.logger.warn(

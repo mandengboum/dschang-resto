@@ -46,7 +46,7 @@ const correlation = (req: Request) => req.header('x-request-id') ?? undefined;
 
 function idOuIntrouvable(id: string, code: CodeErreur): string {
   if (!estUuid(id)) throw new ErreurMetier(code);
-  return id;
+  return id.toLowerCase();
 }
 
 const IMAGE_PLATEFORME = /^\/api\/v1\/images\/[0-9a-f-]{36}$/i;

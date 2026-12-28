@@ -11,8 +11,8 @@ services:
     healthCheckPath: /health
     autoDeployTrigger: commit
     envVars:
-      - key: DATABASE_URL_BASE
-        sync: false # URL Neon, ex. postgresql://user:motdepasse@hote.neon.tech/neondb?sslmode=require
+      - key: MONGODB_URL
+        sync: false # chaîne MongoDB Atlas : mongodb+srv://<utilisateur>:<mot de passe>@<cluster>.mongodb.net/
       - key: REDIS_URL
         fromService:
           type: keyvalue
@@ -32,7 +32,7 @@ services:
       - key: FCM_COMPTE_SERVICE
         sync: false # facultatif : JSON du compte de service Firebase (brut ou base64)
       - key: CLOUDINARY_URL
-        sync: false # facultatif : cloudinary://cle:secret@cloud (vide = photos et vidéos dans PostgreSQL)
+        sync: false # facultatif : cloudinary://cle:secret@cloud (vide = photos et vidéos dans MongoDB)
       - key: SEED_DEMO
         value: 'true'
       # Clés facultatives (docs/configuration.md) : vides = mode simulé.
