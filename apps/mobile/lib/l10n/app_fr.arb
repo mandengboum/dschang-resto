@@ -945,13 +945,20 @@
   "restoChampAdresseExemple": "Ex. : Marché A, face à la pharmacie",
   "restoChampCuisines": "Cuisines",
   "restoChampFraisLivraison": "Frais de livraison",
-  "restoChampHoraires": "Horaires (tous les jours)",
+  "restoChampHoraires": "Jours et horaires d'ouverture",
   "restoChampNom": "Nom du restaurant",
   "restoChampQuartier": "Quartier",
   "restoChampServices": "Services proposés",
   "restoEnregistre": "Fiche du restaurant enregistrée.",
   "restoFermeture": "Fermeture",
-  "restoFormulaireIncomplet": "Complétez les champs requis (nom, adresse, quartier, cuisines, téléphone) et vérifiez les horaires.",
+  "restoFormulaireIncomplet": "Il manque encore : {champs}.",
+  "@restoFormulaireIncomplet": {
+    "placeholders": {
+      "champs": {
+        "type": "String"
+      }
+    }
+  },
   "restoInscrireAide": "Présentez votre restaurant. L'équipe le vérifie puis le rend visible aux clients de Dschang.",
   "restoInscrireTitre": "Inscrire mon restaurant",
   "restoMonRestaurant": "Mon restaurant",
@@ -1188,12 +1195,39 @@
   "positionLivraison": "Position sur la carte (facultatif)",
   "positionLivraisonAide": "Aide le livreur à vous trouver.",
   "positionResto": "Position sur la carte",
-  "positionRestoAide": "Pour apparaître parmi les restaurants proches.",
+  "positionRestoAide": "Obligatoire. Placez le repère sur votre restaurant : les clients et les livreurs vous trouveront.",
   "positionChoisie": "Position enregistrée",
   "positionPlacer": "Placer",
   "positionChoisirTitre": "Placer le repère",
   "positionChoisirAide": "Déplacez la carte pour mettre le repère au bon endroit.",
   "positionConfirmer": "Confirmer cette position",
+  "horairesTitre": "Horaires d'ouverture",
+  "horairesAide": "Obligatoire. Activez chaque jour où vous êtes ouvert, puis choisissez les heures.",
+  "horairesToutPareil": "Tous les jours comme {jour}",
+  "@horairesToutPareil": {
+    "placeholders": {
+      "jour": {
+        "type": "String"
+      }
+    }
+  },
+  "horairesLendemain": "Le lendemain",
+  "horaires24h": "Ouvert 24 h",
+  "horairesAjouterPause": "Ajouter une pause",
+  "horairesRetirerPause": "Retirer la pause",
+  "horairesConflit": "Deux plages horaires du même jour se chevauchent.",
+  "positionHorsVille": "Ce point est trop loin de Dschang. Placez le repère sur votre restaurant.",
+  "restoBandeauIncomplet": "La fiche de {nom} est incomplète. À ajouter : {champs}.",
+  "@restoBandeauIncomplet": {
+    "placeholders": {
+      "nom": {
+        "type": "String"
+      },
+      "champs": {
+        "type": "String"
+      }
+    }
+  },
   "actionRetirer": "Retirer",
   "suiviLivreurSurCarte": "Position du livreur à {heure}",
   "@suiviLivreurSurCarte": {

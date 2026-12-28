@@ -1707,7 +1707,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoChampFraisLivraison => 'Frais de livraison';
 
   @override
-  String get restoChampHoraires => 'Horaires (tous les jours)';
+  String get restoChampHoraires => 'Jours et horaires d\'ouverture';
 
   @override
   String get restoChampNom => 'Nom du restaurant';
@@ -1725,8 +1725,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoFermeture => 'Fermeture';
 
   @override
-  String get restoFormulaireIncomplet =>
-      'Complétez les champs requis (nom, adresse, quartier, cuisines, téléphone) et vérifiez les horaires.';
+  String restoFormulaireIncomplet(String champs) {
+    return 'Il manque encore : $champs.';
+  }
 
   @override
   String get restoInscrireAide =>
@@ -2217,7 +2218,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get positionResto => 'Position sur la carte';
 
   @override
-  String get positionRestoAide => 'Pour apparaître parmi les restaurants proches.';
+  String get positionRestoAide =>
+      'Obligatoire. Placez le repère sur votre restaurant : les clients et les livreurs vous trouveront.';
 
   @override
   String get positionChoisie => 'Position enregistrée';
@@ -2233,6 +2235,40 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get positionConfirmer => 'Confirmer cette position';
+
+  @override
+  String get horairesTitre => 'Horaires d\'ouverture';
+
+  @override
+  String get horairesAide => 'Obligatoire. Activez chaque jour où vous êtes ouvert, puis choisissez les heures.';
+
+  @override
+  String horairesToutPareil(String jour) {
+    return 'Tous les jours comme $jour';
+  }
+
+  @override
+  String get horairesLendemain => 'Le lendemain';
+
+  @override
+  String get horaires24h => 'Ouvert 24 h';
+
+  @override
+  String get horairesAjouterPause => 'Ajouter une pause';
+
+  @override
+  String get horairesRetirerPause => 'Retirer la pause';
+
+  @override
+  String get horairesConflit => 'Deux plages horaires du même jour se chevauchent.';
+
+  @override
+  String get positionHorsVille => 'Ce point est trop loin de Dschang. Placez le repère sur votre restaurant.';
+
+  @override
+  String restoBandeauIncomplet(String nom, String champs) {
+    return 'La fiche de $nom est incomplète. À ajouter : $champs.';
+  }
 
   @override
   String get actionRetirer => 'Retirer';
