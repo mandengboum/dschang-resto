@@ -493,7 +493,10 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RestaurantSaisie' }
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/RestaurantSaisie'
+                - required: [nom, adresse, quartier, telephone, cuisines, position, horaires]
       responses:
         '201':
           description: Restaurant soumis à validation
@@ -2096,7 +2099,11 @@ components:
         logoUrl: { $ref: '#/components/schemas/Photo' }
         whatsapp: { $ref: '#/components/schemas/Telephone' }
         email: { type: string, format: email, description: E-mail de contact du restaurant }
-        horaires: { type: array, items: { $ref: '#/components/schemas/Horaire' } }
+        horaires:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Horaire' }
+          description: Un jour absent est un jour de fermeture ; plusieurs plages possibles par jour
         services: { $ref: '#/components/schemas/Services' }
         position: { $ref: '#/components/schemas/Position' }
         responsable:

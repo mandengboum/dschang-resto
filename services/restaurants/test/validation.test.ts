@@ -9,16 +9,20 @@ const valide = {
   quartier: 'foto',
   telephone: '+237699000000',
   cuisines: ['camerounaise'],
+  position: { lat: 5.4449, lng: 10.0545 },
+  horaires: [{ jour: 1, ouverture: '08:00', fermeture: '22:00' }],
 };
 
-test('inscription : nom, adresse, quartier, téléphone et une cuisine sont requis', () => {
+test('inscription : nom, adresse, quartier, téléphone, cuisine, position et horaires sont requis', () => {
   const r = validerRestaurant({}, true);
   assert.equal(r.ok, false);
   if (!r.ok)
     assert.deepEqual(Object.keys(r.erreurs).sort(), [
       'adresse',
       'cuisines',
+      'horaires',
       'nom',
+      'position',
       'quartier',
       'telephone',
     ]);
@@ -30,6 +34,16 @@ test('modification : tout est facultatif, mais ce qui est fourni est vérifié',
   assert.equal(validerRestaurant({}, false).ok, true);
   const r = validerRestaurant({ telephone: '699000000' }, false);
   assert.ok(!r.ok && r.erreurs.telephone === 'FORMAT_TELEPHONE');
+});
+
+test('position et horaires : jamais vides, à l’inscription comme à la modification', () => {
+  for (const creation of [true, false]) {
+    const r = validerRestaurant({ ...valide, position: null, horaires: [] }, creation);
+    assert.ok(!r.ok);
+    assert.deepEqual(r.erreurs, { position: 'REQUIS', horaires: 'REQUIS' });
+  }
+  const hors = validerRestaurant({ ...valide, position: { lat: 95, lng: 10 } }, true);
+  assert.ok(!hors.ok && hors.erreurs.position === 'POSITION_INVALIDE');
 });
 
 test('services, horaires et photos', () => {

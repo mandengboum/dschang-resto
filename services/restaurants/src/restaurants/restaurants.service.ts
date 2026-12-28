@@ -513,8 +513,8 @@ export class RestaurantsService {
           s.quartier,
           s.telephone,
           s.photos ?? [],
-          s.position?.lat ?? null,
-          s.position?.lng ?? null,
+          s.position!.lat,
+          s.position!.lng,
           sv.livraison ?? false,
           sv.emporter ?? false,
           sv.reservation ?? false,
@@ -558,10 +558,8 @@ export class RestaurantsService {
       champ('quartier', s.quartier);
       champ('telephone', s.telephone);
       champ('photos', s.photos);
-      if (s.position !== undefined) {
-        colonnes.push(['position_lat', s.position?.lat ?? null]);
-        colonnes.push(['position_lng', s.position?.lng ?? null]);
-      }
+      champ('position_lat', s.position?.lat);
+      champ('position_lng', s.position?.lng);
       const sv = s.services ?? {};
       champ('livraison', sv.livraison);
       champ('emporter', sv.emporter);

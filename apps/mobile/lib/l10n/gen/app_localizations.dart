@@ -3098,7 +3098,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoChampHoraires.
   ///
   /// In fr, this message translates to:
-  /// **'Horaires (tous les jours)'**
+  /// **'Jours et horaires d\'ouverture'**
   String get restoChampHoraires;
 
   /// No description provided for @restoChampNom.
@@ -3134,8 +3134,8 @@ abstract class AppLocalizations {
   /// No description provided for @restoFormulaireIncomplet.
   ///
   /// In fr, this message translates to:
-  /// **'Complétez les champs requis (nom, adresse, quartier, cuisines, téléphone) et vérifiez les horaires.'**
-  String get restoFormulaireIncomplet;
+  /// **'Il manque encore : {champs}.'**
+  String restoFormulaireIncomplet(String champs);
 
   /// No description provided for @restoInscrireAide.
   ///
@@ -4028,7 +4028,7 @@ abstract class AppLocalizations {
   /// No description provided for @positionRestoAide.
   ///
   /// In fr, this message translates to:
-  /// **'Pour apparaître parmi les restaurants proches.'**
+  /// **'Obligatoire. Placez le repère sur votre restaurant : les clients et les livreurs vous trouveront.'**
   String get positionRestoAide;
 
   /// No description provided for @positionChoisie.
@@ -4060,6 +4060,66 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Confirmer cette position'**
   String get positionConfirmer;
+
+  /// No description provided for @horairesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Horaires d\'ouverture'**
+  String get horairesTitre;
+
+  /// No description provided for @horairesAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Obligatoire. Activez chaque jour où vous êtes ouvert, puis choisissez les heures.'**
+  String get horairesAide;
+
+  /// No description provided for @horairesToutPareil.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tous les jours comme {jour}'**
+  String horairesToutPareil(String jour);
+
+  /// No description provided for @horairesLendemain.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le lendemain'**
+  String get horairesLendemain;
+
+  /// No description provided for @horaires24h.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvert 24 h'**
+  String get horaires24h;
+
+  /// No description provided for @horairesAjouterPause.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une pause'**
+  String get horairesAjouterPause;
+
+  /// No description provided for @horairesRetirerPause.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer la pause'**
+  String get horairesRetirerPause;
+
+  /// No description provided for @horairesConflit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Deux plages horaires du même jour se chevauchent.'**
+  String get horairesConflit;
+
+  /// No description provided for @positionHorsVille.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce point est trop loin de Dschang. Placez le repère sur votre restaurant.'**
+  String get positionHorsVille;
+
+  /// No description provided for @restoBandeauIncomplet.
+  ///
+  /// In fr, this message translates to:
+  /// **'La fiche de {nom} est incomplète. À ajouter : {champs}.'**
+  String restoBandeauIncomplet(String nom, String champs);
 
   /// No description provided for @actionRetirer.
   ///

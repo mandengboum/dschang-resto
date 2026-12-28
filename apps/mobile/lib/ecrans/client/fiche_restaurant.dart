@@ -10,6 +10,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../../ui/horaires.dart';
 import '../../ui/mouvement.dart';
 import '../../ui/squelettes.dart';
 import 'commun_client.dart';
@@ -286,7 +287,7 @@ class _BandeauInfos extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final r = restaurant;
-    final aujourdhui = r.horaires.where((h) => h.jour == DateTime.now().weekday).firstOrNull;
+    final aujourdhui = plagesDuJour(r.horaires, DateTime.now().weekday);
 
     Widget colonne(IconData i, String a, String b, {Color c = Couleurs.encre, VoidCallback? onTap}) => Expanded(
       child: InkWell(
@@ -324,8 +325,9 @@ class _BandeauInfos extends StatelessWidget {
         children: [
           colonne(
             Icons.schedule_rounded,
-            aujourdhui == null ? l.restaurantFerme : '${aujourdhui.ouverture}–${aujourdhui.fermeture}',
+            formaterPlages(l, aujourdhui),
             l.infoAujourdhui,
+            onTap: r.horaires.isEmpty ? null : () => montrerHoraires(context, r.horaires),
           ),
           if (r.services.livraison)
             colonne(
