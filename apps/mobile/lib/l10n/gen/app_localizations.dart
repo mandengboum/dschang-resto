@@ -5069,6 +5069,78 @@ abstract class AppLocalizations {
   /// **'Annulée par le client'**
   String get suiviAnnuleeMotif;
 
+  /// No description provided for @bienvenuePlatsTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une petite faim ?'**
+  String get bienvenuePlatsTitre;
+
+  /// No description provided for @bienvenuePlatsTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Achu sauce jaune, ndolé, grillades : commandez dans les restaurants de Dschang.'**
+  String get bienvenuePlatsTexte;
+
+  /// No description provided for @bienvenueLivraisonTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suivez votre livreur'**
+  String get bienvenueLivraisonTitre;
+
+  /// No description provided for @bienvenueLivraisonTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Regardez sa position sur la carte, du restaurant jusqu\'à votre porte.'**
+  String get bienvenueLivraisonTexte;
+
+  /// No description provided for @bienvenueTableTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservez votre table'**
+  String get bienvenueTableTitre;
+
+  /// No description provided for @bienvenueTableTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez la date, l\'heure et le nombre de places. Le restaurant vous répond dans l\'app.'**
+  String get bienvenueTableTexte;
+
+  /// No description provided for @bienvenuePaiementTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Payez comme vous voulez'**
+  String get bienvenuePaiementTitre;
+
+  /// No description provided for @bienvenuePaiementTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par MTN MoMo, Orange Money ou en espèces.'**
+  String get bienvenuePaiementTexte;
+
+  /// No description provided for @bienvenueEtape.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écran {numero} sur {total}'**
+  String bienvenueEtape(int numero, int total);
+
+  /// No description provided for @actionSuivant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suivant'**
+  String get actionSuivant;
+
+  /// No description provided for @actionPasser.
+  ///
+  /// In fr, this message translates to:
+  /// **'Passer'**
+  String get actionPasser;
+
+  /// No description provided for @actionJaiUnCompte.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'ai déjà un compte'**
+  String get actionJaiUnCompte;
+
   /// No description provided for @erreurEspecesRefusees.
   ///
   /// In fr, this message translates to:

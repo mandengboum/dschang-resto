@@ -28,7 +28,7 @@ void main() {
         overrides: [
           apiProvider.overrideWithValue(ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1))),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
-          preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          preferencesProvider.overrideWithValue(PreferencesMemoire({ClesPreferences.bienvenueVue: 'oui'})),
           fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
         ],
         child: const AppDschang(),

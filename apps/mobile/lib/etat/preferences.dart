@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Petites valeurs gardées sur l'appareil entre deux lancements : langue, panier, rôle de démo.
+/// Petites valeurs gardées sur l'appareil entre deux lancements : langue, panier, rôle de démo,
+/// écrans de bienvenue déjà vus.
 /// (La session réelle, elle, reste dans le stockage chiffré : voir StockageSession.)
 abstract interface class PreferencesLocales {
   Future<String?> lire(String cle);
@@ -55,4 +56,5 @@ abstract final class ClesPreferences {
   static const langue = 'langue';
   static const panier = 'panier';
   static const roleDemo = 'role_demo';
+  static const bienvenueVue = 'bienvenue_vue';
 }
