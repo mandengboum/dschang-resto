@@ -27,6 +27,7 @@ import 'ecrans/livreur/historique.dart';
 import 'ecrans/livreur/inscription_livreur.dart';
 import 'ecrans/livreur/toutes_courses.dart';
 import 'ecrans/livreur/travailler_restaurant.dart';
+import 'ecrans/notifications.dart';
 import 'ecrans/pro/coquilles.dart';
 import 'ecrans/pro/commun_pro.dart';
 import 'ecrans/regles.dart';
@@ -104,6 +105,11 @@ final routeurProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (_, s, enfant) => CadreEspace(chemin: s.uri.path, child: enfant),
         routes: [
+          for (final r in Role.values)
+            GoRoute(
+              path: '/${r.valeur}/notifications',
+              builder: (_, _) => EcranNotifications(espace: r),
+            ),
           for (final r in Role.values) ...[
             GoRoute(
               path: '/${r.valeur}/aide',

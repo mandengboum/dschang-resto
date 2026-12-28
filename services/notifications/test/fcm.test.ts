@@ -54,6 +54,9 @@ test('OAuth : JWT RS256 signé par le compte de service, jeton gardé entre deux
       token: 'jeton-a',
       notification: { title: 'Suivi', body: 'Prête' },
       data: { type: 'commande_statut' },
+      android: { priority: 'HIGH', notification: { sound: 'default' } },
+      apns: { payload: { aps: { sound: 'default' } } },
+      webpush: { headers: { Urgency: 'high' }, notification: { icon: 'icons/Icon-192.png' } },
     },
   });
 });

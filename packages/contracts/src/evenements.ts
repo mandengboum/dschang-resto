@@ -147,6 +147,8 @@ export interface ChargesUtiles {
     /** Avec `non_remise` : raison, et espèces que le livreur dit avoir encaissées. */
     probleme?: TypeProbleme;
     especesEncaissees?: MontantXaf;
+    /** Auteur du changement (absent s'il est automatique) : distingue un refus du livreur d'un retrait par le restaurant. */
+    parUtilisateurId?: Uuid;
   };
   /** Cinquième code faux : la remise est bloquée jusqu'au déblocage par le restaurant ou l'admin. */
   'livraisons.course.code_bloque': {

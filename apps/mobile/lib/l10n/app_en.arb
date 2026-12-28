@@ -676,6 +676,43 @@
       }
     }
   },
+  "notificationsToutLire": "Mark all as read",
+  "notificationsAujourdhui": "Today",
+  "notificationsHier": "Yesterday",
+  "notificationsPlusTot": "Earlier",
+  "notificationsInstant": "Just now",
+  "notificationsVide": "No notifications",
+  "notificationsVideAide": "Your orders, bookings and announcements will show up here.",
+  "notificationsNonLue": "Unread",
+  "notificationsAlertesTitre": "Get alerts in your browser",
+  "notificationsAlertesAide": "Get an alert even while you are on another tab.",
+  "notificationsAlertesActiver": "Turn on alerts",
+  "notificationsAlertesActivees": "Alerts are on in this browser.",
+  "notificationsAlertesRefusees": "Alerts are blocked for this site. You can allow them in your browser settings.",
+  "notificationsNombre": "{n, plural, =1{1 unread notification} other{{n} unread notifications}}",
+  "@notificationsNombre": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsIlYA": "{n} min ago",
+  "@notificationsIlYA": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsNouvelles": "{n} new notifications",
+  "@notificationsNouvelles": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "carteTitre": "Nearby restaurants",
   "carteVoirCarte": "View on map",
   "carteMaPosition": "My location",

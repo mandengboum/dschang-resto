@@ -11,6 +11,8 @@ import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../../etat/donnees_client.dart' show categoriesProvider;
+import '../../ui/adaptatif.dart';
+import '../../ui/notifications.dart';
 import '../pro/commun_pro.dart';
 import '../pro/deblocage_code.dart';
 import 'etat_restaurateur.dart';
@@ -68,6 +70,10 @@ class _EtatCommandesResto extends ConsumerState<EcranCommandesResto> {
                   fond: resto.ouvertMaintenant ? Couleurs.feuilleClair : Couleurs.brume,
                   couleur: resto.ouvertMaintenant ? Couleurs.feuilleTexte : Couleurs.gris,
                 ),
+              if (!estLarge(context)) ...[
+                const SizedBox(width: Espace.e8),
+                const BoutonNotifications(espace: Role.restaurateur),
+              ],
               const SizedBox(width: Espace.e8),
               BoutonIcone(
                 icone: Icons.person_outline_rounded,

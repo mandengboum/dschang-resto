@@ -91,6 +91,7 @@ export async function enregistrerStatut(
       ancien: course.statut,
       nouveau: vers,
       ...(probleme ? { probleme, especesEncaissees: maj.especesEncaissees ?? 0 } : {}),
+      ...(par ? { parUtilisateurId: par } : {}),
     },
     correlationId,
   );

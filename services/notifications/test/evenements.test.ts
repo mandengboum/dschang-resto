@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
+  ADMIN,
   AUTRE_PROPRIETAIRE,
   AUTRE_RESTAURANT,
   boite,
@@ -329,7 +330,103 @@ describe('routage des événements vers les destinataires', () => {
     ctx.annuaire.restaurants.set(restaurantId, { nom: 'Nouveau', proprietaireId: PROPRIETAIRE });
     await ctx.traitement.traiter(avis());
     assert.equal(ctx.annuaire.appelsRestaurant, 1, 'relu par restaurants.restaurant.resume');
-    assert.equal((await boite(ctx.base, PROPRIETAIRE)).length, 2);
+    assert.deepEqual(
+      (await boite(ctx.base, PROPRIETAIRE)).map((n) => n.type),
+      ['avis_publie', 'restaurant_decide', 'avis_publie'],
+    );
+  });
+
+  test('course refusée par le livreur : le restaurateur ; retirée par le restaurant : personne', async () => {
+    const retour = (par?: string) =>
+      evt('livraisons.course.statut_change', {
+        courseId: randomUUID(),
+        commandeId: '0c000000-0000-4000-8000-000000000003',
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        livreurId: LIVREUR,
+        ancien: 'proposee',
+        nouveau: 'a_attribuer',
+        ...(par ? { parUtilisateurId: par } : {}),
+      });
+    await ctx.traitement.traiter(retour(PROPRIETAIRE));
+    await ctx.traitement.traiter(retour());
+    assert.deepEqual(await boite(ctx.base, PROPRIETAIRE), []);
+    await ctx.traitement.traiter(retour(LIVREUR));
+    const [n] = await boite(ctx.base, PROPRIETAIRE);
+    assert.equal(n!.type, 'course_refusee');
+    assert.equal(n!.lien, '/commandes/0c000000-0000-4000-8000-000000000003');
+  });
+
+  test('inscriptions à valider : les admins connus ; décision : l’intéressé, avec le motif', async () => {
+    await ctx.traitement.traiter(
+      evt('comptes.utilisateur.cree', { utilisateurId: ADMIN, roles: ['admin'], langue: 'fr' }),
+    );
+    await ctx.traitement.traiter(
+      evt('restaurants.restaurant.soumis', {
+        restaurantId: RESTAURANT,
+        proprietaireId: PROPRIETAIRE,
+        nom: 'Chez Mama Dschang',
+      }),
+    );
+    await ctx.traitement.traiter(
+      evt('livraisons.livreur.inscrit', { livreurId: LIVREUR, type: 'independant' }),
+    );
+    // Ajouté par un restaurant : validé d'office, rien à faire pour l'admin.
+    await ctx.traitement.traiter(
+      evt('livraisons.livreur.inscrit', {
+        livreurId: randomUUID(),
+        type: 'restaurant',
+        restaurantId: RESTAURANT,
+      }),
+    );
+    await ctx.traitement.traiter(
+      evt('livraisons.reclamation.ouverte', {
+        reclamationId: randomUUID(),
+        courseId: randomUUID(),
+        commandeId: randomUUID(),
+        restaurantId: randomUUID(),
+        clientId: CLIENT,
+        motif: 'incomplete',
+      }),
+    );
+    assert.deepEqual(
+      (await boite(ctx.base, ADMIN)).map((n) => n.type),
+      ['restaurant_a_valider', 'livreur_a_valider', 'reclamation_a_trancher'],
+    );
+    assert.deepEqual(await boite(ctx.base, PROPRIETAIRE), []);
+
+    await ctx.traitement.traiter(
+      evt('restaurants.restaurant.refuse', {
+        restaurantId: RESTAURANT,
+        proprietaireId: PROPRIETAIRE,
+        adminId: ADMIN,
+        motif: 'NIU illisible',
+      }),
+    );
+    await ctx.traitement.traiter(
+      evt('livraisons.livreur.statut_change', {
+        livreurId: LIVREUR,
+        ancien: 'en_attente',
+        nouveau: 'valide',
+        parUtilisateurId: ADMIN,
+      }),
+    );
+    assert.equal(
+      (await boite(ctx.base, PROPRIETAIRE))[0]!.texte,
+      'Chez Mama Dschang : votre restaurant n’a pas été validé. Motif : NIU illisible',
+    );
+    assert.equal((await boite(ctx.base, LIVREUR))[0]!.titre, 'Profil validé');
+  });
+
+  test('réponse à un avis : le client', async () => {
+    await ctx.traitement.traiter(
+      evt('avis.reponse.publiee', {
+        avisId: randomUUID(),
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+      }),
+    );
+    assert.equal((await boite(ctx.base, CLIENT))[0]!.type, 'avis_reponse');
   });
 
   test('Restaurants muet : l’événement échoue (relivré plus tard) sans être marqué traité', async () => {

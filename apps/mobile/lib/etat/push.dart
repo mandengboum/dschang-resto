@@ -30,11 +30,19 @@ class ConfigFirebase {
 
 /// Source des jetons d'appareil : Firebase Cloud Messaging en vrai, un double dans les tests.
 abstract interface class SourcePush {
-  /// Demande l'autorisation et renvoie le jeton de l'appareil, ou `null` si refusé ou indisponible.
-  Future<String?> jeton();
+  /// Renvoie le jeton de l'appareil, ou `null` si refusé ou indisponible. Avec [demander], pose la question
+  /// à l'utilisateur ; sinon le jeton n'est rendu que si l'autorisation est déjà accordée.
+  Future<String?> jeton({bool demander = true});
 
   /// Nouveaux jetons émis par Firebase (rotation).
   Stream<String> get renouvellements;
+
+  /// Un push vient d'arriver pendant que l'app est ouverte (le système ne l'affiche pas).
+  Stream<void> get receptions;
+
+  /// Données (`type`, `lien`, `notificationId`) des pushs touchés par l'utilisateur, y compris celui
+  /// qui a lancé l'app.
+  Stream<Map<String, String>> get ouvertures;
 }
 
 class SourcePushFirebase implements SourcePush {
@@ -43,36 +51,43 @@ class SourcePushFirebase implements SourcePush {
   Future<FirebaseMessaging?>? _pret;
 
   Future<FirebaseMessaging?> _initialiser() => _pret ??= () async {
-        try {
-          if (Firebase.apps.isEmpty) {
-            await Firebase.initializeApp(
-              options: FirebaseOptions(
-                apiKey: config.apiKey,
-                appId: config.appId,
-                messagingSenderId: config.senderId,
-                projectId: config.projectId,
-              ),
-            );
-          }
-          return FirebaseMessaging.instance;
-        } catch (e) {
-          debugPrint('Push : Firebase indisponible ($e)');
-          return null;
-        }
-      }();
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: FirebaseOptions(
+            apiKey: config.apiKey,
+            appId: config.appId,
+            messagingSenderId: config.senderId,
+            projectId: config.projectId,
+          ),
+        );
+      }
+      return FirebaseMessaging.instance;
+    } catch (e) {
+      debugPrint('Push : Firebase indisponible ($e)');
+      return null;
+    }
+  }();
 
   @override
-  Future<String?> jeton() async {
+  Future<String?> jeton({bool demander = true}) async {
     final m = await _initialiser();
     if (m == null) return null;
     try {
-      final r = await m.requestPermission();
-      if (r.authorizationStatus == AuthorizationStatus.denied) return null;
+      final r = demander ? await m.requestPermission() : await m.getNotificationSettings();
+      if (r.authorizationStatus == AuthorizationStatus.denied ||
+          r.authorizationStatus == AuthorizationStatus.notDetermined) {
+        return null;
+      }
       if (kIsWeb && config.vapidKey.isEmpty) return null;
       // Jeton d'enregistrement classique : c'est ce que le service Notifications envoie à l'API FCM v1.
       // L'API par identifiant d'installation (register/onRegistered) exige un réglage natif en plus.
       // ignore: deprecated_member_use
-      return await m.getToken(vapidKey: kIsWeb ? config.vapidKey : null);
+      return await m.getToken(
+        vapidKey: kIsWeb ? config.vapidKey : null,
+        // Chemin relatif : le site peut être servi sous un sous-dossier (GitHub Pages).
+        serviceWorkerScriptPath: kIsWeb ? 'firebase-messaging-sw.js' : null,
+      );
     } catch (e) {
       // Navigateur sans service worker, Play Services absents… : pas de push, l'app continue.
       debugPrint('Push : jeton indisponible ($e)');
@@ -86,6 +101,21 @@ class SourcePushFirebase implements SourcePush {
     // ignore: deprecated_member_use
     if (m != null) yield* m.onTokenRefresh;
   }
+
+  @override
+  Stream<void> get receptions async* {
+    if (await _initialiser() != null) yield* FirebaseMessaging.onMessage;
+  }
+
+  @override
+  Stream<Map<String, String>> get ouvertures async* {
+    final m = await _initialiser();
+    if (m == null) return;
+    Map<String, String> donnees(RemoteMessage r) => r.data.map((k, v) => MapEntry(k, '$v'));
+    final initial = await m.getInitialMessage();
+    if (initial != null) yield donnees(initial);
+    yield* FirebaseMessaging.onMessageOpenedApp.map(donnees);
+  }
 }
 
 /// Plateforme envoyée avec le jeton (`POST /appareils`).
@@ -98,7 +128,7 @@ Plateforme plateformeCourante() {
 /// du jeton, et l'oublie à la déconnexion. Toute erreur est silencieuse : le push est un plus.
 class EnregistreurAppareil {
   EnregistreurAppareil(this._source, {Plateforme Function()? plateforme})
-      : _plateforme = plateforme ?? plateformeCourante;
+    : _plateforme = plateforme ?? plateformeCourante;
 
   final SourcePush? _source;
   final Plateforme Function() _plateforme;
@@ -107,11 +137,16 @@ class EnregistreurAppareil {
 
   String? get jetonEnregistre => _jeton;
 
-  Future<void> enregistrer(ApiDschang api) async {
+  Stream<void> get receptions => _source?.receptions ?? const Stream.empty();
+  Stream<Map<String, String>> get ouvertures => _source?.ouvertures ?? const Stream.empty();
+
+  /// Les navigateurs n'acceptent la demande d'autorisation qu'après un clic : sur le web, [demander] n'est
+  /// vrai que depuis le bouton « Activer les alertes ».
+  Future<void> enregistrer(ApiDschang api, {bool demander = !kIsWeb}) async {
     final source = _source;
     if (source == null) return;
     try {
-      final jeton = await source.jeton();
+      final jeton = await source.jeton(demander: demander);
       if (jeton == null || jeton.isEmpty) return;
       await api.enregistrerAppareil(jeton, _plateforme());
       _jeton = jeton;

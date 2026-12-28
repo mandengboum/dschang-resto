@@ -40,7 +40,19 @@ export type Gabarit =
   | { type: 'livraison_non_remise'; restaurant?: string; probleme: TypeProbleme }
   | { type: 'course_non_remise'; probleme: TypeProbleme }
   | { type: 'reclamation_ouverte'; motif: MotifReclamation }
+  | { type: 'reclamation_a_trancher'; motif: MotifReclamation }
   | { type: 'reclamation_tranchee'; acceptee: boolean; remboursee: boolean; reponse?: string }
+  | { type: 'course_refusee' }
+  | { type: 'restaurant_a_valider'; restaurant: string }
+  | {
+      type: 'restaurant_decide';
+      restaurant?: string;
+      decision: 'valide' | 'refuse' | 'suspendu';
+      motif?: string;
+    }
+  | { type: 'livreur_a_valider' }
+  | { type: 'livreur_decide'; decision: 'valide' | 'refuse' | 'suspendu' }
+  | { type: 'avis_reponse'; restaurant?: string }
   | { type: 'collaboration_demandee' }
   | { type: 'collaboration_decidee'; restaurant?: string; acceptee: boolean }
   | { type: 'avis_publie'; note: number }
@@ -298,6 +310,11 @@ export function composer(g: Gabarit, langue: Langue): Message {
           ? `${majuscule(MOTIFS_RECLAMATION[g.motif].fr)}. L’administrateur va examiner la réclamation.`
           : `${majuscule(MOTIFS_RECLAMATION[g.motif].en)}. The administrator will review the complaint.`,
       };
+    case 'reclamation_a_trancher':
+      return {
+        titre: fr ? 'Réclamation à trancher' : 'Complaint to settle',
+        texte: `${majuscule(MOTIFS_RECLAMATION[g.motif][langue])}.`,
+      };
     case 'reclamation_tranchee': {
       const base = g.acceptee
         ? fr
@@ -316,6 +333,63 @@ export function composer(g: Gabarit, langue: Langue): Message {
         texte: base + rendu + (g.reponse ? ` ${g.reponse}` : ''),
       };
     }
+    case 'course_refusee':
+      return fr
+        ? {
+            titre: 'Livreur indisponible',
+            texte: 'Le livreur a renoncé à la course. Choisissez un autre livreur.',
+          }
+        : {
+            titre: 'Rider unavailable',
+            texte: 'The rider gave up the delivery. Please choose another rider.',
+          };
+    case 'restaurant_a_valider':
+      return fr
+        ? { titre: 'Restaurant à valider', texte: `${g.restaurant} attend votre validation.` }
+        : { titre: 'Restaurant to review', texte: `${g.restaurant} is awaiting your approval.` };
+    case 'restaurant_decide': {
+      const [titre, texte] = {
+        valide: fr
+          ? ['Restaurant validé', 'votre restaurant est validé et visible des clients.']
+          : ['Restaurant approved', 'your restaurant is approved and visible to customers.'],
+        refuse: fr
+          ? ['Restaurant refusé', 'votre restaurant n’a pas été validé.']
+          : ['Restaurant declined', 'your restaurant was not approved.'],
+        suspendu: fr
+          ? ['Restaurant suspendu', 'votre restaurant est suspendu.']
+          : ['Restaurant suspended', 'your restaurant is suspended.'],
+      }[g.decision] as [string, string];
+      const motif = g.motif ? (fr ? ` Motif : ${g.motif}` : ` Reason: ${g.motif}`) : '';
+      return { titre, texte: resto(g.restaurant, texte + motif) };
+    }
+    case 'livreur_a_valider':
+      return fr
+        ? { titre: 'Livreur à valider', texte: 'Un nouveau livreur attend votre validation.' }
+        : { titre: 'Rider to review', texte: 'A new rider is awaiting your approval.' };
+    case 'livreur_decide': {
+      const [titre, texte] = {
+        valide: fr
+          ? ['Profil validé', 'Votre profil livreur est validé. Vous pouvez recevoir des courses.']
+          : ['Profile approved', 'Your rider profile is approved. You can now receive deliveries.'],
+        refuse: fr
+          ? ['Profil refusé', 'Votre profil livreur n’a pas été validé.']
+          : ['Profile declined', 'Your rider profile was not approved.'],
+        suspendu: fr
+          ? ['Profil suspendu', 'Votre profil livreur est suspendu.']
+          : ['Profile suspended', 'Your rider profile is suspended.'],
+      }[g.decision] as [string, string];
+      return { titre, texte };
+    }
+    case 'avis_reponse':
+      return fr
+        ? {
+            titre: 'Réponse à votre avis',
+            texte: resto(g.restaurant, 'le restaurant a répondu à votre avis.'),
+          }
+        : {
+            titre: 'Reply to your review',
+            texte: resto(g.restaurant, 'the restaurant replied to your review.'),
+          };
     case 'collaboration_demandee':
       return fr
         ? {
