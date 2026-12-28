@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { StatutCollaboration, StatutLivreur } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
+import { DepotLitiges } from '../depot-litiges.js';
 import { Depot, type Collaboration, type DossierLivreur, type Livreur } from '../depot.js';
 import { collaborationPermise, decisionLivreurPermise } from '../domaine/statuts.js';
 import { bornesPeriodeLocale } from '../domaine/temps.js';
@@ -35,6 +36,9 @@ export type LivreurApi = Omit<
   pieceIdentiteUrl?: string;
   dossier?: DossierLivreur;
   restaurants?: { restaurantId: string; restaurantNom?: string }[];
+  /** Courses non remises sur 30 jours, et signal d'un taux anormal : restaurateur et admin seulement. */
+  nonRemises?: number;
+  aSurveiller?: boolean;
 };
 
 function versApi(l: Livreur, options: { admin?: boolean; prive?: boolean } = {}): LivreurApi {
@@ -60,6 +64,7 @@ export class LivreursService {
 
   constructor(
     private readonly depot: Depot,
+    private readonly litiges: DepotLitiges,
     private readonly droits: Droits,
     @Inject(SOURCES) private readonly sources: Sources,
   ) {}
@@ -185,14 +190,31 @@ export class LivreursService {
 
   async livreursDuRestaurant(identite: Identite, restaurantId: string) {
     await this.droits.exigerGestionnaire(identite, restaurantId);
-    return (await this.depot.livreursDuRestaurant(restaurantId)).map((l) => versApi(l));
+    return this.avecSurveillance(
+      (await this.depot.livreursDuRestaurant(restaurantId)).map((l) => versApi(l)),
+    );
+  }
+
+  private async avecSurveillance(livreurs: LivreurApi[]): Promise<LivreurApi[]> {
+    const suivi = await this.litiges.surveillance(livreurs.map((l) => l.id));
+    return livreurs.map((l) => ({ ...l, ...suivi.get(l.id) }));
+  }
+
+  /** Total dû à chaque livreur du restaurant sur la période ; le restaurant les paie lui-même. */
+  async gainsDuRestaurant(identite: Identite, restaurantId: string, du: string, au: string) {
+    await this.droits.exigerGestionnaire(identite, restaurantId);
+    const { debut, fin } = bornesPeriodeLocale(du, au);
+    const parLivreur = await this.depot.gainsDuRestaurant(restaurantId, debut, fin);
+    return { du, au, total: parLivreur.reduce((s, l) => s + l.gains, 0), parLivreur };
   }
 
   // ---- Admin ----
 
   async listerAdmin(identite: Identite, statut?: StatutLivreur) {
     exigerRole(identite, 'admin');
-    return (await this.depot.listerLivreursAdmin(statut)).map((l) => versApi(l, { admin: true }));
+    return this.avecSurveillance(
+      (await this.depot.listerLivreursAdmin(statut)).map((l) => versApi(l, { admin: true })),
+    );
   }
 
   async decider(

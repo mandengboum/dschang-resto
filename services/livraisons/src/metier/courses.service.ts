@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { Evenement, StatutCourse } from '@resto/contracts';
+import type { Evenement, StatutCourse, TypeProbleme } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
+import { DepotLitiges, type Probleme, type Reclamation } from '../depot-litiges.js';
 import { Depot, type Course } from '../depot.js';
 import {
   chiffrerCode,
@@ -41,20 +42,39 @@ export interface CourseApi {
   fraisLivraison: number;
   codeRemise?: string;
   essaisCodeRestants: number;
+  /** Signalé par le livreur ; la photo n'est montrée qu'à lui et à l'admin. */
+  probleme?: Omit<Probleme, 'photoUrl'> & { photoUrl?: string };
+  /** Réclamation du client : visible de lui et de l'admin seulement. */
+  reclamation?: Reclamation;
   historique: { statut: StatutCourse; le: string }[];
 }
 
+/** Statuts où un problème ou une réclamation peut exister. */
+const LITIGE_POSSIBLE: readonly StatutCourse[] = ['recuperee', 'livree', 'non_remise'];
+
+/** Ce que montre `versApi` en plus du commun, selon qui regarde. */
+interface Vue {
+  code?: boolean;
+  preuve?: boolean;
+  reclamation?: boolean;
+}
+
 /** Écrit le changement de statut, son historique et l'événement `livraisons.course.statut_change`. */
-async function enregistrerStatut(
+export async function enregistrerStatut(
   depot: Depot,
   c: pg.PoolClient,
   course: Course,
   vers: StatutCourse,
   par: string | undefined,
-  champs: { livreurId?: string | null; especesEncaissees?: number; note?: string } = {},
+  champs: {
+    livreurId?: string | null;
+    especesEncaissees?: number;
+    note?: string;
+    probleme?: TypeProbleme;
+  } = {},
   correlationId?: string,
 ) {
-  const { note, ...maj } = champs;
+  const { note, probleme, ...maj } = champs;
   await depot.changerStatutCourse(c, course.id, vers, maj);
   const livreurId = 'livreurId' in champs ? (champs.livreurId ?? undefined) : course.livreurId;
   await depot.historiser(c, course.id, course.statut, vers, livreurId, par, note);
@@ -70,6 +90,7 @@ async function enregistrerStatut(
       ...((livreurId ?? course.livreurId) ? { livreurId: (livreurId ?? course.livreurId)! } : {}),
       ancien: course.statut,
       nouveau: vers,
+      ...(probleme ? { probleme, especesEncaissees: maj.especesEncaissees ?? 0 } : {}),
       ...(par ? { parUtilisateurId: par } : {}),
     },
     correlationId,
@@ -103,6 +124,7 @@ export class CoursesService {
 
   constructor(
     private readonly depot: Depot,
+    private readonly litiges: DepotLitiges,
     private readonly droits: Droits,
     @Inject(SOURCES) private readonly sources: Sources,
   ) {
@@ -117,8 +139,12 @@ export class CoursesService {
 
   // ---- Lecture ----
 
-  private async versApi(course: Course, avecCode: boolean): Promise<CourseApi> {
+  private async versApi(course: Course, vue: Vue = {}): Promise<CourseApi> {
     const l = course.livraison;
+    const litige = LITIGE_POSSIBLE.includes(course.statut);
+    const probleme = litige ? await this.litiges.lireProbleme(course.id) : null;
+    const reclamation =
+      litige && vue.reclamation ? await this.litiges.lireReclamationDeCourse(course.id) : null;
     return {
       id: course.id,
       commandeId: course.commandeId,
@@ -140,10 +166,14 @@ export class CoursesService {
       ...(course.positionLivreur ? { positionLivreur: course.positionLivreur } : {}),
       aEncaisser: course.aEncaisser,
       fraisLivraison: course.fraisLivraison,
-      ...(avecCode && CODE_UTILE.includes(course.statut)
+      ...(vue.code && CODE_UTILE.includes(course.statut)
         ? { codeRemise: dechiffrerCode(course.codeChiffre, course.id, this.cle) }
         : {}),
       essaisCodeRestants: Math.max(0, ESSAIS_CODE_MAX - course.essaisCode),
+      ...(probleme
+        ? { probleme: { ...probleme, photoUrl: vue.preuve ? probleme.photoUrl : undefined } }
+        : {}),
+      ...(reclamation ? { reclamation } : {}),
       historique: await this.depot.historique(course.id),
     };
   }
@@ -185,18 +215,33 @@ export class CoursesService {
     const course = await this.depot.lireCourseParCommande(commandeId);
     const role = course ? await this.roleLecture(identite, course) : null;
     if (!course || !role) throw new ErreurMetier('COURSE_INTROUVABLE');
-    return this.versApi(await this.completer(course), role === 'client');
+    return this.versApi(await this.completer(course), {
+      code: role === 'client',
+      reclamation: role === 'client',
+      preuve: role === 'livreur',
+    });
   }
 
   /** Requête interne `livraisons.course.lire` (flux SSE de la passerelle) : jamais de code. */
   async lireInterne(courseId: string): Promise<CourseApi | null> {
     const course = await this.depot.lireCourse(courseId);
-    return course ? this.versApi(course, false) : null;
+    return course ? this.versApi(course) : null;
+  }
+
+  async vueLivreur(courseId: string): Promise<CourseApi> {
+    return this.versApi((await this.depot.lireCourse(courseId))!, { preuve: true });
+  }
+
+  /** Pour trancher une réclamation : avec la photo du livreur. */
+  async vueAdmin(course: Course): Promise<CourseApi> {
+    return this.versApi(course, { preuve: true });
   }
 
   async mesCourses(identite: Identite, filtres: { restaurantId?: string; enCours?: boolean }) {
     const courses = await this.depot.coursesDuLivreur(identite.utilisateurId, filtres);
-    return Promise.all(courses.map(async (c) => this.versApi(await this.completer(c), false)));
+    return Promise.all(
+      courses.map(async (c) => this.versApi(await this.completer(c), { preuve: true })),
+    );
   }
 
   // ---- Événements de Commandes ----
@@ -280,6 +325,7 @@ export class CoursesService {
     return this.depot.base.transaction(async (c) => {
       if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
       await this.depot.anonymiserUtilisateur(c, e.donnees.utilisateurId);
+      await this.litiges.anonymiser(c, e.donnees.utilisateurId);
       return 'applique';
     });
   }
@@ -331,7 +377,7 @@ export class CoursesService {
         correlationId,
       );
     });
-    return this.versApi(await this.completer((await this.depot.lireCourse(courseId))!), false);
+    return this.versApi(await this.completer((await this.depot.lireCourse(courseId))!));
   }
 
   /**
@@ -370,7 +416,8 @@ export class CoursesService {
       if (!infos.ok) {
         throw new ErreurMetier('SERVICE_INDISPONIBLE', { requete: 'commandes.commande.livraison' });
       }
-      if (infos.valeur.statut !== 'prete') {
+      // `en_route` : commande partie avant d'avoir un livreur dans l'application.
+      if (infos.valeur.statut !== 'prete' && infos.valeur.statut !== 'en_route') {
         throw new ErreurMetier('TRANSITION_INTERDITE', {
           de: course.statut,
           vers,
@@ -426,12 +473,29 @@ export class CoursesService {
       const attendu = dechiffrerCode(cr.codeChiffre, cr.id, this.cle);
       if (!codeCorrect(saisie.codeRemise!, attendu)) {
         await this.depot.compterEssaiCode(c, cr.id);
-        return { faux: ESSAIS_CODE_MAX - cr.essaisCode - 1 };
+        const restants = ESSAIS_CODE_MAX - cr.essaisCode - 1;
+        if (restants === 0) {
+          await ajouterEvenement(
+            c,
+            'livraisons.course.code_bloque',
+            {
+              courseId: cr.id,
+              commandeId: cr.commandeId,
+              restaurantId: cr.restaurantId,
+              clientId: cr.clientId,
+              livreurId: par,
+            },
+            correlationId,
+          );
+        }
+        return { faux: restants };
       }
       const especes =
         cr.modePaiement === 'especes'
           ? (saisie.especesEncaissees ?? cr.aEncaisser)
           : (saisie.especesEncaissees ?? 0);
+      // Le client a donné son code pendant l'attente : le problème ne compte pas.
+      await this.litiges.changerStatutProbleme(c, cr.id, 'attente', 'resolu');
       await enregistrerStatut(
         this.depot,
         c,
@@ -448,7 +512,7 @@ export class CoursesService {
     if (typeof resultat === 'object') {
       throw new ErreurMetier('CODE_REMISE_INVALIDE', { essaisRestants: resultat.faux });
     }
-    return this.versApi((await this.depot.lireCourse(courseId))!, false);
+    return this.versApi((await this.depot.lireCourse(courseId))!, { preuve: role === 'livreur' });
   }
 
   /**
@@ -505,6 +569,6 @@ export class CoursesService {
         correlationId,
       );
     });
-    return this.versApi((await this.depot.lireCourse(courseId))!, false);
+    return this.versApi((await this.depot.lireCourse(courseId))!);
   }
 }
