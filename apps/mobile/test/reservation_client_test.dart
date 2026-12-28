@@ -22,7 +22,7 @@ void main() {
       overrides: [
         apiProvider.overrideWithValue(api),
         stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
-        preferencesProvider.overrideWithValue(PreferencesMemoire()),
+        preferencesProvider.overrideWithValue(PreferencesMemoire({ClesPreferences.bienvenueVue: 'oui'})),
       ],
     );
     addTearDown(conteneur.dispose);

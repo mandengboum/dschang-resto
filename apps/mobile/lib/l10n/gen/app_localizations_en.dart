@@ -2564,4 +2564,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get suiviAnnuleeMotif => 'Cancelled by the customer';
+
+  @override
+  String get bienvenuePlatsTitre => 'Feeling hungry?';
+
+  @override
+  String get bienvenuePlatsTexte => 'Achu with yellow soup, ndolé, grills: order from restaurants in Dschang.';
+
+  @override
+  String get bienvenueLivraisonTitre => 'Follow your rider';
+
+  @override
+  String get bienvenueLivraisonTexte => 'See their position on the map, from the restaurant to your door.';
+
+  @override
+  String get bienvenueTableTitre => 'Book your table';
+
+  @override
+  String get bienvenueTableTexte =>
+      'Pick the date, the time and the number of seats. The restaurant replies in the app.';
+
+  @override
+  String get bienvenuePaiementTitre => 'Pay the way you like';
+
+  @override
+  String get bienvenuePaiementTexte => 'With MTN MoMo, Orange Money or cash.';
+
+  @override
+  String bienvenueEtape(int numero, int total) {
+    return 'Screen $numero of $total';
+  }
+
+  @override
+  String get actionSuivant => 'Next';
+
+  @override
+  String get actionPasser => 'Skip';
+
+  @override
+  String get actionJaiUnCompte => 'I already have an account';
 }

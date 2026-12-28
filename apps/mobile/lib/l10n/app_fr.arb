@@ -1277,5 +1277,27 @@
   "suiviAnnulerTitre": "Annuler cette commande ?",
   "suiviAnnulerTexte": "C'est gratuit tant que le restaurant ne l'a pas acceptée. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.",
   "suiviGarder": "Garder la commande",
-  "suiviAnnuleeMotif": "Annulée par le client"
+  "suiviAnnuleeMotif": "Annulée par le client",
+  "bienvenuePlatsTitre": "Une petite faim ?",
+  "bienvenuePlatsTexte": "Achu sauce jaune, ndolé, grillades : commandez dans les restaurants de Dschang.",
+  "bienvenueLivraisonTitre": "Suivez votre livreur",
+  "bienvenueLivraisonTexte": "Regardez sa position sur la carte, du restaurant jusqu'à votre porte.",
+  "bienvenueTableTitre": "Réservez votre table",
+  "bienvenueTableTexte": "Choisissez la date, l'heure et le nombre de places. Le restaurant vous répond dans l'app.",
+  "bienvenuePaiementTitre": "Payez comme vous voulez",
+  "bienvenuePaiementTexte": "Par MTN MoMo, Orange Money ou en espèces.",
+  "bienvenueEtape": "Écran {numero} sur {total}",
+  "@bienvenueEtape": {
+    "placeholders": {
+      "numero": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "actionSuivant": "Suivant",
+  "actionPasser": "Passer",
+  "actionJaiUnCompte": "J'ai déjà un compte"
 }

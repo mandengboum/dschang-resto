@@ -43,7 +43,7 @@ Future<void> capturer(WidgetTester t, String nom) async {
   });
 }
 
-Future<void> demarrer(WidgetTester t) async {
+Future<void> demarrer(WidgetTester t, {PreferencesMemoire? preferences}) async {
   t.view.physicalSize = const Size(390, 844);
   t.view.devicePixelRatio = 1;
   t.view.padding = const FakeViewPadding(top: 44, bottom: 20);
@@ -54,7 +54,9 @@ Future<void> demarrer(WidgetTester t) async {
         overrides: [
           apiProvider.overrideWithValue(ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1))),
           stockageSessionProvider.overrideWithValue(StockageSessionMemoire()),
-          preferencesProvider.overrideWithValue(PreferencesMemoire()),
+          preferencesProvider.overrideWithValue(
+            preferences ?? PreferencesMemoire({ClesPreferences.bienvenueVue: 'oui'}),
+          ),
           fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
         ],
         child: const AppDschang(),
@@ -132,6 +134,22 @@ void main() {
     await t.pumpAndSettle();
     await capturer(t, '06-reservation');
 
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('captures bienvenue', (t) async {
+    await demarrer(t, preferences: PreferencesMemoire());
+    // Le décodage des images a besoin du vrai temps, pas de celui du test.
+    await t.runAsync(() async {
+      for (final i in ['plats', 'livraison', 'table', 'paiement']) {
+        await precacheImage(AssetImage('assets/bienvenue/$i.webp'), t.element(find.byType(Scaffold)));
+      }
+    });
+    for (var i = 1; i <= 4; i++) {
+      await t.pumpAndSettle();
+      await capturer(t, '00-bienvenue-$i');
+      if (i < 4) await t.tap(find.text('Suivant'));
+    }
     await t.pumpWidget(const SizedBox());
   });
 

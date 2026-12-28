@@ -38,6 +38,10 @@ Les tuiles de `tile.openstreetmap.org` sont offertes sans garantie de service, e
 
 Sur le web, le navigateur ne donne la position qu'en HTTPS ou sur `localhost`.
 
+## Écrans de bienvenue
+
+`lib/ecrans/bienvenue.dart` : quatre écrans illustrés à la première ouverture, avant la connexion (« Suivant », « Passer »). Ils ne reviennent plus une fois passés (préférence `bienvenue_vue`) et ne s'affichent pas à partir de 900 px de large. Pour les revoir : effacer les données de l'app ou du site. Les dessins sont dans `design/bienvenue/*.svg`, exportés à 1080 px de large, fond transparent, dans `assets/bienvenue/*.webp`.
+
 ## Aide et À propos
 
 `lib/ecrans/aide.dart`, ouverts depuis le profil de chaque espace et depuis la connexion. La rubrique « Nous contacter » apparaît quand `SUPPORT_EMAIL` ou `SUPPORT_WHATSAPP` (numéro international) est fourni au build. La version affichée (`versionApp`) suit `pubspec.yaml`, un test le vérifie.
