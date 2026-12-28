@@ -48,6 +48,10 @@ export const SUJETS_ECOUTES = [
   'livraisons.collaboration.acceptee',
   'livraisons.collaboration.refusee',
   'livraisons.course.statut_change',
+  'livraisons.course.code_bloque',
+  'livraisons.probleme.signale',
+  'livraisons.reclamation.ouverte',
+  'livraisons.reclamation.tranchee',
   'avis.avis.publie',
   'avis.reponse.publiee',
   'notifications.annonce.publiee',
@@ -231,13 +235,82 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
           `/commandes/${d.commandeId}`,
         );
       }
-      if (d.nouveau !== 'proposee' || !d.livreurId) return [];
       const restaurant = await nomDe(ctx, d.restaurantId);
+      if (d.nouveau === 'non_remise' && d.probleme) {
+        const lien = `/commandes/${d.commandeId}`;
+        return [
+          {
+            utilisateurId: d.clientId,
+            gabarit: {
+              type: 'livraison_non_remise',
+              probleme: d.probleme,
+              ...(restaurant ? { restaurant } : {}),
+            },
+            lien,
+          },
+          ...(await pourProprietaire(
+            d.restaurantId,
+            { type: 'course_non_remise', probleme: d.probleme },
+            lien,
+          )),
+        ];
+      }
+      if (d.nouveau !== 'proposee' || !d.livreurId) return [];
       return [
         {
           utilisateurId: d.livreurId,
           gabarit: { type: 'course_proposee', ...(restaurant ? { restaurant } : {}) },
           lien: `/commandes/${d.commandeId}/course`,
+        },
+      ];
+    }
+    case 'livraisons.course.code_bloque': {
+      const d = (e as Evenement<'livraisons.course.code_bloque'>).donnees;
+      return pourProprietaire(
+        d.restaurantId,
+        { type: 'code_bloque' },
+        `/commandes/${d.commandeId}`,
+      );
+    }
+    case 'livraisons.probleme.signale': {
+      const d = (e as Evenement<'livraisons.probleme.signale'>).donnees;
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: {
+            type: 'livraison_probleme',
+            echeance: d.echeance,
+            ...(restaurant ? { restaurant } : {}),
+          },
+          lien: `/commandes/${d.commandeId}`,
+        },
+      ];
+    }
+    case 'livraisons.reclamation.ouverte': {
+      const d = (e as Evenement<'livraisons.reclamation.ouverte'>).donnees;
+      const lien = `/commandes/${d.commandeId}`;
+      return [
+        ...(await pourProprietaire(
+          d.restaurantId,
+          { type: 'reclamation_ouverte', motif: d.motif },
+          lien,
+        )),
+        ...(await pourAdmins({ type: 'reclamation_a_trancher', motif: d.motif }, lien)),
+      ];
+    }
+    case 'livraisons.reclamation.tranchee': {
+      const d = (e as Evenement<'livraisons.reclamation.tranchee'>).donnees;
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: {
+            type: 'reclamation_tranchee',
+            acceptee: d.decision === 'acceptee',
+            remboursee: d.rembourser,
+            ...(d.reponse ? { reponse: d.reponse } : {}),
+          },
+          lien: `/commandes/${d.commandeId}`,
         },
       ];
     }

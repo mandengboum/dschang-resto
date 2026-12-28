@@ -623,14 +623,17 @@ enum StatutCommande with ValeurApi {
   enRoute('en_route'),
   livree('livree'),
   servie('servie'),
-  annulee('annulee');
+  annulee('annulee'),
+
+  /// Livraison close sans le code du client (absent, refus du code ou repas gardé).
+  nonRemise('non_remise');
 
   const StatutCommande(this.valeur);
   @override
   final String valeur;
   static StatutCommande depuis(Object? v) => _enum(values, v);
 
-  bool get estFinal => const {refusee, livree, servie, annulee}.contains(this);
+  bool get estFinal => const {refusee, livree, servie, annulee, nonRemise}.contains(this);
 }
 
 enum StatutPaiementCommande with ValeurApi {

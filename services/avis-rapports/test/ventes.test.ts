@@ -21,12 +21,14 @@ import {
   type Contexte,
 } from './outils.js';
 
-const CHEMINS: Record<'servie' | 'livree' | 'annulee' | 'recue', StatutCommande[]> = {
-  recue: [],
-  annulee: ['annulee'],
-  servie: ['acceptee', 'en_preparation', 'prete', 'servie'],
-  livree: ['acceptee', 'en_preparation', 'prete', 'en_route', 'livree'],
-};
+const CHEMINS: Record<'servie' | 'livree' | 'annulee' | 'recue' | 'non_remise', StatutCommande[]> =
+  {
+    non_remise: ['acceptee', 'en_preparation', 'prete', 'en_route', 'non_remise'],
+    recue: [],
+    annulee: ['annulee'],
+    servie: ['acceptee', 'en_preparation', 'prete', 'servie'],
+    livree: ['acceptee', 'en_preparation', 'prete', 'en_route', 'livree'],
+  };
 
 describe('vue de lecture des ventes et statistiques', () => {
   let ctx: Contexte;
@@ -354,6 +356,36 @@ describe('vue de lecture des ventes et statistiques', () => {
     assert.equal(s.commissions, 0);
     assert.equal(s.commissionsRemboursements, 0);
     assert.equal(s.net, 0);
+  });
+
+  test('livraison non remise : une vente seulement si elle est payée ; livrée puis remboursée : plus une vente', async () => {
+    const plat = [{ platId: NDOLE, nom: 'Ndolé', prixUnitaire: 4000, quantite: 1 }];
+    const mobile = { modePaiement: 'mobile_money' as const, mode: 'livraison' as const };
+    const paiement = (commandeId: string, nouveau: 'reussi' | 'rembourse') =>
+      appliquer(
+        evenement('commandes.commande.paiement_change', {
+          commandeId,
+          restaurantId: RESTAURANT,
+          clientId: CLIENT,
+          ancien: 'en_attente',
+          nouveau,
+        }),
+      );
+    const lire = async () => {
+      const s = (await stats('2026-12-15', '2026-12-15')).body;
+      return [s.chiffreAffaires, s.commissions, s.remboursements, s.platsLesPlusVendus.length];
+    };
+    await commande('2026-12-15T09:00:00Z', 'non_remise', plat, { mode: 'livraison' });
+    assert.deepEqual(await lire(), [0, 0, 0, 0], 'espèces jamais encaissées');
+    const payee = await commande('2026-12-15T10:00:00Z', 'non_remise', plat, mobile);
+    await paiement(payee, 'reussi');
+    assert.deepEqual(await lire(), [4000, 200, 0, 1]);
+    const livree = await commande('2026-12-15T11:00:00Z', 'livree', plat, mobile);
+    await paiement(livree, 'reussi');
+    assert.deepEqual(await lire(), [8000, 400, 0, 1]);
+    // Réclamation acceptée : le client est remboursé, la commission reste due par le restaurant.
+    await paiement(livree, 'rembourse');
+    assert.deepEqual(await lire(), [4000, 400, 4500, 1]);
   });
 
   test('note moyenne des avis publiés pendant la période', async () => {

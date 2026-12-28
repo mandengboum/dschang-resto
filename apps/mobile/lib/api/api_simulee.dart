@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' show max, min;
 import 'dart:typed_data';
 
+import 'package:latlong2/latlong.dart' show Distance, LatLng;
 import 'package:uuid/uuid.dart';
 
 import 'api_dschang.dart';
@@ -17,11 +18,18 @@ const _uuid = Uuid();
 /// Données de démonstration, utilisées tant que les services ne sont pas en ligne
 /// (lancement sans `--dart-define=API_URL=...`). Même contrat que [ApiHttp].
 class ApiSimulee implements ApiDschang {
-  ApiSimulee({this.latence = const Duration(milliseconds: 350), this.pasSuivi = const Duration(seconds: 6)}) {
+  ApiSimulee({
+    this.latence = const Duration(milliseconds: 350),
+    this.pasSuivi = const Duration(seconds: 6),
+    this.delaiProbleme = const Duration(minutes: 10),
+  }) {
     _amorcer();
   }
 
   final Duration latence;
+
+  /// Attente du client après un problème signalé par le livreur (10 minutes, comme le serveur).
+  final Duration delaiProbleme;
 
   /// Intervalle entre deux changements de statut simulés dans le suivi de commande.
   final Duration pasSuivi;
@@ -32,6 +40,9 @@ class ApiSimulee implements ApiDschang {
   final _reservations = <String, Reservation>{};
   final _paiements = <String, Paiement>{};
   final _idempotence = <String, Object>{};
+
+  /// Courses non remises dont le livreur a pourtant reçu les espèces.
+  final _encaissees = <String>{};
   final _fluxCommandes = StreamController<Commande>.broadcast();
 
   Future<T> _attendre<T>(T Function() f) async {
@@ -606,6 +617,9 @@ class ApiSimulee implements ApiDschang {
       });
 
   @override
+  Future<Uint8List> lireImage(String url) => _attendre(() => base64Decode(url.substring(url.indexOf(',') + 1)));
+
+  @override
   Future<Session> ajouterMonRole(Role role) => _attendre(() {
     if (role != Role.client && role != Role.restaurateur) throw const ErreurApi('VALIDATION', statutHttp: 400);
     final u = _moi;
@@ -891,6 +905,11 @@ class ApiSimulee implements ApiDschang {
   Future<Commande> passerCommande(CommandeSaisie saisie, {required String cleIdempotence}) => _attendre(() {
     return _idem(cleIdempotence, () {
       final r = _resto(saisie.restaurantId);
+      final signalements = _signalements(_moi.id);
+      if (signalements >= 3) throw const ErreurApi('CLIENT_BLOQUE', statutHttp: 403);
+      if (signalements >= 2 && saisie.modePaiement == ModePaiement.especes) {
+        throw const ErreurApi('ESPECES_REFUSEES', statutHttp: 403);
+      }
       if (!r.ouvertMaintenant) throw const ErreurApi('RESTAURANT_FERME', statutHttp: 422);
       final proposes = {
         ModeCommande.livraison: r.services.livraison,
@@ -1778,27 +1797,22 @@ class ApiSimulee implements ApiDschang {
   });
 
   @override
-  Future<List<Course>> listerMesCourses({String? restaurantId, bool? enCours}) => _attendre(
-    () => _courses.values.where((c) {
+  Future<List<Course>> listerMesCourses({String? restaurantId, bool? enCours}) => _attendre(() {
+    _cloreEcheances();
+    return _courses.values.where((c) {
       if (c.livreurId != _moi.id) return false;
       if (restaurantId != null && c.restaurantId != restaurantId) return false;
-      final fini = c.statut == StatutCourse.livree || c.statut == StatutCourse.annulee;
+      final fini = const {StatutCourse.livree, StatutCourse.annulee, StatutCourse.nonRemise}.contains(c.statut);
       return enCours == null || enCours != fini;
-    }).toList(),
-  );
+    }).toList();
+  });
 
   @override
   Future<Gains> lireMesGains({required String du, required String au}) => _attendre(() {
-    bool dansPeriode(Course c) {
-      final j = c.historique.isEmpty ? jourDe(DateTime.now()) : jourDe(c.historique.last.le);
-      return j.compareTo(du) >= 0 && j.compareTo(au) <= 0;
-    }
-
-    final livrees = _courses.values.where(
-      (c) => c.livreurId == _moi.id && c.statut == StatutCourse.livree && dansPeriode(c),
-    );
+    _cloreEcheances();
+    final payees = _coursesPayees(du, au).where((c) => c.livreurId == _moi.id);
     final parResto = <String, GainsRestaurant>{};
-    for (final c in livrees) {
+    for (final c in payees) {
       final g = parResto[c.restaurantId];
       parResto[c.restaurantId] = GainsRestaurant(
         restaurantId: c.restaurantId,
@@ -1809,7 +1823,7 @@ class ApiSimulee implements ApiDschang {
     }
     return Gains(
       total: parResto.values.fold(0, (s, g) => s + g.gains),
-      especesEncaissees: livrees.fold(0, (s, c) => s + (c.aEncaisser ?? 0)),
+      especesEncaissees: payees.fold(0, (s, c) => s + _especes(c)),
       parRestaurant: parResto.values.toList(),
     );
   });
@@ -1927,8 +1941,11 @@ class ApiSimulee implements ApiDschang {
     String? livreurId,
     int? essais,
     PositionLivreur? positionLivreur,
+    Probleme? probleme,
   }) {
-    final l = livreurId == null ? null : _livreurs[livreurId];
+    final historique = statut == null
+        ? null
+        : [...k.historique, EtapeCourse(statut: statut, le: DateTime.now().toUtc())];
     // Course refusée par le livreur : elle redevient à attribuer, sans livreur.
     if (statut == StatutCourse.aAttribuer) {
       return _courses[k.id] = Course(
@@ -1947,38 +1964,18 @@ class ApiSimulee implements ApiDschang {
         fraisLivraison: k.fraisLivraison,
         codeRemise: k.codeRemise,
         essaisCodeRestants: k.essaisCodeRestants,
-        historique: [
-          ...k.historique,
-          EtapeCourse(statut: statut, le: DateTime.now().toUtc()),
-        ],
+        historique: historique!,
       );
     }
-    return _courses[k.id] = Course(
-      id: k.id,
-      commandeId: k.commandeId,
-      numeroCommande: k.numeroCommande,
-      restaurantId: k.restaurantId,
-      restaurantNom: k.restaurantNom,
-      statut: statut ?? k.statut,
-      livreurId: livreurId ?? k.livreurId,
-      livreurNom: l?.nom ?? k.livreurNom,
-      livreurTelephone: l?.telephone ?? k.livreurTelephone,
-      adresse: k.adresse,
-      quartier: k.quartier,
-      indications: k.indications,
-      telephoneClient: k.telephoneClient,
-      position: k.position,
+    return _courses[k.id] = k.avec(
+      statut: statut,
+      livreur: livreurId == null ? null : _livreurs[livreurId],
+      positionLivreur: positionLivreur,
       // Comme le service Livraisons : effacée dès que la course n'est plus en cours.
-      positionLivreur: const {StatutCourse.acceptee, StatutCourse.recuperee}.contains(statut ?? k.statut)
-          ? positionLivreur ?? k.positionLivreur
-          : null,
-      aEncaisser: k.aEncaisser,
-      fraisLivraison: k.fraisLivraison,
-      codeRemise: k.codeRemise,
-      essaisCodeRestants: essais ?? k.essaisCodeRestants,
-      historique: statut == null
-          ? k.historique
-          : [...k.historique, EtapeCourse(statut: statut, le: DateTime.now().toUtc())],
+      sansPositionLivreur: !const {StatutCourse.acceptee, StatutCourse.recuperee}.contains(statut ?? k.statut),
+      essaisCodeRestants: essais,
+      probleme: probleme,
+      historique: historique,
     );
   }
 
@@ -1986,8 +1983,11 @@ class ApiSimulee implements ApiDschang {
   Future<Course> lireCourseCommande(String commandeId) => _attendre(() {
     final c = _commande(commandeId);
     if (c.mode != ModeCommande.livraison) throw const ErreurApi('COURSE_INTROUVABLE', statutHttp: 404);
+    _cloreEcheances();
     final k = _courseDe(c);
-    return c.statut == StatutCommande.enRoute && k.livreurId == null ? _courseEnRoute(c, k) : k;
+    if (c.statut == StatutCommande.enRoute && k.livreurId == null) return _courseEnRoute(c, k);
+    // Commande du client de démo, dont seul le statut avance : la course la suit.
+    return c.statut == StatutCommande.livree && k.livreurId == null ? k.avec(statut: StatutCourse.livree) : k;
   });
 
   /// Nombre de pas de suivi que dure le trajet simulé, pour voir le livreur avancer sur la carte.
@@ -2001,20 +2001,9 @@ class ApiSimulee implements ApiDschang {
     final maintenant = DateTime.now().toUtc();
     final duree = pasSuivi.inMilliseconds * pasTrajet;
     final f = duree == 0 ? 1.0 : (maintenant.difference(c.historique.last.le).inMilliseconds / duree).clamp(0.0, 1.0);
-    return Course(
-      id: k.id,
-      commandeId: k.commandeId,
-      numeroCommande: k.numeroCommande,
-      restaurantId: k.restaurantId,
-      restaurantNom: k.restaurantNom,
+    return k.avec(
       statut: StatutCourse.recuperee,
-      livreurId: l.id,
-      livreurNom: l.nom,
-      livreurTelephone: l.telephone,
-      adresse: k.adresse,
-      quartier: k.quartier,
-      indications: k.indications,
-      telephoneClient: k.telephoneClient,
+      livreur: l,
       position: arrivee,
       positionLivreur: depart == null || arrivee == null
           ? null
@@ -2023,11 +2012,6 @@ class ApiSimulee implements ApiDschang {
               depart.lng + (arrivee.lng - depart.lng) * f,
               maintenant,
             ),
-      aEncaisser: k.aEncaisser,
-      fraisLivraison: k.fraisLivraison,
-      codeRemise: k.codeRemise,
-      essaisCodeRestants: k.essaisCodeRestants,
-      historique: k.historique,
     );
   }
 
@@ -2071,7 +2055,12 @@ class ApiSimulee implements ApiDschang {
         lien: '/commandes/${k.commandeId}',
       );
     }
-    final n = _majCourse(k, statut: statut);
+    final attente = k.probleme?.statut == StatutProbleme.attente;
+    final n = _majCourse(
+      k,
+      statut: statut,
+      probleme: statut == StatutCourse.livree && attente ? k.probleme!.avec(statut: StatutProbleme.resolu) : null,
+    );
     // La commande suit sa course : récupérée = en route, livrée = livrée.
     final c = _commandes[k.commandeId];
     if (c != null && !c.statut.estFinal) {
@@ -2098,6 +2087,190 @@ class ApiSimulee implements ApiDschang {
 
   @override
   Future<Course> reinitialiserCodeRemise(String courseId) => _attendre(() => _majCourse(_course(courseId), essais: 5));
+
+  // ------------------------------------------ problèmes et réclamations
+
+  /// Ferme la course et sa commande sans remise ; [encaisse] : le client a payé en espèces.
+  Course _nonRemise(Course k, {bool encaisse = false}) {
+    final c = _commandes[k.commandeId];
+    if (c != null && !c.statut.estFinal) {
+      _avecStatut(c, StatutCommande.nonRemise, paiement: encaisse ? StatutPaiementCommande.reussi : null);
+    }
+    if (encaisse) _encaissees.add(k.id);
+    return _majCourse(
+      k,
+      statut: StatutCourse.nonRemise,
+      probleme: k.probleme!.avec(statut: StatutProbleme.clos),
+    );
+  }
+
+  /// Comme le service Livraisons : sans code à l'échéance, la course se ferme seule.
+  void _cloreEcheances() {
+    final maintenant = DateTime.now();
+    for (final k in _courses.values.toList()) {
+      final p = k.probleme;
+      if (p?.statut == StatutProbleme.attente && !maintenant.isBefore(p!.echeance)) _nonRemise(k);
+    }
+  }
+
+  /// Le contrôle de distance reste au serveur : la démo se joue aussi loin de Dschang.
+  @override
+  Future<Course> signalerProblemeCourse(
+    String courseId, {
+    required TypeProbleme type,
+    required String photoUrl,
+    required Position position,
+    int? especesEncaissees,
+  }) => _attendre(() {
+    _cloreEcheances();
+    final k = _course(courseId);
+    if (k.statut != StatutCourse.recuperee) throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    final immediat = type == TypeProbleme.repasPris;
+    if (k.probleme != null && !immediat) throw const ErreurApi('PROBLEME_DEJA_SIGNALE', statutHttp: 409);
+    final maintenant = DateTime.now().toUtc();
+    final n = _majCourse(
+      k,
+      probleme: Probleme(
+        type: type,
+        statut: StatutProbleme.attente,
+        signaleLe: maintenant,
+        echeance: maintenant.add(immediat ? Duration.zero : delaiProbleme),
+        distanceMetres: k.position == null
+            ? null
+            : const Distance()
+                  .distance(LatLng(position.lat, position.lng), LatLng(k.position!.lat, k.position!.lng))
+                  .round(),
+        photoUrl: photoUrl,
+      ),
+    );
+    return immediat ? _nonRemise(n, encaisse: (especesEncaissees ?? 0) > 0) : n;
+  });
+
+  @override
+  Future<Reclamation> reclamerCommande(
+    String commandeId, {
+    required MotifReclamation motif,
+    String? description,
+    String? photoUrl,
+  }) => _attendre(() {
+    final k = _courseDe(_commande(commandeId));
+    if (k.reclamation != null) throw const ErreurApi('RECLAMATION_EXISTANTE', statutHttp: 409);
+    final r = Reclamation(
+      id: _uuid.v4(),
+      courseId: k.id,
+      motif: motif,
+      statut: StatutReclamation.ouverte,
+      creeLe: DateTime.now().toUtc(),
+      description: description,
+      photoUrl: photoUrl,
+    );
+    _courses[k.id] = k.avec(reclamation: r);
+    return r;
+  });
+
+  /// Livraisons non remises retenues contre un client.
+  int _signalements(String clientId) => _courses.values
+      .where(
+        (k) =>
+            k.statut == StatutCourse.nonRemise &&
+            k.probleme?.statut != StatutProbleme.annule &&
+            _commandes[k.commandeId]?.clientId == clientId,
+      )
+      .length;
+
+  int _nonRemises(String? livreurId) =>
+      _courses.values.where((k) => k.livreurId == livreurId && k.statut == StatutCourse.nonRemise).length;
+
+  ReclamationAdmin _pourAdmin(Course k) {
+    final c = _commande(k.commandeId);
+    return ReclamationAdmin(
+      reclamation: k.reclamation!,
+      course: c.statut == StatutCommande.livree ? k.avec(statut: StatutCourse.livree) : k,
+      modePaiement: c.modePaiement,
+      signalementsClient: _signalements(c.clientId),
+      nonRemisesLivreur: _nonRemises(k.livreurId),
+    );
+  }
+
+  @override
+  Future<List<ReclamationAdmin>> listerReclamationsAdmin({StatutReclamation? statut}) => _attendre(
+    () =>
+        _courses.values
+            .where((k) => k.reclamation != null && (statut == null || k.reclamation!.statut == statut))
+            .map(_pourAdmin)
+            .toList()
+          ..sort((a, b) => b.reclamation.creeLe.compareTo(a.reclamation.creeLe)),
+  );
+
+  @override
+  Future<ReclamationAdmin> trancherReclamation(
+    String reclamationId, {
+    required bool acceptee,
+    String? reponse,
+    bool rembourser = false,
+    bool retirerGain = false,
+  }) => _attendre(() {
+    final k = _courses.values.firstWhere(
+      (k) => k.reclamation?.id == reclamationId,
+      orElse: () => throw const ErreurApi('RECLAMATION_INTROUVABLE', statutHttp: 404),
+    );
+    final r = k.reclamation!;
+    if (r.statut != StatutReclamation.ouverte) throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    final c = _commande(k.commandeId);
+    if (rembourser) _avecStatut(c, c.statut, paiement: StatutPaiementCommande.rembourse);
+    return _pourAdmin(
+      _courses[k.id] = k.avec(
+        probleme: acceptee && k.statut == StatutCourse.nonRemise
+            ? k.probleme?.avec(statut: StatutProbleme.annule)
+            : null,
+        reclamation: Reclamation(
+          id: r.id,
+          courseId: r.courseId,
+          motif: r.motif,
+          statut: acceptee ? StatutReclamation.acceptee : StatutReclamation.refusee,
+          creeLe: r.creeLe,
+          description: r.description,
+          photoUrl: r.photoUrl,
+          reponse: reponse,
+          remboursee: rembourser,
+          gainRetire: retirerGain,
+          trancheeLe: DateTime.now().toUtc(),
+        ),
+      ),
+    );
+  });
+
+  /// Courses terminées et payées au livreur entre deux dates.
+  Iterable<Course> _coursesPayees(String du, String au) => _courses.values.where((c) {
+    if (c.statut != StatutCourse.livree && c.statut != StatutCourse.nonRemise) return false;
+    if (c.reclamation?.gainRetire ?? false) return false;
+    final j = jourDe(c.historique.isEmpty ? DateTime.now() : c.historique.last.le);
+    return j.compareTo(du) >= 0 && j.compareTo(au) <= 0;
+  });
+
+  int _especes(Course c) => c.statut == StatutCourse.livree || _encaissees.contains(c.id) ? c.aEncaisser ?? 0 : 0;
+
+  @override
+  Future<GainsLivreurs> lireGainsLivreursRestaurant(String restaurantId, {required String du, required String au}) =>
+      _attendre(() {
+        final par = <String, GainsLivreur>{};
+        for (final c in _coursesPayees(du, au)) {
+          final id = c.livreurId;
+          if (id == null || c.restaurantId != restaurantId) continue;
+          final g = par[id];
+          par[id] = GainsLivreur(
+            livreurId: id,
+            livreurNom: c.livreurNom,
+            livreurTelephone: c.livreurTelephone,
+            courses: (g?.courses ?? 0) + 1,
+            nonRemises: (g?.nonRemises ?? 0) + (c.statut == StatutCourse.nonRemise ? 1 : 0),
+            gains: (g?.gains ?? 0) + (c.fraisLivraison ?? 0),
+            especesEncaissees: (g?.especesEncaissees ?? 0) + _especes(c),
+          );
+        }
+        final l = par.values.toList()..sort((a, b) => b.gains.compareTo(a.gains));
+        return GainsLivreurs(total: l.fold(0, (s, g) => s + g.gains), parLivreur: l);
+      });
 
   @override
   Stream<Course> suivreCourse(String courseId) => Stream.fromFuture(_attendre(() => _course(courseId)));
@@ -2351,6 +2524,39 @@ class ApiSimulee implements ApiDschang {
         ],
       );
     }
+
+    // Une livraison de Junior non remise, contestée par le client : à trancher par l'admin.
+    final contestee = cmd(
+      mama,
+      [(0, 1), (4, 1)],
+      ModeCommande.livraison,
+      ModePaiement.mobileMoney,
+      StatutCommande.nonRemise,
+      const Duration(hours: 5),
+      quartier: 'universite',
+    );
+    final fin = contestee.creeLe.add(const Duration(minutes: 55));
+    final kc = _courseDe(contestee);
+    _courses[kc.id] = kc.avec(
+      statut: StatutCourse.nonRemise,
+      livreur: _livreurs['d0000000-0000-4000-8000-000000000002'],
+      probleme: Probleme(
+        type: TypeProbleme.clientAbsent,
+        statut: StatutProbleme.clos,
+        signaleLe: fin.subtract(const Duration(minutes: 10)),
+        echeance: fin,
+        distanceMetres: 35,
+      ),
+      reclamation: Reclamation(
+        id: 'e3000000-0000-4000-8000-000000000001',
+        courseId: kc.id,
+        motif: MotifReclamation.signalementInjuste,
+        statut: StatutReclamation.ouverte,
+        creeLe: fin.add(const Duration(minutes: 12)),
+        description: "J'étais devant le portail, le livreur n'a pas appelé.",
+      ),
+      historique: [EtapeCourse(statut: StatutCourse.nonRemise, le: fin)],
+    );
 
     // Réservations chez Mama Ngo (aujourd'hui et demain).
     final aujourdhui = jourDe(maintenant);

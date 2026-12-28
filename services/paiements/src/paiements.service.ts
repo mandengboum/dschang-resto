@@ -204,7 +204,10 @@ export class PaiementsService {
     }
   }
 
-  /** Commande refusée ou annulée, ou réservation à rembourser : le client est remboursé en entier s'il a payé. */
+  /**
+   * Commande refusée ou annulée, réservation à rembourser, ou réclamation acceptée avec
+   * remboursement : tout est rendu si le client a payé.
+   */
   async commandeClose(commandeId: Uuid) {
     await this.depot.clore(commandeId);
     await this.traiterRemboursements();

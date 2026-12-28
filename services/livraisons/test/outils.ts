@@ -108,7 +108,7 @@ async function creerBaseSiAbsente() {
 }
 
 export const VIDER =
-  'TRUNCATE livreurs, restaurants_noms, collaborations, courses, historique_courses, outbox, evenements_traites RESTART IDENTITY CASCADE';
+  'TRUNCATE livreurs, restaurants_noms, collaborations, problemes, reclamations, courses, historique_courses, outbox, evenements_traites RESTART IDENTITY CASCADE';
 
 export interface Contexte {
   app: INestApplication;
@@ -127,6 +127,7 @@ export interface Contexte {
 
 export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
+  process.env.PROBLEMES_INTERVALLE_MS = '0';
   process.env.LIVRAISONS_CLE_CODE = 'cle-des-tests';
   await creerBaseSiAbsente();
   const base = new Base(URL_TEST);

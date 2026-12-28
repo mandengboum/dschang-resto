@@ -637,6 +637,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Commande' }
+        '403':
+          description: ESPECES_REFUSEES après 2 livraisons non remises, CLIENT_BLOQUE après 3
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erreur' }
         '409': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
     get:
@@ -1364,6 +1369,42 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Livreur' }
+  /restaurants/{restaurantId}/livreurs/gains:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [livraisons]
+      operationId: lireGainsLivreursRestaurant
+      summary: Ce que le restaurant doit à chacun de ses livreurs sur une période (courses livrées et non remises). Il les paie lui-même.
+      parameters:
+        - { name: du, in: query, required: true, schema: { type: string, format: date } }
+        - { name: au, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Sommes dues
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [du, au, total, parLivreur]
+                properties:
+                  du: { type: string, format: date }
+                  au: { type: string, format: date }
+                  total: { $ref: '#/components/schemas/Montant' }
+                  parLivreur:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        livreurId: { type: string, format: uuid }
+                        livreurNom: { type: string }
+                        livreurTelephone: { $ref: '#/components/schemas/Telephone' }
+                        courses: { type: integer }
+                        nonRemises: { type: integer }
+                        gains: { $ref: '#/components/schemas/Montant' }
+                        especesEncaissees:
+                          description: Espèces reçues des clients pour le restaurant
+                          allOf: [{ $ref: '#/components/schemas/Montant' }]
+        '403': { $ref: '#/components/responses/Erreur' }
   /restaurants/{restaurantId}/collaborations:
     parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
     get:
@@ -1462,6 +1503,99 @@ paths:
               schema: { $ref: '#/components/schemas/Course' }
         '409': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/probleme:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [livraisons]
+      operationId: signalerProblemeCourse
+      summary: Livreur - client absent, code refusé ou repas gardé sans code
+      description: |
+        Course `recuperee` seulement, à 200 m au plus de l'adresse placée par le client. Pour
+        `client_absent` et `code_refuse`, le client a 10 minutes pour donner son code ; sans code, la course
+        passe seule à `non_remise`. Pour `repas_pris`, elle y passe tout de suite. Le gain est compté.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, photoUrl, position]
+              properties:
+                type: { $ref: '#/components/schemas/TypeProbleme' }
+                photoUrl: { type: string, description: 'Image envoyée par POST /images, privée' }
+                position: { $ref: '#/components/schemas/Position' }
+                especesEncaissees: { $ref: '#/components/schemas/Montant' }
+      responses:
+        '200':
+          description: Problème enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Course' }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+  /commandes/{commandeId}/reclamation:
+    parameters: [{ $ref: '#/components/parameters/CommandeId' }]
+    post:
+      tags: [livraisons]
+      operationId: reclamerCommande
+      summary: Client - signaler un problème sur sa livraison (une fois par commande, 7 jours au plus après la fin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif: { $ref: '#/components/schemas/MotifReclamation' }
+                description: { type: string, maxLength: 500, description: Requise pour autre }
+                photoUrl: { type: string, description: 'Image envoyée par POST /images, privée' }
+      responses:
+        '201':
+          description: Réclamation enregistrée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reclamation' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /admin/reclamations:
+    get:
+      tags: [admin]
+      operationId: listerReclamationsAdmin
+      summary: Réclamations des clients, ouvertes d'abord (admin)
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutReclamation' } }
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ReclamationAdmin' } }
+  /admin/reclamations/{reclamationId}/decision:
+    parameters:
+      - { name: reclamationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [admin]
+      operationId: trancherReclamation
+      summary: Accepter ou refuser une réclamation. Acceptée, une livraison non remise ne compte plus contre le client.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [acceptee, refusee] }
+                reponse: { type: string, maxLength: 500 }
+                rembourser: { type: boolean, description: Mobile Money seulement }
+                retirerGain: { type: boolean, description: Le livreur perd le gain de cette course }
+      responses:
+        '200':
+          description: Réclamation tranchée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReclamationAdmin' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /courses/{courseId}/position:
     parameters: [{ $ref: '#/components/parameters/CourseId' }]
     put:
@@ -1888,7 +2022,7 @@ components:
       description: |
         Version des conditions d'utilisation et de la politique de confidentialité acceptée par la personne
         (`VERSION_CONDITIONS`). Exigée pour créer un compte : sinon 400 CONDITIONS_REQUISES. Ignorée pour une connexion.
-      examples: ['2026-12-27']
+      examples: ['2026-12-28']
     Photo:
       type: string
       description: URL https, ou image envoyée par POST /images (/api/v1/images/{id})
@@ -2068,7 +2202,22 @@ components:
     ModePaiement: { type: string, enum: [especes, mobile_money] }
     StatutCommande:
       type: string
-      enum: [recue, acceptee, refusee, en_preparation, prete, en_route, livree, servie, annulee]
+      enum:
+        [
+          recue,
+          acceptee,
+          refusee,
+          en_preparation,
+          prete,
+          en_route,
+          livree,
+          servie,
+          annulee,
+          non_remise,
+        ]
+      description: |
+        En livraison, `en_route`, `livree` et `non_remise` viennent seulement de la course
+        (`/courses/{id}/statut` avec le code du client, ou `/courses/{id}/probleme`).
     CommandeSaisie:
       type: object
       required: [restaurantId, mode, modePaiement, lignes]
@@ -2213,7 +2362,10 @@ components:
     StatutLivreur: { type: string, enum: [en_attente, valide, suspendu, refuse] }
     StatutCollaboration: { type: string, enum: [demandee, acceptee, refusee, terminee] }
     StatutCourse:
-      { type: string, enum: [a_attribuer, proposee, acceptee, recuperee, livree, annulee] }
+      {
+        type: string,
+        enum: [a_attribuer, proposee, acceptee, recuperee, livree, annulee, non_remise],
+      }
     Livreur:
       type: object
       required: [id, nom, type, statut, disponible]
@@ -2225,6 +2377,12 @@ components:
         statut: { $ref: '#/components/schemas/StatutLivreur' }
         disponible: { type: boolean }
         moyen: { type: string }
+        nonRemises:
+          type: integer
+          description: Courses non remises sur 30 jours (restaurateur et admin seulement)
+        aSurveiller:
+          type: boolean
+          description: Au moins 3 courses non remises en 30 jours et plus d'une sur cinq
         photoUrl: { $ref: '#/components/schemas/Photo' }
         zones: { type: array, items: { type: string } }
         pieceIdentiteUrl:
@@ -2294,6 +2452,10 @@ components:
             maximum: 5,
             description: 'Essais du code de remise restants (0 : bloqué, 429)',
           }
+        probleme: { $ref: '#/components/schemas/Probleme' }
+        reclamation:
+          description: Présente uniquement pour le client de la commande
+          allOf: [{ $ref: '#/components/schemas/Reclamation' }]
         historique:
           type: array
           items:
@@ -2301,6 +2463,61 @@ components:
             properties:
               statut: { $ref: '#/components/schemas/StatutCourse' }
               le: { type: string, format: date-time }
+    TypeProbleme:
+      type: string
+      enum: [client_absent, code_refuse, repas_pris]
+    Probleme:
+      type: object
+      required: [type, statut, signaleLe, echeance]
+      properties:
+        type: { $ref: '#/components/schemas/TypeProbleme' }
+        statut:
+          type: string
+          enum: [attente, resolu, clos, annule]
+          description: |
+            attente : le client peut donner son code jusqu'à `echeance` ; resolu : il l'a donné ;
+            clos : course non remise ; annule : l'admin a donné raison au client.
+        photoUrl: { type: string, description: Livreur de la course et admin seulement }
+        distanceMetres:
+          type: integer
+          description: Distance du livreur à l'adresse ; absente si le client ne l'a pas placée sur la carte
+        signaleLe: { type: string, format: date-time }
+        echeance: { type: string, format: date-time }
+    MotifReclamation:
+      type: string
+      enum: [non_recue, incomplete, mauvais_etat, signalement_injuste, autre]
+    StatutReclamation:
+      type: string
+      enum: [ouverte, acceptee, refusee]
+    Reclamation:
+      type: object
+      required: [id, courseId, motif, statut, remboursee, gainRetire, creeLe]
+      properties:
+        id: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        motif: { $ref: '#/components/schemas/MotifReclamation' }
+        description: { type: string }
+        photoUrl: { type: string }
+        statut: { $ref: '#/components/schemas/StatutReclamation' }
+        reponse: { type: string }
+        remboursee: { type: boolean }
+        gainRetire: { type: boolean }
+        creeLe: { type: string, format: date-time }
+        trancheeLe: { type: string, format: date-time }
+    ReclamationAdmin:
+      allOf:
+        - $ref: '#/components/schemas/Reclamation'
+        - type: object
+          required: [course, modePaiement, signalementsClient, nonRemisesLivreur]
+          properties:
+            course: { $ref: '#/components/schemas/Course' }
+            modePaiement: { $ref: '#/components/schemas/ModePaiement' }
+            signalementsClient:
+              type: integer
+              description: Livraisons non remises retenues contre ce client
+            nonRemisesLivreur:
+              type: integer
+              description: Courses non remises de ce livreur sur 30 jours
     Notification:
       type: object
       required: [id, type, titre, texte, lue, creeLe]

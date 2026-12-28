@@ -144,7 +144,10 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 2. Le livreur accepte ou refuse ; un refus ou un abandon avant récupération la remet `a_attribuer`.
 3. `recuperee` exige la commande `prete` (lue par `commandes.commande.livraison`). Livraisons n'appelle pas Commandes en HTTP : Commandes écoute `livraisons.course.statut_change` et passe la commande `en_route` quand la course devient `recuperee`.
 4. `livree` exige le code de remise à 4 chiffres, que seul le client voit (5 essais, puis 429). Livraisons publie la course `livree` ; Commandes passe la commande `livree` et, en espèces, `statutPaiement` → `reussi`.
-5. Le restaurateur garde les transitions manuelles `en_route`/`livree` pour une commande sans course attribuée (livreur hors application).
+5. Aucune autre voie ne termine une livraison : `POST /commandes/{id}/statut` refuse `en_route`, `livree` et `non_remise` en mode livraison. Un restaurateur qui livre lui-même s'ajoute comme livreur.
+6. Client absent, code refusé ou repas gardé sans code : le livreur le signale (photo, position à 200 m au plus). Sans code après 10 minutes, la course et la commande passent seules à `non_remise` ; le gain du livreur est compté. L'admin n'intervient que sur réclamation du client.
+7. Après 2 livraisons non remises, le client ne paie plus en espèces ; après 3, il ne commande plus. Une réclamation acceptée retire le signalement.
+8. Le restaurant paie lui-même ses livreurs ; `GET /restaurants/{id}/livreurs/gains` donne la somme due.
 
 ### Localisation et carte
 

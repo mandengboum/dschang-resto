@@ -43,6 +43,7 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'UTILISATEUR_INTROUVABLE' ||
     'LIVREUR_INTROUVABLE' ||
     'COURSE_INTROUVABLE' ||
+    'RECLAMATION_INTROUVABLE' ||
     'COLLABORATION_INTROUVABLE' ||
     'AVIS_INTROUVABLE' ||
     'RESTAURANT_INTROUVABLE' ||
@@ -81,6 +82,12 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'COLLABORATION_EXISTANTE' => l.erreurCollaborationExistante,
     'CODE_REMISE_INVALIDE' => l.erreurCodeRemiseInvalide,
     'TROP_D_ESSAIS_CODE' => l.erreurTropDEssaisCode,
+    'ESPECES_REFUSEES' => l.erreurEspecesRefusees,
+    'CLIENT_BLOQUE' => l.erreurClientBloque,
+    'TROP_LOIN_DU_CLIENT' => l.erreurTropLoinDuClient,
+    'PROBLEME_DEJA_SIGNALE' => l.erreurProblemeDejaSignale,
+    'RECLAMATION_EXISTANTE' => l.erreurReclamationExistante,
+    'RECLAMATION_IMPOSSIBLE' => l.erreurReclamationImpossible,
     'COMMANDE_REQUISE' => l.erreurCommandeRequise,
     'PERIODE_INVALIDE' => l.erreurPeriodeInvalide,
     'PERIODE_TROP_LONGUE' => l.erreurPeriodeTropLongue,

@@ -73,7 +73,7 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
     'Refus et remboursement',
     [
       "Si une commande payée par Mobile Money est refusée ou annulée, vous êtes remboursé en entier, livraison comprise, sur le numéro qui a payé. La demande part automatiquement ; le délai dépend ensuite de l'opérateur.",
-      "Si une commande payée n'est pas livrée ou pose un problème, écrivez à l'assistance avec son numéro.",
+      "Si une livraison pose un problème, signalez-le depuis le suivi de la commande. Pour le reste, écrivez à l'assistance avec le numéro de la commande.",
     ],
   ),
   (
@@ -81,6 +81,9 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
     [
       "Indiquez une adresse ou un repère précis et restez joignable. Les délais affichés sont des estimations.",
       "Donnez le code de remise au livreur seulement quand vous avez la commande en main : ce code prouve la livraison.",
+      "Si vous êtes absent ou si vous ne donnez pas le code, le livreur peut le signaler depuis votre adresse, avec une photo et sa position. Vous êtes prévenu et vous avez 10 minutes pour donner le code. Ensuite, ou tout de suite si vous avez gardé le repas sans donner le code, la commande est notée « non remise » : le repas est dû et le livreur est payé.",
+      "Après 2 livraisons non remises, vous ne pouvez plus payer en espèces. Après 3, vous ne pouvez plus commander. Une commande non remise payée par Mobile Money n'est pas remboursée automatiquement.",
+      "Vous pouvez contester ou signaler un problème depuis le suivi de la commande, une fois et dans les 7 jours. Un administrateur compare les deux versions et décide. S'il vous donne raison, la livraison ne compte plus contre vous et il peut rembourser un paiement Mobile Money.",
     ],
   ),
   (
@@ -109,6 +112,9 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
       "Le livreur est majeur, possède les papiers exigés pour son véhicule et respecte le code de la route.",
       "Il partage sa position seulement pendant une livraison, prend soin de la commande et remet au restaurant l'argent encaissé pour lui.",
       "Il n'utilise l'adresse et le téléphone du client que pour la livraison en cours.",
+      "Une livraison est confirmée seulement par le code du client. Si le client est absent ou refuse le code, le livreur le signale sur place avec une photo, attend 10 minutes, puis rapporte le repas au restaurant. Sa course est alors payée.",
+      "Un faux signalement est interdit. Les signalements trop fréquents sont montrés au restaurant et aux administrateurs, qui peuvent retirer le gain de la course ou suspendre le livreur.",
+      "Le restaurant paie lui-même ses livreurs. L'application calcule la somme due, mais ne verse rien.",
     ],
   ),
   (
@@ -168,6 +174,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
     [
       "La position est facultative et demandée par votre téléphone. Client : elle sert à trouver les restaurants proches et à placer votre adresse de livraison.",
       "Livreur : elle est partagée avec le client pendant la livraison, tant que l'application est ouverte. Elle n'est pas suivie en arrière-plan.",
+      "Quand un livreur signale un problème de remise, sa position à ce moment est enregistrée avec une photo du lieu, comme preuve.",
       'Vous pouvez la refuser ou la couper dans les réglages du téléphone.',
     ],
   ),
@@ -184,6 +191,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
     [
       "Le restaurant reçoit le détail de votre commande et, pour une réservation, le nom et le téléphone que vous indiquez. Le livreur reçoit votre téléphone et l'adresse de livraison. Un avis est publié avec votre prénom et l'initiale de votre nom.",
       "Des prestataires techniques interviennent selon les fonctions utilisées : CamPay ou NotchPay et votre opérateur pour le paiement, Google pour la connexion et les notifications, un service d'envoi pour les e-mails et les SMS, OpenStreetMap pour le fond de carte, et notre hébergeur.",
+      "Les photos jointes à un problème de livraison sont visibles seulement par la personne qui les envoie et par les administrateurs.",
       'Certains prestataires peuvent traiter des données hors du Cameroun.',
       'Une autorité peut les obtenir quand la loi l\'exige.',
     ],
@@ -253,7 +261,7 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
     'Declined orders and refunds',
     [
       'If an order paid by Mobile Money is declined or cancelled, you are refunded in full, delivery included, to the number that paid. The request is sent automatically; the time it takes then depends on the operator.',
-      'If a paid order is not delivered or has a problem, write to support with its number.',
+      'If there is a problem with a delivery, report it from the order tracking page. For anything else, write to support with the order number.',
     ],
   ),
   (
@@ -261,6 +269,9 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
     [
       'Give a precise address or landmark and stay reachable. The times shown are estimates.',
       'Give the handover code to the courier only once you have the order in hand: this code proves the delivery.',
+      'If you are absent or do not give the code, the courier can report it from your address, with a photo and their location. You are notified and have 10 minutes to give the code. After that, or immediately if you kept the meal without giving the code, the order is recorded as "not handed over": the meal is due and the courier is paid.',
+      'After 2 deliveries not handed over, you can no longer pay cash. After 3, you can no longer order. An order not handed over and paid by Mobile Money is not refunded automatically.',
+      'You can dispute this or report a problem from the order tracking page, once and within 7 days. An administrator compares both accounts and decides. If they side with you, the delivery no longer counts against you and they can refund a Mobile Money payment.',
     ],
   ),
   (
@@ -289,6 +300,9 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
       'The courier is an adult, holds the documents required for their vehicle and follows the traffic rules.',
       'They share their location only during a delivery, take care of the order and hand over to the restaurant the money collected on its behalf.',
       "They use the customer's address and phone number only for the current delivery.",
+      'A delivery is confirmed only by the customer\'s code. If the customer is absent or refuses the code, the courier reports it on the spot with a photo, waits 10 minutes, then brings the meal back to the restaurant. The delivery is then paid.',
+      'False reports are forbidden. Overly frequent reports are shown to the restaurant and to administrators, who can withdraw the pay for the delivery or suspend the courier.',
+      'The restaurant pays its couriers itself. The app calculates the amount owed but does not pay anything.',
     ],
   ),
   (
@@ -348,6 +362,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
     [
       'Location is optional and requested by your phone. Customer: it is used to find nearby restaurants and to place your delivery address.',
       'Courier: it is shared with the customer during the delivery, while the app is open. It is not tracked in the background.',
+      'When a courier reports a handover problem, their location at that moment is recorded with a photo of the place, as evidence.',
       "You can refuse it or turn it off in your phone's settings.",
     ],
   ),
@@ -364,6 +379,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
     [
       'The restaurant receives the details of your order and, for a booking, the name and phone number you give. The courier receives your phone number and the delivery address. A review is published with your first name and the initial of your last name.',
       'Technical providers are involved depending on the features used: CamPay or NotchPay and your operator for payment, Google for sign-in and notifications, a delivery service for e-mails and SMS, OpenStreetMap for the map background, and our hosting provider.',
+      'Photos attached to a delivery problem are visible only to the person who sends them and to administrators.',
       'Some providers may process data outside Cameroon.',
       'An authority may obtain it when the law requires it.',
     ],
