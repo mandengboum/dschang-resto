@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'api_dschang.dart';
 import 'erreur_api.dart';
 import 'modeles.dart';
+import 'photos_demo.dart';
 import 'modeles_sprint2.dart';
 import 'rapport_demo.dart';
 
@@ -67,8 +68,25 @@ class ApiSimulee implements ApiDschang {
   ];
 
   void _amorcer() {
-    Plat p(String rid, String id, String nom, int prix, String cat, String desc, {bool dispo = true}) =>
-        Plat(id: id, restaurantId: rid, nom: nom, prix: prix, disponible: dispo, categorie: cat, description: desc);
+    Plat p(
+      String rid,
+      String id,
+      String nom,
+      int prix,
+      String cat,
+      String desc, {
+      bool dispo = true,
+      PhotoDemo? photo,
+    }) => Plat(
+      id: id,
+      restaurantId: rid,
+      nom: nom,
+      prix: prix,
+      disponible: dispo,
+      categorie: cat,
+      description: desc,
+      photoUrl: photo?.chemin,
+    );
 
     const h = [
       Horaire(jour: 1, ouverture: '10:00', fermeture: '22:30'),
@@ -86,6 +104,8 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: mama,
         nom: 'Chez Mama Ngo',
+        photoUrl: PhotosDemo.mamaNgo.chemin,
+        photos: [PhotosDemo.mamaNgo.chemin],
         position: const Position(5.4462, 10.0478),
         quartier: 'foreke',
         cuisines: const ['local', 'sauces'],
@@ -116,6 +136,7 @@ class ApiSimulee implements ApiDschang {
             2500,
             'plat',
             'Ndolé, crevettes, plantain mûr',
+            photo: PhotosDemo.ndoleCrevettes,
           ),
           p(
             mama,
@@ -124,6 +145,7 @@ class ApiSimulee implements ApiDschang {
             2000,
             'plat',
             'Taro pilé, sauce jaune, peau de bœuf',
+            photo: PhotosDemo.achu,
           ),
           p(
             mama,
@@ -132,6 +154,7 @@ class ApiSimulee implements ApiDschang {
             2200,
             'plat',
             'Eru, waterleaf, viande fumée',
+            photo: PhotosDemo.eru,
           ),
           p(
             mama,
@@ -141,6 +164,7 @@ class ApiSimulee implements ApiDschang {
             'entree',
             'Koki de niébé, feuille de bananier',
             dispo: false,
+            photo: PhotosDemo.koki,
           ),
           p(mama, 'b0000000-0000-4000-8000-000000000105', 'Jus de foléré', 500, 'boisson', 'Bissap maison, bien frais'),
           p(mama, 'b0000000-0000-4000-8000-000000000106', 'Top Pamplemousse', 600, 'boisson', '65 cl'),
@@ -153,6 +177,8 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: menoua,
         nom: 'Le Menoua Grill',
+        photoUrl: PhotosDemo.menouaGrill.chemin,
+        photos: [PhotosDemo.menouaGrill.chemin],
         position: const Position(5.4441, 10.0541),
         quartier: 'centre',
         cuisines: const ['grillades', 'poisson'],
@@ -181,6 +207,7 @@ class ApiSimulee implements ApiDschang {
             4500,
             'grillades',
             'Bar braisé, bâton de manioc',
+            photo: PhotosDemo.poissonBraise,
           ),
           p(
             menoua,
@@ -189,6 +216,7 @@ class ApiSimulee implements ApiDschang {
             1500,
             'grillades',
             'Brochettes épicées, oignons',
+            photo: PhotosDemo.soya,
           ),
           p(
             menoua,
@@ -197,8 +225,17 @@ class ApiSimulee implements ApiDschang {
             5000,
             'plat',
             'Poulet, plantain, légumes sautés',
+            photo: PhotosDemo.pouletDg,
           ),
-          p(menoua, 'b0000000-0000-4000-8000-000000000204', 'Ndolé viande', 3000, 'plat', 'Ndolé, bœuf, miondo'),
+          p(
+            menoua,
+            'b0000000-0000-4000-8000-000000000204',
+            'Ndolé viande',
+            3000,
+            'plat',
+            'Ndolé, bœuf, miondo',
+            photo: PhotosDemo.ndole,
+          ),
           p(menoua, 'b0000000-0000-4000-8000-000000000205', 'Eau minérale', 400, 'boisson', '1,5 L'),
         ],
       ),
@@ -209,6 +246,8 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: saveurs,
         nom: 'Saveurs de la Menoua',
+        photoUrl: PhotosDemo.saveursMenoua.chemin,
+        photos: [PhotosDemo.saveursMenoua.chemin],
         position: const Position(5.4392, 10.0668),
         quartier: 'universite',
         cuisines: const ['local', 'poulet'],
@@ -227,7 +266,15 @@ class ApiSimulee implements ApiDschang {
         horaires: h,
         statut: StatutRestaurant.valide,
         carte: [
-          p(saveurs, 'b0000000-0000-4000-8000-000000000301', 'Ndolé simple', 1500, 'plat', 'Ndolé, plantain ou riz'),
+          p(
+            saveurs,
+            'b0000000-0000-4000-8000-000000000301',
+            'Ndolé simple',
+            1500,
+            'plat',
+            'Ndolé, plantain ou riz',
+            photo: PhotosDemo.ndole,
+          ),
           p(
             saveurs,
             'b0000000-0000-4000-8000-000000000302',
@@ -235,6 +282,7 @@ class ApiSimulee implements ApiDschang {
             2000,
             'plat',
             'Poulet croustillant, frites de plantain',
+            photo: PhotosDemo.pouletPane,
           ),
           p(
             saveurs,
@@ -243,6 +291,7 @@ class ApiSimulee implements ApiDschang {
             800,
             'plat',
             'Le classique du campus',
+            photo: PhotosDemo.omelette,
           ),
         ],
       ),
@@ -253,6 +302,8 @@ class ApiSimulee implements ApiDschang {
       Restaurant(
         id: grill,
         nom: 'Tsinkop Braise',
+        photoUrl: PhotosDemo.tsinkopBraise.chemin,
+        photos: [PhotosDemo.tsinkopBraise.chemin],
         position: const Position(5.4515, 10.0602),
         quartier: 'tsinkop',
         cuisines: const ['grillades', 'poulet'],
@@ -264,7 +315,15 @@ class ApiSimulee implements ApiDschang {
         horaires: h,
         statut: StatutRestaurant.valide,
         carte: [
-          p(grill, 'b0000000-0000-4000-8000-000000000401', 'Poulet braisé', 3500, 'grillades', 'Demi-poulet, miondo'),
+          p(
+            grill,
+            'b0000000-0000-4000-8000-000000000401',
+            'Poulet braisé',
+            3500,
+            'grillades',
+            'Demi-poulet, miondo',
+            photo: PhotosDemo.pouletBraise,
+          ),
           p(
             grill,
             'b0000000-0000-4000-8000-000000000402',
@@ -272,15 +331,18 @@ class ApiSimulee implements ApiDschang {
             2500,
             'plat',
             'Ndolé, viande, crevettes',
+            photo: PhotosDemo.ndoleCrevettes,
           ),
         ],
       ),
     );
 
     ajouter(
-      const Restaurant(
+      Restaurant(
         id: 'a1b2c3d4-0000-4000-8000-000000000005',
         nom: 'Le Bon Coin de Ngui',
+        photoUrl: PhotosDemo.bonCoinNgui.chemin,
+        photos: [PhotosDemo.bonCoinNgui.chemin],
         position: Position(5.4372, 10.0581),
         quartier: 'ngui',
         cuisines: ['local'],
@@ -292,9 +354,11 @@ class ApiSimulee implements ApiDschang {
       ),
     );
     ajouter(
-      const Restaurant(
+      Restaurant(
         id: 'a1b2c3d4-0000-4000-8000-000000000006',
         nom: 'Snack Paid Ground',
+        photoUrl: PhotosDemo.snackPaidGround.chemin,
+        photos: [PhotosDemo.snackPaidGround.chemin],
         position: Position(5.4483, 10.0652),
         quartier: 'paid-ground',
         cuisines: ['poulet', 'grillades'],

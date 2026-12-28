@@ -80,7 +80,7 @@ Widget _enFondu(BuildContext context, Widget image, int? trame, bool immediate) 
         ],
       );
 
-/// Image depuis une adresse https, une image de la plateforme ou une adresse `data:` (mode démo).
+/// Image depuis une adresse https, une image de la plateforme, ou en mode démo une adresse `data:` ou un fichier de l'app.
 Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli}) {
   if (url.startsWith('data:')) {
     final virgule = url.indexOf(',');
@@ -89,6 +89,9 @@ Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli
     } catch (_) {
       return repli;
     }
+  }
+  if (url.startsWith('assets/')) {
+    return Image.asset(url, fit: fit, frameBuilder: _enFondu, errorBuilder: (_, _, _) => repli);
   }
   return Image.network(adresseImage(url), fit: fit, frameBuilder: _enFondu, errorBuilder: (_, _, _) => repli);
 }
