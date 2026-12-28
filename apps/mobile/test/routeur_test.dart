@@ -32,10 +32,26 @@ void main() {
 
   test('un rôle ne peut pas ouvrir l\'espace d\'un autre', () {
     expect(redirection(avec([Role.client]), '/admin'), '/client/accueil');
-    expect(redirection(avec([Role.restaurateur]), '/client/panier'), '/restaurateur/commandes');
     expect(redirection(avec([Role.livreur]), '/restaurateur/carte'), '/livreur/courses');
     expect(redirection(avec([Role.livreur]), '/livreur'), '/livreur/courses');
     expect(redirection(avec([Role.client]), '/client/restaurants/abc'), isNull);
+  });
+
+  test('restaurateur, livreur et admin ouvrent aussi tout l\'espace client', () {
+    for (final r in [Role.restaurateur, Role.livreur, Role.admin]) {
+      // Une réponse du serveur sans le rôle client (compte ancien) est complétée par l'app.
+      final roles = Utilisateur.fromJson({
+        'id': 'u',
+        'nom': 'Ange',
+        'roles': [r.valeur],
+        'langue': 'fr',
+      }).roles;
+      expect(roles, [Role.client, r]);
+      for (final page in ['/client/accueil', '/client/panier', '/client/commandes', '/client/restaurants/abc']) {
+        expect(redirection(avec(roles), page), isNull);
+      }
+      expect(redirection(avec(roles), '/connexion'), accueilDuRole(r));
+    }
   });
 
   test('sans accord aux conditions en vigueur, un compte connecté ne voit que la page d\'accord et les textes', () {

@@ -63,8 +63,30 @@ describe('intégration PostgreSQL / Redis / NATS', { skip: ignorer }, () => {
       '002_statut_compte',
       '003_profil_google',
       '004_conditions',
+      '005_role_client_pour_tous',
     ]);
     assert.deepEqual(await migrer(pool), []);
+  });
+
+  test('migration 005 : un compte sans le rôle client le reçoit, avec son événement', async () => {
+    const id = randomUUID();
+    await pool.query("INSERT INTO utilisateurs (id, nom, email, roles) VALUES ($1, 'A', $2, $3)", [
+      id,
+      `${id}@ex.cm`,
+      ['admin'],
+    ]);
+    await pool.query("DELETE FROM schema_migrations WHERE version = '005_role_client_pour_tous'");
+    await migrer(pool);
+    const depot = new DepotUtilisateursPg(pool);
+    assert.deepEqual((await depot.parId(id))?.roles, ['client', 'admin']);
+    const { rows } = await pool.query('SELECT id, enveloppe FROM outbox WHERE sujet = $1', [
+      'comptes.utilisateur.roles_modifies',
+    ]);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].enveloppe.id, rows[0].id);
+    assert.equal(new Date(rows[0].enveloppe.produitLe).toISOString(), rows[0].enveloppe.produitLe);
+    assert.deepEqual(rows[0].enveloppe.donnees, { utilisateurId: id, roles: ['client', 'admin'] });
+    await pool.query('DELETE FROM outbox');
   });
 
   test('utilisateur et outbox dans la même transaction ; doublons traduits en codes métier', async () => {

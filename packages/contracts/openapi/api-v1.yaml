@@ -983,6 +983,7 @@ paths:
       description: |
         La personne se connecte ensuite avec un code reçu par SMS ou par e-mail, et accepte elle-même les
         conditions. Un téléphone ou un e-mail est requis. Pour le rôle admin : e-mail et mot de passe requis.
+        Le rôle client est ajouté s'il manque.
       requestBody:
         required: true
         content:
@@ -1084,7 +1085,8 @@ paths:
       tags: [admin]
       summary: >-
         Remplacer les rôles d'un compte (admin). Un admin ne peut pas se retirer son propre rôle
-        admin ; le compte voit ses nouveaux rôles à son prochain rafraîchissement de jeton.
+        admin, et le rôle client reste toujours ; le compte voit ses nouveaux rôles à son prochain
+        rafraîchissement de jeton.
       requestBody:
         required: true
         content:
@@ -1847,7 +1849,10 @@ components:
         nom: { type: string }
         telephone: { $ref: '#/components/schemas/Telephone' }
         email: { type: string, format: email }
-        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        roles:
+          type: array
+          description: Contient toujours `client`, le socle de tout compte
+          items: { $ref: '#/components/schemas/Role' }
         langue: { $ref: '#/components/schemas/Langue' }
         photoUrl: { $ref: '#/components/schemas/Photo' }
         quartier: { type: string, description: Quartier habituel (code) }
