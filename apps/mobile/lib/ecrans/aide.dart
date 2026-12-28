@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/modeles.dart';
+import '../api/photos_demo.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import '../ui/composants.dart';
@@ -171,6 +172,13 @@ class EcranAPropos extends StatelessWidget {
               onTap: () => unawaited(launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'))),
             ),
             LienInfo(
+              icone: Icons.photo_camera_outlined,
+              libelle: l.creditsPhotosTitre,
+              onTap: () => unawaited(
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EcranCreditsPhotos())),
+              ),
+            ),
+            LienInfo(
               icone: Icons.description_outlined,
               libelle: l.aProposLicences,
               onTap: () => showLicensePage(context: context, applicationName: l.nomApp, applicationVersion: versionApp),
@@ -178,6 +186,38 @@ class EcranAPropos extends StatelessWidget {
           ],
         ),
         _Contact(contact),
+      ],
+    );
+  }
+}
+
+/// Origine et licence des photos d'exemple du mode démo.
+class EcranCreditsPhotos extends StatelessWidget {
+  const EcranCreditsPhotos({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return PageInfo(
+      intitule: l.creditsPhotosTitre,
+      enfants: [
+        Text(l.creditsPhotosTexte, style: texte(15)),
+        const SizedBox(height: Espace.e20),
+        CadreLiens(
+          enfants: [
+            for (final p in PhotosDemo.toutes)
+              ListTile(
+                minTileHeight: 72,
+                leading: Visuel(url: p.chemin, largeur: 56, hauteur: 56, rayon: Espace.e12),
+                title: Text(p.titre, style: texte(14, graisse: 600)),
+                trailing: TextButton(
+                  onPressed: () => unawaited(launchUrl(Uri.parse(p.licence.adresse))),
+                  child: Text(p.licence.libelle),
+                ),
+                onTap: () => unawaited(launchUrl(p.page)),
+              ),
+          ],
+        ),
       ],
     );
   }

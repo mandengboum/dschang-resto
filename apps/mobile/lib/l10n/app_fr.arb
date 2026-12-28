@@ -1178,6 +1178,8 @@
   "aProposRoles": "Les restaurateurs y gèrent leur carte et leurs commandes, et les livreurs leurs courses.",
   "aProposCarte": "Carte : © contributeurs OpenStreetMap",
   "aProposLicences": "Licences des logiciels utilisés",
+  "creditsPhotosTitre": "Photos d'exemple : crédits",
+  "creditsPhotosTexte": "Ces photos de Wikimedia Commons servent d'exemples pour des restaurants et des plats. Elles montrent des plats ressemblants et ont été recadrées et réduites. Touchez une photo pour voir son auteur.",
   "connexionCodeRempli": "Le code a été rempli pour vous. Touchez le bouton pour continuer.",
   "accesRapide": "Accès rapide",
   "accesRapideAide": "Choisissez un espace à découvrir.",
