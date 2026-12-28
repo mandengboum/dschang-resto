@@ -1921,7 +1921,7 @@ components:
       description: |
         Version des conditions d'utilisation et de la politique de confidentialité acceptée par la personne
         (`VERSION_CONDITIONS`). Exigée pour créer un compte : sinon 400 CONDITIONS_REQUISES. Ignorée pour une connexion.
-      examples: ['2026-12-27']
+      examples: ['2026-12-28']
     Photo:
       type: string
       description: URL https, ou image envoyée par POST /images (/api/v1/images/{id})

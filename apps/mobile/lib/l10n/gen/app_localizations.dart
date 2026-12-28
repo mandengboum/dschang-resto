@@ -3530,7 +3530,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoAideRccm.
   ///
   /// In fr, this message translates to:
-  /// **'Pas de registre du commerce ? Écrivez NA, l'administrateur examinera votre dossier.'**
+  /// **'Pas de registre du commerce ? Écrivez NA, l\'administrateur examinera votre dossier.'**
   String get restoAideRccm;
 
   /// No description provided for @adminRccm.
@@ -4124,7 +4124,7 @@ abstract class AppLocalizations {
   /// No description provided for @aidePositionR.
   ///
   /// In fr, this message translates to:
-  /// **'Elle sert à calculer les distances sur votre appareil. Elle n\'est envoyée que si vous l\'ajoutez à une adresse de livraison ou si vous la partagez pendant une course.'**
+  /// **'Elle sert à calculer les distances sur votre appareil. Elle n\'est envoyée que si vous l\'ajoutez à une adresse de livraison, si vous la partagez pendant une course ou si vous signalez un problème de remise.'**
   String get aidePositionR;
 
   /// No description provided for @aProposTitre.
@@ -4672,6 +4672,600 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Annulée par le client'**
   String get suiviAnnuleeMotif;
+
+  /// No description provided for @erreurEspecesRefusees.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le paiement en espèces n\'est plus possible sur ce compte après 2 livraisons non remises. Choisissez Mobile Money.'**
+  String get erreurEspecesRefusees;
+
+  /// No description provided for @erreurClientBloque.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce compte ne peut plus commander après 3 livraisons non remises. Si c\'est une erreur, contestez depuis le suivi d\'une de ces commandes.'**
+  String get erreurClientBloque;
+
+  /// No description provided for @erreurTropLoinDuClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes trop loin de l\'adresse du client. Rapprochez-vous à moins de 200 m, puis réessayez.'**
+  String get erreurTropLoinDuClient;
+
+  /// No description provided for @erreurProblemeDejaSignale.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous avez déjà signalé ce problème. Attendez la fin du délai.'**
+  String get erreurProblemeDejaSignale;
+
+  /// No description provided for @erreurReclamationExistante.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous avez déjà envoyé une réclamation pour cette commande.'**
+  String get erreurReclamationExistante;
+
+  /// No description provided for @erreurReclamationImpossible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette commande ne peut pas faire l\'objet d\'une réclamation. Le délai est de 7 jours après la livraison.'**
+  String get erreurReclamationImpossible;
+
+  /// No description provided for @problemeSignaler.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client ne donne pas le code'**
+  String get problemeSignaler;
+
+  /// No description provided for @problemeTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quel est le problème ?'**
+  String get problemeTitre;
+
+  /// No description provided for @problemeAbsent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client est absent'**
+  String get problemeAbsent;
+
+  /// No description provided for @problemeAbsentAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client est prévenu et a 10 minutes pour se montrer.'**
+  String get problemeAbsentAide;
+
+  /// No description provided for @problemeCodeRefuse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il refuse de donner le code'**
+  String get problemeCodeRefuse;
+
+  /// No description provided for @problemeCodeRefuseAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gardez le repas. Le client est prévenu et a 10 minutes pour donner son code.'**
+  String get problemeCodeRefuseAide;
+
+  /// No description provided for @problemeRepasPris.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il a pris le repas sans donner le code'**
+  String get problemeRepasPris;
+
+  /// No description provided for @problemeRepasPrisAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'La course se termine tout de suite.'**
+  String get problemeRepasPrisAide;
+
+  /// No description provided for @problemePhoto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo du lieu'**
+  String get problemePhoto;
+
+  /// No description provided for @problemePreuves.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prenez une photo du lieu. Votre position est vérifiée au moment de l\'envoi. Seuls vous et l\'administrateur voyez la photo.'**
+  String get problemePreuves;
+
+  /// No description provided for @problemeEspecesRecues.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client m\'a payé {montant} en espèces'**
+  String problemeEspecesRecues(String montant);
+
+  /// No description provided for @problemeEnvoyer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyer le signalement'**
+  String get problemeEnvoyer;
+
+  /// No description provided for @problemeAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Attendez encore {temps}'**
+  String problemeAttente(String temps);
+
+  /// No description provided for @problemeAttenteAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client a été prévenu. S\'il donne son code, saisissez-le ci-dessous. Sinon la course se ferme seule et votre gain est compté.'**
+  String get problemeAttenteAide;
+
+  /// No description provided for @problemeCloture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fermeture de la course…'**
+  String get problemeCloture;
+
+  /// No description provided for @problemeCodeBloque.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code bloqué après 5 essais. Demandez au restaurant de le débloquer, ou signalez un problème.'**
+  String get problemeCodeBloque;
+
+  /// No description provided for @nonRemiseTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livraison non remise'**
+  String get nonRemiseTitre;
+
+  /// No description provided for @nonRemiseGain.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre gain de {montant} est compté.'**
+  String nonRemiseGain(String montant);
+
+  /// No description provided for @nonRemiseRapporter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rapportez le repas au restaurant.'**
+  String get nonRemiseRapporter;
+
+  /// No description provided for @nonRemiseContestee.
+  ///
+  /// In fr, this message translates to:
+  /// **'L\'administrateur a donné raison au client pour cette course.'**
+  String get nonRemiseContestee;
+
+  /// No description provided for @nonRemiseCourt.
+  ///
+  /// In fr, this message translates to:
+  /// **'Non remise'**
+  String get nonRemiseCourt;
+
+  /// No description provided for @suiviNonRemise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commande non remise'**
+  String get suiviNonRemise;
+
+  /// No description provided for @suiviNonRemiseAbsent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur est venu, mais ne vous a pas trouvé.'**
+  String get suiviNonRemiseAbsent;
+
+  /// No description provided for @suiviNonRemiseCode.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur est venu, mais n\'a pas reçu votre code de remise.'**
+  String get suiviNonRemiseCode;
+
+  /// No description provided for @suiviNonRemisePris.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur indique que vous avez gardé le repas sans donner votre code.'**
+  String get suiviNonRemisePris;
+
+  /// No description provided for @suiviNonRemiseRegle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Après 2 livraisons non remises, vous ne pouvez plus payer en espèces. Après 3, vous ne pouvez plus commander.'**
+  String get suiviNonRemiseRegle;
+
+  /// No description provided for @suiviNonRemiseAnnulee.
+  ///
+  /// In fr, this message translates to:
+  /// **'L\'administrateur vous a donné raison : cette livraison ne compte pas contre vous.'**
+  String get suiviNonRemiseAnnulee;
+
+  /// No description provided for @suiviAttenteTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre livreur vous attend'**
+  String get suiviAttenteTitre;
+
+  /// No description provided for @suiviAttenteAbsent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il ne vous trouve pas. Rejoignez-le et donnez-lui votre code avant {heure}, sinon la commande sera notée non remise.'**
+  String suiviAttenteAbsent(String heure);
+
+  /// No description provided for @suiviAttenteCode.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donnez-lui votre code quand vous recevez le repas, avant {heure}. Sinon la commande sera notée non remise.'**
+  String suiviAttenteCode(String heure);
+
+  /// No description provided for @reclamationOuvrir.
+  ///
+  /// In fr, this message translates to:
+  /// **'Signaler un problème'**
+  String get reclamationOuvrir;
+
+  /// No description provided for @reclamationContester.
+  ///
+  /// In fr, this message translates to:
+  /// **'Contester'**
+  String get reclamationContester;
+
+  /// No description provided for @reclamationTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Que s\'est-il passé ?'**
+  String get reclamationTitre;
+
+  /// No description provided for @reclamationAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur lira votre message et vous répondra ici. Une seule réclamation est possible par commande.'**
+  String get reclamationAide;
+
+  /// No description provided for @reclamationNonRecue.
+  ///
+  /// In fr, this message translates to:
+  /// **'Je n\'ai rien reçu'**
+  String get reclamationNonRecue;
+
+  /// No description provided for @reclamationIncomplete.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il manque des plats'**
+  String get reclamationIncomplete;
+
+  /// No description provided for @reclamationMauvaisEtat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Repas abîmé ou mauvais'**
+  String get reclamationMauvaisEtat;
+
+  /// No description provided for @reclamationInjuste.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le signalement est faux'**
+  String get reclamationInjuste;
+
+  /// No description provided for @reclamationAutre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autre'**
+  String get reclamationAutre;
+
+  /// No description provided for @reclamationDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Expliquez en quelques mots'**
+  String get reclamationDescription;
+
+  /// No description provided for @reclamationDescriptionRequise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Expliquez le problème pour l\'envoyer.'**
+  String get reclamationDescriptionRequise;
+
+  /// No description provided for @reclamationPhoto.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo (facultatif)'**
+  String get reclamationPhoto;
+
+  /// No description provided for @reclamationEnvoyer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyer la réclamation'**
+  String get reclamationEnvoyer;
+
+  /// No description provided for @reclamationOuverte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réclamation envoyée'**
+  String get reclamationOuverte;
+
+  /// No description provided for @reclamationOuverteAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur va l\'examiner. Sa réponse s\'affichera ici.'**
+  String get reclamationOuverteAide;
+
+  /// No description provided for @reclamationAcceptee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réclamation acceptée'**
+  String get reclamationAcceptee;
+
+  /// No description provided for @reclamationRefusee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réclamation refusée'**
+  String get reclamationRefusee;
+
+  /// No description provided for @reclamationRemboursee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre paiement Mobile Money est remboursé.'**
+  String get reclamationRemboursee;
+
+  /// No description provided for @codeBloqueTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code de remise bloqué'**
+  String get codeBloqueTitre;
+
+  /// No description provided for @codeBloqueAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur a saisi 5 codes faux. Appelez-le avant de débloquer.'**
+  String get codeBloqueAide;
+
+  /// No description provided for @codeDebloquer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Débloquer le code'**
+  String get codeDebloquer;
+
+  /// No description provided for @codeDebloque.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code débloqué : le livreur a de nouveau 5 essais.'**
+  String get codeDebloque;
+
+  /// No description provided for @restoCourseAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'attend le client jusqu\'à {heure}'**
+  String restoCourseAttente(String heure);
+
+  /// No description provided for @paieTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Paie des livreurs'**
+  String get paieTitre;
+
+  /// No description provided for @paieAVerser.
+  ///
+  /// In fr, this message translates to:
+  /// **'À verser aux livreurs'**
+  String get paieAVerser;
+
+  /// No description provided for @paieAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous payez vos livreurs vous-même. L\'application fait seulement le calcul.'**
+  String get paieAide;
+
+  /// No description provided for @paieSemaineEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Semaine en cours'**
+  String get paieSemaineEnCours;
+
+  /// No description provided for @paieSemainePrecedente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Semaine précédente'**
+  String get paieSemainePrecedente;
+
+  /// No description provided for @paieSemaineSuivante.
+  ///
+  /// In fr, this message translates to:
+  /// **'Semaine suivante'**
+  String get paieSemaineSuivante;
+
+  /// No description provided for @paieVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune course cette semaine'**
+  String get paieVide;
+
+  /// No description provided for @paieVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les courses terminées par vos livreurs apparaîtront ici.'**
+  String get paieVideAide;
+
+  /// No description provided for @paieDontNonRemises.
+  ///
+  /// In fr, this message translates to:
+  /// **'dont {nombre} non remise(s)'**
+  String paieDontNonRemises(String nombre);
+
+  /// No description provided for @paieEspeces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espèces reçues des clients pour vous : {montant}'**
+  String paieEspeces(String montant);
+
+  /// No description provided for @livreurASurveiller.
+  ///
+  /// In fr, this message translates to:
+  /// **'À surveiller : {nombre} courses non remises en 30 jours'**
+  String livreurASurveiller(String nombre);
+
+  /// No description provided for @adminReclamations.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réclamations'**
+  String get adminReclamations;
+
+  /// No description provided for @adminReclamationsATraiter.
+  ///
+  /// In fr, this message translates to:
+  /// **'{nombre, plural, =1{1 réclamation à trancher} other{{nombre} réclamations à trancher}}'**
+  String adminReclamationsATraiter(int nombre);
+
+  /// No description provided for @adminReclamationsOuvertes.
+  ///
+  /// In fr, this message translates to:
+  /// **'À trancher'**
+  String get adminReclamationsOuvertes;
+
+  /// No description provided for @adminReclamationsVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune réclamation'**
+  String get adminReclamationsVide;
+
+  /// No description provided for @adminReclamationsVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les problèmes signalés par les clients apparaîtront ici.'**
+  String get adminReclamationsVideAide;
+
+  /// No description provided for @adminReclamationLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Version du livreur'**
+  String get adminReclamationLivreur;
+
+  /// No description provided for @adminReclamationRemise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Code du client saisi : remise confirmée'**
+  String get adminReclamationRemise;
+
+  /// No description provided for @adminReclamationDistance.
+  ///
+  /// In fr, this message translates to:
+  /// **'à {metres} m de l\'adresse'**
+  String adminReclamationDistance(String metres);
+
+  /// No description provided for @adminReclamationSansDistance.
+  ///
+  /// In fr, this message translates to:
+  /// **'adresse non placée sur la carte'**
+  String get adminReclamationSansDistance;
+
+  /// No description provided for @adminReclamationClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client : {nombre} livraison(s) non remise(s)'**
+  String adminReclamationClient(String nombre);
+
+  /// No description provided for @adminReclamationAntecedents.
+  ///
+  /// In fr, this message translates to:
+  /// **'{nom} : {nombre} non remise(s) en 30 jours'**
+  String adminReclamationAntecedents(String nom, String nombre);
+
+  /// No description provided for @adminReclamationAccepter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donner raison'**
+  String get adminReclamationAccepter;
+
+  /// No description provided for @adminReclamationRefuser.
+  ///
+  /// In fr, this message translates to:
+  /// **'Refuser'**
+  String get adminReclamationRefuser;
+
+  /// No description provided for @adminReclamationReponse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réponse au client (facultatif)'**
+  String get adminReclamationReponse;
+
+  /// No description provided for @adminReclamationRembourser.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rembourser {montant} par Mobile Money'**
+  String adminReclamationRembourser(String montant);
+
+  /// No description provided for @adminReclamationEspeces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commande en espèces : l\'application ne peut pas rembourser.'**
+  String get adminReclamationEspeces;
+
+  /// No description provided for @adminReclamationRetirerGain.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ne pas payer cette course au livreur'**
+  String get adminReclamationRetirerGain;
+
+  /// No description provided for @adminReclamationEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'La livraison est encore en cours. Vous pourrez trancher quand elle sera terminée.'**
+  String get adminReclamationEnCours;
+
+  /// No description provided for @photoIndisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo indisponible'**
+  String get photoIndisponible;
+
+  /// No description provided for @photoLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo du livreur'**
+  String get photoLivreur;
+
+  /// No description provided for @photoClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo du client'**
+  String get photoClient;
+
+  /// No description provided for @aideNonRemiseQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Que se passe-t-il si je ne donne pas le code ?'**
+  String get aideNonRemiseQ;
+
+  /// No description provided for @aideNonRemiseR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur peut signaler le problème avec une photo et sa position. Vous avez alors 10 minutes pour donner le code. Sinon la commande est notée non remise. Après 2 cas, plus de paiement en espèces ; après 3, plus de commande. En cas d\'erreur, contestez depuis le suivi.'**
+  String get aideNonRemiseR;
+
+  /// No description provided for @aideLivreurProblemeQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Et si le client est absent ou refuse le code ?'**
+  String get aideLivreurProblemeQ;
+
+  /// No description provided for @aideLivreurProblemeR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans la course, touchez « Le client ne donne pas le code », près de son adresse, et prenez une photo. Après 10 minutes sans code, la course se ferme seule et votre gain est compté. Rapportez le repas au restaurant.'**
+  String get aideLivreurProblemeR;
+
+  /// No description provided for @aideRestoPaieQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment payer mes livreurs ?'**
+  String get aideRestoPaieQ;
+
+  /// No description provided for @aideRestoPaieR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans Livreurs, ouvrez « Paie des livreurs » : la somme due à chacun y est calculée semaine par semaine. Vous les payez vous-même, en espèces ou par Mobile Money.'**
+  String get aideRestoPaieR;
+
+  /// No description provided for @aideAdminReclamationQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment trancher une réclamation ?'**
+  String get aideAdminReclamationQ;
+
+  /// No description provided for @aideAdminReclamationR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Depuis le tableau de bord, ouvrez Réclamations. Comparez les deux versions, puis donnez raison au client ou refusez. Rien n\'est bloqué en attendant votre décision.'**
+  String get aideAdminReclamationR;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

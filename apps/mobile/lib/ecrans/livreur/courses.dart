@@ -27,6 +27,7 @@ String libelleStatutCourse(AppLocalizations l, StatutCourse s) => switch (s) {
   StatutCourse.recuperee => l.livreurStatutRecuperee,
   StatutCourse.livree => l.proStatutLivree,
   StatutCourse.annulee => l.proStatutAnnulee,
+  StatutCourse.nonRemise => l.nonRemiseCourt,
 };
 
 /// 20 · Courses du livreur : disponibilité, course en cours, courses proposées.

@@ -230,6 +230,16 @@ class ApiHttp implements ApiDschang {
     (d) => (d as Json)['url'] as String,
   );
 
+  /// Seul l'identifiant est repris de l'adresse : le jeton ne part jamais vers un autre serveur.
+  @override
+  Future<Uint8List> lireImage(String url) => _appel(
+    () => _dio.get<List<int>>(
+      'images/${Uri.encodeComponent(url.split('/').last)}',
+      options: Options(responseType: ResponseType.bytes, headers: {'Accept': 'image/*'}),
+    ),
+    (d) => Uint8List.fromList((d as List).cast<int>()),
+  );
+
   @override
   Future<Session> ajouterMonRole(Role role) =>
       _appel(() => _dio.post('moi/roles', data: {'role': role.valeur}), (d) => Session.fromJson(d as Json));
@@ -727,6 +737,73 @@ class ApiHttp implements ApiDschang {
   @override
   Future<Course> reinitialiserCodeRemise(String courseId) =>
       _appel(() => _dio.post('courses/$courseId/code/reinitialisation'), (d) => Course.fromJson(d as Json));
+
+  @override
+  Future<Course> signalerProblemeCourse(
+    String courseId, {
+    required TypeProbleme type,
+    required String photoUrl,
+    required Position position,
+    int? especesEncaissees,
+  }) => _appel(
+    () => _dio.post(
+      'courses/$courseId/probleme',
+      data: _sansNuls({
+        'type': type.valeur,
+        'photoUrl': photoUrl,
+        'position': position.toJson(),
+        'especesEncaissees': especesEncaissees,
+      }),
+    ),
+    (d) => Course.fromJson(d as Json),
+  );
+
+  @override
+  Future<Reclamation> reclamerCommande(
+    String commandeId, {
+    required MotifReclamation motif,
+    String? description,
+    String? photoUrl,
+  }) => _appel(
+    () => _dio.post(
+      'commandes/$commandeId/reclamation',
+      data: _sansNuls({'motif': motif.valeur, 'description': description, 'photoUrl': photoUrl}),
+    ),
+    (d) => Reclamation.fromJson(d as Json),
+  );
+
+  @override
+  Future<List<ReclamationAdmin>> listerReclamationsAdmin({StatutReclamation? statut}) => _appel(
+    () => _dio.get('admin/reclamations', queryParameters: _sansNuls({'statut': statut?.valeur})),
+    (d) => _tableau(d, ReclamationAdmin.fromJson),
+  );
+
+  @override
+  Future<ReclamationAdmin> trancherReclamation(
+    String reclamationId, {
+    required bool acceptee,
+    String? reponse,
+    bool rembourser = false,
+    bool retirerGain = false,
+  }) => _appel(
+    () => _dio.post(
+      'admin/reclamations/$reclamationId/decision',
+      data: _sansNuls({
+        'decision': (acceptee ? StatutReclamation.acceptee : StatutReclamation.refusee).valeur,
+        'reponse': reponse,
+        'rembourser': rembourser,
+        'retirerGain': retirerGain,
+      }),
+    ),
+    (d) => ReclamationAdmin.fromJson(d as Json),
+  );
+
+  @override
+  Future<GainsLivreurs> lireGainsLivreursRestaurant(String restaurantId, {required String du, required String au}) =>
+      _appel(
+        () => _dio.get('restaurants/$restaurantId/livreurs/gains', queryParameters: {'du': du, 'au': au}),
+        (d) => GainsLivreurs.fromJson(d as Json),
+      );
 
   @override
   Stream<Course> suivreCourse(String courseId) => _fluxSse('courses/$courseId/flux', 'course', Course.fromJson);

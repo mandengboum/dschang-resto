@@ -42,7 +42,7 @@ class _EtatToutesCourses extends ConsumerState<EcranToutesCourses> {
       StatutCourse.recuperee,
     ].contains(k.statut),
     _Filtre.livrees => k.statut == StatutCourse.livree,
-    _Filtre.annulees => k.statut == StatutCourse.annulee,
+    _Filtre.annulees => k.statut == StatutCourse.annulee || k.statut == StatutCourse.nonRemise,
   };
 
   @override
@@ -123,7 +123,9 @@ class _LigneCourse extends StatelessWidget {
     final (fond, encre) = switch (k.statut) {
       StatutCourse.livree => (Couleurs.feuilleClair, Couleurs.feuilleTexte),
       StatutCourse.annulee => (Couleurs.brume, Couleurs.gris),
-      StatutCourse.proposee || StatutCourse.aAttribuer => (Couleurs.safranClair, const Color(0xFF7A5200)),
+      StatutCourse.proposee ||
+      StatutCourse.aAttribuer ||
+      StatutCourse.nonRemise => (Couleurs.safranClair, const Color(0xFF7A5200)),
       _ => (Couleurs.indigoClair, Couleurs.indigo),
     };
     return Row(

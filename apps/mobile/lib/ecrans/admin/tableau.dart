@@ -13,6 +13,7 @@ import '../connexion.dart';
 import '../pro/commun_pro.dart';
 import '../restaurateur/ventes.dart' show BarresJours;
 import 'gestion.dart' show SegmentComptes, segmentComptesProvider;
+import 'reclamations.dart';
 
 final statsGlobalesProvider = FutureProvider.autoDispose.family<Statistiques, Periode>((ref, p) {
   final b = p.bornes();
@@ -41,6 +42,7 @@ String libelleStatutCommandeCourt(AppLocalizations l, StatutCommande s) => switc
   StatutCommande.servie => l.adminStatutServie,
   StatutCommande.refusee => l.adminStatutRefusee,
   StatutCommande.annulee => l.proStatutAnnulee,
+  StatutCommande.nonRemise => l.nonRemiseCourt,
 };
 
 /// 30 · Tableau de bord (mobile) de l'administrateur.
@@ -61,6 +63,8 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
     final restosAttente = ref.watch(restaurantsAdminProvider(StatutRestaurant.enAttente)).value?.length ?? 0;
     final livreursAttente = ref.watch(livreursAdminProvider(StatutLivreur.enAttente)).value?.length ?? 0;
 
+    final reclamations = ref.watch(reclamationsAdminProvider(StatutReclamation.ouverte)).value?.length ?? 0;
+
     return Column(
       children: [
         EnTetePro(
@@ -78,7 +82,10 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
         ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: () => ref.refresh(statsGlobalesProvider(_periode).future),
+            onRefresh: () {
+              ref.invalidate(reclamationsAdminProvider);
+              return ref.refresh(statsGlobalesProvider(_periode).future);
+            },
             child: ListView(
               padding: const EdgeInsets.all(Espace.e16),
               children: [
@@ -123,8 +130,14 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
                           style: texte(13, couleur: Couleurs.gris),
                         ),
                       ],
-                      if (restosAttente > 0 || livreursAttente > 0) ...[
+                      if (restosAttente > 0 || livreursAttente > 0 || reclamations > 0) ...[
                         titreSection(l.adminATraiter),
+                        if (reclamations > 0)
+                          _Raccourci(
+                            icone: Icons.flag_outlined,
+                            libelle: l.adminReclamationsATraiter(reclamations),
+                            onTap: () => context.push('/admin/reclamations'),
+                          ),
                         if (restosAttente > 0)
                           _Raccourci(
                             icone: Icons.storefront_outlined,
@@ -141,6 +154,15 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
                             },
                           ),
                       ],
+                      if (reclamations == 0)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => context.push('/admin/reclamations'),
+                            icon: const Icon(Icons.flag_outlined, size: 18),
+                            label: Text(l.adminReclamations),
+                          ),
+                        ),
                       titreSection(
                         l.adminCommandesParStatut,
                         action: TextButton(

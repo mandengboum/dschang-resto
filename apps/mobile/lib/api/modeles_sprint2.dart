@@ -66,6 +66,8 @@ class Livreur {
     this.zones = const [],
     this.pieceIdentiteUrl,
     this.dossier = const DossierLivreur(),
+    this.nonRemises = 0,
+    this.aSurveiller = false,
   });
 
   final String id;
@@ -85,6 +87,12 @@ class Livreur {
   final String? pieceIdentiteUrl;
   final DossierLivreur dossier;
 
+  /// Courses non remises sur 30 jours (restaurateur et admin seulement).
+  final int nonRemises;
+
+  /// Signale trop de livraisons non remises : à vérifier par le restaurant ou l'admin.
+  final bool aSurveiller;
+
   factory Livreur.fromJson(Json j) => Livreur(
     id: j['id'] as String,
     nom: j['nom'] as String,
@@ -98,6 +106,8 @@ class Livreur {
     zones: (j['zones'] as List? ?? const []).cast<String>(),
     pieceIdentiteUrl: j['pieceIdentiteUrl'] as String?,
     dossier: DossierLivreur.fromJson(j['dossier'] as Json? ?? const {}),
+    nonRemises: j['nonRemises'] as int? ?? 0,
+    aSurveiller: j['aSurveiller'] as bool? ?? false,
   );
 
   Livreur avec({bool? disponible, StatutLivreur? statut}) => Livreur(
@@ -113,6 +123,8 @@ class Livreur {
     zones: zones,
     pieceIdentiteUrl: pieceIdentiteUrl,
     dossier: dossier,
+    nonRemises: nonRemises,
+    aSurveiller: aSurveiller,
   );
 }
 
@@ -169,7 +181,8 @@ enum StatutCourse with ValeurApi {
   acceptee('acceptee'),
   recuperee('recuperee'),
   livree('livree'),
-  annulee('annulee');
+  annulee('annulee'),
+  nonRemise('non_remise');
 
   const StatutCourse(this.valeur);
   @override
@@ -193,6 +206,170 @@ class PositionLivreur extends Position {
       PositionLivreur((j['lat'] as num).toDouble(), (j['lng'] as num).toDouble(), DateTime.parse(j['le'] as String));
 }
 
+/// Pourquoi le livreur ne peut pas saisir le code du client.
+enum TypeProbleme with ValeurApi {
+  clientAbsent('client_absent'),
+  codeRefuse('code_refuse'),
+  repasPris('repas_pris');
+
+  const TypeProbleme(this.valeur);
+  @override
+  final String valeur;
+  static TypeProbleme depuis(Object? v) => _enum(values, v);
+}
+
+enum StatutProbleme with ValeurApi {
+  /// Le client peut encore donner son code, jusqu'à l'échéance.
+  attente('attente'),
+
+  /// Le client a donné son code.
+  resolu('resolu'),
+
+  /// Course close, non remise.
+  clos('clos'),
+
+  /// L'admin a donné raison au client.
+  annule('annule');
+
+  const StatutProbleme(this.valeur);
+  @override
+  final String valeur;
+  static StatutProbleme depuis(Object? v) => _enum(values, v);
+}
+
+class Probleme {
+  const Probleme({
+    required this.type,
+    required this.statut,
+    required this.signaleLe,
+    required this.echeance,
+    this.distanceMetres,
+    this.photoUrl,
+  });
+  final TypeProbleme type;
+  final StatutProbleme statut;
+  final DateTime signaleLe;
+  final DateTime echeance;
+
+  /// Distance entre le livreur et l'adresse ; `null` si le client ne l'a pas placée sur la carte.
+  final int? distanceMetres;
+
+  /// Visible du livreur et de l'admin seulement.
+  final String? photoUrl;
+
+  factory Probleme.fromJson(Json j) => Probleme(
+    type: TypeProbleme.depuis(j['type']),
+    statut: StatutProbleme.depuis(j['statut']),
+    signaleLe: DateTime.parse(j['signaleLe'] as String),
+    echeance: DateTime.parse(j['echeance'] as String),
+    distanceMetres: j['distanceMetres'] as int?,
+    photoUrl: j['photoUrl'] as String?,
+  );
+
+  Probleme avec({required StatutProbleme statut}) => Probleme(
+    type: type,
+    statut: statut,
+    signaleLe: signaleLe,
+    echeance: echeance,
+    distanceMetres: distanceMetres,
+    photoUrl: photoUrl,
+  );
+}
+
+enum MotifReclamation with ValeurApi {
+  nonRecue('non_recue'),
+  incomplete('incomplete'),
+  mauvaisEtat('mauvais_etat'),
+  signalementInjuste('signalement_injuste'),
+  autre('autre');
+
+  const MotifReclamation(this.valeur);
+  @override
+  final String valeur;
+  static MotifReclamation depuis(Object? v) => _enum(values, v);
+}
+
+enum StatutReclamation with ValeurApi {
+  ouverte('ouverte'),
+  acceptee('acceptee'),
+  refusee('refusee');
+
+  const StatutReclamation(this.valeur);
+  @override
+  final String valeur;
+  static StatutReclamation depuis(Object? v) => _enum(values, v);
+}
+
+/// Réclamation d'un client sur sa livraison, tranchée par un admin.
+class Reclamation {
+  const Reclamation({
+    required this.id,
+    required this.courseId,
+    required this.motif,
+    required this.statut,
+    required this.creeLe,
+    this.description,
+    this.photoUrl,
+    this.reponse,
+    this.remboursee = false,
+    this.gainRetire = false,
+    this.trancheeLe,
+  });
+  final String id;
+  final String courseId;
+  final MotifReclamation motif;
+  final StatutReclamation statut;
+  final DateTime creeLe;
+  final String? description;
+  final String? photoUrl;
+  final String? reponse;
+  final bool remboursee;
+  final bool gainRetire;
+  final DateTime? trancheeLe;
+
+  factory Reclamation.fromJson(Json j) => Reclamation(
+    id: j['id'] as String,
+    courseId: j['courseId'] as String,
+    motif: MotifReclamation.depuis(j['motif']),
+    statut: StatutReclamation.depuis(j['statut']),
+    creeLe: DateTime.parse(j['creeLe'] as String),
+    description: j['description'] as String?,
+    photoUrl: j['photoUrl'] as String?,
+    reponse: j['reponse'] as String?,
+    remboursee: j['remboursee'] as bool? ?? false,
+    gainRetire: j['gainRetire'] as bool? ?? false,
+    trancheeLe: j['trancheeLe'] == null ? null : DateTime.parse(j['trancheeLe'] as String),
+  );
+}
+
+/// Réclamation avec ce qu'il faut à l'admin pour trancher.
+class ReclamationAdmin {
+  const ReclamationAdmin({
+    required this.reclamation,
+    required this.course,
+    required this.modePaiement,
+    this.signalementsClient = 0,
+    this.nonRemisesLivreur = 0,
+  });
+  final Reclamation reclamation;
+  final Course course;
+  final ModePaiement modePaiement;
+
+  /// Livraisons non remises retenues contre le client.
+  final int signalementsClient;
+
+  /// Courses non remises du livreur sur 30 jours.
+  final int nonRemisesLivreur;
+
+  factory ReclamationAdmin.fromJson(Json j) => ReclamationAdmin(
+    reclamation: Reclamation.fromJson(j),
+    course: Course.fromJson(j['course'] as Json),
+    modePaiement: ModePaiement.depuis(j['modePaiement']),
+    signalementsClient: j['signalementsClient'] as int? ?? 0,
+    nonRemisesLivreur: j['nonRemisesLivreur'] as int? ?? 0,
+  );
+}
+
 class Course {
   const Course({
     required this.id,
@@ -214,6 +391,8 @@ class Course {
     this.fraisLivraison,
     this.codeRemise,
     this.essaisCodeRestants,
+    this.probleme,
+    this.reclamation,
     this.historique = const [],
   });
 
@@ -240,6 +419,10 @@ class Course {
   /// Présent uniquement pour le client de la commande.
   final String? codeRemise;
   final int? essaisCodeRestants;
+  final Probleme? probleme;
+
+  /// Présente uniquement pour le client de la commande.
+  final Reclamation? reclamation;
   final List<EtapeCourse> historique;
 
   factory Course.fromJson(Json j) => Course(
@@ -262,7 +445,44 @@ class Course {
     fraisLivraison: j['fraisLivraison'] as int?,
     codeRemise: j['codeRemise'] as String?,
     essaisCodeRestants: j['essaisCodeRestants'] as int?,
+    probleme: j['probleme'] == null ? null : Probleme.fromJson(j['probleme'] as Json),
+    reclamation: j['reclamation'] == null ? null : Reclamation.fromJson(j['reclamation'] as Json),
     historique: _liste(j['historique'], EtapeCourse.fromJson),
+  );
+
+  Course avec({
+    StatutCourse? statut,
+    Livreur? livreur,
+    Position? position,
+    PositionLivreur? positionLivreur,
+    bool sansPositionLivreur = false,
+    int? essaisCodeRestants,
+    Probleme? probleme,
+    Reclamation? reclamation,
+    List<EtapeCourse>? historique,
+  }) => Course(
+    id: id,
+    commandeId: commandeId,
+    restaurantId: restaurantId,
+    statut: statut ?? this.statut,
+    numeroCommande: numeroCommande,
+    restaurantNom: restaurantNom,
+    livreurId: livreur?.id ?? livreurId,
+    livreurNom: livreur?.nom ?? livreurNom,
+    livreurTelephone: livreur?.telephone ?? livreurTelephone,
+    adresse: adresse,
+    quartier: quartier,
+    indications: indications,
+    telephoneClient: telephoneClient,
+    position: position ?? this.position,
+    positionLivreur: sansPositionLivreur ? null : positionLivreur ?? this.positionLivreur,
+    aEncaisser: aEncaisser,
+    fraisLivraison: fraisLivraison,
+    codeRemise: codeRemise,
+    essaisCodeRestants: essaisCodeRestants ?? this.essaisCodeRestants,
+    probleme: probleme ?? this.probleme,
+    reclamation: reclamation ?? this.reclamation,
+    historique: historique ?? this.historique,
   );
 }
 
@@ -290,6 +510,47 @@ class Gains {
     especesEncaissees: j['especesEncaissees'] as int? ?? 0,
     parRestaurant: _liste(j['parRestaurant'], GainsRestaurant.fromJson),
   );
+}
+
+/// Ce que le restaurant doit à un de ses livreurs sur une période.
+class GainsLivreur {
+  const GainsLivreur({
+    required this.livreurId,
+    this.livreurNom,
+    this.livreurTelephone,
+    this.courses = 0,
+    this.nonRemises = 0,
+    this.gains = 0,
+    this.especesEncaissees = 0,
+  });
+  final String livreurId;
+  final String? livreurNom;
+  final String? livreurTelephone;
+
+  /// Courses payées au livreur, dont [nonRemises].
+  final int courses;
+  final int nonRemises;
+  final int gains;
+
+  /// Espèces reçues des clients pour le restaurant.
+  final int especesEncaissees;
+  factory GainsLivreur.fromJson(Json j) => GainsLivreur(
+    livreurId: j['livreurId'] as String,
+    livreurNom: j['livreurNom'] as String?,
+    livreurTelephone: j['livreurTelephone'] as String?,
+    courses: j['courses'] as int? ?? 0,
+    nonRemises: j['nonRemises'] as int? ?? 0,
+    gains: j['gains'] as int? ?? 0,
+    especesEncaissees: j['especesEncaissees'] as int? ?? 0,
+  );
+}
+
+class GainsLivreurs {
+  const GainsLivreurs({this.total = 0, this.parLivreur = const []});
+  final int total;
+  final List<GainsLivreur> parLivreur;
+  factory GainsLivreurs.fromJson(Json j) =>
+      GainsLivreurs(total: j['total'] as int? ?? 0, parLivreur: _liste(j['parLivreur'], GainsLivreur.fromJson));
 }
 
 // -------------------------------------------------------------- notifications

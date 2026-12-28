@@ -2,14 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dschang_saveurs/api/modeles.dart';
+import 'package:dschang_saveurs/api/modeles_sprint2.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../tool/generer_tokens.dart' as tokens;
 
 /// Routes que l'app n'appelle jamais (rappel serveur à serveur de l'agrégateur).
-// lireImage : l'app affiche les images par leur URL, sans appel dédié.
-const horsApp = {'recevoirNotificationAgregateur', 'lireImage'};
+const horsApp = {'recevoirNotificationAgregateur'};
 
 void main() {
   final contrat = loadYaml(File('../../packages/contracts/openapi/api-v1.yaml').readAsStringSync()) as YamlMap;
@@ -35,6 +35,10 @@ void main() {
     expect(StatutCommande.values.map((v) => v.valeur), e('StatutCommande'));
     expect(StatutReservation.values.map((v) => v.valeur), e('StatutReservation'));
     expect(StatutRestaurant.values.map((v) => v.valeur), e('StatutRestaurant'));
+    expect(StatutCourse.values.map((v) => v.valeur), e('StatutCourse'));
+    expect(TypeProbleme.values.map((v) => v.valeur), e('TypeProbleme'));
+    expect(MotifReclamation.values.map((v) => v.valeur), e('MotifReclamation'));
+    expect(StatutReclamation.values.map((v) => v.valeur), e('StatutReclamation'));
     expect(ModeCommande.values.map((v) => v.valeur), e('ModeCommande'));
     expect(ModePaiement.values.map((v) => v.valeur), e('ModePaiement'));
     expect(Role.values.map((v) => v.valeur), e('Role'));

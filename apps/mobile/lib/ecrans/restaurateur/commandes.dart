@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles.dart';
@@ -11,6 +12,7 @@ import '../../ui/composants.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../../etat/donnees_client.dart' show categoriesProvider;
 import '../pro/commun_pro.dart';
+import '../pro/deblocage_code.dart';
 import 'etat_restaurateur.dart';
 
 /// Les trois files de l'écran 10.
@@ -80,7 +82,11 @@ class _EtatCommandesResto extends ConsumerState<EcranCommandesResto> {
           child: asynchrone(context, commandes, () => ref.invalidate(commandesRestoProvider), (liste) {
             final duJour = liste.where(
               (c) =>
-                  estAujourdhui(c.creeLe) && c.statut != StatutCommande.refusee && c.statut != StatutCommande.annulee,
+                  estAujourdhui(c.creeLe) &&
+                  c.statut != StatutCommande.refusee &&
+                  c.statut != StatutCommande.annulee &&
+                  // Non remise : elle ne compte que si elle est payée.
+                  (c.statut != StatutCommande.nonRemise || c.statutPaiement == StatutPaiementCommande.reussi),
             );
             final nombre = {for (final f in FileCommandes.values) f: liste.where((c) => fileDe(c.statut) == f).length};
             final visibles = liste.where((c) => fileDe(c.statut) == _file).toList();
@@ -259,7 +265,7 @@ class CarteCommandeResto extends ConsumerWidget {
           ],
         };
       case StatutCommande.enRoute:
-        return [_LivreurDeLaCommande(commande: c)];
+        return [_LivreurDeLaCommande(commande: c), DeblocageCode(commandeId: c.id)];
       default:
         return const [];
     }
@@ -321,11 +327,16 @@ class _LivreurDeLaCommande extends ConsumerWidget {
         if (k.livreurNom == null || k.statut == StatutCourse.aAttribuer) {
           return PaireBoutons(principal: l.restoAttribuerLivreur, onPrincipal: () => _attribuer(context, ref, k));
         }
+        final p = k.probleme;
         final etat = switch (k.statut) {
+          StatutCourse.recuperee when p?.statut == StatutProbleme.attente => l.restoCourseAttente(
+            DateFormat.Hm(l.localeName).format(p!.echeance.toLocal()),
+          ),
           StatutCourse.proposee => l.restoCourseEnAttente,
           StatutCourse.acceptee => l.restoCourseAcceptee,
           StatutCourse.recuperee => l.restoCourseEnRoute,
           StatutCourse.livree => l.proStatutLivree,
+          StatutCourse.nonRemise => l.nonRemiseCourt,
           _ => l.proStatutAnnulee,
         };
         return Container(

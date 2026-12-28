@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../etat/fournisseurs.dart' show urlApi;
+import '../etat/fournisseurs.dart' show apiProvider, urlApi;
 import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import 'composants.dart';
@@ -91,6 +91,67 @@ Widget imageDepuis(String url, {BoxFit fit = BoxFit.cover, required Widget repli
     }
   }
   return Image.network(adresseImage(url), fit: fit, frameBuilder: _enFondu, errorBuilder: (_, _, _) => repli);
+}
+
+final _photoPriveeProvider = FutureProvider.autoDispose.family<Uint8List, String>(
+  (ref, url) => ref.watch(apiProvider).lireImage(url),
+);
+
+/// Photo réservée à certaines personnes (preuve d'un livreur ou d'un client), lue avec la session.
+/// Un appui l'agrandit.
+class PhotoPrivee extends ConsumerWidget {
+  const PhotoPrivee({super.key, required this.url, required this.libelle});
+  final String url;
+  final String libelle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final photo = ref.watch(_photoPriveeProvider(url));
+    final octets = photo.value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: octets != null,
+          label: libelle,
+          child: InkWell(
+            onTap: octets == null
+                ? null
+                : () => showDialog<void>(
+                    context: context,
+                    builder: (c) => Dialog(
+                      child: InkWell(
+                        onTap: () => Navigator.of(c).pop(),
+                        child: InteractiveViewer(child: Image.memory(octets)),
+                      ),
+                    ),
+                  ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Rayons.champ),
+              child: Container(
+                width: 96,
+                height: 96,
+                color: Couleurs.brume,
+                alignment: Alignment.center,
+                child: octets != null
+                    ? Image.memory(octets, width: 96, height: 96, fit: BoxFit.cover)
+                    : photo.hasError
+                    ? Text(
+                        l.photoIndisponible,
+                        textAlign: TextAlign.center,
+                        style: texte(11, couleur: Couleurs.gris),
+                      )
+                    : const CircularProgressIndicator(),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: Espace.e4),
+        Text(libelle, style: texte(12, couleur: Couleurs.gris)),
+      ],
+    );
+  }
 }
 
 /// Ouvre le choix galerie / appareil photo, puis renvoie la photo choisie.
