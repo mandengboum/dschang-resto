@@ -115,9 +115,15 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
 - `clientNom` reste absent au sprint 1 ; `restaurantNom` vient de `reservation.config`.
 - Les créneaux commencent à l'ouverture, puis tous les `dureeCreneauMinutes`, le dernier au plus tard à fermeture − durée. Un créneau commencé n'est plus proposé. « Passé » s'apprécie en heure de Dschang.
 - Codes : 422 `DATE_PASSEE`, 422 `CRENEAU_INVALIDE`, 409 `RESERVATIONS_FERMEES`, 409 `CRENEAU_COMPLET`, 404 `RESERVATION_INTROUVABLE`.
+- Le restaurant fixe ses tranches horaires (`services.tranchesReservation`) et ses types de table (`services.typesTable` : nom, prix, places). Sans tranche, la grille des horaires ci-dessus s'applique ; sans type, une table « Standard » à 500 FCFA.
+- Une réservation est payante : un prix par réservation selon le type de table, quel que soit le nombre de personnes, au moins `PRIX_RESERVATION_MIN` (500 FCFA). La plateforme garde `COMMISSION_RESERVATION` (200 FCFA) sur chaque réservation payée.
+- Elle est créée `demandee`, à payer dans les 30 minutes (places tenues), et n'est annoncée au restaurant (`reservations.reservation.creee`) qu'une fois payée. Sans réponse 2 h après le début du créneau, elle est refusée.
+- Le client qui annule n'est pas remboursé. Si le restaurant refuse, annule ou ne répond pas, Réservations publie `reservations.reservation.a_rembourser` et Paiements rend tout ; les 200 FCFA restent à la charge du restaurant.
+- Codes ajoutés : 422 `TYPE_TABLE_INVALIDE`, 409 `PAIEMENT_EN_ATTENTE` (confirmer une demande non payée), 409 `RESERVATION_NON_PAYABLE`.
 
 ### Paiements
 
+- `POST /paiements` prend `commandeId` ou `reservationId`. Le prix d'une réservation est lu par la requête `reservations.reservation.montant` ; les événements sont `paiements.reservation.*`.
 - Les espèces sont gérées entièrement par Commandes : `POST /paiements` sur une commande en espèces renvoie 409 `MODE_PAIEMENT_ESPECES`.
 - `Paiement` gagne `telephoneMasque`, `referenceAgregateur` et `creeLe` (facultatifs). Il n'est lisible que par le client propriétaire et l'admin, 404 sinon.
 - Notification du simulateur : en-tête `X-Signature: sha256=<hex>` (HMAC-SHA256 du corps brut, secret `PAIEMENTS_SIMULATEUR_SECRET`). La passerelle relaie cette route sans jeton et sans altérer le corps brut.

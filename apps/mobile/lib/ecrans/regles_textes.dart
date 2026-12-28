@@ -89,9 +89,11 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
   (
     'Réserver une table',
     [
-      'La réservation est gratuite. Elle est ferme quand le restaurant la confirme dans l\'application.',
+      "La réservation est payante. Le restaurant fixe le prix de chaque type de table, au moins 500 FCFA. Ce prix vaut pour toute la réservation, quel que soit le nombre de personnes, et il est affiché avant de payer. Il ne comprend pas les repas.",
+      "La demande est envoyée au restaurant une fois payée par Mobile Money. Sans paiement dans les 30 minutes, elle est annulée. Elle est ferme quand le restaurant la confirme dans l'application.",
       "Votre nom, votre téléphone, l'heure, le nombre de personnes et votre demande sont transmis au restaurant.",
-      "Vous pouvez l'annuler gratuitement depuis l'application, même après la confirmation. Faites-le dès que possible si vous ne venez pas. Le restaurant peut noter une absence et attribuer la table à quelqu'un d'autre en cas de retard.",
+      "Si vous annulez la réservation, si vous supprimez votre compte ou si vous ne venez pas, la somme payée n'est pas remboursée. Annulez quand même dès que possible, pour libérer la table. Le restaurant peut noter une absence et attribuer la table à quelqu'un d'autre en cas de retard.",
+      "Si le restaurant refuse, annule ou ne répond pas à une réservation payée, vous êtes remboursé en entier sur le numéro qui a payé. La demande part automatiquement ; le délai dépend ensuite de l'opérateur.",
     ],
   ),
   (
@@ -100,6 +102,7 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
       "Le restaurant est autorisé à exercer, donne des informations exactes et respecte les règles d'hygiène, de prix et d'impôts qui s'appliquent à son activité.",
       "Chaque restaurant est vérifié par un administrateur avant d'apparaître. Il peut être refusé ou suspendu si les informations sont fausses ou si les règles ne sont pas respectées.",
       "La plateforme prend une commission sur chaque commande. Quand il refuse ou annule une commande déjà payée, le client est remboursé en entier et cette commission reste à la charge du restaurant. Si le client annule avant l'acceptation, le restaurant ne paie rien.",
+      "Le restaurant choisit ses types de table, leurs prix et ses tranches horaires. La plateforme prend 200 FCFA sur chaque réservation payée, le reste revient au restaurant, même si le client annule. Quand le restaurant refuse, annule ou ne répond pas, le client est remboursé en entier et ces 200 FCFA restent à la charge du restaurant.",
       'Les coordonnées des clients servent uniquement à préparer, livrer ou accueillir. Il est interdit de les réutiliser pour de la publicité ou de les donner à quelqu\'un d\'autre.',
     ],
   ),
@@ -198,7 +201,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
     [
       'Vos données sont gardées tant que votre compte existe. Un code de connexion expire après quelques minutes.',
       "À la suppression du compte, votre nom, vos contacts, adresses, photos, vidéos, papiers, notifications et textes d'avis sont effacés.",
-      "Restent, sans votre nom : le montant, la date et le quartier des commandes et livraisons, la date et le nombre de personnes des réservations, les notes données et le numéro de paiement masqué. Ces lignes servent à la comptabilité.",
+      "Restent, sans votre nom : le montant, la date et le quartier des commandes et livraisons, la date, le nombre de personnes et le prix des réservations, les notes données et le numéro de paiement masqué. Ces lignes servent à la comptabilité.",
     ],
   ),
   (
@@ -274,9 +277,11 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
   (
     'Booking a table',
     [
-      'Booking is free. It is firm once the restaurant confirms it in the app.',
+      'Booking is paid. The restaurant sets the price of each table type, at least 500 FCFA. This price covers the whole booking, whatever the number of people, and is shown before you pay. It does not include the meals.',
+      'The request is sent to the restaurant once it is paid by Mobile Money. If it is not paid within 30 minutes, it is cancelled. It is firm once the restaurant confirms it in the app.',
       'Your name, phone number, time, number of people and request are sent to the restaurant.',
-      'You can cancel it free of charge from the app, even after it is confirmed. Do so as soon as possible if you are not coming. The restaurant may record a no-show and give the table to someone else if you are late.',
+      'If you cancel the booking, delete your account or do not come, the amount paid is not refunded. Please still cancel as soon as possible, to free the table. The restaurant may record a no-show and give the table to someone else if you are late.',
+      'If the restaurant declines, cancels or does not answer a paid booking, you are refunded in full to the number that paid. The request is sent automatically; the time it takes then depends on the operator.',
     ],
   ),
   (
@@ -285,6 +290,7 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
       'The restaurant is authorised to operate, gives accurate information and follows the hygiene, pricing and tax rules that apply to its business.',
       'Each restaurant is checked by an administrator before it appears. It may be declined or suspended if the information is false or the rules are not followed.',
       'The platform takes a commission on each order. When it declines or cancels a paid order, the customer is refunded in full and this commission remains payable by the restaurant. If the customer cancels before acceptance, the restaurant pays nothing.',
+      'The restaurant chooses its table types, their prices and its time slots. The platform takes 200 FCFA on each paid booking and the rest goes to the restaurant, even if the customer cancels. When the restaurant declines, cancels or does not answer, the customer is refunded in full and these 200 FCFA remain payable by the restaurant.',
       "Customers' details are used only to prepare, deliver or welcome. They must not be reused for advertising or given to anyone else.",
     ],
   ),
@@ -383,7 +389,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
     [
       'Your data is kept for as long as your account exists. A sign-in code expires after a few minutes.',
       'When the account is deleted, your name, contact details, addresses, photos, videos, documents, notifications and review texts are erased.',
-      'What remains, without your name: the amount, date and neighbourhood of orders and deliveries, the date and number of people of bookings, the ratings given and the masked payment number. These records are used for accounting.',
+      'What remains, without your name: the amount, date and neighbourhood of orders and deliveries, the date, number of people and price of bookings, the ratings given and the masked payment number. These records are used for accounting.',
     ],
   ),
   (

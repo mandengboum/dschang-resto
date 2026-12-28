@@ -160,6 +160,66 @@ describe('droits du propriétaire', () => {
     assert.equal((await evenements(ctx.base, 'restaurants.services.modifies')).length, 1);
   });
 
+  test('réservation : types de table à 500 F au moins et tranches horaires du restaurant', async () => {
+    const envoyer = (services: Record<string, unknown>) =>
+      http().patch(`/restaurants/${DEMO.mamaNdole}`).set(PROPRIO_DEMO).send({ services });
+    const r = await envoyer({
+      typesTable: [
+        { nom: 'Standard', prix: 500, places: 20 },
+        { nom: ' VIP ', prix: 3000, places: 6 },
+      ],
+      tranchesReservation: [{ jours: [6, 5, 5], debut: '19:00', fin: '21:30' }],
+    });
+    assert.equal(r.status, 200);
+    const [standard, vip] = r.body.services.typesTable;
+    assert.deepEqual([vip.nom, vip.prix, vip.places], ['VIP', 3000, 6]);
+    assert.equal(r.body.services.placesParCreneau, 26);
+    assert.deepEqual(r.body.services.tranchesReservation, [
+      { jours: [5, 6], debut: '19:00', fin: '21:30' },
+    ]);
+    const config = await repondre(ctx.service, 'restaurants.reservation.config', {
+      restaurantId: DEMO.mamaNdole,
+    });
+    assert.ok(!('erreur' in config));
+    assert.equal(config.typesTable[1]!.id, vip.id);
+    assert.equal(config.tranches.length, 1);
+
+    // L'id envoyé est gardé : les places déjà prises suivent le type renommé.
+    const renomme = await envoyer({ typesTable: [{ ...standard, nom: 'Salle' }] });
+    assert.equal(renomme.body.services.typesTable[0].id, standard.id);
+
+    for (const [services, champ] of [
+      [{ typesTable: [{ nom: 'A', prix: 499, places: 4 }] }, 'services.typesTable[0].prix'],
+      [{ typesTable: [{ nom: 'A', prix: 500, places: 0 }] }, 'services.typesTable[0].places'],
+      [
+        {
+          typesTable: [
+            { nom: 'A', prix: 500, places: 4 },
+            { nom: 'a', prix: 600, places: 4 },
+          ],
+        },
+        'services.typesTable[1].nom',
+      ],
+      [
+        { tranchesReservation: [{ jours: [], debut: '19:00', fin: '21:00' }] },
+        'services.tranchesReservation[0]',
+      ],
+      [
+        {
+          tranchesReservation: [
+            { jours: [5], debut: '19:00', fin: '21:00' },
+            { jours: [5, 6], debut: '19:00', fin: '20:00' },
+          ],
+        },
+        'services.tranchesReservation[1]',
+      ],
+    ] as const) {
+      const ko = await envoyer(services);
+      assert.equal(ko.status, 400, champ);
+      assert.ok(JSON.stringify(ko.body.details).includes(champ), JSON.stringify(ko.body));
+    }
+  });
+
   test('plage de 24 h : le filtre SQL et la fiche sont d’accord', async () => {
     // Boulangerie ouverte 24 h le mercredi (00:00–00:00) ; on regarde mercredi 03:00 à Dschang.
     const p = await http()
@@ -343,6 +403,9 @@ describe('requêtes internes NATS', () => {
     assert.equal(r.dureeCreneauMinutes, 90);
     assert.equal(r.horaires.length, 14);
     assert.deepEqual(r.horaires[0], { jour: 1, ouverture: '11:30', fermeture: '15:00' });
+    assert.deepEqual(r.tranches, []);
+    // Sans type créé par le restaurant : « Standard » au prix minimum.
+    assert.deepEqual(r.typesTable, [{ id: DEMO.terrasse, nom: 'Standard', prix: 500, places: 30 }]);
   });
 
   test('restaurant.resume', async () => {

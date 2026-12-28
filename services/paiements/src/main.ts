@@ -17,6 +17,7 @@ import {
   publieur,
   SourceCommandesNats,
 } from './infra/nats.js';
+import { ecouterReservationsARembourser, SourceReservationsNats } from './infra/reservations.js';
 import { PaiementsService } from './paiements.service.js';
 
 async function bootstrap() {
@@ -54,6 +55,7 @@ async function bootstrap() {
     new SourceCommandesNats(nc),
     fournisseurs,
     config.fournisseur,
+    new SourceReservationsNats(nc),
   );
   const redis = creerClientRedis(config.redisUrl);
 
@@ -74,7 +76,7 @@ async function bootstrap() {
       30_000,
     ),
   ];
-  // Les flux de Commandes et de Livraisons peuvent ne pas exister encore : nouvel essai toutes les 5 s.
+  // Les flux de Commandes, de Réservations et de Livraisons peuvent ne pas exister encore : nouvel essai toutes les 5 s.
   let arret = false;
   const ecouter = async (nom: string, demarrer: () => Promise<unknown>): Promise<void> => {
     try {
@@ -88,6 +90,7 @@ async function bootstrap() {
   const rembourser = (id: string) => service.commandeClose(id);
   void ecouter('Commandes closes', () => ecouterCommandesCloses(nc, rembourser));
   void ecouter('Réclamations', () => ecouterReclamations(nc, rembourser));
+  void ecouter('Réservations à rembourser', () => ecouterReservationsARembourser(nc, rembourser));
   process.once('SIGTERM', async () => {
     arret = true;
     minuteurs.forEach(clearInterval);

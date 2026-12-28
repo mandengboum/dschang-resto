@@ -188,7 +188,13 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
       const d = (e as Evenement<'reservations.reservation.creee'>).donnees;
       return pourProprietaire(
         d.restaurantId,
-        { type: 'reservation_nouvelle', date: d.date, heure: d.heure, personnes: d.personnes },
+        {
+          type: 'reservation_nouvelle',
+          date: d.date,
+          heure: d.heure,
+          personnes: d.personnes,
+          ...(d.typeTable ? { typeTable: d.typeTable } : {}),
+        },
         `/reservations/${d.reservationId}`,
       );
     }
@@ -212,6 +218,7 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
           gabarit: {
             type: 'reservation_statut',
             nouveau: d.nouveau,
+            ...(d.rembourse ? { rembourse: true } : {}),
             ...(restaurant ? { restaurant } : {}),
             ...quand,
           },

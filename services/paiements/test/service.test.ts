@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { versApi } from '../src/domaine/modele.js';
 import { signer } from '../src/domaine/signature.js';
 import { ErreurMetier } from '../src/erreurs.js';
 import type {
@@ -26,7 +27,11 @@ function monter(options: { fournisseur?: FournisseurPaiement } = {}) {
     envoyer: async (_u, corps, enTetes) => (envois.push({ corps, enTetes }), 200),
   });
   const f = options.fournisseur ?? simulateur;
-  const service = new PaiementsService(depot, commandes, new Map([[f.nom, f]]), f.nom);
+  const reservations = new Map<string, { total: number; payable: boolean }>();
+  const service = new PaiementsService(depot, commandes, new Map([[f.nom, f]]), f.nom, {
+    montant: async (id, clientId) =>
+      (clientId === CLIENT && reservations.get(id)) || ('introuvable' as const),
+  });
   const commande = (
     reponse: Partial<{
       total: number;
@@ -41,7 +46,7 @@ function monter(options: { fournisseur?: FournisseurPaiement } = {}) {
     });
     return id;
   };
-  return { depot, commandes, service, commande, simulateur, envois };
+  return { depot, commandes, reservations, service, commande, simulateur, envois };
 }
 
 const sansRemboursement = {
@@ -350,4 +355,39 @@ test('réponse perdue : même référence au nouvel essai ; échec confirmé : n
   await plusTard();
   assert.equal(demandes.length, 3, 'en attente : on relit le statut, on ne renvoie rien');
   assert.equal(m.depot.paiements.get(paiementId)!.statut, 'rembourse');
+});
+
+test('réservation : prix lu chez Réservations, sujets séparés, remboursement sur demande', async (t) => {
+  const { service, reservations, depot, simulateur, envois } = monter();
+  t.after(() => simulateur.arreter());
+  const id = randomUUID();
+  const demande = { ...saisie(id), objet: 'reservation' as const };
+  await rejette(service.initier(CLIENT, demande), 'RESERVATION_INTROUVABLE');
+  reservations.set(id, { total: 2000, payable: false });
+  await rejette(service.initier(CLIENT, demande), 'RESERVATION_NON_PAYABLE');
+  reservations.set(id, { total: 2000, payable: true });
+  const p = await service.initier(CLIENT, demande);
+  assert.equal(p.montant, 2000);
+  assert.equal(versApi(p).reservationId, id);
+  assert.equal(versApi(p).commandeId, undefined);
+
+  const corps = JSON.stringify({
+    reference: p.referenceAgregateur,
+    referenceMarchand: p.id,
+    statut: 'reussi',
+    montant: 2000,
+  });
+  await service.notifier('simulateur', Buffer.from(corps), {
+    'x-signature': signer(corps, SECRET),
+  });
+  reservations.set(id, { total: 2000, payable: false });
+  await rejette(service.initier(CLIENT, demande), 'PAIEMENT_DEJA_REUSSI');
+  await service.commandeClose(id);
+  assert.deepEqual(depot.sujets(), [
+    'paiements.reservation.initie',
+    'paiements.reservation.reussi',
+    'paiements.reservation.rembourse',
+  ]);
+  assert.equal((depot.outbox.at(-1)!.donnees as { reservationId: string }).reservationId, id);
+  assert.equal(envois.length, 0);
 });

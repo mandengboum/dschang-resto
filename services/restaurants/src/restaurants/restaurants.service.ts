@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { Evenement, Page, StatutRestaurant } from '@resto/contracts';
+import {
+  PRIX_RESERVATION_MIN,
+  type Evenement,
+  type Page,
+  type StatutRestaurant,
+  type TrancheReservation,
+  type TypeTable,
+} from '@resto/contracts';
 import { BASE, type Base, type Executant } from '../base/base.js';
 import {
   ErreurMetier,
@@ -55,6 +62,8 @@ interface LigneRestaurant {
   zone_livraison: string[];
   places_par_creneau: number;
   duree_creneau_minutes: number;
+  types_table: TypeTable[];
+  tranches_reservation: TrancheReservation[];
   delai_preparation_minutes: number;
   note_moyenne: number | null;
   nombre_avis: number;
@@ -112,6 +121,13 @@ const SELECT_RESTAURANT = `
 
 const ORDRE_CATEGORIES = `array_position(ARRAY['entree','plat','grillades','dessert','boisson'], categorie)`;
 
+/** Types de table du restaurant ; à défaut, « Standard » au prix minimum, avec l'id du restaurant. */
+function typesTable(l: LigneRestaurant): TypeTable[] {
+  if (l.types_table.length) return l.types_table;
+  if (l.places_par_creneau <= 0) return [];
+  return [{ id: l.id, nom: 'Standard', prix: PRIX_RESERVATION_MIN, places: l.places_par_creneau }];
+}
+
 export function services(l: LigneRestaurant) {
   return {
     livraison: l.livraison,
@@ -121,6 +137,8 @@ export function services(l: LigneRestaurant) {
     zoneLivraison: l.zone_livraison,
     placesParCreneau: l.places_par_creneau,
     dureeCreneauMinutes: l.duree_creneau_minutes,
+    typesTable: typesTable(l),
+    tranchesReservation: l.tranches_reservation,
     delaiPreparationMinutes: l.delai_preparation_minutes,
   };
 }
@@ -502,8 +520,9 @@ export class RestaurantsService {
       await c.query(
         `INSERT INTO restaurants (id, proprietaire_id, nom, description, adresse, quartier, telephone,
            photos, position_lat, position_lng, livraison, emporter, reservation, frais_livraison,
-           zone_livraison, places_par_creneau, duree_creneau_minutes, delai_preparation_minutes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+           zone_livraison, places_par_creneau, duree_creneau_minutes, delai_preparation_minutes,
+           types_table, tranches_reservation)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
         [
           id,
           proprietaireId,
@@ -523,6 +542,8 @@ export class RestaurantsService {
           sv.placesParCreneau ?? 0,
           sv.dureeCreneauMinutes ?? 60,
           sv.delaiPreparationMinutes ?? 20,
+          JSON.stringify(sv.typesTable ?? []),
+          JSON.stringify(sv.tranchesReservation ?? []),
         ],
       );
       await this.ecrireListes(c, id, s);
@@ -569,6 +590,11 @@ export class RestaurantsService {
       champ('places_par_creneau', sv.placesParCreneau);
       champ('duree_creneau_minutes', sv.dureeCreneauMinutes);
       champ('delai_preparation_minutes', sv.delaiPreparationMinutes);
+      champ('types_table', sv.typesTable && JSON.stringify(sv.typesTable));
+      champ(
+        'tranches_reservation',
+        sv.tranchesReservation && JSON.stringify(sv.tranchesReservation),
+      );
       const resoumis = avant.statut === 'refuse' && avant.proprietaire_id === moi.utilisateurId;
       if (resoumis) {
         colonnes.push(['statut', 'en_attente']);
@@ -916,6 +942,8 @@ export class RestaurantsService {
       dureeCreneauMinutes: l.duree_creneau_minutes,
       placesParCreneau: l.places_par_creneau,
       horaires: l.horaires,
+      tranches: l.tranches_reservation,
+      typesTable: typesTable(l),
     };
   }
 }

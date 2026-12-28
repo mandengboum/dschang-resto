@@ -19,6 +19,7 @@ import '../pro/commun_pro.dart';
 import 'choix_cuisines.dart';
 import 'choix_horaires.dart';
 import 'etat_restaurateur.dart';
+import 'reglages_reservation.dart';
 
 /// Porte de l'espace restaurateur : sans restaurant, on l'inscrit d'abord ; sinon l'espace s'ouvre,
 /// avec un bandeau tant que le restaurant n'est pas validé.
@@ -160,9 +161,6 @@ class FormulaireRestaurant extends ConsumerStatefulWidget {
   ConsumerState<FormulaireRestaurant> createState() => _EtatFormulaireRestaurant();
 }
 
-/// Durées de créneau acceptées par le serveur, en minutes.
-const _dureesCreneau = [30, 60, 90, 120];
-
 class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   late final _nom = TextEditingController(text: widget.existant?.nom);
   late final _adresse = TextEditingController(text: widget.existant?.adresse);
@@ -177,15 +175,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   late bool _livraison = widget.existant?.services.livraison ?? true;
   late bool _emporter = widget.existant?.services.emporter ?? true;
   late bool _reservation = widget.existant?.services.reservation ?? false;
-  // Un restaurant qui ne prenait pas de réservations a 0 place : on propose alors 20.
-  late final _places = TextEditingController(
-    text:
-        '${switch (widget.existant?.services.placesParCreneau) {
-          final n? when n > 0 => n,
-          _ => 20,
-        }}',
-  );
-  late int _duree = widget.existant?.services.dureeCreneauMinutes ?? 60;
+  late final _reglages = ReglagesReservation(widget.existant);
   // Rien n'est coché d'avance : le restaurateur indique lui-même ses jours d'ouverture.
   late List<Horaire> _horaires = [...?widget.existant?.horaires];
   // Photos : la première de la galerie sert de couverture.
@@ -220,7 +210,6 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
       _description,
       _tel,
       _frais,
-      _places,
       _whatsapp,
       _emailResto,
       _respNom,
@@ -232,6 +221,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
     ]) {
       c.dispose();
     }
+    _reglages.liberer();
     super.dispose();
   }
 
@@ -256,8 +246,9 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
       setState(() => _erreur = l.horairesConflit);
       return;
     }
-    if (_reservation && (int.tryParse(_places.text.trim()) ?? 0) < 1) {
-      setState(() => _erreur = l.restoPlacesErreur);
+    final erreurReservation = _reservation ? _reglages.erreur(l) : null;
+    if (erreurReservation != null) {
+      setState(() => _erreur = erreurReservation);
       return;
     }
     if (_erreurWhatsapp(l) != null || _erreurEmailResto(l) != null || _erreurMomo(l) != null) {
@@ -284,7 +275,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
         'fraisLivraison': _livraison ? (int.tryParse(_frais.text.trim()) ?? 0) : 0,
         // Les quartiers desservis déjà choisis sont gardés.
         if (_livraison && (widget.existant?.services.zoneLivraison ?? const []).isEmpty) 'zoneLivraison': [_quartier],
-        if (_reservation) ...{'placesParCreneau': int.parse(_places.text.trim()), 'dureeCreneauMinutes': _duree},
+        if (_reservation) ..._reglages.toJson(),
       },
       'photos': _photos,
       'videoUrl': _video,
@@ -486,22 +477,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
           onChanged: (v) => setState(() => _reservation = v),
         ),
         if (_reservation) ...[
-          TextField(
-            controller: _places,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: l.restoPlacesParCreneau,
-              helperText: l.restoPlacesParCreneauAide,
-              helperMaxLines: 2,
-            ),
-          ),
-          const SizedBox(height: Espace.e12),
-          DropdownButtonFormField<int>(
-            initialValue: _duree,
-            decoration: InputDecoration(labelText: l.restoDureeCreneau),
-            items: [for (final d in _dureesCreneau) DropdownMenuItem(value: d, child: Text(l.restoMinutes(d)))],
-            onChanged: (v) => setState(() => _duree = v ?? _duree),
-          ),
+          EditeurReservation(reglages: _reglages, montrerErreurs: _tente),
           const SizedBox(height: Espace.e8),
         ],
         _section(l.restoSectionPhotos, aide: l.restoPhotosAide),

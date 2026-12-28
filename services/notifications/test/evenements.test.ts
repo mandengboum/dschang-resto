@@ -190,6 +190,21 @@ describe('routage des événements vers les destinataires', () => {
       (await boite(ctx.base, CLIENT))[0]!.texte,
       'Le Foto : votre réservation est confirmée (24/12/2026 à 19:30).',
     );
+    await ctx.traitement.traiter(
+      evt('reservations.reservation.statut_change', {
+        reservationId,
+        restaurantId: AUTRE_RESTAURANT,
+        clientId: CLIENT,
+        ancien: 'confirmee',
+        nouveau: 'annulee',
+        parUtilisateurId: AUTRE_PROPRIETAIRE,
+        rembourse: true,
+      }),
+    );
+    assert.equal(
+      (await boite(ctx.base, CLIENT)).at(-1)!.texte,
+      'Le Foto : votre réservation a été annulée (24/12/2026 à 19:30). Vous êtes remboursé en entier.',
+    );
   });
 
   test('course proposée : le livreur ; autres statuts de course : personne', async () => {

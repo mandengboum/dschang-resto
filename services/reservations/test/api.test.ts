@@ -13,8 +13,12 @@ import {
   en,
   horloge,
   MAINTENANT,
+  evenementPaiement,
+  payer,
   PROPRIETAIRE,
   RESTAURANT,
+  STANDARD,
+  VIP,
   type Contexte,
 } from './outils.js';
 import { ReservationsService } from '../src/reservations/reservations.service.js';
@@ -54,6 +58,13 @@ describe('API Réservations', () => {
         ...corps,
       });
 
+  /** Réservation demandée puis payée. */
+  const reserverPayee = async (corps: Record<string, unknown> = {}, qui = CLIENT) => {
+    const r = await reserver(corps, randomUUID(), qui);
+    assert.equal(await payer(ctx, r.body.id), 'applique');
+    return r;
+  };
+
   describe('créneaux', () => {
     test('liste les créneaux de la date avec les places restantes', async () => {
       const res = await http().get(`/restaurants/${RESTAURANT}/creneaux?date=${VENDREDI}`);
@@ -66,8 +77,8 @@ describe('API Réservations', () => {
     });
 
     test('places restantes = places − personnes des réservations demandee ou confirmee', async () => {
-      const a = await reserver({ personnes: 4 });
-      const b = await reserver({ personnes: 3 });
+      const a = await reserverPayee({ personnes: 4 });
+      const b = await reserverPayee({ personnes: 3 });
       await reserver({ personnes: 2 }); // reste demandee
       await http()
         .post(`/reservations/${a.body.id}/statut`)
@@ -136,7 +147,7 @@ describe('API Réservations', () => {
   });
 
   describe('réserver', () => {
-    test('crée une réservation demandee et publie reservations.reservation.creee', async () => {
+    test('crée une réservation demandee à payer, annoncée au restaurant une fois payée', async () => {
       const res = await reserver({ note: 'Anniversaire' });
       assert.equal(res.status, 201);
       assert.equal(res.body.statut, 'demandee');
@@ -146,6 +157,14 @@ describe('API Réservations', () => {
       assert.equal(res.body.clientNom, CONTACT.clientNom);
       assert.equal(res.body.clientTelephone, CONTACT.clientTelephone);
 
+      assert.equal(res.body.prix, 500);
+      assert.equal(res.body.commission, 200);
+      assert.equal(res.body.typeTable, 'Standard');
+      assert.equal(res.body.statutPaiement, 'en_attente');
+      assert.equal(res.body.payerAvant, '2026-12-16T09:30:00.000Z');
+
+      assert.equal(await ctx.outbox.vider(), 0, 'pas encore payée : rien pour le restaurant');
+      await payer(ctx, res.body.id);
       assert.equal(await ctx.outbox.vider(), 1);
       const [evt] = ctx.publicateur.publies;
       assert.equal(evt!.sujet, 'reservations.reservation.creee');
@@ -156,6 +175,9 @@ describe('API Réservations', () => {
         date: VENDREDI,
         heure: '19:00',
         personnes: 2,
+        typeTable: 'Standard',
+        prix: 500,
+        commission: 200,
       });
       assert.equal(await ctx.outbox.vider(), 0, 'publié une seule fois');
     });
@@ -263,7 +285,7 @@ describe('API Réservations', () => {
     });
 
     test('le restaurant voit le contact et répond avec une table et un message, que le client voit', async () => {
-      const { body } = await reserver({});
+      const { body } = await reserverPayee();
       const liste = await http()
         .get(`/restaurants/${RESTAURANT}/reservations?date=${VENDREDI}`)
         .set(en(PROPRIETAIRE, 'restaurateur'));
@@ -323,7 +345,7 @@ describe('API Réservations', () => {
     });
 
     test('restaurateur : ses clients voient leur réservation annulée et sont prévenus', async () => {
-      await reserver({});
+      await reserverPayee();
       await ctx.outbox.vider();
       ctx.publicateur.publies = [];
       const service = ctx.app.get(ReservationsService);
@@ -332,7 +354,170 @@ describe('API Réservations', () => {
       assert.equal(liste.body[0].statut, 'annulee');
       assert.equal(liste.body[0].clientNom, CONTACT.clientNom);
       await ctx.outbox.vider();
-      assert.equal(ctx.publicateur.publies[0]!.sujet, 'reservations.reservation.statut_change');
+      assert.deepEqual(
+        ctx.publicateur.publies.map((e) => e.sujet),
+        ['reservations.reservation.statut_change', 'reservations.reservation.a_rembourser'],
+      );
+    });
+  });
+
+  describe('types de table et tranches du restaurant', () => {
+    const DEUX_TYPES = {
+      ...CONFIG,
+      typesTable: [
+        { id: STANDARD, nom: 'Standard', prix: 500, places: 10 },
+        { id: VIP, nom: 'VIP', prix: 2000, places: 4 },
+      ],
+      tranches: [
+        { jours: [5], debut: '19:00', fin: '21:30' },
+        { jours: [5, 6], debut: '12:00', fin: '14:00' },
+      ],
+    };
+    beforeEach(() => void ctx.restaurants.configs.set(RESTAURANT, DEUX_TYPES));
+
+    test('seules les tranches du restaurant sont proposées, avec les places de chaque type', async () => {
+      await reserver({ typeTableId: VIP, personnes: 3 });
+      const res = await http().get(`/restaurants/${RESTAURANT}/creneaux?date=${VENDREDI}`);
+      assert.deepEqual(
+        res.body.map((c: { heure: string; fin: string }) => [c.heure, c.fin]),
+        [
+          ['12:00', '14:00'],
+          ['19:00', '21:30'],
+        ],
+      );
+      assert.deepEqual(
+        res.body[1].typesTable.map((t: { placesRestantes: number }) => t.placesRestantes),
+        [10, 1],
+      );
+      assert.equal(
+        (await reserver({ heure: '20:00', typeTableId: VIP })).body.code,
+        'CRENEAU_INVALIDE',
+      );
+      const dimanche = await http().get(`/restaurants/${RESTAURANT}/creneaux?date=2026-12-20`);
+      assert.deepEqual(dimanche.body, []);
+    });
+
+    test('le prix est celui du type, quel que soit le nombre de places ; chaque type a ses places', async () => {
+      const deux = await reserver({ typeTableId: VIP, personnes: 1 });
+      const trois = await reserver({ typeTableId: VIP, personnes: 3 });
+      assert.deepEqual([deux.body.prix, trois.body.prix], [2000, 2000]);
+      assert.equal(trois.body.typeTable, 'VIP');
+      assert.equal(trois.body.commission, 200);
+      assert.equal(
+        (await reserver({ typeTableId: VIP, personnes: 1 })).body.code,
+        'CRENEAU_COMPLET',
+      );
+      assert.equal((await reserver({ typeTableId: STANDARD })).status, 201);
+    });
+
+    test('type à préciser quand il y en a plusieurs, et connu du restaurant', async () => {
+      assert.equal((await reserver({})).body.code, 'TYPE_TABLE_INVALIDE');
+      assert.equal((await reserver({ typeTableId: randomUUID() })).status, 422);
+    });
+  });
+
+  describe('paiement et remboursement', () => {
+    const service = () => ctx.app.get(ReservationsService);
+    const statut = (id: string, s: string, entetes: Record<string, string>) =>
+      http().post(`/reservations/${id}/statut`).set(entetes).send({ statut: s });
+    const publies = async () => {
+      ctx.publicateur.publies = [];
+      await ctx.outbox.vider();
+      return ctx.publicateur.publies;
+    };
+    const A_REMBOURSER = 'reservations.reservation.a_rembourser';
+    const mienne = async () =>
+      (await http().get('/reservations').set(en(CLIENT, 'client'))).body[0];
+
+    test('non payée : invisible du restaurant, impossible à confirmer', async () => {
+      const { body: r } = await reserver({});
+      const liste = () =>
+        http().get(`/restaurants/${RESTAURANT}/reservations`).set(en(PROPRIETAIRE, 'restaurateur'));
+      assert.deepEqual((await liste()).body, []);
+      const conf = await statut(r.id, 'confirmee', en(PROPRIETAIRE, 'restaurateur'));
+      assert.equal(conf.status, 409);
+      assert.equal(conf.body.code, 'PAIEMENT_EN_ATTENTE');
+      await payer(ctx, r.id);
+      assert.equal((await liste()).body.length, 1);
+    });
+
+    test('annulée par le client : pas de remboursement', async () => {
+      const { body: r } = await reserverPayee();
+      await statut(r.id, 'annulee', en(CLIENT, 'client')).expect(200);
+      const e = await publies();
+      assert.ok(!e.some((x) => x.sujet === A_REMBOURSER));
+      assert.equal((await mienne()).statutPaiement, 'reussi');
+    });
+
+    for (const [vers, dabord] of [
+      ['refusee', null],
+      ['annulee', 'confirmee'],
+    ] as const) {
+      test(`${vers} par le restaurant : remboursement du prix entier`, async () => {
+        const { body: r } = await reserverPayee();
+        if (dabord) await statut(r.id, dabord, en(PROPRIETAIRE, 'restaurateur')).expect(200);
+        await statut(r.id, vers, en(PROPRIETAIRE, 'restaurateur')).expect(200);
+        const e = await publies();
+        assert.deepEqual(
+          e.filter((x) => x.sujet === A_REMBOURSER).map((x) => x.donnees),
+          [{ reservationId: r.id, restaurantId: RESTAURANT, clientId: CLIENT, montant: 500 }],
+        );
+        const change = e.filter((x) => x.sujet === 'reservations.reservation.statut_change').at(-1);
+        assert.equal((change!.donnees as { rembourse?: boolean }).rembourse, true);
+        await service().surPaiement(evenementPaiement('rembourse', r.id));
+        assert.equal((await mienne()).statutPaiement, 'rembourse');
+      });
+    }
+
+    test('échec puis nouvel essai ; un échec en retard n’écrase pas un paiement réussi', async () => {
+      const { body: r } = await reserver({});
+      await service().surPaiement(evenementPaiement('echoue', r.id));
+      assert.equal((await mienne()).statutPaiement, 'echoue');
+      assert.deepEqual(await service().montant(r.id, CLIENT), { total: 500, payable: true });
+      const reussi = evenementPaiement('reussi', r.id);
+      assert.equal(await service().surPaiement(reussi), 'applique');
+      assert.equal(await service().surPaiement(reussi), 'doublon');
+      assert.equal(await service().surPaiement(evenementPaiement('echoue', r.id)), 'ignore');
+      assert.deepEqual(await service().montant(r.id, CLIENT), { total: 500, payable: false });
+      assert.equal(await service().montant(r.id, AUTRE_CLIENT), null);
+      assert.equal((await publies()).length, 1);
+    });
+
+    test('non payée après 30 min : places libérées ; un paiement tardif est rendu', async () => {
+      const { body: r } = await reserver({ personnes: 10 });
+      assert.equal(await service().cloreSansSuite(), 0);
+      horloge.maintenant = new Date(MAINTENANT.getTime() + 31 * 60_000);
+      assert.equal((await service().montant(r.id, CLIENT))!.payable, false);
+      assert.equal(await service().cloreSansSuite(), 1);
+      assert.equal((await mienne()).statut, 'annulee');
+      assert.deepEqual(await publies(), []);
+      assert.equal((await reserver({ personnes: 10 }, randomUUID(), AUTRE_CLIENT)).status, 201);
+
+      await payer(ctx, r.id);
+      assert.deepEqual(
+        (await publies()).map((e) => e.sujet),
+        [A_REMBOURSER],
+      );
+    });
+
+    test('payée mais jamais confirmée : refusée et remboursée 2 h après le début', async () => {
+      await reserverPayee();
+      horloge.maintenant = new Date('2026-12-18T19:59:00Z'); // 20 h 59 à Dschang, créneau de 19 h
+      assert.equal(await service().cloreSansSuite(), 0);
+      horloge.maintenant = new Date('2026-12-18T20:01:00Z');
+      assert.equal(await service().cloreSansSuite(), 1);
+      assert.equal((await mienne()).statut, 'refusee');
+      assert.ok((await publies()).some((e) => e.sujet === A_REMBOURSER));
+    });
+
+    test('réservation gratuite d’avant : toujours gérable, jamais remboursée', async () => {
+      const { body: r } = await reserver({});
+      await ctx.base.pool.query(
+        'UPDATE reservations SET prix = 0, commission = 0, statut_paiement = NULL, payer_avant = NULL',
+      );
+      await statut(r.id, 'confirmee', en(PROPRIETAIRE, 'restaurateur')).expect(200);
+      await statut(r.id, 'annulee', en(PROPRIETAIRE, 'restaurateur')).expect(200);
+      assert.ok(!(await publies()).some((e) => e.sujet === A_REMBOURSER));
     });
   });
 
@@ -341,7 +526,7 @@ describe('API Réservations', () => {
       http().post(`/reservations/${id}/statut`).set(entetes).send({ statut: s });
 
     test('le restaurateur confirme puis marque honorée ; un événement par changement', async () => {
-      const { body: r } = await reserver({});
+      const { body: r } = await reserverPayee();
       const conf = await statut(r.id, 'confirmee', en(PROPRIETAIRE, 'restaurateur'));
       assert.equal(conf.status, 200);
       assert.equal(conf.body.statut, 'confirmee');
@@ -383,7 +568,7 @@ describe('API Réservations', () => {
     });
 
     test('transition hors TRANSITIONS_RESERVATION : 409 TRANSITION_INTERDITE', async () => {
-      const { body: r } = await reserver({});
+      const { body: r } = await reserverPayee();
       const res = await statut(r.id, 'honoree', en(PROPRIETAIRE, 'restaurateur'));
       assert.equal(res.status, 409);
       assert.equal(res.body.code, 'TRANSITION_INTERDITE');
@@ -396,7 +581,7 @@ describe('API Réservations', () => {
     });
 
     test('le client annule la sienne, mais ne confirme pas ; un autre client ne la voit pas', async () => {
-      const { body: r } = await reserver({});
+      const { body: r } = await reserverPayee();
       const conf = await statut(r.id, 'confirmee', en(CLIENT, 'client'));
       assert.equal(conf.status, 403);
       assert.equal(conf.body.code, 'ROLE_REQUIS');
@@ -409,7 +594,7 @@ describe('API Réservations', () => {
     });
 
     test('un restaurateur qui ne gère pas le restaurant : 403 NON_PROPRIETAIRE ; l’admin passe', async () => {
-      const { body: r } = await reserver({});
+      const { body: r } = await reserverPayee();
       const intrus = await statut(r.id, 'confirmee', en(AUTRE_CLIENT, 'restaurateur'));
       assert.equal(intrus.status, 403);
       assert.equal(intrus.body.code, 'NON_PROPRIETAIRE');
@@ -422,7 +607,7 @@ describe('API Réservations', () => {
         'RESERVATION_INTROUVABLE',
       );
       assert.equal((await statut('pas-un-uuid', 'annulee', en(CLIENT, 'client'))).status, 404);
-      const { body: r } = await reserver({});
+      const { body: r } = await reserverPayee();
       assert.equal((await statut(r.id, 'perdue', en(CLIENT, 'client'))).body.code, 'VALIDATION');
     });
   });
@@ -442,9 +627,9 @@ describe('API Réservations', () => {
     });
 
     test('le restaurateur voit celles de son restaurant, filtrables par date', async () => {
-      await reserver({ heure: '20:00' });
-      await reserver({ heure: '12:00' });
-      await reserver({ date: '2026-12-19' }, randomUUID(), AUTRE_CLIENT);
+      await reserverPayee({ heure: '20:00' });
+      await reserverPayee({ heure: '12:00' });
+      await reserverPayee({ date: '2026-12-19' }, AUTRE_CLIENT);
       const tout = await http()
         .get(`/restaurants/${RESTAURANT}/reservations`)
         .set(en(PROPRIETAIRE, 'restaurateur'));

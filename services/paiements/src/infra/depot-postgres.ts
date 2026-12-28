@@ -6,10 +6,12 @@ import {
   type DepotPaiements,
   type Outbox,
   type Remboursement,
+  type SujetInitie,
 } from '../ports.js';
 
 interface Ligne {
   id: string;
+  objet: 'commande' | 'reservation';
   commande_id: string;
   client_id: string;
   montant: number;
@@ -25,6 +27,7 @@ interface Ligne {
 function versPaiement(l: Ligne): PaiementEnregistre {
   return {
     id: l.id,
+    objet: l.objet,
     commandeId: l.commande_id,
     clientId: l.client_id,
     montant: l.montant,
@@ -68,12 +71,12 @@ export class DepotPostgres implements DepotPaiements, Outbox {
     }
   }
 
-  async creer(p: PaiementEnregistre, e: Evenement<'paiements.paiement.initie'>) {
+  async creer(p: PaiementEnregistre, e: Evenement<SujetInitie>) {
     try {
       await this.transaction(async (c) => {
         await c.query(
-          `INSERT INTO paiements (id, commande_id, client_id, montant, operateur, fournisseur, statut, telephone_masque, cree_le)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          `INSERT INTO paiements (id, commande_id, client_id, montant, operateur, fournisseur, statut, telephone_masque, cree_le, objet)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
           [
             p.id,
             p.commandeId,
@@ -84,6 +87,7 @@ export class DepotPostgres implements DepotPaiements, Outbox {
             p.statut,
             p.telephoneMasque,
             p.creeLe,
+            p.objet ?? 'commande',
           ],
         );
         await ajouterOutbox(c, e);

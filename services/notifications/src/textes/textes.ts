@@ -31,11 +31,19 @@ export type Gabarit =
   | { type: 'paiement_echoue'; restaurant?: string }
   | { type: 'paiement_rembourse'; restaurant?: string }
   | { type: 'commande_remboursee' }
-  | { type: 'reservation_nouvelle'; date: string; heure: string; personnes: number }
+  | {
+      type: 'reservation_nouvelle';
+      date: string;
+      heure: string;
+      personnes: number;
+      typeTable?: string;
+    }
   | {
       type: 'reservation_statut';
       restaurant?: string;
       nouveau: StatutReservation;
+      /** Réservation payée, rendue en entier au client. */
+      rembourse?: boolean;
       date?: string;
       heure?: string;
     }
@@ -217,11 +225,11 @@ export function composer(g: Gabarit, langue: Langue): Message {
       return fr
         ? {
             titre: 'Nouvelle réservation',
-            texte: `Table pour ${g.personnes} le ${quand}, à confirmer.`,
+            texte: `Table${g.typeTable ? ` ${g.typeTable}` : ''} pour ${g.personnes} le ${quand}, à confirmer.`,
           }
         : {
             titre: 'New booking',
-            texte: `Table for ${g.personnes} on ${quand}, awaiting confirmation.`,
+            texte: `${g.typeTable ? `${g.typeTable} table` : 'Table'} for ${g.personnes} on ${quand}, awaiting confirmation.`,
           };
     }
     case 'reservation_statut': {
@@ -238,7 +246,12 @@ export function composer(g: Gabarit, langue: Langue): Message {
         annulee: ['Booking cancelled', `your booking has been cancelled${quand}.`],
       };
       const [titre, texte] = (fr ? textes : textesEn)[g.nouveau] ?? [g.nouveau, g.nouveau];
-      return { titre, texte: resto(g.restaurant, texte) };
+      const rendu = !g.rembourse
+        ? ''
+        : fr
+          ? ' Vous êtes remboursé en entier.'
+          : ' You are refunded in full.';
+      return { titre, texte: resto(g.restaurant, texte) + rendu };
     }
     case 'reservation_annulee_client': {
       const quand =

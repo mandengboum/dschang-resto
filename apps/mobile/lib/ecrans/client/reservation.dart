@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +16,8 @@ import '../../ui/composants.dart';
 import '../../ui/squelettes.dart';
 import '../auth/cadre_auth.dart' show normaliserTelephone;
 import 'commun_client.dart';
+import 'onglets_a_venir.dart' show mesReservationsProvider;
+import 'paiement_reservation.dart';
 
 const _uuid = Uuid();
 const personnesMax = 50;
@@ -42,6 +46,7 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
   late final DateTime _debut = DateUtils.dateOnly(widget.aujourdhui ?? DateTime.now());
   late DateTime _date = _debut;
   String? _heure;
+  String? _typeId;
   int _personnes = 2;
   final _note = TextEditingController();
   late final TextEditingController _nom;
@@ -49,6 +54,9 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
   bool _tente = false;
   Future<List<Creneau>>? _creneaux;
   bool _enCours = false;
+
+  /// Demande déjà créée mais pas payée (feuille de paiement fermée).
+  Reservation? _aPayer;
 
   /// Clé d'idempotence de la demande ; renouvelée quand un choix change, gardée pour un renvoi.
   String _cle = _uuid.v4();
@@ -75,11 +83,15 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     _creneaux!.then((liste) {
       if (!mounted) return;
       final h = _heure;
-      if (h != null && !liste.any((c) => c.heure == h && c.placesRestantes >= _personnes)) {
+      if (h != null && !liste.any((c) => c.heure == h && _places(c) >= _personnes)) {
         setState(() => _heure = null);
       }
     }, onError: (_) {});
   }
+
+  /// Places du créneau pour le type choisi, sinon pour le type qui en a le plus.
+  int _places(Creneau c) =>
+      c.typesTable.where((t) => t.id == _typeId).firstOrNull?.placesRestantes ?? c.placesRestantes;
 
   void _changer(VoidCallback f, {bool recharger = false}) {
     setState(() {
@@ -89,7 +101,7 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     });
   }
 
-  Future<void> _reserver(Restaurant r) async {
+  Future<void> _reserver(Restaurant r, TypeTable type) async {
     final l = AppLocalizations.of(context);
     final nom = _nom.text.trim();
     final telephone = normaliserTelephone(_tel.text);
@@ -102,22 +114,46 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     }
     setState(() => _enCours = true);
     try {
-      final res = await ref
-          .read(apiProvider)
-          .reserver(
-            ReservationSaisie(
-              restaurantId: r.id,
-              date: dateApi(_date),
-              heure: _heure!,
-              personnes: _personnes,
-              clientNom: nom,
-              clientTelephone: telephone,
-              note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            ),
-            cleIdempotence: _cle,
-          );
+      final api = ref.read(apiProvider);
+      final avant = _aPayer;
+      if (avant != null && (avant.payerAvant?.isBefore(DateTime.now()) ?? false)) {
+        // Trop tard pour payer la demande d'avant : on en refait une.
+        _aPayer = null;
+        _cle = _uuid.v4();
+      }
+      final res = await api.reserver(
+        ReservationSaisie(
+          restaurantId: r.id,
+          date: dateApi(_date),
+          heure: _heure!,
+          personnes: _personnes,
+          clientNom: nom,
+          clientTelephone: telephone,
+          typeTableId: type.id,
+          note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+        ),
+        cleIdempotence: _cle,
+      );
+      if (_aPayer != null && _aPayer!.id != res.id) {
+        // Les choix ont changé : la demande d'avant, jamais payée, rend ses places sans attendre.
+        unawaited(api.changerStatutReservation(_aPayer!.id, StatutReservation.annulee).then((_) {}, onError: (_) {}));
+      }
+      _aPayer = res;
+      ref.invalidate(mesReservationsProvider);
       if (!mounted) return;
       setState(() => _enCours = false);
+      final paye = await payerReservation(context, res);
+      if (!mounted) return;
+      ref.invalidate(mesReservationsProvider);
+      if (!paye) {
+        final limite = res.payerAvant?.toLocal();
+        if (limite != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l.reservationResteAPayer(DateFormat.Hm(l.localeName).format(limite)))));
+        }
+        return;
+      }
       await showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
@@ -143,6 +179,12 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
                   textAlign: TextAlign.center,
                   style: texte(15, graisse: 600),
                 ),
+                const SizedBox(height: Espace.e4),
+                Text(
+                  '${type.nom} · ${l.reservationPayee(formaterXaf(c, res.prix))}',
+                  textAlign: TextAlign.center,
+                  style: texte(15, graisse: 600),
+                ),
                 const SizedBox(height: Espace.e16),
                 ElevatedButton(onPressed: () => Navigator.of(c).pop(), child: Text(l.actionCompris)),
               ],
@@ -154,7 +196,9 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageErreur(l, e))));
-      if (e is ErreurApi && e.code == 'CRENEAU_COMPLET') _changer(() => _heure = null, recharger: true);
+      if (e is! ErreurApi) return;
+      if (e.code == 'CRENEAU_COMPLET') _changer(() => _heure = null, recharger: true);
+      if (e.code == 'TYPE_TABLE_INVALIDE') _changer(() => _typeId = null, recharger: true);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
@@ -279,6 +323,7 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
                       ],
                     ),
                   ),
+                  FutureBuilder(future: _creneaux, builder: (_, s) => _typesWidget(l, s.data ?? const [])),
                   const SizedBox(height: Espace.e20),
                   Text(l.reservationVosInfos, style: texte(15, graisse: 700)),
                   const SizedBox(height: Espace.e4),
@@ -347,23 +392,31 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(Tailles.boutonPrincipal)),
-                    onPressed: _heure == null || _enCours ? null : () => _reserver(r),
-                    child: _enCours
-                        ? const SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Couleurs.blanc),
-                          )
-                        : Text(
-                            _heure == null
-                                ? l.reservationChoisirHeure
-                                : l.actionReserverPour(DateFormat('E d', l.localeName).format(_date), _heure!),
-                          ),
+                  FutureBuilder(
+                    future: _creneaux,
+                    builder: (_, s) {
+                      final type = _typeChoisi(s.data ?? const []);
+                      return ElevatedButton(
+                        style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(Tailles.boutonPrincipal)),
+                        onPressed: _heure == null || type == null || _enCours ? null : () => _reserver(r, type),
+                        child: _enCours
+                            ? const SizedBox.square(
+                                dimension: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Couleurs.blanc),
+                              )
+                            : Text(
+                                _heure == null
+                                    ? l.reservationChoisirHeure
+                                    : type == null
+                                    ? l.reservationChoisirType
+                                    : l.actionReserverPayer(formaterXaf(context, type.prix)),
+                              ),
+                      );
+                    },
                   ),
                   const SizedBox(height: Espace.e8),
                   Text(
-                    l.reservationGratuit,
+                    l.reservationNonRemboursee,
                     textAlign: TextAlign.center,
                     style: texte(12, graisse: 500, couleur: Couleurs.gris),
                   ),
@@ -408,14 +461,83 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     );
   }
 
+  /// Types proposés : ceux du créneau choisi, sinon ceux du jour (mêmes noms et mêmes prix).
+  List<TypeTable> _types(List<Creneau> liste) =>
+      (liste.where((c) => c.heure == _heure).firstOrNull ?? liste.firstOrNull)?.typesTable ?? const [];
+
+  /// Un seul type : rien à choisir.
+  TypeTable? _typeChoisi(List<Creneau> liste) {
+    final types = _types(liste);
+    return types.length == 1 ? types.single : types.where((t) => t.id == _typeId).firstOrNull;
+  }
+
+  Widget _typesWidget(AppLocalizations l, List<Creneau> liste) {
+    final types = _types(liste);
+    if (types.isEmpty) return const SizedBox.shrink();
+    final choisi = _typeChoisi(liste);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: Espace.e20),
+        Text(l.reservationTypeTable, style: texte(15, graisse: 700)),
+        const SizedBox(height: Espace.e4),
+        Text(l.reservationTypeTableAide, style: texte(13, couleur: Couleurs.gris)),
+        const SizedBox(height: Espace.e12),
+        for (final t in types) ...[_caseType(l, t, choisi: t.id == choisi?.id), const SizedBox(height: Espace.e8)],
+      ],
+    );
+  }
+
+  Widget _caseType(AppLocalizations l, TypeTable t, {required bool choisi}) {
+    // Sans heure choisie, les places restantes ne veulent encore rien dire.
+    final restantes = _heure == null ? null : t.placesRestantes;
+    final complet = (restantes ?? t.places) < _personnes;
+    final encre = complet ? Couleurs.gris : Couleurs.encre;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: choisi,
+      enabled: !complet,
+      child: Material(
+        color: complet ? Couleurs.brume : (choisi ? Couleurs.indigoClair : Couleurs.blanc),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Rayons.bouton),
+          side: BorderSide(color: choisi ? Couleurs.indigo : Couleurs.ligne, width: choisi ? 1.5 : 1),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Rayons.bouton),
+          onTap: complet ? null : () => _changer(() => _typeId = t.id),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Espace.e12, horizontal: Espace.e14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.nom, style: texte(15, graisse: 600, couleur: encre)),
+                      const SizedBox(height: 2),
+                      Text(
+                        restantes == null ? l.reservationTypeCapacite(t.places) : l.reservationTypePlaces(restantes),
+                        style: texte(12, couleur: Couleurs.gris),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Espace.e12),
+                Text(formaterXaf(context, t.prix), style: texte(15, graisse: 700, couleur: encre)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _creneauxWidget(AppLocalizations l, List<Creneau> liste) {
     if (liste.isEmpty) return Text(l.reservationAucunCreneau, style: texte(13, couleur: Couleurs.gris));
-    final complets = liste.where((c) => c.placesRestantes < _personnes).map((c) => c.heure).toList();
-    final choisi = liste.where((c) => c.heure == _heure).firstOrNull;
-    final aide = [
-      if (complets.isNotEmpty) l.reservationComplet(complets.join(', ')),
-      if (choisi != null) l.reservationPlacesRestantes(choisi.placesRestantes, choisi.heure),
-    ].join(' · ');
+    final complets = liste.where((c) => _places(c) < _personnes).map((c) => c.heure).toList();
+    // Les places restantes se lisent sur chaque type de table.
+    final aide = complets.isEmpty ? '' : l.reservationComplet(complets.join(', '));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,7 +552,7 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
                 for (final cr in liste)
                   SizedBox(
                     width: largeur,
-                    child: _caseHeure(cr, complet: complets.contains(cr.heure)),
+                    child: _caseHeure(l, cr, complet: complets.contains(cr.heure)),
                   ),
               ],
             );
@@ -444,7 +566,7 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
     );
   }
 
-  Widget _caseHeure(Creneau c, {required bool complet}) {
+  Widget _caseHeure(AppLocalizations l, Creneau c, {required bool complet}) {
     final choisi = c.heure == _heure;
     return Semantics(
       selected: choisi,
@@ -460,16 +582,24 @@ class _EtatReservation extends ConsumerState<EcranReservation> {
           borderRadius: BorderRadius.circular(Rayons.champ),
           onTap: complet ? null : () => _changer(() => _heure = c.heure),
           child: SizedBox(
-            height: 46,
-            child: Center(
-              child: Text(
-                c.heure,
-                style: texte(
-                  15,
-                  graisse: 700,
-                  couleur: choisi ? Couleurs.blanc : (complet ? const Color(0xFF9A9EB2) : Couleurs.encre),
+            height: 52,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  c.heure,
+                  style: texte(
+                    15,
+                    graisse: 700,
+                    couleur: choisi ? Couleurs.blanc : (complet ? const Color(0xFF9A9EB2) : Couleurs.encre),
+                  ),
                 ),
-              ),
+                if (c.fin != null)
+                  Text(
+                    l.reservationHeureFin(c.fin!),
+                    style: texte(11, couleur: choisi ? texteSurIndigo : Couleurs.gris),
+                  ),
+              ],
             ),
           ),
         ),

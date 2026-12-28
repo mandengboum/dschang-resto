@@ -188,11 +188,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get actionReserver => 'Réserver';
 
   @override
-  String actionReserverPour(String jour, String heure) {
-    return 'Réserver pour $jour à $heure';
-  }
-
-  @override
   String get actionRetour => 'Retour';
 
   @override
@@ -570,21 +565,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String reservationPlacesRestantes(int n, String heure) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n places restantes à $heure',
-      one: '1 place restante à $heure',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get reservationChoisirHeure => 'Choisissez une heure';
-
-  @override
-  String get reservationGratuit => 'Gratuit · le restaurant confirme votre table';
 
   @override
   String get reservationEnvoyee => 'Demande envoyée';
@@ -2396,7 +2377,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aideReserverR =>
-      'Ouvrez la fiche d\'un restaurant qui accepte les réservations, puis choisissez la date, l\'heure et le nombre de personnes. Pour annuler, ouvrez l\'onglet Réservations.';
+      'Ouvrez la fiche d\'un restaurant qui accepte les réservations, puis choisissez la date, l\'heure, le nombre de personnes et le type de table. Vous payez la réservation par Mobile Money, puis le restaurant confirme. Pour annuler, ouvrez l\'onglet Réservations : la somme payée n\'est pas remboursée, sauf si c\'est le restaurant qui refuse ou annule.';
 
   @override
   String get aideProchesQ => 'Comment trouver un restaurant proche ?';
@@ -2713,21 +2694,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoRefusAutreHeure => 'Choisissez une autre heure, s\'il vous plaît.';
 
   @override
-  String get restoPlacesParCreneau => 'Places par créneau';
-
-  @override
-  String get restoPlacesParCreneauAide => 'Nombre total de personnes que vous pouvez accueillir à la même heure.';
-
-  @override
   String get restoPlacesErreur => 'Indiquez un nombre de places d\'au moins 1.';
-
-  @override
-  String get restoDureeCreneau => 'Un créneau toutes les';
-
-  @override
-  String restoMinutes(int n) {
-    return '$n minutes';
-  }
 
   @override
   String get adminCreerCompte => 'Créer un compte';
@@ -2830,6 +2797,206 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get suiviAnnuleeMotif => 'Annulée par le client';
+
+  @override
+  String get erreurReservationNonPayable => 'Cette réservation ne peut plus être payée. Faites une nouvelle demande.';
+
+  @override
+  String get erreurTypeTable => 'Ce type de table n\'est plus proposé. Choisissez-en un autre.';
+
+  @override
+  String get reservationTypeTable => 'Type de table';
+
+  @override
+  String get reservationTypeTableAide => 'Le prix est le même quel que soit le nombre de personnes.';
+
+  @override
+  String reservationTypePlaces(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places restantes',
+      one: '1 place restante',
+      zero: 'Complet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reservationTypeCapacite(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n places', one: '1 place');
+    return '$_temp0';
+  }
+
+  @override
+  String reservationHeureFin(String heure) {
+    return 'à $heure';
+  }
+
+  @override
+  String get reservationChoisirType => 'Choisissez un type de table';
+
+  @override
+  String actionReserverPayer(String montant) {
+    return 'Réserver et payer $montant';
+  }
+
+  @override
+  String get reservationNonRemboursee =>
+      'Si vous annulez, la réservation n\'est pas remboursée. Si le restaurant refuse ou annule, vous êtes remboursé en entier.';
+
+  @override
+  String get reservationPayerTitre => 'Payer la réservation';
+
+  @override
+  String reservationPayerAvant(String heure) {
+    return 'À payer avant $heure, sinon la demande est annulée.';
+  }
+
+  @override
+  String get reservationValiderTelephone => 'Validez le paiement sur votre téléphone';
+
+  @override
+  String get reservationValiderTelephoneAide => 'Entrez votre code Mobile Money quand l\'opérateur vous le demande.';
+
+  @override
+  String reservationResteAPayer(String heure) {
+    return 'Votre table est gardée jusqu\'à $heure. Payez avant pour envoyer la demande au restaurant.';
+  }
+
+  @override
+  String get reservationStatutAPayer => 'À payer';
+
+  @override
+  String reservationPayee(String montant) {
+    return 'Payée : $montant';
+  }
+
+  @override
+  String reservationRemboursee(String montant) {
+    return 'Remboursée : $montant';
+  }
+
+  @override
+  String reservationRemboursementEnCours(String montant) {
+    return 'Remboursement en cours : $montant';
+  }
+
+  @override
+  String reservationAnnulerSansRemboursement(String montant) {
+    return 'Vous avez payé $montant. Cette somme ne sera pas remboursée si vous annulez.';
+  }
+
+  @override
+  String get typesTableTitre => 'Vos types de table';
+
+  @override
+  String typesTableAide(int commission) {
+    return 'Le client choisit un type et paie son prix une seule fois, quel que soit le nombre de personnes. La plateforme prend $commission FCFA par réservation, le reste est pour vous.';
+  }
+
+  @override
+  String get typeTableNom => 'Nom';
+
+  @override
+  String get typeTableNomExemple => 'VIP, Terrasse…';
+
+  @override
+  String get typeTablePrix => 'Prix';
+
+  @override
+  String get typeTablePlaces => 'Places';
+
+  @override
+  String get typeTableAjouter => 'Ajouter un type de table';
+
+  @override
+  String get typeTableRetirer => 'Retirer ce type de table';
+
+  @override
+  String typeTableRecevez(String montant, String commission) {
+    return 'Vous recevez $montant, la plateforme $commission.';
+  }
+
+  @override
+  String typeTablePrixMin(int min) {
+    return 'Le prix d\'une réservation est d\'au moins $min FCFA.';
+  }
+
+  @override
+  String typeTablePrixMinCourt(int min) {
+    return 'Au moins $min';
+  }
+
+  @override
+  String get typeTableNomRequis => 'Donnez un nom à chaque type de table.';
+
+  @override
+  String get typeTableDoublon => 'Deux types de table portent le même nom.';
+
+  @override
+  String get tranchesTitre => 'Vos tranches horaires';
+
+  @override
+  String get tranchesAide => 'Les clients réservent seulement sur ces tranches.';
+
+  @override
+  String get tranchesVide => 'Sans tranche, les clients réservent pendant vos horaires d\'ouverture.';
+
+  @override
+  String get trancheAjouter => 'Ajouter une tranche';
+
+  @override
+  String get trancheRetirer => 'Retirer cette tranche';
+
+  @override
+  String get trancheDebut => 'De';
+
+  @override
+  String get trancheFin => 'À';
+
+  @override
+  String get trancheJourRequis => 'Choisissez au moins un jour pour chaque tranche.';
+
+  @override
+  String get trancheHeures => 'Une tranche doit finir à une autre heure que son début.';
+
+  @override
+  String trancheDoublon(String heure) {
+    return 'Deux tranches du même jour commencent à $heure.';
+  }
+
+  @override
+  String restoReservationPart(String montant, String net) {
+    return '$montant, dont $net pour vous';
+  }
+
+  @override
+  String restoRefusRembourse(String montant, String commission) {
+    return 'Le client sera remboursé en entier ($montant). Les $commission de la plateforme restent à votre charge.';
+  }
+
+  @override
+  String get restoAnnulerReservation => 'Annuler cette réservation';
+
+  @override
+  String get ventesReservations => 'Réservations payées';
+
+  @override
+  String get ventesReservationsPart => 'Part de la plateforme sur les réservations';
+
+  @override
+  String get ventesReservationsRembourse => 'Réservations remboursées aux clients';
+
+  @override
+  String get ventesReservationsNet => 'Net des réservations';
+
+  @override
+  String get ventesReservationsAide =>
+      '200 FCFA reviennent à la plateforme sur chaque réservation payée, même si vous la refusez ou l\'annulez ensuite.';
+
+  @override
+  String get adminPartReservations => 'Part sur les réservations';
 
   @override
   String get bienvenuePlatsTitre => 'Une petite faim ?';

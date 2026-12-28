@@ -64,6 +64,14 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Le créneau n’a pas encore commencé.',
     en: 'The time slot has not started yet.',
   },
+  TYPE_TABLE_INVALIDE: {
+    fr: 'Choisissez un type de table de ce restaurant.',
+    en: 'Choose one of this restaurant’s table types.',
+  },
+  PAIEMENT_EN_ATTENTE: {
+    fr: 'Le client n’a pas encore payé cette réservation.',
+    en: 'The customer has not paid for this booking yet.',
+  },
   ROUTE_INCONNUE: { fr: 'Route inconnue.', en: 'Unknown route.' },
   ERREUR_INTERNE: { fr: 'Erreur interne.', en: 'Internal error.' },
 };

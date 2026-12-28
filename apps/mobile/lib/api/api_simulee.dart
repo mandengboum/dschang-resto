@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max, min;
 import 'dart:typed_data';
 
 import 'package:latlong2/latlong.dart' show Distance, LatLng;
@@ -126,8 +127,13 @@ class ApiSimulee implements ApiDschang {
           reservation: true,
           fraisLivraison: 500,
           zoneLivraison: ['foreke', 'centre', 'universite'],
-          placesParCreneau: 20,
+          placesParCreneau: 28,
           dureeCreneauMinutes: 60,
+          typesTable: [
+            TypeTable(id: 'f1000000-0000-4000-8000-000000000001', nom: 'Standard', prix: 500, places: 20),
+            TypeTable(id: 'f1000000-0000-4000-8000-000000000002', nom: 'VIP', prix: 2000, places: 8),
+          ],
+          tranchesReservation: _tranchesDemo,
           delaiPreparationMinutes: 25,
         ),
         ouvertMaintenant: true,
@@ -199,8 +205,14 @@ class ApiSimulee implements ApiDschang {
           reservation: true,
           fraisLivraison: 700,
           zoneLivraison: ['centre', 'foreke', 'ngui'],
-          placesParCreneau: 24,
+          placesParCreneau: 34,
           dureeCreneauMinutes: 60,
+          typesTable: [
+            TypeTable(id: 'f2000000-0000-4000-8000-000000000001', nom: 'Standard', prix: 1000, places: 20),
+            TypeTable(id: 'f2000000-0000-4000-8000-000000000002', nom: 'Terrasse', prix: 1500, places: 10),
+            TypeTable(id: 'f2000000-0000-4000-8000-000000000003', nom: 'VIP', prix: 3000, places: 4),
+          ],
+          tranchesReservation: _tranchesDemo,
         ),
         ouvertMaintenant: true,
         prixMoyen: 4000,
@@ -1116,27 +1128,67 @@ class ApiSimulee implements ApiDschang {
 
   // ------------------------------------------------------- réservations
 
-  @override
-  Future<List<Creneau>> listerCreneaux(String restaurantId, {required String date, int personnes = 2}) => _attendre(() {
-    final r = _resto(restaurantId);
+  /// Types de table et tranches d'un restaurant de démo, avec les valeurs par défaut du serveur.
+  static const _tranchesDemo = [
+    TrancheReservation(jours: [1, 2, 3, 4, 5, 6, 7], debut: '12:00', fin: '13:00'),
+    TrancheReservation(jours: [1, 2, 3, 4, 5, 6, 7], debut: '13:00', fin: '15:00'),
+    TrancheReservation(jours: [1, 2, 3, 4, 5, 6, 7], debut: '19:00', fin: '20:00'),
+    TrancheReservation(jours: [1, 2, 3, 4, 5, 6, 7], debut: '20:00', fin: '21:00'),
+    TrancheReservation(jours: [1, 2, 3, 4, 5, 6, 7], debut: '21:00', fin: '23:00'),
+  ];
+
+  List<TypeTable> _typesTable(Restaurant r) => r.services.typesTable.isNotEmpty
+      ? r.services.typesTable
+      : [TypeTable(id: r.id, nom: 'Standard', prix: prixReservationMin, places: r.services.placesParCreneau ?? 20)];
+
+  List<Creneau> _creneaux(Restaurant r, String date) {
     if (!r.services.reservation) throw const ErreurApi('RESERVATIONS_FERMEES', statutHttp: 409);
-    final places = r.services.placesParCreneau ?? 0;
-    // Un créneau complet (19:00) pour montrer l'état grisé de la maquette.
+    final jour = DateTime.parse(date).weekday;
+    final tranches = r.services.tranchesReservation.isEmpty ? _tranchesDemo : r.services.tranchesReservation;
+    final types = _typesTable(r);
     return [
-      Creneau(heure: '12:00', placesRestantes: places),
-      Creneau(heure: '13:00', placesRestantes: places ~/ 2),
-      const Creneau(heure: '19:00', placesRestantes: 0),
-      const Creneau(heure: '20:00', placesRestantes: 6),
-      Creneau(heure: '21:00', placesRestantes: places),
-    ];
-  });
+      for (final t in tranches.where((t) => t.jours.contains(jour)))
+        () {
+          final restants = [
+            for (final type in types)
+              TypeTable(
+                id: type.id,
+                nom: type.nom,
+                prix: type.prix,
+                places: type.places,
+                // Un créneau complet (19:00) et un presque plein (20:00) pour montrer ces états.
+                placesRestantes: switch (t.debut) {
+                  '19:00' => 0,
+                  '20:00' => min(6, type.places),
+                  _ => type.places,
+                },
+              ),
+          ];
+          return Creneau(
+            heure: t.debut,
+            fin: t.fin,
+            placesRestantes: restants.fold(0, (m, x) => max(m, x.placesRestantes!)),
+            typesTable: restants,
+          );
+        }(),
+    ]..sort((a, b) => a.heure.compareTo(b.heure));
+  }
+
+  @override
+  Future<List<Creneau>> listerCreneaux(String restaurantId, {required String date, int personnes = 2}) =>
+      _attendre(() => _creneaux(_resto(restaurantId), date));
 
   @override
   Future<Reservation> reserver(ReservationSaisie saisie, {required String cleIdempotence}) => _attendre(() {
     return _idem(cleIdempotence, () {
       final r = _resto(saisie.restaurantId);
-      if (!r.services.reservation) throw const ErreurApi('RESERVATIONS_FERMEES', statutHttp: 409);
-      if (saisie.heure == '19:00') throw const ErreurApi('CRENEAU_COMPLET', statutHttp: 409);
+      final creneau = _creneaux(r, saisie.date).where((c) => c.heure == saisie.heure).firstOrNull;
+      if (creneau == null) throw const ErreurApi('CRENEAU_INVALIDE', statutHttp: 422);
+      final type = saisie.typeTableId == null
+          ? creneau.typesTable.first
+          : creneau.typesTable.where((t) => t.id == saisie.typeTableId).firstOrNull;
+      if (type == null) throw const ErreurApi('TYPE_TABLE_INVALIDE', statutHttp: 422);
+      if (type.placesRestantes! < saisie.personnes) throw const ErreurApi('CRENEAU_COMPLET', statutHttp: 409);
       final res = Reservation(
         id: _uuid.v4(),
         restaurantId: r.id,
@@ -1150,26 +1202,36 @@ class ApiSimulee implements ApiDschang {
         note: saisie.note,
         statut: StatutReservation.demandee,
         creeLe: DateTime.now().toUtc(),
+        typeTable: type.nom,
+        prix: type.prix,
+        commission: commissionReservation,
+        statutPaiement: StatutPaiement.enAttente,
+        payerAvant: DateTime.now().toUtc().add(const Duration(minutes: 30)),
       );
-      _reservations[res.id] = res;
-      _notifier(
-        _proprietaire(res.restaurantId),
-        'reservation_nouvelle',
-        fr: ('Nouvelle réservation', 'Table pour ${res.personnes} le ${res.date} à ${res.heure}, à confirmer.'),
-        en: ('New booking', 'Table for ${res.personnes} on ${res.date} at ${res.heure}, awaiting confirmation.'),
-        lien: '/reservations/${res.id}',
-      );
-      // Le restaurant « confirme » la table au bout de quelques secondes.
-      Timer(const Duration(seconds: 5), () {
-        final r = _reservations[res.id];
-        if (r != null && r.statut == StatutReservation.demandee) {
-          _reservations[res.id] = r.avecStatut(StatutReservation.confirmee, table: 'Table 4');
-          _notifierReservation(r, StatutReservation.confirmee);
-        }
-      });
-      return res;
+      return _reservations[res.id] = res;
     });
   });
+
+  /// Paiement reçu : le restaurant voit la demande et « confirme » la table quelques secondes après.
+  void _reservationPayee(String id) {
+    final r = _reservations[id];
+    if (r == null || !r.aPayer) return;
+    _reservations[id] = r.avecStatut(r.statut, paiement: StatutPaiement.reussi);
+    _notifier(
+      _proprietaire(r.restaurantId),
+      'reservation_nouvelle',
+      fr: ('Nouvelle réservation', 'Table pour ${r.personnes} le ${r.date} à ${r.heure}, à confirmer.'),
+      en: ('New booking', 'Table for ${r.personnes} on ${r.date} at ${r.heure}, awaiting confirmation.'),
+      lien: '/reservations/${r.id}',
+    );
+    Timer(const Duration(seconds: 5), () {
+      final r = _reservations[id];
+      if (r != null && r.statut == StatutReservation.demandee) {
+        _reservations[id] = r.avecStatut(StatutReservation.confirmee, table: 'Table 4');
+        _notifierReservation(r, StatutReservation.confirmee);
+      }
+    });
+  }
 
   @override
   Future<List<Reservation>> listerMesReservations() =>
@@ -1184,13 +1246,33 @@ class ApiSimulee implements ApiDschang {
   }) => _attendre(() {
     final r = _reservations[reservationId] ?? (throw const ErreurApi('RESERVATION_INTROUVABLE', statutHttp: 404));
     _notifierReservation(r, statut);
-    return _reservations[r.id] = r.avecStatut(statut, table: table, message: message);
+    if (!r.aPayer) _notifierReservation(r, statut);
+    // Le client qui annule n'est pas remboursé ; le restaurant qui refuse ou annule rembourse tout.
+    final rembourser =
+        r.payee &&
+        r.clientId != _moi.id &&
+        (statut == StatutReservation.refusee || statut == StatutReservation.annulee);
+    return _reservations[r.id] = r.avecStatut(
+      statut,
+      table: table,
+      message: message,
+      paiement: rembourser ? StatutPaiement.rembourse : null,
+    );
   });
 
   @override
   Future<List<Reservation>> listerReservationsRestaurant(String restaurantId, {String? date}) => _attendre(
     () =>
-        _reservations.values.where((r) => r.restaurantId == restaurantId && (date == null || r.date == date)).toList()
+        // Une demande non payée n'est pas montrée au restaurant.
+        _reservations.values
+            .where(
+              (r) =>
+                  r.restaurantId == restaurantId &&
+                  (date == null || r.date == date) &&
+                  r.statutPaiement != StatutPaiement.enAttente &&
+                  r.statutPaiement != StatutPaiement.echoue,
+            )
+            .toList()
           ..sort((a, b) => '${a.date} ${a.heure}'.compareTo('${b.date} ${b.heure}')),
   );
 
@@ -1198,17 +1280,22 @@ class ApiSimulee implements ApiDschang {
 
   @override
   Future<Paiement> initierPaiement({
-    required String commandeId,
+    String? commandeId,
+    String? reservationId,
     required Operateur operateur,
     required String telephone,
     required String cleIdempotence,
   }) => _attendre(() {
     return _idem(cleIdempotence, () {
-      final c = _commande(commandeId);
+      final c = commandeId == null ? null : _commande(commandeId);
+      final resa = c != null ? null : _reservations[reservationId];
+      if (c == null && resa == null) throw const ErreurApi('RESERVATION_INTROUVABLE', statutHttp: 404);
+      if (resa != null && !resa.aPayer) throw const ErreurApi('RESERVATION_NON_PAYABLE', statutHttp: 409);
       final p = Paiement(
         id: _uuid.v4(),
-        commandeId: c.id,
-        montant: c.total,
+        commandeId: c?.id,
+        reservationId: resa?.id,
+        montant: c?.total ?? resa!.prix,
         operateur: operateur,
         statut: StatutPaiement.enAttente,
         telephoneMasque: '${telephone.substring(4, 5)}****${telephone.substring(telephone.length - 4)}',
@@ -1219,12 +1306,14 @@ class ApiSimulee implements ApiDschang {
         _paiements[p.id] = Paiement(
           id: p.id,
           commandeId: p.commandeId,
+          reservationId: p.reservationId,
           montant: p.montant,
           operateur: p.operateur,
           statut: StatutPaiement.reussi,
           telephoneMasque: p.telephoneMasque,
         );
-        final actuelle = _commandes[c.id];
+        if (resa != null) return _reservationPayee(resa.id);
+        final actuelle = _commandes[c!.id];
         if (actuelle != null) _avecStatut(actuelle, actuelle.statut, paiement: StatutPaiementCommande.reussi);
       });
       return p;
@@ -2513,6 +2602,10 @@ class ApiSimulee implements ApiDschang {
         personnes: pers,
         note: note,
         statut: statut,
+        typeTable: i == 3 ? 'VIP' : 'Standard',
+        prix: i == 3 ? 2000 : 500,
+        commission: commissionReservation,
+        statutPaiement: StatutPaiement.reussi,
         creeLe: maintenant.subtract(Duration(hours: i)),
       );
     }
@@ -2737,6 +2830,13 @@ class ApiSimulee implements ApiDschang {
     // Annulée par le client avant acceptation : remboursée sans commission.
     final refusees = remboursees.where((c) => c.statut != StatutCommande.annulee);
     final commissions = commission(l) + commission(refusees);
+    final resas = _reservations.values
+        .where((r) => (restaurantId == null || r.restaurantId == restaurantId) && dansPeriode(r.date))
+        .toList();
+    final resasPayees = resas.where((r) => r.payee);
+    final resasRemboursees = resas.where((r) => r.remboursee);
+    final resasMontant = resasPayees.fold(0, (s, r) => s + r.prix);
+    final resasCommissions = [...resasPayees, ...resasRemboursees].fold(0, (s, r) => s + r.commission);
     return Statistiques(
       commissions: commissions,
       commissionsRemboursements: commission(refusees),
@@ -2751,9 +2851,11 @@ class ApiSimulee implements ApiDschang {
       parMode: parMode,
       parJour: jours,
       platsLesPlusVendus: plats.values.toList()..sort((a, b) => b.quantite.compareTo(a.quantite)),
-      reservations: _reservations.values
-          .where((r) => (restaurantId == null || r.restaurantId == restaurantId) && dansPeriode(r.date))
-          .length,
+      reservations: resas.length,
+      reservationsMontant: resasMontant,
+      reservationsCommissions: resasCommissions,
+      reservationsRemboursements: resasRemboursees.fold(0, (s, r) => s + r.prix),
+      reservationsNet: resasMontant - resasCommissions,
     );
   }
 
@@ -2781,6 +2883,10 @@ class ApiSimulee implements ApiDschang {
       restaurantsActifs: _valides.length,
       commissions: s.commissions,
       commissionsRemboursements: s.commissionsRemboursements,
+      reservationsMontant: s.reservationsMontant,
+      reservationsCommissions: s.reservationsCommissions,
+      reservationsRemboursements: s.reservationsRemboursements,
+      reservationsNet: s.reservationsNet,
       remboursements: s.remboursements,
       net: s.net,
     );

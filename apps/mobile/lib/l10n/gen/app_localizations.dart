@@ -425,12 +425,6 @@ abstract class AppLocalizations {
   /// **'Réserver'**
   String get actionReserver;
 
-  /// No description provided for @actionReserverPour.
-  ///
-  /// In fr, this message translates to:
-  /// **'Réserver pour {jour} à {heure}'**
-  String actionReserverPour(String jour, String heure);
-
   /// No description provided for @actionRetour.
   ///
   /// In fr, this message translates to:
@@ -1097,23 +1091,11 @@ abstract class AppLocalizations {
   /// **'{heures} complet'**
   String reservationComplet(String heures);
 
-  /// No description provided for @reservationPlacesRestantes.
-  ///
-  /// In fr, this message translates to:
-  /// **'{n, plural, =1{1 place restante à {heure}} other{{n} places restantes à {heure}}}'**
-  String reservationPlacesRestantes(int n, String heure);
-
   /// No description provided for @reservationChoisirHeure.
   ///
   /// In fr, this message translates to:
   /// **'Choisissez une heure'**
   String get reservationChoisirHeure;
-
-  /// No description provided for @reservationGratuit.
-  ///
-  /// In fr, this message translates to:
-  /// **'Gratuit · le restaurant confirme votre table'**
-  String get reservationGratuit;
 
   /// No description provided for @reservationEnvoyee.
   ///
@@ -4340,7 +4322,7 @@ abstract class AppLocalizations {
   /// No description provided for @aideReserverR.
   ///
   /// In fr, this message translates to:
-  /// **'Ouvrez la fiche d\'un restaurant qui accepte les réservations, puis choisissez la date, l\'heure et le nombre de personnes. Pour annuler, ouvrez l\'onglet Réservations.'**
+  /// **'Ouvrez la fiche d\'un restaurant qui accepte les réservations, puis choisissez la date, l\'heure, le nombre de personnes et le type de table. Vous payez la réservation par Mobile Money, puis le restaurant confirme. Pour annuler, ouvrez l\'onglet Réservations : la somme payée n\'est pas remboursée, sauf si c\'est le restaurant qui refuse ou annule.'**
   String get aideReserverR;
 
   /// No description provided for @aideProchesQ.
@@ -4865,35 +4847,11 @@ abstract class AppLocalizations {
   /// **'Choisissez une autre heure, s\'il vous plaît.'**
   String get restoRefusAutreHeure;
 
-  /// No description provided for @restoPlacesParCreneau.
-  ///
-  /// In fr, this message translates to:
-  /// **'Places par créneau'**
-  String get restoPlacesParCreneau;
-
-  /// No description provided for @restoPlacesParCreneauAide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Nombre total de personnes que vous pouvez accueillir à la même heure.'**
-  String get restoPlacesParCreneauAide;
-
   /// No description provided for @restoPlacesErreur.
   ///
   /// In fr, this message translates to:
   /// **'Indiquez un nombre de places d\'au moins 1.'**
   String get restoPlacesErreur;
-
-  /// No description provided for @restoDureeCreneau.
-  ///
-  /// In fr, this message translates to:
-  /// **'Un créneau toutes les'**
-  String get restoDureeCreneau;
-
-  /// No description provided for @restoMinutes.
-  ///
-  /// In fr, this message translates to:
-  /// **'{n} minutes'**
-  String restoMinutes(int n);
 
   /// No description provided for @adminCreerCompte.
   ///
@@ -5068,6 +5026,318 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Annulée par le client'**
   String get suiviAnnuleeMotif;
+
+  /// No description provided for @erreurReservationNonPayable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette réservation ne peut plus être payée. Faites une nouvelle demande.'**
+  String get erreurReservationNonPayable;
+
+  /// No description provided for @erreurTypeTable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce type de table n\'est plus proposé. Choisissez-en un autre.'**
+  String get erreurTypeTable;
+
+  /// No description provided for @reservationTypeTable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Type de table'**
+  String get reservationTypeTable;
+
+  /// No description provided for @reservationTypeTableAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le prix est le même quel que soit le nombre de personnes.'**
+  String get reservationTypeTableAide;
+
+  /// No description provided for @reservationTypePlaces.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{Complet} =1{1 place restante} other{{n} places restantes}}'**
+  String reservationTypePlaces(int n);
+
+  /// No description provided for @reservationTypeCapacite.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 place} other{{n} places}}'**
+  String reservationTypeCapacite(int n);
+
+  /// No description provided for @reservationHeureFin.
+  ///
+  /// In fr, this message translates to:
+  /// **'à {heure}'**
+  String reservationHeureFin(String heure);
+
+  /// No description provided for @reservationChoisirType.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez un type de table'**
+  String get reservationChoisirType;
+
+  /// No description provided for @actionReserverPayer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réserver et payer {montant}'**
+  String actionReserverPayer(String montant);
+
+  /// No description provided for @reservationNonRemboursee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Si vous annulez, la réservation n\'est pas remboursée. Si le restaurant refuse ou annule, vous êtes remboursé en entier.'**
+  String get reservationNonRemboursee;
+
+  /// No description provided for @reservationPayerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Payer la réservation'**
+  String get reservationPayerTitre;
+
+  /// No description provided for @reservationPayerAvant.
+  ///
+  /// In fr, this message translates to:
+  /// **'À payer avant {heure}, sinon la demande est annulée.'**
+  String reservationPayerAvant(String heure);
+
+  /// No description provided for @reservationValiderTelephone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Validez le paiement sur votre téléphone'**
+  String get reservationValiderTelephone;
+
+  /// No description provided for @reservationValiderTelephoneAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Entrez votre code Mobile Money quand l\'opérateur vous le demande.'**
+  String get reservationValiderTelephoneAide;
+
+  /// No description provided for @reservationResteAPayer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre table est gardée jusqu\'à {heure}. Payez avant pour envoyer la demande au restaurant.'**
+  String reservationResteAPayer(String heure);
+
+  /// No description provided for @reservationStatutAPayer.
+  ///
+  /// In fr, this message translates to:
+  /// **'À payer'**
+  String get reservationStatutAPayer;
+
+  /// No description provided for @reservationPayee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Payée : {montant}'**
+  String reservationPayee(String montant);
+
+  /// No description provided for @reservationRemboursee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursée : {montant}'**
+  String reservationRemboursee(String montant);
+
+  /// No description provided for @reservationRemboursementEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remboursement en cours : {montant}'**
+  String reservationRemboursementEnCours(String montant);
+
+  /// No description provided for @reservationAnnulerSansRemboursement.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous avez payé {montant}. Cette somme ne sera pas remboursée si vous annulez.'**
+  String reservationAnnulerSansRemboursement(String montant);
+
+  /// No description provided for @typesTableTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos types de table'**
+  String get typesTableTitre;
+
+  /// No description provided for @typesTableAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client choisit un type et paie son prix une seule fois, quel que soit le nombre de personnes. La plateforme prend {commission} FCFA par réservation, le reste est pour vous.'**
+  String typesTableAide(int commission);
+
+  /// No description provided for @typeTableNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom'**
+  String get typeTableNom;
+
+  /// No description provided for @typeTableNomExemple.
+  ///
+  /// In fr, this message translates to:
+  /// **'VIP, Terrasse…'**
+  String get typeTableNomExemple;
+
+  /// No description provided for @typeTablePrix.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prix'**
+  String get typeTablePrix;
+
+  /// No description provided for @typeTablePlaces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Places'**
+  String get typeTablePlaces;
+
+  /// No description provided for @typeTableAjouter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un type de table'**
+  String get typeTableAjouter;
+
+  /// No description provided for @typeTableRetirer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer ce type de table'**
+  String get typeTableRetirer;
+
+  /// No description provided for @typeTableRecevez.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous recevez {montant}, la plateforme {commission}.'**
+  String typeTableRecevez(String montant, String commission);
+
+  /// No description provided for @typeTablePrixMin.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le prix d\'une réservation est d\'au moins {min} FCFA.'**
+  String typeTablePrixMin(int min);
+
+  /// No description provided for @typeTablePrixMinCourt.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au moins {min}'**
+  String typeTablePrixMinCourt(int min);
+
+  /// No description provided for @typeTableNomRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donnez un nom à chaque type de table.'**
+  String get typeTableNomRequis;
+
+  /// No description provided for @typeTableDoublon.
+  ///
+  /// In fr, this message translates to:
+  /// **'Deux types de table portent le même nom.'**
+  String get typeTableDoublon;
+
+  /// No description provided for @tranchesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos tranches horaires'**
+  String get tranchesTitre;
+
+  /// No description provided for @tranchesAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les clients réservent seulement sur ces tranches.'**
+  String get tranchesAide;
+
+  /// No description provided for @tranchesVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans tranche, les clients réservent pendant vos horaires d\'ouverture.'**
+  String get tranchesVide;
+
+  /// No description provided for @trancheAjouter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une tranche'**
+  String get trancheAjouter;
+
+  /// No description provided for @trancheRetirer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer cette tranche'**
+  String get trancheRetirer;
+
+  /// No description provided for @trancheDebut.
+  ///
+  /// In fr, this message translates to:
+  /// **'De'**
+  String get trancheDebut;
+
+  /// No description provided for @trancheFin.
+  ///
+  /// In fr, this message translates to:
+  /// **'À'**
+  String get trancheFin;
+
+  /// No description provided for @trancheJourRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez au moins un jour pour chaque tranche.'**
+  String get trancheJourRequis;
+
+  /// No description provided for @trancheHeures.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une tranche doit finir à une autre heure que son début.'**
+  String get trancheHeures;
+
+  /// No description provided for @trancheDoublon.
+  ///
+  /// In fr, this message translates to:
+  /// **'Deux tranches du même jour commencent à {heure}.'**
+  String trancheDoublon(String heure);
+
+  /// No description provided for @restoReservationPart.
+  ///
+  /// In fr, this message translates to:
+  /// **'{montant}, dont {net} pour vous'**
+  String restoReservationPart(String montant, String net);
+
+  /// No description provided for @restoRefusRembourse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client sera remboursé en entier ({montant}). Les {commission} de la plateforme restent à votre charge.'**
+  String restoRefusRembourse(String montant, String commission);
+
+  /// No description provided for @restoAnnulerReservation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler cette réservation'**
+  String get restoAnnulerReservation;
+
+  /// No description provided for @ventesReservations.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservations payées'**
+  String get ventesReservations;
+
+  /// No description provided for @ventesReservationsPart.
+  ///
+  /// In fr, this message translates to:
+  /// **'Part de la plateforme sur les réservations'**
+  String get ventesReservationsPart;
+
+  /// No description provided for @ventesReservationsRembourse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réservations remboursées aux clients'**
+  String get ventesReservationsRembourse;
+
+  /// No description provided for @ventesReservationsNet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Net des réservations'**
+  String get ventesReservationsNet;
+
+  /// No description provided for @ventesReservationsAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'200 FCFA reviennent à la plateforme sur chaque réservation payée, même si vous la refusez ou l\'annulez ensuite.'**
+  String get ventesReservationsAide;
+
+  /// No description provided for @adminPartReservations.
+  ///
+  /// In fr, this message translates to:
+  /// **'Part sur les réservations'**
+  String get adminPartReservations;
 
   /// No description provided for @bienvenuePlatsTitre.
   ///

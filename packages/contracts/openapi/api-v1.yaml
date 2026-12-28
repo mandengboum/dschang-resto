@@ -772,11 +772,29 @@ paths:
                   type: object
                   properties:
                     heure: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
-                    placesRestantes: { type: integer }
+                    fin:
+                      type: string
+                      pattern: '^[0-2][0-9]:[0-5][0-9]$'
+                      description: Fin de la tranche horaire
+                    placesRestantes:
+                      type: integer
+                      description: Places du type de table qui en a le plus
+                    typesTable:
+                      type: array
+                      items:
+                        allOf:
+                          - $ref: '#/components/schemas/TypeTable'
+                          - type: object
+                            properties:
+                              placesRestantes: { type: integer }
   /reservations:
     post:
       operationId: reserver
       summary: Réserver une table (client)
+      description: >-
+        Le prix est celui du type de table choisi, quel que soit le nombre de personnes. Les places sont
+        gardées 30 minutes, le temps de payer par `POST /paiements` ; le restaurant ne reçoit la demande
+        qu'une fois payée.
       tags: [reservations]
       parameters:
         - name: Idempotency-Key
@@ -795,6 +813,10 @@ paths:
                 date: { type: string, format: date }
                 heure: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
                 personnes: { type: integer, minimum: 1, maximum: 50 }
+                typeTableId:
+                  type: string
+                  format: uuid
+                  description: Obligatoire si le restaurant a plusieurs types de table
                 clientNom: { type: string, maxLength: 100, description: Nom donné à l'accueil }
                 clientTelephone: { $ref: '#/components/schemas/Telephone' }
                 note: { type: string, maxLength: 300 }
@@ -826,6 +848,9 @@ paths:
       operationId: changerStatutReservation
       tags: [reservations]
       summary: Confirmer, refuser, marquer honorée/absent (restaurateur) ; annuler (client ou restaurateur)
+      description: >-
+        Annulée par le client, une réservation payée n'est pas remboursée. Refusée ou annulée par le
+        restaurant, elle est remboursée en entier ; la part de la plateforme reste due par le restaurant.
       requestBody:
         required: true
         content:
@@ -870,7 +895,7 @@ paths:
     post:
       operationId: initierPaiement
       tags: [paiements]
-      summary: Lancer un paiement Mobile Money pour une commande (mode test au sprint 1)
+      summary: Lancer un paiement Mobile Money pour une commande ou une réservation (mode test au sprint 1)
       parameters:
         - name: Idempotency-Key
           in: header
@@ -882,9 +907,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [commandeId, operateur, telephone]
+              required: [operateur, telephone]
+              description: Exactement un de `commandeId` et `reservationId`
               properties:
                 commandeId: { type: string, format: uuid }
+                reservationId: { type: string, format: uuid }
                 operateur: { type: string, enum: [mtn, orange] }
                 telephone: { $ref: '#/components/schemas/Telephone' }
       responses:
@@ -2057,13 +2084,48 @@ components:
         fraisLivraison: { $ref: '#/components/schemas/Montant' }
         zoneLivraison:
           { type: array, items: { type: string }, description: Codes de quartiers desservis }
-        placesParCreneau: { type: integer, minimum: 0 }
+        placesParCreneau:
+          type: integer
+          minimum: 0
+          description: Somme des places de `typesTable` quand cette liste est envoyée
+        typesTable:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/TypeTable' }
+          description: Types de table et leur prix ; « Standard » au prix minimum si le restaurant n'en a pas créé
+        tranchesReservation:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/TrancheReservation' }
+          description: Tranches horaires réservables ; vide = calculées depuis les horaires d'ouverture
         delaiPreparationMinutes:
           type: integer
           minimum: 5
           default: 20
           description: Délai moyen annoncé par le restaurant, pour l'estimation affichée au client
         dureeCreneauMinutes: { type: integer, enum: [30, 60, 90, 120] }
+    TypeTable:
+      type: object
+      required: [nom, prix, places]
+      properties:
+        id: { type: string, format: uuid, description: Attribué par le serveur s'il manque }
+        nom: { type: string, maxLength: 40, examples: [Standard, VIP, Terrasse] }
+        prix:
+          type: integer
+          minimum: 500
+          description: Prix d'une réservation (FCFA), quel que soit le nombre de personnes
+        places: { type: integer, minimum: 1, description: Places de ce type par tranche horaire }
+    TrancheReservation:
+      type: object
+      required: [jours, debut, fin]
+      properties:
+        jours:
+          type: array
+          minItems: 1
+          items: { type: integer, minimum: 1, maximum: 7 }
+          description: 1 = lundi
+        debut: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+        fin: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
     RestaurantResume:
       type: object
       required: [id, nom, quartier, cuisines, services, ouvertMaintenant]
@@ -2268,13 +2330,33 @@ components:
         table: { type: string, description: Table attribuée par le restaurant }
         messageRestaurant: { type: string }
         statut: { $ref: '#/components/schemas/StatutReservation' }
+        typeTableId: { type: string, format: uuid }
+        typeTable: { type: string, description: Nom du type de table choisi }
+        prix:
+          {
+            type: integer,
+            description: Prix figé à la demande ; 0 pour les réservations gratuites d'avant,
+          }
+        commission: { type: integer, description: Part de la plateforme (200 FCFA) }
+        statutPaiement:
+          type: string
+          enum: [en_attente, reussi, echoue, rembourse]
+          description: Absent pour une réservation gratuite
+        payerAvant:
+          {
+            type: string,
+            format: date-time,
+            description: Limite de paiement d'une demande non payée,
+          }
         creeLe: { type: string, format: date-time }
     Paiement:
       type: object
-      required: [id, commandeId, montant, operateur, statut]
+      required: [id, montant, operateur, statut]
+      description: Porte `commandeId` ou `reservationId`, selon ce qui est payé
       properties:
         id: { type: string, format: uuid }
         commandeId: { type: string, format: uuid }
+        reservationId: { type: string, format: uuid }
         montant: { $ref: '#/components/schemas/Montant' }
         operateur: { type: string, enum: [mtn, orange] }
         statut: { type: string, enum: [en_attente, reussi, echoue, rembourse] }
@@ -2508,6 +2590,18 @@ components:
               quantite: { type: integer }
               chiffreAffaires: { $ref: '#/components/schemas/Montant' }
         reservations: { type: integer }
+        reservationsMontant:
+          type: integer
+          description: Prix des réservations payées et non remboursées, annulations par le client comprises
+        reservationsCommissions:
+          type: integer
+          description: Part de la plateforme sur les réservations payées, remboursées comprises
+        reservationsRemboursements:
+          type: integer
+          description: Réservations refusées ou annulées par le restaurant, rendues en entier aux clients
+        reservationsNet:
+          type: integer
+          description: '`reservationsMontant` moins `reservationsCommissions` ; peut être négatif'
         commissions:
           type: integer
           description: >-

@@ -746,6 +746,10 @@ class Statistiques {
     this.commissionsRemboursements = 0,
     this.remboursements = 0,
     this.net = 0,
+    this.reservationsMontant = 0,
+    this.reservationsCommissions = 0,
+    this.reservationsRemboursements = 0,
+    this.reservationsNet = 0,
   });
 
   final String? du;
@@ -776,6 +780,16 @@ class Statistiques {
   /// Chiffre d'affaires moins [commissions].
   final int net;
 
+  /// Réservations payées et gardées, à part des ventes de plats.
+  final int reservationsMontant;
+
+  /// 200 FCFA par réservation payée, y compris celles que le restaurant a refusées ou annulées.
+  final int reservationsCommissions;
+  final int reservationsRemboursements;
+
+  /// [reservationsMontant] moins [reservationsCommissions].
+  final int reservationsNet;
+
   factory Statistiques.fromJson(Json j) => Statistiques(
     du: j['du'] as String?,
     au: j['au'] as String?,
@@ -793,6 +807,10 @@ class Statistiques {
     commissionsRemboursements: j['commissionsRemboursements'] as int? ?? 0,
     remboursements: j['remboursements'] as int? ?? 0,
     net: j['net'] as int? ?? 0,
+    reservationsMontant: j['reservationsMontant'] as int? ?? 0,
+    reservationsCommissions: j['reservationsCommissions'] as int? ?? 0,
+    reservationsRemboursements: j['reservationsRemboursements'] as int? ?? 0,
+    reservationsNet: j['reservationsNet'] as int? ?? 0,
   );
 }
 

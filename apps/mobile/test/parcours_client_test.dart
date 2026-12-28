@@ -166,7 +166,7 @@ void main() {
     await fermer(t);
   });
 
-  testWidgets('réservation : créneau complet grisé, puis demande envoyée', (t) async {
+  testWidgets('réservation : créneau complet grisé, type de table choisi, puis paiement demandé', (t) async {
     await lancer(t);
     await t.tap(find.text('Le Menoua Grill').first);
     await t.pumpAndSettle();
@@ -179,10 +179,15 @@ void main() {
     expect(find.text('Choisissez une heure'), findsOneWidget);
     await t.tap(find.text('20:00'));
     await t.pumpAndSettle();
-    expect(find.textContaining('6 places restantes à 20:00'), findsOneWidget);
-    await t.tap(find.textContaining('Réserver pour'));
+    expect(find.text('Choisissez un type de table'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Terrasse'), 150, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Terrasse'));
     await t.pumpAndSettle();
-    expect(find.text('Demande envoyée'), findsOneWidget);
+    await t.tap(find.text('Terrasse'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Réserver et payer 1'));
+    await t.pumpAndSettle();
+    expect(find.text('Payer la réservation'), findsOneWidget);
     await fermer(t);
   });
 
@@ -201,7 +206,7 @@ void main() {
     await fermer(t);
   });
 
-  test('réservation simulée : confirmée par le restaurant après 5 s, puis annulable', () async {
+  test('réservation simulée : payée, confirmée par le restaurant, puis annulée sans remboursement', () async {
     final api = ApiSimulee(latence: Duration.zero)..sessionDemo(Role.client);
     final demain = DateTime.now().add(const Duration(days: 1));
     final r = await api.reserver(
@@ -216,13 +221,27 @@ void main() {
       cleIdempotence: 'test-reservation',
     );
     expect(r.statut, StatutReservation.demandee);
-    await Future<void>.delayed(const Duration(seconds: 6));
+    expect((r.aPayer, r.typeTable, r.prix, r.commission), (true, 'Standard', 1000, 200));
+    // Tant qu'elle n'est pas payée, le restaurant ne la voit pas.
+    expect(await api.listerReservationsRestaurant(r.restaurantId), isEmpty);
+    final p = await api.initierPaiement(
+      reservationId: r.id,
+      operateur: Operateur.mtn,
+      telephone: '+237690123441',
+      cleIdempotence: 'test-paiement',
+    );
+    expect((p.reservationId, p.montant), (r.id, 1000));
+    await Future<void>.delayed(const Duration(seconds: 4));
+    expect(await api.listerReservationsRestaurant(r.restaurantId), hasLength(1));
+    await Future<void>.delayed(const Duration(seconds: 5));
     final confirmee = (await api.listerMesReservations()).single;
     expect(confirmee.statut, StatutReservation.confirmee);
     expect(confirmee.clientTelephone, '+237690123441');
     expect(confirmee.table, 'Table 4');
     await api.changerStatutReservation(r.id, StatutReservation.annulee);
-    expect((await api.listerMesReservations()).single.statut, StatutReservation.annulee);
+    final annulee = (await api.listerMesReservations()).single;
+    expect(annulee.statut, StatutReservation.annulee);
+    expect(annulee.payee, isTrue);
   });
 
   testWidgets('la pilule FR/EN bascule toute l\'interface', (t) async {

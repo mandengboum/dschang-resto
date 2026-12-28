@@ -41,7 +41,7 @@ enum Langue with ValeurApi {
 
 /// Version en vigueur des conditions et de la politique de confidentialité (textes dans `ecrans/regles.dart`).
 /// Même valeur que `VERSION_CONDITIONS` côté serveur : la changer redemande l'accord de tout le monde.
-const versionConditions = '2026-12-28';
+const versionConditions = '2026-12-29';
 
 class Utilisateur {
   const Utilisateur({
@@ -208,6 +208,51 @@ class Categories {
   );
 }
 
+/// Prix minimum d'une réservation, et part de la plateforme sur chacune (FCFA). Mêmes valeurs que
+/// `PRIX_RESERVATION_MIN` et `COMMISSION_RESERVATION` côté serveur.
+const prixReservationMin = 500;
+const commissionReservation = 200;
+
+/// Type de table créé par le restaurant : le prix vaut pour toute la réservation, quel que soit le
+/// nombre de personnes.
+class TypeTable {
+  const TypeTable({this.id, required this.nom, required this.prix, required this.places, this.placesRestantes});
+
+  /// Absent tant que le serveur ne l'a pas enregistré.
+  final String? id;
+  final String nom;
+  final int prix;
+
+  /// Personnes accueillies à la même heure à ce type de table.
+  final int places;
+
+  /// Dans un créneau seulement.
+  final int? placesRestantes;
+
+  factory TypeTable.fromJson(Json j) => TypeTable(
+    id: j['id'] as String?,
+    nom: j['nom'] as String,
+    prix: j['prix'] as int,
+    places: j['places'] as int,
+    placesRestantes: j['placesRestantes'] as int?,
+  );
+
+  Json toJson() => _sansNuls({'id': id, 'nom': nom, 'prix': prix, 'places': places});
+}
+
+/// Tranche horaire réservable, certains jours de la semaine (1 = lundi).
+class TrancheReservation {
+  const TrancheReservation({required this.jours, required this.debut, required this.fin});
+  final List<int> jours;
+  final String debut; // HH:mm
+  final String fin;
+
+  factory TrancheReservation.fromJson(Json j) =>
+      TrancheReservation(jours: (j['jours'] as List).cast<int>(), debut: j['debut'] as String, fin: j['fin'] as String);
+
+  Json toJson() => {'jours': jours, 'debut': debut, 'fin': fin};
+}
+
 class Services {
   const Services({
     this.livraison = false,
@@ -218,6 +263,8 @@ class Services {
     this.placesParCreneau,
     this.dureeCreneauMinutes,
     this.delaiPreparationMinutes = 20,
+    this.typesTable = const [],
+    this.tranchesReservation = const [],
   });
 
   final bool livraison;
@@ -231,6 +278,12 @@ class Services {
   /// Délai de préparation annoncé par le restaurant (20 min par défaut).
   final int delaiPreparationMinutes;
 
+  /// Vide : une seule table « Standard » au prix minimum.
+  final List<TypeTable> typesTable;
+
+  /// Vide : créneaux calculés depuis les horaires d'ouverture.
+  final List<TrancheReservation> tranchesReservation;
+
   factory Services.fromJson(Json? j) {
     j ??= const {};
     return Services(
@@ -242,6 +295,8 @@ class Services {
       placesParCreneau: j['placesParCreneau'] as int?,
       dureeCreneauMinutes: j['dureeCreneauMinutes'] as int?,
       delaiPreparationMinutes: j['delaiPreparationMinutes'] as int? ?? 20,
+      typesTable: _liste(j['typesTable'], TypeTable.fromJson),
+      tranchesReservation: _liste(j['tranchesReservation'], TrancheReservation.fromJson),
     );
   }
 
@@ -254,6 +309,8 @@ class Services {
     'placesParCreneau': placesParCreneau,
     'dureeCreneauMinutes': dureeCreneauMinutes,
     'delaiPreparationMinutes': delaiPreparationMinutes,
+    'typesTable': [for (final t in typesTable) t.toJson()],
+    'tranchesReservation': [for (final t in tranchesReservation) t.toJson()],
   });
 }
 
@@ -757,11 +814,19 @@ class Commande {
 }
 
 class Creneau {
-  const Creneau({required this.heure, required this.placesRestantes});
+  const Creneau({required this.heure, required this.placesRestantes, this.fin, this.typesTable = const []});
   final String heure; // HH:mm
+  final String? fin;
+
+  /// Places du type de table qui en a le plus.
   final int placesRestantes;
-  factory Creneau.fromJson(Json j) =>
-      Creneau(heure: j['heure'] as String, placesRestantes: j['placesRestantes'] as int);
+  final List<TypeTable> typesTable;
+  factory Creneau.fromJson(Json j) => Creneau(
+    heure: j['heure'] as String,
+    fin: j['fin'] as String?,
+    placesRestantes: j['placesRestantes'] as int,
+    typesTable: _liste(j['typesTable'], TypeTable.fromJson),
+  );
 }
 
 enum StatutReservation with ValeurApi {
@@ -786,6 +851,7 @@ class ReservationSaisie {
     required this.personnes,
     required this.clientNom,
     required this.clientTelephone,
+    this.typeTableId,
     this.note,
   });
   final String restaurantId;
@@ -796,6 +862,7 @@ class ReservationSaisie {
   /// Au nom de qui, et à quel numéro le restaurant peut joindre le client.
   final String clientNom;
   final String clientTelephone;
+  final String? typeTableId;
   final String? note;
 
   Json toJson() => _sansNuls({
@@ -805,6 +872,7 @@ class ReservationSaisie {
     'personnes': personnes,
     'clientNom': clientNom,
     'clientTelephone': clientTelephone,
+    'typeTableId': typeTableId,
     'note': note,
   });
 }
@@ -825,6 +893,11 @@ class Reservation {
     this.table,
     this.messageRestaurant,
     this.creeLe,
+    this.typeTable,
+    this.prix = 0,
+    this.commission = 0,
+    this.statutPaiement,
+    this.payerAvant,
   });
 
   final String id;
@@ -844,26 +917,51 @@ class Reservation {
   final String? messageRestaurant;
   final DateTime? creeLe;
 
+  /// Nom du type de table choisi ; prix et part de la plateforme figés à la demande.
+  final String? typeTable;
+
+  /// 0 pour les réservations gratuites d'avant.
+  final int prix;
+  final int commission;
+
+  /// `null` pour une réservation gratuite.
+  final StatutPaiement? statutPaiement;
+  final DateTime? payerAvant;
+
+  /// Demande à payer : le restaurant ne la voit pas encore.
+  bool get aPayer =>
+      statut == StatutReservation.demandee &&
+      (statutPaiement == StatutPaiement.enAttente || statutPaiement == StatutPaiement.echoue);
+
+  bool get payee => statutPaiement == StatutPaiement.reussi;
+  bool get remboursee => statutPaiement == StatutPaiement.rembourse;
+
   /// Places encore occupées sur le créneau.
   bool get active => statut == StatutReservation.demandee || statut == StatutReservation.confirmee;
 
   /// Copie avec la réponse du restaurant ou l'annulation du client.
-  Reservation avecStatut(StatutReservation statut, {String? table, String? message}) => Reservation(
-    id: id,
-    restaurantId: restaurantId,
-    clientId: clientId,
-    date: date,
-    heure: heure,
-    personnes: personnes,
-    statut: statut,
-    restaurantNom: restaurantNom,
-    clientNom: clientNom,
-    clientTelephone: clientTelephone,
-    note: note,
-    table: table ?? this.table,
-    messageRestaurant: message ?? messageRestaurant,
-    creeLe: creeLe,
-  );
+  Reservation avecStatut(StatutReservation statut, {String? table, String? message, StatutPaiement? paiement}) =>
+      Reservation(
+        id: id,
+        restaurantId: restaurantId,
+        clientId: clientId,
+        date: date,
+        heure: heure,
+        personnes: personnes,
+        statut: statut,
+        restaurantNom: restaurantNom,
+        clientNom: clientNom,
+        clientTelephone: clientTelephone,
+        note: note,
+        table: table ?? this.table,
+        messageRestaurant: message ?? messageRestaurant,
+        creeLe: creeLe,
+        typeTable: typeTable,
+        prix: prix,
+        commission: commission,
+        statutPaiement: paiement ?? statutPaiement,
+        payerAvant: payerAvant,
+      );
 
   factory Reservation.fromJson(Json j) => Reservation(
     id: j['id'] as String,
@@ -880,6 +978,11 @@ class Reservation {
     table: j['table'] as String?,
     messageRestaurant: j['messageRestaurant'] as String?,
     creeLe: _opt(j['creeLe'], (v) => DateTime.parse(v as String)),
+    typeTable: j['typeTable'] as String?,
+    prix: j['prix'] as int? ?? 0,
+    commission: j['commission'] as int? ?? 0,
+    statutPaiement: _opt(j['statutPaiement'], StatutPaiement.depuis),
+    payerAvant: _opt(j['payerAvant'], (v) => DateTime.parse(v as String)),
   );
 }
 
@@ -907,7 +1010,8 @@ enum StatutPaiement with ValeurApi {
 class Paiement {
   const Paiement({
     required this.id,
-    required this.commandeId,
+    this.commandeId,
+    this.reservationId,
     required this.montant,
     required this.operateur,
     required this.statut,
@@ -916,7 +1020,10 @@ class Paiement {
   });
 
   final String id;
-  final String commandeId;
+
+  /// Ce qui est payé : une commande ou une réservation.
+  final String? commandeId;
+  final String? reservationId;
   final int montant;
   final Operateur operateur;
   final StatutPaiement statut;
@@ -925,7 +1032,8 @@ class Paiement {
 
   factory Paiement.fromJson(Json j) => Paiement(
     id: j['id'] as String,
-    commandeId: j['commandeId'] as String,
+    commandeId: j['commandeId'] as String?,
+    reservationId: j['reservationId'] as String?,
     montant: j['montant'] as int,
     operateur: Operateur.depuis(j['operateur']),
     statut: StatutPaiement.depuis(j['statut']),

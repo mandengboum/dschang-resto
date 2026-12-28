@@ -36,6 +36,11 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Cette commande ne peut plus être payée.',
     en: 'This order can no longer be paid.',
   },
+  RESERVATION_INTROUVABLE: { fr: 'Réservation introuvable.', en: 'Booking not found.' },
+  RESERVATION_NON_PAYABLE: {
+    fr: 'Cette réservation ne peut plus être payée.',
+    en: 'This booking can no longer be paid.',
+  },
   SIGNATURE_INVALIDE: { fr: 'Signature invalide.', en: 'Invalid signature.' },
 };
 

@@ -2,6 +2,9 @@ import type { MontantXaf, Operateur, StatutCommande, StatutPaiement, Uuid } from
 
 export interface PaiementEnregistre {
   id: Uuid;
+  /** Ce qui est payé : une commande (défaut) ou une réservation. */
+  objet?: 'commande' | 'reservation';
+  /** Id de la commande, ou de la réservation si `objet` vaut `reservation`. */
   commandeId: Uuid;
   clientId: Uuid;
   montant: MontantXaf;
@@ -18,7 +21,8 @@ export interface PaiementEnregistre {
 /** Objet `Paiement` de l'OpenAPI. */
 export interface PaiementApi {
   id: Uuid;
-  commandeId: Uuid;
+  commandeId?: Uuid;
+  reservationId?: Uuid;
   montant: MontantXaf;
   operateur: Operateur;
   statut: StatutPaiement;
@@ -31,7 +35,7 @@ export interface PaiementApi {
 export function versApi(p: PaiementEnregistre): PaiementApi {
   return {
     id: p.id,
-    commandeId: p.commandeId,
+    ...(p.objet === 'reservation' ? { reservationId: p.commandeId } : { commandeId: p.commandeId }),
     montant: p.montant,
     operateur: p.operateur,
     statut: p.statut,

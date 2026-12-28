@@ -1,4 +1,5 @@
 /** Vocabulaire métier partagé : statuts, modes et transitions autorisées. */
+import type { HeureLocale, MontantXaf, Uuid } from './common.js';
 
 export type StatutRestaurant = 'en_attente' | 'valide' | 'suspendu' | 'refuse';
 
@@ -68,6 +69,26 @@ export const TRANSITIONS_RESERVATION: Readonly<
   honoree: [],
   absent: [],
 };
+
+/**
+ * Type de table proposé par un restaurant (standard, VIP, terrasse…). Le prix vaut pour une réservation,
+ * quel que soit le nombre de personnes.
+ */
+export interface TypeTable {
+  id: Uuid;
+  nom: string;
+  prix: MontantXaf;
+  /** Places de ce type par tranche horaire. */
+  places: number;
+}
+
+/** Tranche horaire réservable, fixée par le restaurant ; `fin` avant `debut` = finit le lendemain. */
+export interface TrancheReservation {
+  /** 1 = lundi … 7 = dimanche. */
+  jours: number[];
+  debut: HeureLocale;
+  fin: HeureLocale;
+}
 
 /** Statut d'un paiement, dans le service Paiements. */
 export type StatutPaiement = 'en_attente' | 'reussi' | 'echoue' | 'rembourse';

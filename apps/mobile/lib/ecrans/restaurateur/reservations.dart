@@ -210,8 +210,15 @@ class _BilanJour extends StatelessWidget {
 typedef _Reponse = ({String? table, String? message});
 
 /// Feuille de réponse à une demande ; `null` si le restaurateur la ferme sans répondre.
-Future<_Reponse?> _demanderReponse(BuildContext context, {required bool confirmer}) {
+///
+/// Refuser ou annuler ([confirmer] faux) rembourse un client qui a payé : on le dit avant.
+Future<_Reponse?> _demanderReponse(BuildContext context, {required Reservation reservation, required bool confirmer}) {
   final l = AppLocalizations.of(context);
+  final action = confirmer
+      ? l.restoConfirmerReservation
+      : reservation.statut == StatutReservation.confirmee
+      ? l.restoAnnulerReservation
+      : l.restoRefuserReservation;
   ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
   final table = TextEditingController();
   final message = TextEditingController();
@@ -228,7 +235,14 @@ Future<_Reponse?> _demanderReponse(BuildContext context, {required bool confirme
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(confirmer ? l.restoConfirmerReservation : l.restoRefuserReservation, style: titre(Typo.section)),
+              Text(action, style: titre(Typo.section)),
+              if (!confirmer && reservation.payee) ...[
+                const SizedBox(height: Espace.e8),
+                Text(
+                  l.restoRefusRembourse(formaterXaf(c, reservation.prix), formaterXaf(c, reservation.commission)),
+                  style: texte(14, graisse: 600, couleur: Couleurs.pimentTexte),
+                ),
+              ],
               const SizedBox(height: Espace.e12),
               if (confirmer) ...[
                 TextField(
@@ -265,7 +279,7 @@ Future<_Reponse?> _demanderReponse(BuildContext context, {required bool confirme
               const SizedBox(height: Espace.e12),
               ElevatedButton(
                 onPressed: () => Navigator.of(c).pop((table: t(table), message: t(message))),
-                child: Text(confirmer ? l.restoConfirmerReservation : l.restoRefuserReservation),
+                child: Text(action),
               ),
             ],
           ),
@@ -280,7 +294,7 @@ class _CarteReservation extends ConsumerWidget {
   final Reservation reservation;
 
   Future<void> _repondre(BuildContext context, WidgetRef ref, StatutReservation s) async {
-    final r = await _demanderReponse(context, confirmer: s == StatutReservation.confirmee);
+    final r = await _demanderReponse(context, reservation: reservation, confirmer: s == StatutReservation.confirmee);
     if (r != null && context.mounted) await _statut(context, ref, s, reponse: r);
   }
 
@@ -317,6 +331,17 @@ class _CarteReservation extends ConsumerWidget {
           ),
           const SizedBox(height: Espace.e4),
           Text(r.clientNom ?? l.roleClient, style: texte(15)),
+          if (r.prix > 0)
+            Text(
+              [
+                ?r.typeTable,
+                if (r.remboursee)
+                  l.reservationRemboursee(formaterXaf(context, r.prix))
+                else
+                  l.restoReservationPart(formaterXaf(context, r.prix), formaterXaf(context, r.prix - r.commission)),
+              ].join(' · '),
+              style: texte(14, graisse: 600),
+            ),
           if (r.note != null && r.note!.isNotEmpty) Text(r.note!, style: texte(13, couleur: Couleurs.gris)),
           if (r.table != null)
             Text(l.reservationTable(r.table!), style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
@@ -344,6 +369,13 @@ class _CarteReservation extends ConsumerWidget {
               onSecondaire: () => _statut(context, ref, StatutReservation.absent),
               principal: l.restoClientArrive,
               onPrincipal: () => _statut(context, ref, StatutReservation.honoree),
+            ),
+            Align(
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: Couleurs.pimentTexte),
+                onPressed: () => _repondre(context, ref, StatutReservation.annulee),
+                child: Text(l.restoAnnulerReservation),
+              ),
             ),
           ],
         ],

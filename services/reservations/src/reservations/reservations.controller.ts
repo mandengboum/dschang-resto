@@ -57,10 +57,11 @@ export class ReservationsController {
           personnes: v.entier('personnes', c.personnes, 1, 50),
           clientNom: v.texte('clientNom', c.clientNom, 100),
           clientTelephone: v.telephone('clientTelephone', c.clientTelephone),
+          typeTableId: v.uuidOptionnel('typeTableId', c.typeTableId),
           note: v.texteOptionnel('note', c.note, 300),
         };
         v.verifier();
-        const reservation = await this.service.reserver(identite, demande, correlation(req));
+        const reservation = await this.service.reserver(identite, demande);
         return { statut: 201, corps: reservation };
       },
     );

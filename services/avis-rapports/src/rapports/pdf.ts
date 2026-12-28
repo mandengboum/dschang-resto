@@ -39,6 +39,10 @@ const TEXTES = {
     ca: "Chiffre d'affaires (commandes terminées, hors livraison)",
     panier: 'Panier moyen',
     reservations: 'Réservations',
+    reservationsMontant: 'Réservations payées',
+    reservationsCommissions: '  dont part de la plateforme',
+    reservationsRemboursements: '  remboursées aux clients',
+    reservationsNet: '  net du restaurant',
     note: 'Note moyenne des avis',
     actifs: 'Restaurants actifs',
     commissions: 'Commissions de la plateforme',
@@ -72,6 +76,10 @@ const TEXTES = {
     ca: 'Revenue (completed orders, excluding delivery)',
     panier: 'Average basket',
     reservations: 'Reservations',
+    reservationsMontant: 'Paid reservations',
+    reservationsCommissions: '  platform share',
+    reservationsRemboursements: '  refunded to customers',
+    reservationsNet: '  restaurant net',
     note: 'Average review rating',
     actifs: 'Active restaurants',
     commissions: 'Platform commissions',
@@ -309,6 +317,15 @@ export function genererRapportPdf(
     [t.panier, m(stats.panierMoyen)],
     [t.reservations, String(stats.reservations)],
   ];
+  if (stats.reservationsCommissions > 0) {
+    totaux.push(
+      [t.reservationsMontant, m(stats.reservationsMontant)],
+      [t.reservationsCommissions, m(stats.reservationsCommissions)],
+    );
+    if (stats.reservationsRemboursements > 0)
+      totaux.push([t.reservationsRemboursements, m(stats.reservationsRemboursements)]);
+    if (enTete.restaurant) totaux.push([t.reservationsNet, m(stats.reservationsNet)]);
+  }
   if (stats.noteMoyenne !== undefined) totaux.push([t.note, `${stats.noteMoyenne} / 5`]);
   if (stats.restaurantsActifs !== undefined)
     totaux.push([t.actifs, String(stats.restaurantsActifs)]);
