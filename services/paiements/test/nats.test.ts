@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { jetstreamManager } from '@nats-io/jetstream';
 import type { NatsConnection } from '@nats-io/transport-node';
 import { FLUX, sujetsDuFlux } from '@resto/contracts';
-import { connecterNats, declarerFlux } from '../src/infra/nats.js';
+import { connecterNats, declarerFlux, ecouterReclamations, publieur } from '../src/infra/nats.js';
 
 const URL_NATS = process.env.TEST_NATS_URL ?? process.env.NATS_URL;
 
@@ -51,5 +51,51 @@ describe('declarerFlux', { skip: URL_NATS ? false : 'ni TEST_NATS_URL ni NATS_UR
       !info.config.subjects?.some((s) => s.includes('>') || s.includes('*')),
       'aucun joker',
     );
+  });
+
+  test('réclamation tranchée : remboursement seulement si l’admin l’a décidé', async () => {
+    const jsm = await jetstreamManager(nc);
+    // Flux d'un autre service : créé s'il manque, jamais supprimé ici.
+    await jsm.streams
+      .info(FLUX.LIVRAISONS)
+      .catch(() =>
+        jsm.streams.add({ name: FLUX.LIVRAISONS, subjects: sujetsDuFlux(FLUX.LIVRAISONS) }),
+      );
+    const durable = `test-reclamations-${randomUUID().slice(0, 8)}`;
+    const recus: string[] = [];
+    const [avec, sans] = [randomUUID(), randomUUID()];
+    const messages = await ecouterReclamations(nc, async (id) => void recus.push(id), durable);
+    try {
+      for (const [commandeId, rembourser] of [
+        [sans, false],
+        [avec, true],
+      ] as const) {
+        await publieur(nc)({
+          id: randomUUID(),
+          sujet: 'livraisons.reclamation.tranchee',
+          version: 1,
+          produitLe: new Date().toISOString(),
+          donnees: {
+            reclamationId: randomUUID(),
+            courseId: randomUUID(),
+            commandeId,
+            restaurantId: randomUUID(),
+            clientId: randomUUID(),
+            adminId: randomUUID(),
+            decision: 'acceptee',
+            annulerSignalement: false,
+            rembourser,
+          },
+        });
+      }
+      for (let i = 0; i < 50 && !recus.includes(avec); i++) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      assert.ok(recus.includes(avec));
+      assert.ok(!recus.includes(sans));
+    } finally {
+      await messages.close();
+      await jsm.consumers.delete(FLUX.LIVRAISONS, durable);
+    }
   });
 });

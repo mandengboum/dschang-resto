@@ -2410,7 +2410,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aidePositionR =>
-      'Elle sert à calculer les distances sur votre appareil. Elle n\'est envoyée que si vous l\'ajoutez à une adresse de livraison ou si vous la partagez pendant une course.';
+      'Elle sert à calculer les distances sur votre appareil. Elle n\'est envoyée que si vous l\'ajoutez à une adresse de livraison, si vous la partagez pendant une course ou si vous signalez un problème de remise.';
 
   @override
   String get aProposTitre => 'À propos de l\'application';
@@ -2748,4 +2748,350 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get suiviAnnuleeMotif => 'Annulée par le client';
+
+  @override
+  String get erreurEspecesRefusees =>
+      'Le paiement en espèces n\'est plus possible sur ce compte après 2 livraisons non remises. Choisissez Mobile Money.';
+
+  @override
+  String get erreurClientBloque =>
+      'Ce compte ne peut plus commander après 3 livraisons non remises. Si c\'est une erreur, contestez depuis le suivi d\'une de ces commandes.';
+
+  @override
+  String get erreurTropLoinDuClient =>
+      'Vous êtes trop loin de l\'adresse du client. Rapprochez-vous à moins de 200 m, puis réessayez.';
+
+  @override
+  String get erreurProblemeDejaSignale => 'Vous avez déjà signalé ce problème. Attendez la fin du délai.';
+
+  @override
+  String get erreurReclamationExistante => 'Vous avez déjà envoyé une réclamation pour cette commande.';
+
+  @override
+  String get erreurReclamationImpossible =>
+      'Cette commande ne peut pas faire l\'objet d\'une réclamation. Le délai est de 7 jours après la livraison.';
+
+  @override
+  String get problemeSignaler => 'Le client ne donne pas le code';
+
+  @override
+  String get problemeTitre => 'Quel est le problème ?';
+
+  @override
+  String get problemeAbsent => 'Le client est absent';
+
+  @override
+  String get problemeAbsentAide => 'Le client est prévenu et a 10 minutes pour se montrer.';
+
+  @override
+  String get problemeCodeRefuse => 'Il refuse de donner le code';
+
+  @override
+  String get problemeCodeRefuseAide => 'Gardez le repas. Le client est prévenu et a 10 minutes pour donner son code.';
+
+  @override
+  String get problemeRepasPris => 'Il a pris le repas sans donner le code';
+
+  @override
+  String get problemeRepasPrisAide => 'La course se termine tout de suite.';
+
+  @override
+  String get problemePhoto => 'Photo du lieu';
+
+  @override
+  String get problemePreuves =>
+      'Prenez une photo du lieu. Votre position est vérifiée au moment de l\'envoi. Seuls vous et l\'administrateur voyez la photo.';
+
+  @override
+  String problemeEspecesRecues(String montant) {
+    return 'Le client m\'a payé $montant en espèces';
+  }
+
+  @override
+  String get problemeEnvoyer => 'Envoyer le signalement';
+
+  @override
+  String problemeAttente(String temps) {
+    return 'Attendez encore $temps';
+  }
+
+  @override
+  String get problemeAttenteAide =>
+      'Le client a été prévenu. S\'il donne son code, saisissez-le ci-dessous. Sinon la course se ferme seule et votre gain est compté.';
+
+  @override
+  String get problemeCloture => 'Fermeture de la course…';
+
+  @override
+  String get problemeCodeBloque =>
+      'Code bloqué après 5 essais. Demandez au restaurant de le débloquer, ou signalez un problème.';
+
+  @override
+  String get nonRemiseTitre => 'Livraison non remise';
+
+  @override
+  String nonRemiseGain(String montant) {
+    return 'Votre gain de $montant est compté.';
+  }
+
+  @override
+  String get nonRemiseRapporter => 'Rapportez le repas au restaurant.';
+
+  @override
+  String get nonRemiseContestee => 'L\'administrateur a donné raison au client pour cette course.';
+
+  @override
+  String get nonRemiseCourt => 'Non remise';
+
+  @override
+  String get suiviNonRemise => 'Commande non remise';
+
+  @override
+  String get suiviNonRemiseAbsent => 'Le livreur est venu, mais ne vous a pas trouvé.';
+
+  @override
+  String get suiviNonRemiseCode => 'Le livreur est venu, mais n\'a pas reçu votre code de remise.';
+
+  @override
+  String get suiviNonRemisePris => 'Le livreur indique que vous avez gardé le repas sans donner votre code.';
+
+  @override
+  String get suiviNonRemiseRegle =>
+      'Après 2 livraisons non remises, vous ne pouvez plus payer en espèces. Après 3, vous ne pouvez plus commander.';
+
+  @override
+  String get suiviNonRemiseAnnulee =>
+      'L\'administrateur vous a donné raison : cette livraison ne compte pas contre vous.';
+
+  @override
+  String get suiviAttenteTitre => 'Votre livreur vous attend';
+
+  @override
+  String suiviAttenteAbsent(String heure) {
+    return 'Il ne vous trouve pas. Rejoignez-le et donnez-lui votre code avant $heure, sinon la commande sera notée non remise.';
+  }
+
+  @override
+  String suiviAttenteCode(String heure) {
+    return 'Donnez-lui votre code quand vous recevez le repas, avant $heure. Sinon la commande sera notée non remise.';
+  }
+
+  @override
+  String get reclamationOuvrir => 'Signaler un problème';
+
+  @override
+  String get reclamationContester => 'Contester';
+
+  @override
+  String get reclamationTitre => 'Que s\'est-il passé ?';
+
+  @override
+  String get reclamationAide =>
+      'Un administrateur lira votre message et vous répondra ici. Une seule réclamation est possible par commande.';
+
+  @override
+  String get reclamationNonRecue => 'Je n\'ai rien reçu';
+
+  @override
+  String get reclamationIncomplete => 'Il manque des plats';
+
+  @override
+  String get reclamationMauvaisEtat => 'Repas abîmé ou mauvais';
+
+  @override
+  String get reclamationInjuste => 'Le signalement est faux';
+
+  @override
+  String get reclamationAutre => 'Autre';
+
+  @override
+  String get reclamationDescription => 'Expliquez en quelques mots';
+
+  @override
+  String get reclamationDescriptionRequise => 'Expliquez le problème pour l\'envoyer.';
+
+  @override
+  String get reclamationPhoto => 'Photo (facultatif)';
+
+  @override
+  String get reclamationEnvoyer => 'Envoyer la réclamation';
+
+  @override
+  String get reclamationOuverte => 'Réclamation envoyée';
+
+  @override
+  String get reclamationOuverteAide => 'Un administrateur va l\'examiner. Sa réponse s\'affichera ici.';
+
+  @override
+  String get reclamationAcceptee => 'Réclamation acceptée';
+
+  @override
+  String get reclamationRefusee => 'Réclamation refusée';
+
+  @override
+  String get reclamationRemboursee => 'Votre paiement Mobile Money est remboursé.';
+
+  @override
+  String get codeBloqueTitre => 'Code de remise bloqué';
+
+  @override
+  String get codeBloqueAide => 'Le livreur a saisi 5 codes faux. Appelez-le avant de débloquer.';
+
+  @override
+  String get codeDebloquer => 'Débloquer le code';
+
+  @override
+  String get codeDebloque => 'Code débloqué : le livreur a de nouveau 5 essais.';
+
+  @override
+  String restoCourseAttente(String heure) {
+    return 'attend le client jusqu\'à $heure';
+  }
+
+  @override
+  String get paieTitre => 'Paie des livreurs';
+
+  @override
+  String get paieAVerser => 'À verser aux livreurs';
+
+  @override
+  String get paieAide => 'Vous payez vos livreurs vous-même. L\'application fait seulement le calcul.';
+
+  @override
+  String get paieSemaineEnCours => 'Semaine en cours';
+
+  @override
+  String get paieSemainePrecedente => 'Semaine précédente';
+
+  @override
+  String get paieSemaineSuivante => 'Semaine suivante';
+
+  @override
+  String get paieVide => 'Aucune course cette semaine';
+
+  @override
+  String get paieVideAide => 'Les courses terminées par vos livreurs apparaîtront ici.';
+
+  @override
+  String paieDontNonRemises(String nombre) {
+    return 'dont $nombre non remise(s)';
+  }
+
+  @override
+  String paieEspeces(String montant) {
+    return 'Espèces reçues des clients pour vous : $montant';
+  }
+
+  @override
+  String livreurASurveiller(String nombre) {
+    return 'À surveiller : $nombre courses non remises en 30 jours';
+  }
+
+  @override
+  String get adminReclamations => 'Réclamations';
+
+  @override
+  String adminReclamationsATraiter(int nombre) {
+    String _temp0 = intl.Intl.pluralLogic(
+      nombre,
+      locale: localeName,
+      other: '$nombre réclamations à trancher',
+      one: '1 réclamation à trancher',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminReclamationsOuvertes => 'À trancher';
+
+  @override
+  String get adminReclamationsVide => 'Aucune réclamation';
+
+  @override
+  String get adminReclamationsVideAide => 'Les problèmes signalés par les clients apparaîtront ici.';
+
+  @override
+  String get adminReclamationLivreur => 'Version du livreur';
+
+  @override
+  String get adminReclamationRemise => 'Code du client saisi : remise confirmée';
+
+  @override
+  String adminReclamationDistance(String metres) {
+    return 'à $metres m de l\'adresse';
+  }
+
+  @override
+  String get adminReclamationSansDistance => 'adresse non placée sur la carte';
+
+  @override
+  String adminReclamationClient(String nombre) {
+    return 'Client : $nombre livraison(s) non remise(s)';
+  }
+
+  @override
+  String adminReclamationAntecedents(String nom, String nombre) {
+    return '$nom : $nombre non remise(s) en 30 jours';
+  }
+
+  @override
+  String get adminReclamationAccepter => 'Donner raison';
+
+  @override
+  String get adminReclamationRefuser => 'Refuser';
+
+  @override
+  String get adminReclamationReponse => 'Réponse au client (facultatif)';
+
+  @override
+  String adminReclamationRembourser(String montant) {
+    return 'Rembourser $montant par Mobile Money';
+  }
+
+  @override
+  String get adminReclamationEspeces => 'Commande en espèces : l\'application ne peut pas rembourser.';
+
+  @override
+  String get adminReclamationRetirerGain => 'Ne pas payer cette course au livreur';
+
+  @override
+  String get adminReclamationEnCours =>
+      'La livraison est encore en cours. Vous pourrez trancher quand elle sera terminée.';
+
+  @override
+  String get photoIndisponible => 'Photo indisponible';
+
+  @override
+  String get photoLivreur => 'Photo du livreur';
+
+  @override
+  String get photoClient => 'Photo du client';
+
+  @override
+  String get aideNonRemiseQ => 'Que se passe-t-il si je ne donne pas le code ?';
+
+  @override
+  String get aideNonRemiseR =>
+      'Le livreur peut signaler le problème avec une photo et sa position. Vous avez alors 10 minutes pour donner le code. Sinon la commande est notée non remise. Après 2 cas, plus de paiement en espèces ; après 3, plus de commande. En cas d\'erreur, contestez depuis le suivi.';
+
+  @override
+  String get aideLivreurProblemeQ => 'Et si le client est absent ou refuse le code ?';
+
+  @override
+  String get aideLivreurProblemeR =>
+      'Dans la course, touchez « Le client ne donne pas le code », près de son adresse, et prenez une photo. Après 10 minutes sans code, la course se ferme seule et votre gain est compté. Rapportez le repas au restaurant.';
+
+  @override
+  String get aideRestoPaieQ => 'Comment payer mes livreurs ?';
+
+  @override
+  String get aideRestoPaieR =>
+      'Dans Livreurs, ouvrez « Paie des livreurs » : la somme due à chacun y est calculée semaine par semaine. Vous les payez vous-même, en espèces ou par Mobile Money.';
+
+  @override
+  String get aideAdminReclamationQ => 'Comment trancher une réclamation ?';
+
+  @override
+  String get aideAdminReclamationR =>
+      'Depuis le tableau de bord, ouvrez Réclamations. Comparez les deux versions, puis donnez raison au client ou refusez. Rien n\'est bloqué en attendant votre décision.';
 }

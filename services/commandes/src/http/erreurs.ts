@@ -46,6 +46,14 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Service momentanément indisponible, réessayez.',
     en: 'Service temporarily unavailable, please retry.',
   },
+  ESPECES_REFUSEES: {
+    fr: 'Vous ne pouvez plus payer en espèces : plusieurs livraisons n’ont pas pu vous être remises. Payez par Mobile Money.',
+    en: 'You can no longer pay in cash: several deliveries could not be handed to you. Please pay with Mobile Money.',
+  },
+  CLIENT_BLOQUE: {
+    fr: 'Vous ne pouvez plus commander : trop de livraisons n’ont pas pu vous être remises. Vous pouvez contester depuis vos commandes.',
+    en: 'You can no longer order: too many deliveries could not be handed to you. You can dispute this from your orders.',
+  },
   COMMANDE_INTROUVABLE: { fr: 'Commande introuvable.', en: 'Order not found.' },
   RESTAURANT_INTROUVABLE: { fr: 'Restaurant introuvable.', en: 'Restaurant not found.' },
   PLAT_INDISPONIBLE: {

@@ -8,9 +8,11 @@
  */
 import type { IsoDate, IsoDateTime, HeureLocale, MontantXaf, Role, Uuid } from './common.js';
 import type {
+  MotifReclamation,
   StatutCourse,
   StatutLivreur,
   TypeLivreur,
+  TypeProbleme,
   ModeCommande,
   ModePaiement,
   Operateur,
@@ -142,8 +144,53 @@ export interface ChargesUtiles {
     livreurId?: Uuid;
     ancien: StatutCourse | null;
     nouveau: StatutCourse;
+    /** Avec `non_remise` : raison, et espèces que le livreur dit avoir encaissées. */
+    probleme?: TypeProbleme;
+    especesEncaissees?: MontantXaf;
     /** Auteur du changement (absent s'il est automatique) : distingue un refus du livreur d'un retrait par le restaurant. */
     parUtilisateurId?: Uuid;
+  };
+  /** Cinquième code faux : la remise est bloquée jusqu'au déblocage par le restaurant ou l'admin. */
+  'livraisons.course.code_bloque': {
+    courseId: Uuid;
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    livreurId: Uuid;
+  };
+  /** Client absent ou refusant le code : il a jusqu'à `echeance` pour le donner. */
+  'livraisons.probleme.signale': {
+    courseId: Uuid;
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    livreurId: Uuid;
+    type: TypeProbleme;
+    echeance: IsoDateTime;
+  };
+  'livraisons.reclamation.ouverte': {
+    reclamationId: Uuid;
+    courseId: Uuid;
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    motif: MotifReclamation;
+  };
+  /**
+   * Décision de l'admin. `annulerSignalement` : la commande ne compte plus contre le client (Commandes).
+   * `rembourser` : le paiement Mobile Money est rendu en entier (Paiements).
+   */
+  'livraisons.reclamation.tranchee': {
+    reclamationId: Uuid;
+    courseId: Uuid;
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    adminId: Uuid;
+    decision: 'acceptee' | 'refusee';
+    annulerSignalement: boolean;
+    rembourser: boolean;
+    reponse?: string;
   };
 
   'avis.avis.publie': {
@@ -254,6 +301,10 @@ export const SUJETS: readonly SujetEvenement[] = [
   'livraisons.collaboration.refusee',
   'livraisons.collaboration.terminee',
   'livraisons.course.statut_change',
+  'livraisons.course.code_bloque',
+  'livraisons.probleme.signale',
+  'livraisons.reclamation.ouverte',
+  'livraisons.reclamation.tranchee',
   'avis.avis.publie',
   'avis.avis.masque',
   'avis.reponse.publiee',

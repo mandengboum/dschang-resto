@@ -13,6 +13,7 @@ export const STATUTS_COURSE: readonly StatutCourse[] = [
   'recuperee',
   'livree',
   'annulee',
+  'non_remise',
 ];
 export const STATUTS_COLLABORATION: readonly StatutCollaboration[] = [
   'demandee',
@@ -27,7 +28,7 @@ export const STATUTS_LIVREUR: readonly StatutLivreur[] = [
   'refuse',
 ];
 
-/** Courses encore en cours (une course `annulee` ou `livree` est terminée). */
+/** Courses encore en cours (une course `annulee`, `livree` ou `non_remise` est terminée). */
 export const COURSES_EN_COURS: readonly StatutCourse[] = [
   'a_attribuer',
   'proposee',
@@ -43,7 +44,7 @@ export const coursePermise = (de: StatutCourse, vers: StatutCourse) =>
  * - le livreur de la course : `acceptee` (proposee), `a_attribuer` (refus ou abandon avant récupération),
  *   `recuperee`, `livree` ;
  * - le restaurateur propriétaire ou l'admin : `a_attribuer` (retirer la proposition ou l'attribution).
- * `proposee` passe par `/attribution` ; `annulee` vient seulement de l'annulation de la commande.
+ * `non_remise` passe par `/probleme` ; `proposee` passe par `/attribution` ; `annulee` vient seulement de l'annulation de la commande.
  */
 export type ActeurCourse = 'livreur' | 'gestionnaire';
 export function statutsPermisPour(acteur: ActeurCourse): readonly StatutCourse[] {

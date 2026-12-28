@@ -238,6 +238,13 @@ String formaterDistance(AppLocalizations l, double metres) {
 }
 
 /// Affiche pourquoi la position est impossible, avec un accès aux réglages si cela peut aider.
+String messageLocalisation(AppLocalizations l, ProblemeLocalisation p) => switch (p) {
+  ProblemeLocalisation.desactivee => l.localisationDesactivee,
+  ProblemeLocalisation.refusee => l.localisationRefusee,
+  ProblemeLocalisation.bloquee => l.localisationBloquee,
+  ProblemeLocalisation.indisponible => l.localisationIndisponible,
+};
+
 void signalerLocalisation(BuildContext context, WidgetRef ref, ProblemeLocalisation p) {
   final l = AppLocalizations.of(context);
   final service = ref.read(serviceLocalisationProvider);
@@ -246,12 +253,7 @@ void signalerLocalisation(BuildContext context, WidgetRef ref, ProblemeLocalisat
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(switch (p) {
-          ProblemeLocalisation.desactivee => l.localisationDesactivee,
-          ProblemeLocalisation.refusee => l.localisationRefusee,
-          ProblemeLocalisation.bloquee => l.localisationBloquee,
-          ProblemeLocalisation.indisponible => l.localisationIndisponible,
-        }),
+        content: Text(messageLocalisation(l, p)),
         action: reglages
             ? SnackBarAction(label: l.actionOuvrirReglages, onPressed: () => service.ouvrirReglages(p))
             : null,

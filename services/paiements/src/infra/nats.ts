@@ -8,6 +8,7 @@ import {
   sujetsDuFlux,
   type Evenement,
   type ReponseInterne,
+  type SujetEvenement,
   type Uuid,
 } from '@resto/contracts';
 import { STATUTS_COMMANDE_NON_PAYABLES } from '../domaine/modele.js';
@@ -62,22 +63,42 @@ export async function ecouterCommandesCloses(
   surClose: (commandeId: Uuid) => Promise<void>,
   durable = 'paiements-commandes',
 ) {
+  return ecouter<'commandes.commande.statut_change'>(
+    nc,
+    FLUX.COMMANDES,
+    'commandes.commande.statut_change',
+    durable,
+    async (e) => {
+      if (STATUTS_COMMANDE_NON_PAYABLES.includes(e.donnees.nouveau))
+        await surClose(e.donnees.commandeId);
+    },
+  );
+}
+
+/** Consommateur durable d'un sujet ; un message dont le traitement échoue est renvoyé plus tard. */
+async function ecouter<S extends SujetEvenement>(
+  nc: NatsConnection,
+  flux: (typeof FLUX)[keyof typeof FLUX],
+  sujet: S,
+  durable: string,
+  traiter: (e: Evenement<S>) => Promise<void>,
+) {
   const jsm = await jetstreamManager(nc);
-  await jsm.streams.info(FLUX.COMMANDES);
+  await jsm.streams.info(flux);
   try {
-    await jsm.consumers.info(FLUX.COMMANDES, durable);
+    await jsm.consumers.info(flux, durable);
   } catch {
-    await jsm.consumers.add(FLUX.COMMANDES, {
+    await jsm.consumers.add(flux, {
       durable_name: durable,
       ack_policy: AckPolicy.Explicit,
       deliver_policy: DeliverPolicy.All,
-      filter_subjects: ['commandes.commande.statut_change'],
+      filter_subjects: [sujet],
     });
   }
-  const messages = await (await jetstream(nc).consumers.get(FLUX.COMMANDES, durable)).consume();
+  const messages = await (await jetstream(nc).consumers.get(flux, durable)).consume();
   void (async () => {
     for await (const m of messages) {
-      let e: Evenement<'commandes.commande.statut_change'>;
+      let e: Evenement<S>;
       try {
         e = m.json();
       } catch {
@@ -85,8 +106,7 @@ export async function ecouterCommandesCloses(
         continue;
       }
       try {
-        if (STATUTS_COMMANDE_NON_PAYABLES.includes(e.donnees.nouveau))
-          await surClose(e.donnees.commandeId);
+        await traiter(e);
         m.ack();
       } catch (err) {
         logger.warn(`${m.subject} : ${(err as Error).message} ; renvoi plus tard`);
@@ -95,6 +115,26 @@ export async function ecouterCommandesCloses(
     }
   })();
   return messages;
+}
+
+/**
+ * Écoute les réclamations tranchées par l'admin et appelle `surRemboursement` quand il a décidé de
+ * rembourser. Même principe que `ecouterCommandesCloses`.
+ */
+export async function ecouterReclamations(
+  nc: NatsConnection,
+  surRemboursement: (commandeId: Uuid) => Promise<void>,
+  durable = 'paiements-reclamations',
+) {
+  return ecouter<'livraisons.reclamation.tranchee'>(
+    nc,
+    FLUX.LIVRAISONS,
+    'livraisons.reclamation.tranchee',
+    durable,
+    async (e) => {
+      if (e.donnees.rembourser) await surRemboursement(e.donnees.commandeId);
+    },
+  );
 }
 
 export class SourceCommandesNats implements SourceCommandes {

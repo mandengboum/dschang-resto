@@ -22,6 +22,11 @@ Livreurs du restaurant et indépendants, collaborations, courses avec code de re
 | POST    | `/courses/{id}/statut`                       | livreur de la course ; restaurateur (`a_attribuer` : retirer)         |
 | PUT     | `/courses/{id}/position`                     | livreur de la course (`acceptee` ou `recuperee`)                      |
 | POST    | `/courses/{id}/code/reinitialisation`        | restaurateur propriétaire ou admin                                    |
+| POST    | `/courses/{id}/probleme`                     | livreur de la course (`recuperee`)                                    |
+| POST    | `/commandes/{id}/reclamation`                | client de la commande                                                 |
+| GET     | `/restaurants/{id}/livreurs/gains?du&au`     | restaurateur propriétaire ou admin                                    |
+| GET     | `/admin/reclamations?statut`                 | admin                                                                 |
+| POST    | `/admin/reclamations/{id}/decision`          | admin                                                                 |
 | GET     | `/admin/livreurs?statut`                     | admin                                                                 |
 | POST    | `/admin/livreurs/{id}/decision`              | admin                                                                 |
 
@@ -44,16 +49,25 @@ Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIV
   `LIVREUR_INDISPONIBLE`) ; une proposition sans réponse peut être redirigée. Le livreur accepte, refuse ou abandonne
   (retour `a_attribuer`), récupère (commande `prete`, sinon 409 ; 503 si Commandes ne répond pas), livre avec le code.
   Annulée sur `commandes.commande.statut_change` vers `annulee`/`refusee` tant qu'elle n'est pas récupérée.
-  Commandes suit `livraisons.course.statut_change` (`recuperee` → `en_route`, `livree` → `livree`).
+  Commandes suit `livraisons.course.statut_change` (`recuperee` → `en_route`, puis `livree` ou `non_remise`).
 - **Code de remise** : 4 chiffres tirés au hasard, conservés chiffrés AES-256-GCM (`LIVRAISONS_CLE_CODE`, lié à l'id
   de la course). Lisible en clair par le client seulement, tant que la course est en cours. 5 essais (422
   `CODE_REMISE_INVALIDE` avec `details.essaisRestants`), puis 429 `TROP_D_ESSAIS_CODE` jusqu'à la réinitialisation.
+- **Problème de remise** : le livreur signale `client_absent`, `code_refuse` ou `repas_pris` avec une photo (image
+  privée) et sa position, à 200 m au plus de l'adresse placée par le client (422 `TROP_LOIN_DU_CLIENT` ; sans adresse
+  placée, la distance reste inconnue). Le client a 10 minutes pour donner son code, qui reste accepté ; sinon la
+  course passe seule à `non_remise`. `repas_pris` la ferme tout de suite, même pendant l'attente.
+- **Réclamation** : une par livraison, pendant la course ou dans les 7 jours. Elle ne bloque rien ; l'admin tranche une
+  fois la course terminée. Acceptée, une livraison `non_remise` ne compte plus contre le client ; l'admin peut
+  rembourser (Mobile Money) et retirer le gain du livreur.
+- **Livreur à surveiller** : au moins 3 courses `non_remise` en 30 jours et plus de 20 % de ses courses.
 - **Position du livreur** : l'app du livreur l'envoie pendant la course ; `Course.positionLivreur` la montre au client et
   au restaurateur, qui relisent la course (pas d'événement NATS). Seule la dernière est gardée, sans trace, et elle est
   effacée dès que la course est livrée, annulée ou rendue.
-- **Gains** : somme des frais de livraison des courses `livree` du livreur, par restaurant, sur des dates locales
+- **Gains** : somme des frais de livraison des courses `livree` et `non_remise` (sauf gain retiré par l'admin), par restaurant, sur des dates locales
   (Africa/Douala) ; `especesEncaissees` vaut le montant déclaré à la remise, sinon `aEncaisser` pour les espèces.
-- **Événements** : `livraisons.livreur.*`, `livraisons.collaboration.*`, `livraisons.course.statut_change`, écrits dans
+- **Événements** : `livraisons.livreur.*`, `livraisons.collaboration.*`, `livraisons.course.statut_change`,
+  `livraisons.course.code_bloque`, `livraisons.probleme.signale`, `livraisons.reclamation.*`, écrits dans
   `outbox` dans la même transaction, publiés sur le flux `LIVRAISONS` (créé au démarrage avec `sujetsDuFlux`).
   Consommateur durable `livraisons-commandes` sur le flux `COMMANDES` ; un `id` déjà traité est ignoré.
 - **Requêtes internes servies** : `livraisons.restaurant.livreurs` (livreurs validés et rattachés),
@@ -63,7 +77,8 @@ Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIV
 ## Variables
 
 `PORT` (3006), `DATABASE_URL`, `NATS_URL`, `LIVRAISONS_CLE_CODE` (clé des codes de remise ; obligatoire en production, le
-service refuse de démarrer sans elle ; ailleurs, clé de développement et avertissement), `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais).
+service refuse de démarrer sans elle ; ailleurs, clé de développement et avertissement), `OUTBOX_INTERVALLE_MS` (500 ; 0 désactive le relais),
+`PROBLEMES_INTERVALLE_MS` (15000 : fermeture des courses dont le client n'a pas donné le code ; 0 la désactive).
 
 ## Tests
 

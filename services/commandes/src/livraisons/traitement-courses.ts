@@ -6,6 +6,8 @@ import { appliquerStatut } from '../commandes/transitions.js';
 
 export type EvenementCourse = Evenement<'livraisons.course.statut_change'>;
 export const SUJETS_COURSE = ['livraisons.course.statut_change'] as const;
+export type EvenementReclamation = Evenement<'livraisons.reclamation.tranchee'>;
+export const SUJETS_RECLAMATION = ['livraisons.reclamation.tranchee'] as const;
 
 /**
  * Suit la course de livraison d'une commande (sprint 2) d'après `livraisons.course.statut_change` :
@@ -13,7 +15,9 @@ export const SUJETS_COURSE = ['livraisons.course.statut_change'] as const;
  * - `recuperee` fait passer une commande `prete` à `en_route` ;
  * - `livree` la fait passer à `livree` (en passant par `en_route` si `recuperee` n'est pas encore arrivé),
  *   et une commande en espèces passe alors à `statutPaiement` `reussi` (+ `paiement_change`).
- * Une transition déjà faite (par le livreur via l'API) n'est pas refaite ; un `id` déjà traité est ignoré.
+ * - `non_remise` la clôt en `non_remise` ; si le livreur a encaissé tout le montant (client parti avec
+ *   le repas sans donner le code), le paiement en espèces passe aussi à `reussi`.
+ * Une transition déjà faite n'est pas refaite ; un `id` déjà traité est ignoré.
  */
 @Injectable()
 export class TraitementCourses {
@@ -44,7 +48,11 @@ export class TraitementCourses {
       });
 
       const cible: StatutCommande | undefined =
-        d.nouveau === 'recuperee' ? 'en_route' : d.nouveau === 'livree' ? 'livree' : undefined;
+        d.nouveau === 'recuperee'
+          ? 'en_route'
+          : d.nouveau === 'livree' || d.nouveau === 'non_remise'
+            ? d.nouveau
+            : undefined;
       if (!cible) return 'applique';
       if (!livreurId) {
         this.logger.warn(`${e.sujet} ${d.nouveau} sans livreur pour la commande ${cmd.id}`);
@@ -57,9 +65,9 @@ export class TraitementCourses {
             ? ['en_route']
             : []
           : cmd.statut === 'prete'
-            ? ['en_route', 'livree']
+            ? ['en_route', cible]
             : cmd.statut === 'en_route'
-              ? ['livree']
+              ? [cible]
               : [];
       if (etapes.length === 0 && cmd.statut !== cible) {
         // Ex. course récupérée alors que la commande a été annulée : Livraisons ne devrait pas le permettre.
@@ -76,9 +84,22 @@ export class TraitementCourses {
           e.correlationId,
         );
       }
-      if (cible === 'livree' && cmd.statut === 'livree') {
+      const encaisse =
+        cible === 'livree' ||
+        (cible === 'non_remise' && cmd.total > 0 && (d.especesEncaissees ?? 0) >= cmd.total);
+      if (encaisse && cmd.statut === cible) {
         await this.commandes.encaisserEspeces(c, cmd as CommandeStockee, e.correlationId);
       }
+      return 'applique';
+    });
+  }
+
+  /** L'admin donne raison au client : la livraison non remise ne compte plus contre lui. */
+  async traiterReclamation(e: EvenementReclamation): Promise<'applique' | 'doublon' | 'ignore'> {
+    return this.depot.base.transaction(async (c) => {
+      if (!(await this.depot.marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      if (!e.donnees.annulerSignalement) return 'ignore';
+      await this.depot.annulerSignalement(c, e.donnees.commandeId);
       return 'applique';
     });
   }
