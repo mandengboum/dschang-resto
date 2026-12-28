@@ -854,10 +854,9 @@
   "adminModifierRoles": "Rôles",
   "adminRoleAdminSoiMeme": "Vous ne pouvez pas retirer votre propre rôle administrateur.",
   "adminRoleAideAdmin": "Gère les comptes, les restaurants et les rapports.",
-  "adminRoleAideClient": "Commande et réserve.",
+  "adminRoleAideClient": "Toujours actif : chaque compte peut commander et réserver.",
   "adminRoleAideLivreur": "Livre les commandes (profil livreur à compléter).",
   "adminRoleAideRestaurateur": "Gère un restaurant (à inscrire puis valider).",
-  "adminRolesAuMoinsUn": "Gardez au moins un rôle.",
   "adminRolesDe": "Rôles de {nom}",
   "@adminRolesDe": {
     "placeholders": {
@@ -908,7 +907,7 @@
     }
   },
   "espaceRetourClient": "Retour à l'espace client",
-  "espacesAide": "Votre compte a plusieurs rôles : passez d'un espace à l'autre.",
+  "espacesAide": "Un seul compte : commandez comme client et gérez votre activité.",
   "espacesTitre": "Mes espaces",
   "inscriptionClientAide": "Commander et réserver",
   "inscriptionClientSuite": "Vous pourrez aussi devenir restaurateur ou livreur plus tard, depuis votre profil.",

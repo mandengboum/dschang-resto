@@ -230,7 +230,8 @@ class _EtatListeUtilisateurs extends ConsumerState<ListeUtilisateursAdmin> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: Espace.e16),
             children: [
-              for (final r in <Role?>[null, ...Role.values]) ...[
+              // Pas de filtre « Client » : tout compte est client, ce serait la même liste que « Tous ».
+              for (final r in [null, Role.restaurateur, Role.livreur, Role.admin]) ...[
                 Puce(
                   libelle: r == null ? l.adminTousRoles : libelleRole(l, r),
                   active: r == _role,
@@ -403,7 +404,8 @@ class _CarteCompte extends StatelessWidget {
   }
 }
 
-/// Cases à cocher des rôles d'un compte. Un admin ne peut pas se retirer son propre rôle admin.
+/// Cases à cocher des rôles d'un compte. Le rôle client ne se retire jamais, et un admin ne peut pas
+/// se retirer son propre rôle admin.
 class _DialogueRoles extends StatefulWidget {
   const _DialogueRoles({required this.compte, required this.estMoi});
   final UtilisateurAdmin compte;
@@ -414,7 +416,7 @@ class _DialogueRoles extends StatefulWidget {
 }
 
 class _EtatDialogueRoles extends State<_DialogueRoles> {
-  late final Set<Role> _roles = {...widget.compte.utilisateur.roles};
+  late final Set<Role> _roles = {Role.client, ...widget.compte.utilisateur.roles};
 
   @override
   Widget build(BuildContext context) {
@@ -442,11 +444,10 @@ class _EtatDialogueRoles extends State<_DialogueRoles> {
                   widget.estMoi && r == Role.admin ? l.adminRoleAdminSoiMeme : aides[r]!,
                   style: texte(13, couleur: Couleurs.gris),
                 ),
-                onChanged: widget.estMoi && r == Role.admin
+                onChanged: r == Role.client || (widget.estMoi && r == Role.admin)
                     ? null
                     : (v) => setState(() => v == true ? _roles.add(r) : _roles.remove(r)),
               ),
-            if (_roles.isEmpty) Text(l.adminRolesAuMoinsUn, style: texte(13, couleur: Couleurs.pimentTexte)),
             const SizedBox(height: Espace.e8),
             Text(l.adminRolesEffet, style: texte(12, couleur: Couleurs.gris)),
           ],
@@ -455,9 +456,7 @@ class _EtatDialogueRoles extends State<_DialogueRoles> {
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.actionAnnuler)),
         FilledButton(
-          onPressed: _roles.isEmpty
-              ? null
-              : () => Navigator.of(context).pop(Role.values.where(_roles.contains).toList()),
+          onPressed: () => Navigator.of(context).pop(Role.values.where(_roles.contains).toList()),
           child: Text(l.actionEnregistrer),
         ),
       ],
@@ -505,7 +504,6 @@ class _EtatDialogueCompte extends ConsumerState<_DialogueCompte> {
     if (email.isNotEmpty && !emailPlausible(email)) return l.erreurEmailFormat;
     if (_admin && email.isEmpty) return l.adminCompteAdminEmail;
     if (tel.isEmpty && email.isEmpty) return l.adminCompteContactRequis;
-    if (_creation && _roles.isEmpty) return l.adminRolesAuMoinsUn;
     if (_creation && _admin && _motDePasse.text.length < 8) return l.erreurMotDePasseCourt;
     return null;
   }
@@ -606,7 +604,10 @@ class _EtatDialogueCompte extends ConsumerState<_DialogueCompte> {
                       Puce(
                         libelle: libelleRole(l, r),
                         active: _roles.contains(r),
-                        onTap: () => setState(() => _roles.contains(r) ? _roles.remove(r) : _roles.add(r)),
+                        // Tout compte est client : ce rôle reste coché.
+                        onTap: r == Role.client
+                            ? null
+                            : () => setState(() => _roles.contains(r) ? _roles.remove(r) : _roles.add(r)),
                       ),
                   ],
                 ),

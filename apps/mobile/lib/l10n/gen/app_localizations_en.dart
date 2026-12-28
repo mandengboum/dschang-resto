@@ -1551,16 +1551,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminRoleAideAdmin => 'Manages accounts, restaurants and reports.';
 
   @override
-  String get adminRoleAideClient => 'Orders and books.';
+  String get adminRoleAideClient => 'Always on: every account can order and book.';
 
   @override
   String get adminRoleAideLivreur => 'Delivers orders (courier profile to complete).';
 
   @override
   String get adminRoleAideRestaurateur => 'Runs a restaurant (to register, then approve).';
-
-  @override
-  String get adminRolesAuMoinsUn => 'Keep at least one role.';
 
   @override
   String adminRolesDe(String nom) {
@@ -1658,7 +1655,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get espaceRetourClient => 'Back to customer space';
 
   @override
-  String get espacesAide => 'Your account has several roles: switch from one space to another.';
+  String get espacesAide => 'One account: order as a customer and run your business.';
 
   @override
   String get espacesTitre => 'My spaces';
