@@ -4157,6 +4157,18 @@ abstract class AppLocalizations {
   /// **'Licences des logiciels utilisés'**
   String get aProposLicences;
 
+  /// No description provided for @creditsPhotosTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photos d\'exemple : crédits'**
+  String get creditsPhotosTitre;
+
+  /// No description provided for @creditsPhotosTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ces photos de Wikimedia Commons servent d\'exemples pour des restaurants et des plats. Elles montrent des plats ressemblants et ont été recadrées et réduites. Touchez une photo pour voir son auteur.'**
+  String get creditsPhotosTexte;
+
   /// No description provided for @connexionCodeRempli.
   ///
   /// In fr, this message translates to:
