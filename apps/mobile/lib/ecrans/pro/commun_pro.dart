@@ -13,6 +13,8 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
+import '../../ui/mouvement.dart';
+import '../../ui/squelettes.dart';
 import '../aide.dart';
 import '../compte.dart';
 import '../connexion.dart';
@@ -37,12 +39,16 @@ class CoquillePro extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Couleurs.blanc,
     body: bandeau == null
-        ? coquille
+        ? FonduChangement(cle: coquille.currentIndex, child: coquille)
         : Column(
             children: [
               bandeau!,
               Expanded(
-                child: MediaQuery.removePadding(context: context, removeTop: true, child: coquille),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: FonduChangement(cle: coquille.currentIndex, child: coquille),
+                ),
               ),
             ],
           ),
@@ -386,7 +392,7 @@ Widget asynchrone<T>(BuildContext context, AsyncValue<T> valeur, VoidCallback re
     valeur.when(
       skipLoadingOnRefresh: true,
       skipLoadingOnReload: true,
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SqueletteListe(),
       error: (e, _) => BlocErreur(message: messageErreur(AppLocalizations.of(context), e), onReessayer: reessayer),
       data: donnees,
     );

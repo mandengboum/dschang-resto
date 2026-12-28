@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/mouvement.dart';
 import 'tokens.g.dart';
 
 /// Style de texte d'une famille de la charte. Les polices sont variables :
@@ -71,6 +72,7 @@ ThemeData construireTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    pageTransitionsTheme: transitionsPages,
     colorScheme: schema,
     scaffoldBackgroundColor: Couleurs.brume,
     fontFamily: Typo.familleTexte,

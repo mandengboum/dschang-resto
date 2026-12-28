@@ -43,7 +43,7 @@ jobs:
               "FIREBASE_API_KEY", "FIREBASE_APP_ID", "FIREBASE_SENDER_ID", "FIREBASE_PROJECT_ID", "FIREBASE_VAPID_KEY"))
             and .value != ""))' > config.json
           flutter pub get
-          flutter build web --release --base-href /dschang-resto/ --dart-define-from-file=config.json
+          flutter build web --release --wasm --base-href /dschang-resto/ --dart-define-from-file=config.json
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

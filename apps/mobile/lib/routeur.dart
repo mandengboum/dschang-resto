@@ -36,6 +36,7 @@ import 'ecrans/restaurateur/livreurs.dart';
 import 'ecrans/restaurateur/reservations.dart';
 import 'ecrans/restaurateur/ventes.dart';
 import 'etat/fournisseurs.dart';
+import 'theme/tokens.g.dart';
 import 'ui/adaptatif.dart';
 
 export 'ui/adaptatif.dart' show accueilDuRole;
@@ -104,9 +105,12 @@ final routeurProvider = Provider<GoRouter>((ref) {
           for (final r in Role.values) ...[
             GoRoute(
               path: '/${r.valeur}/aide',
-              builder: (_, _) => EcranAide(espace: r),
+              builder: (_, _) => ContenuCentre(child: EcranAide(espace: r)),
             ),
-            GoRoute(path: '/${r.valeur}/a-propos', builder: (_, _) => const EcranAPropos()),
+            GoRoute(
+              path: '/${r.valeur}/a-propos',
+              builder: (_, _) => const ContenuCentre(child: EcranAPropos()),
+            ),
           ],
           GoRoute(path: '/devenir-livreur', builder: (_, _) => const EcranDevenirLivreur()),
           StatefulShellRoute.indexedStack(
@@ -119,21 +123,39 @@ final routeurProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: '/client/recherche',
-                    builder: (_, s) => EcranRecherche(
-                      requeteInitiale: s.uri.queryParameters['q'],
-                      cuisine: s.uri.queryParameters['cuisine'],
+                    builder: (_, s) => ContenuCentre(
+                      largeurMax: largeurContenuMax - 2 * (Espace.e24 - Espace.e16),
+                      child: EcranRecherche(
+                        requeteInitiale: s.uri.queryParameters['q'],
+                        cuisine: s.uri.queryParameters['cuisine'],
+                      ),
                     ),
                   ),
                 ],
               ),
               StatefulShellBranch(
-                routes: [GoRoute(path: '/client/commandes', builder: (_, _) => const OngletCommandes())],
+                routes: [
+                  GoRoute(
+                    path: '/client/commandes',
+                    builder: (_, _) => const ContenuCentre(child: OngletCommandes()),
+                  ),
+                ],
               ),
               StatefulShellBranch(
-                routes: [GoRoute(path: '/client/reservations', builder: (_, _) => const OngletReservations())],
+                routes: [
+                  GoRoute(
+                    path: '/client/reservations',
+                    builder: (_, _) => const ContenuCentre(child: OngletReservations()),
+                  ),
+                ],
               ),
               StatefulShellBranch(
-                routes: [GoRoute(path: '/client/profil', builder: (_, _) => const OngletProfil())],
+                routes: [
+                  GoRoute(
+                    path: '/client/profil',
+                    builder: (_, _) => const ContenuCentre(child: OngletProfil()),
+                  ),
+                ],
               ),
             ],
           ),
@@ -143,15 +165,21 @@ final routeurProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: 'reserver',
-                builder: (_, s) => EcranReservation(restaurantId: s.pathParameters['id']!),
+                builder: (_, s) => ContenuCentre(child: EcranReservation(restaurantId: s.pathParameters['id']!)),
               ),
             ],
           ),
-          GoRoute(path: '/client/carte', builder: (_, _) => const EcranCarteRestaurants()),
-          GoRoute(path: '/client/panier', builder: (_, _) => const EcranPanier()),
+          GoRoute(
+            path: '/client/carte',
+            builder: (_, _) => const ContenuCentre(largeurMax: largeurContenuMax, child: EcranCarteRestaurants()),
+          ),
+          GoRoute(
+            path: '/client/panier',
+            builder: (_, _) => const ContenuCentre(child: EcranPanier()),
+          ),
           GoRoute(
             path: '/client/commandes/:id/suivi',
-            builder: (_, s) => EcranSuiviCommande(commandeId: s.pathParameters['id']!),
+            builder: (_, s) => ContenuCentre(child: EcranSuiviCommande(commandeId: s.pathParameters['id']!)),
           ),
           StatefulShellRoute.indexedStack(
             builder: (_, _, coquille) => CoquilleRestaurateur(coquille: coquille),

@@ -497,6 +497,24 @@ abstract class AppLocalizations {
   /// **'Aucun résultat. Essayez un autre plat ou retirez un filtre.'**
   String get rechercheAucunResultat;
 
+  /// No description provided for @actionRechercher.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rechercher'**
+  String get actionRechercher;
+
+  /// No description provided for @rechercheEffacerFiltres.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer les filtres'**
+  String get rechercheEffacerFiltres;
+
+  /// No description provided for @chargementEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chargement en cours'**
+  String get chargementEnCours;
+
   /// No description provided for @filtreLivraison.
   ///
   /// In fr, this message translates to:
@@ -3508,6 +3526,30 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'N° RCCM (registre du commerce)'**
   String get restoChampRccm;
+
+  /// No description provided for @restoAideRccm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas de registre du commerce ? Écrivez NA, l\'administrateur examinera votre dossier.'**
+  String get restoAideRccm;
+
+  /// No description provided for @adminRccm.
+  ///
+  /// In fr, this message translates to:
+  /// **'RCCM : {valeur}'**
+  String adminRccm(String valeur);
+
+  /// No description provided for @adminRccmNa.
+  ///
+  /// In fr, this message translates to:
+  /// **'RCCM : NA (pas de registre du commerce, à examiner)'**
+  String get adminRccmNa;
+
+  /// No description provided for @adminRccmVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'RCCM : non renseigné'**
+  String get adminRccmVide;
 
   /// No description provided for @restoSectionEncaissement.
   ///

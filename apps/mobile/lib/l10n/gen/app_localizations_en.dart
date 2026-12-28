@@ -235,6 +235,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rechercheAucunResultat => 'No results. Try another dish or remove a filter.';
 
   @override
+  String get actionRechercher => 'Search';
+
+  @override
+  String get rechercheEffacerFiltres => 'Clear filters';
+
+  @override
+  String get chargementEnCours => 'Loading';
+
+  @override
   String get filtreLivraison => 'Delivery';
 
   @override
@@ -1901,6 +1910,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoChampRccm => 'RCCM number (trade register)';
+
+  @override
+  String get restoAideRccm => 'No trade register number? Type NA and the administrator will review your file.';
+
+  @override
+  String adminRccm(String valeur) {
+    return 'RCCM: $valeur';
+  }
+
+  @override
+  String get adminRccmNa => 'RCCM: NA (no trade register, to review)';
+
+  @override
+  String get adminRccmVide => 'RCCM: not provided';
 
   @override
   String get restoSectionEncaissement => 'Mobile Money payouts';
