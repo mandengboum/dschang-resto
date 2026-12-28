@@ -174,6 +174,9 @@ describe('admin : rôles', () => {
     assert.equal(s.status, 200, JSON.stringify(s.body));
     assert.deepEqual(s.body.utilisateur.roles, ['client', 'livreur']);
 
+    const sansClient = await roles({ roles: ['restaurateur'] });
+    assert.deepEqual(sansClient.body.roles, ['client', 'restaurateur'], 'le rôle client reste');
+
     assert.equal((await roles({ roles: [] })).status, 400);
     assert.equal((await roles({ roles: ['chef'] })).status, 400);
     assert.equal((await roles({})).status, 400);
@@ -220,7 +223,7 @@ describe('moi : devenir restaurateur', () => {
     const r = await creer({ nom: 'Paul Kamga', telephone: '+237690120123', roles: ['livreur'] });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.statut, 'actif');
-    assert.deepEqual(r.body.roles, ['livreur']);
+    assert.deepEqual(r.body.roles, ['client', 'livreur'], 'tout compte est aussi client');
     assert.equal(r.body.conditionsVersion, undefined, 'la personne les acceptera elle-même');
     assert.equal(m.utilisateurs.outbox.at(-1)!.sujet, 'comptes.utilisateur.cree');
 

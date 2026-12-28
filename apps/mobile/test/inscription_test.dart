@@ -6,17 +6,22 @@ import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/api/modeles_sprint2.dart';
 import 'package:dschang_saveurs/app.dart';
 import 'package:dschang_saveurs/ecrans/client/coquille_client.dart';
+import 'package:dschang_saveurs/ecrans/restaurateur/etat_restaurateur.dart';
 import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
+import 'package:dschang_saveurs/etat/localisation.dart' show centreDschang;
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
 import 'package:dschang_saveurs/ui/adaptatif.dart';
+import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/photos.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'tuiles_vides.dart';
 
 /// Image PNG de 1 × 1 pixel, renvoyée par le faux sélecteur de photos.
 final pngTest = base64Decode(
@@ -58,6 +63,7 @@ void main() {
         preferencesProvider.overrideWithValue(PreferencesMemoire()),
         enregistreurFichiersProvider.overrideWithValue(EnregistreurMemoire()),
         selecteurPhotoProvider.overrideWithValue(SelecteurPhotoFactice()),
+        fournisseurTuilesProvider.overrideWithValue(TuilesVides.new),
       ],
     );
     addTearDown(conteneur.dispose);
@@ -221,6 +227,33 @@ void main() {
     await ajouterPhoto(t, 'Ajouter une photo');
     await saisir(t, 'WhatsApp (facultatif)', '699887766');
     await saisir(t, 'E-mail du restaurant (facultatif)', 'pas-un-email');
+    // Sans repère sur la carte ni jours d'ouverture, rien n'est envoyé.
+    await toucher(t, find.text('Envoyer pour validation'));
+    expect(find.text("Il manque encore : Position sur la carte, Jours et horaires d'ouverture."), findsOneWidget);
+
+    await toucher(t, find.text('Placer'));
+    // La carte n'a pas bougé : le centre-ville n'est pas accepté comme position du restaurant.
+    await t.tap(find.text('Confirmer cette position'));
+    await t.pumpAndSettle();
+    expect(find.text('Placer le repère'), findsOneWidget);
+    await t.drag(find.byType(CarteOsm), const Offset(-80, 60));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Confirmer cette position'));
+    await t.pumpAndSettle();
+    expect(find.text('Position enregistrée'), findsOneWidget);
+
+    // Ouvert du lundi au samedi, avec une pause le lundi que reprennent les jours suivants.
+    await toucher(t, find.text('Lundi'));
+    await toucher(t, find.byTooltip('Ajouter une pause'));
+    for (final jour in ['Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']) {
+      await toucher(t, find.text(jour));
+    }
+    final samedi = find.byKey(const ValueKey('jour-6'));
+    await toucher(t, find.descendant(of: samedi, matching: find.byTooltip('Retirer la pause')));
+    await toucher(t, find.descendant(of: samedi, matching: find.text('22:00')));
+    await t.tap(find.text('23:30').last);
+    await t.pumpAndSettle();
+
     await toucher(t, find.text('Envoyer pour validation'));
     expect(find.text("Vérifiez le format du WhatsApp, de l'e-mail ou du numéro Mobile Money."), findsOneWidget);
 
@@ -235,7 +268,14 @@ void main() {
     final r = mes!.single;
     expect(r.nom, 'Chez Awa');
     expect(r.statut, StatutRestaurant.enAttente);
-    expect(r.horaires, hasLength(7));
+    expect(r.position, isNotNull);
+    expect(r.position, isNot(centreDschang));
+    String plages(int j) => r.horaires.where((h) => h.jour == j).map((h) => '${h.ouverture}-${h.fermeture}').join(' ');
+    for (var j = 1; j <= 5; j++) {
+      expect(plages(j), '08:00-15:00 18:00-22:00');
+    }
+    expect(plages(6), '08:00-23:30');
+    expect(plages(7), isEmpty);
     expect(r.logoUrl, startsWith('data:image/png'));
     expect(r.photos, hasLength(1));
     expect(r.whatsapp, '+237699887766');
@@ -243,6 +283,46 @@ void main() {
     expect(r.responsable.nom, 'Awa Tchoumi');
     expect(r.niu, 'M012345678901A');
     expect(r.encaissement?.numero, '+237677001122');
+    await fermer(t);
+  });
+
+  testWidgets('un restaurant déjà inscrit sans position ni horaires est invité à compléter sa fiche', (t) async {
+    await lancer(t);
+    await ouvrirInscription(t);
+    await toucher(t, find.text('Restaurateur'));
+    await remplirCompte(t);
+    await validerParCode(t);
+    await t.runAsync(
+      () => api.inscrireRestaurant({
+        'nom': 'Chez Ancien',
+        'adresse': 'Marché A',
+        'quartier': 'foreke',
+        'telephone': '+237677001122',
+        'cuisines': ['grillades'],
+        'services': <String, Object?>{'livraison': true, 'emporter': true, 'reservation': false},
+      }),
+    );
+    conteneur.invalidate(mesRestaurantsProvider);
+    await t.pumpAndSettle();
+    final bandeau = find.textContaining('La fiche de Chez Ancien est incomplète');
+    expect(bandeau, findsOneWidget);
+
+    await toucher(t, bandeau);
+    await toucher(t, find.text('Enregistrer'));
+    expect(find.text("Il manque encore : Position sur la carte, Jours et horaires d'ouverture."), findsOneWidget);
+    await toucher(t, find.text('Placer'));
+    await t.drag(find.byType(CarteOsm), const Offset(-80, 60));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Confirmer cette position'));
+    await t.pumpAndSettle();
+    await toucher(t, find.text('Vendredi'));
+    await toucher(t, find.text('Tous les jours comme vendredi'));
+    await toucher(t, find.text('Enregistrer'));
+    await t.pumpAndSettle();
+    expect(bandeau, findsNothing);
+    final r = (await t.runAsync(() => api.listerMesRestaurants()))!.single;
+    expect(r.position, isNotNull);
+    expect(r.horaires.map((h) => h.jour), [1, 2, 3, 4, 5, 6, 7]);
     await fermer(t);
   });
 

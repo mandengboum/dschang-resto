@@ -44,6 +44,8 @@ describe('types de cuisine ajoutés par le restaurateur', () => {
         quartier: 'foto',
         telephone: '+237690000888',
         cuisines: ['cuisine-senegalaise', 'grillades'],
+        position: { lat: 5.4521, lng: 10.0611 },
+        horaires: [{ jour: 1, ouverture: '08:00', fermeture: '22:00' }],
       });
     assert.equal(resto.status, 201, JSON.stringify(resto.body));
     assert.ok(!(await codes()).includes('cuisine-senegalaise'), 'encore en attente');

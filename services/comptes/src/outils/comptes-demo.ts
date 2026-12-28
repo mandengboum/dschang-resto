@@ -24,7 +24,7 @@ export const COMPTES_DEMO: ReadonlyArray<{
     email: 'admin.demo@dschang-resto.test',
     telephone: '+237690000102',
     motDePasse: 'demo-admin-2026',
-    roles: ['admin'],
+    roles: ['client', 'admin'],
   },
   {
     id: '00000000-0000-4000-8000-000000000103',

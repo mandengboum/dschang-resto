@@ -17,17 +17,25 @@ class ChampPosition extends StatelessWidget {
     required this.aide,
     required this.valeur,
     required this.onChanged,
+    this.obligatoire = false,
+    this.erreur,
   });
   final String libelle;
   final String aide;
   final Position? valeur;
   final ValueChanged<Position?> onChanged;
 
+  /// La position ne peut pas être retirée, et le repère doit vraiment être placé dans la ville.
+  final bool obligatoire;
+  final String? erreur;
+
   Future<void> _choisir(BuildContext context) async {
-    final p = await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push<Position>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => EcranChoixPosition(initiale: valeur)));
+    final p = await Navigator.of(context, rootNavigator: true).push<Position>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => EcranChoixPosition(initiale: valeur, obligatoire: obligatoire),
+      ),
+    );
     if (p != null) onChanged(p);
   }
 
@@ -39,7 +47,7 @@ class ChampPosition extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Espace.e12, Espace.e4, Espace.e4, Espace.e4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Rayons.champ),
-        border: Border.all(color: Couleurs.ligne),
+        border: Border.all(color: erreur == null ? Couleurs.ligne : Couleurs.pimentTexte),
       ),
       child: Row(
         children: [
@@ -54,10 +62,11 @@ class ChampPosition extends StatelessWidget {
               children: [
                 Text(libelle, style: texte(14, graisse: 600)),
                 Text(placee ? l.positionChoisie : aide, style: texte(12, couleur: Couleurs.gris)),
+                if (erreur != null) Text(erreur!, style: texte(12, couleur: Couleurs.pimentTexte)),
               ],
             ),
           ),
-          if (placee)
+          if (placee && !obligatoire)
             IconButton(
               tooltip: l.actionRetirer,
               onPressed: () => onChanged(null),
@@ -72,8 +81,9 @@ class ChampPosition extends StatelessWidget {
 
 /// Carte plein écran : le repère reste au centre, on déplace la carte dessous.
 class EcranChoixPosition extends ConsumerStatefulWidget {
-  const EcranChoixPosition({super.key, this.initiale});
+  const EcranChoixPosition({super.key, this.initiale, this.obligatoire = false});
   final Position? initiale;
+  final bool obligatoire;
 
   @override
   ConsumerState<EcranChoixPosition> createState() => _EtatChoixPosition();
@@ -82,6 +92,7 @@ class EcranChoixPosition extends ConsumerStatefulWidget {
 class _EtatChoixPosition extends ConsumerState<EcranChoixPosition> {
   final _carte = MapController();
   bool _recherche = false;
+  String? _probleme;
 
   @override
   void dispose() {
@@ -101,7 +112,22 @@ class _EtatChoixPosition extends ConsumerState<EcranChoixPosition> {
     final c = _carte.camera.center;
     // 6 décimales : environ 10 cm.
     double arrondi(double v) => double.parse(v.toStringAsFixed(6));
-    Navigator.of(context).pop(Position(arrondi(c.latitude), arrondi(c.longitude)));
+    final p = Position(arrondi(c.latitude), arrondi(c.longitude));
+    if (widget.obligatoire) {
+      final l = AppLocalizations.of(context);
+      // Confirmer sans avoir bougé la carte mettrait tous les restaurants au centre-ville.
+      final probleme = widget.initiale == null && p == centreDschang
+          ? l.positionChoisirAide
+          : dansLaVille(p)
+          ? null
+          : l.positionHorsVille;
+      if (probleme != null) {
+        // Affiché au-dessus du bouton : un message flottant le cacherait.
+        setState(() => _probleme = probleme);
+        return;
+      }
+    }
+    Navigator.of(context).pop(p);
   }
 
   @override
@@ -142,9 +168,15 @@ class _EtatChoixPosition extends ConsumerState<EcranChoixPosition> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(Espace.e16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(onPressed: _confirmer, child: Text(l.positionConfirmer)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_probleme != null) ...[
+                    Text(_probleme!, style: texte(14, couleur: Couleurs.pimentTexte)),
+                    const SizedBox(height: Espace.e8),
+                  ],
+                  FilledButton(onPressed: _confirmer, child: Text(l.positionConfirmer)),
+                ],
               ),
             ),
           ),

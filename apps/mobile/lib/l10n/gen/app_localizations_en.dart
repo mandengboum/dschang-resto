@@ -1483,16 +1483,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminRoleAideAdmin => 'Manages accounts, restaurants and reports.';
 
   @override
-  String get adminRoleAideClient => 'Orders and books.';
+  String get adminRoleAideClient => 'Always on: every account can order and book.';
 
   @override
   String get adminRoleAideLivreur => 'Delivers orders (courier profile to complete).';
 
   @override
   String get adminRoleAideRestaurateur => 'Runs a restaurant (to register, then approve).';
-
-  @override
-  String get adminRolesAuMoinsUn => 'Keep at least one role.';
 
   @override
   String adminRolesDe(String nom) {
@@ -1590,7 +1587,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get espaceRetourClient => 'Back to customer space';
 
   @override
-  String get espacesAide => 'Your account has several roles: switch from one space to another.';
+  String get espacesAide => 'One account: order as a customer and run your business.';
 
   @override
   String get espacesTitre => 'My spaces';
@@ -1675,7 +1672,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoChampFraisLivraison => 'Delivery fee';
 
   @override
-  String get restoChampHoraires => 'Opening hours (every day)';
+  String get restoChampHoraires => 'Opening days and hours';
 
   @override
   String get restoChampNom => 'Restaurant name';
@@ -1693,8 +1690,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoFermeture => 'Closing';
 
   @override
-  String get restoFormulaireIncomplet =>
-      'Fill in the required fields (name, address, neighbourhood, cuisines, phone) and check the opening hours.';
+  String restoFormulaireIncomplet(String champs) {
+    return 'Still missing: $champs.';
+  }
 
   @override
   String get restoInscrireAide =>
@@ -2180,7 +2178,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get positionResto => 'Location on the map';
 
   @override
-  String get positionRestoAide => 'To appear among nearby restaurants.';
+  String get positionRestoAide => 'Required. Put the pin on your restaurant so customers and couriers can find you.';
 
   @override
   String get positionChoisie => 'Location saved';
@@ -2196,6 +2194,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get positionConfirmer => 'Confirm this location';
+
+  @override
+  String get horairesTitre => 'Opening hours';
+
+  @override
+  String get horairesAide => 'Required. Turn on each day you are open, then choose the hours.';
+
+  @override
+  String horairesToutPareil(String jour) {
+    return 'Every day like $jour';
+  }
+
+  @override
+  String get horairesLendemain => 'The next day';
+
+  @override
+  String get horaires24h => 'Open 24 h';
+
+  @override
+  String get horairesAjouterPause => 'Add a break';
+
+  @override
+  String get horairesRetirerPause => 'Remove the break';
+
+  @override
+  String get horairesConflit => 'Two time slots on the same day overlap.';
+
+  @override
+  String get positionHorsVille => 'This point is too far from Dschang. Put the pin on your restaurant.';
+
+  @override
+  String restoBandeauIncomplet(String nom, String champs) {
+    return '$nom\'s page is incomplete. To add: $champs.';
+  }
 
   @override
   String get actionRetirer => 'Remove';

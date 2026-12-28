@@ -32,6 +32,7 @@ const saisie = {
   telephone: '+237690112233',
   cuisines: ['camerounaise'],
   photos: ['https://example.org/photo.jpg'],
+  position: { lat: 5.4523, lng: 10.059 },
   horaires: [{ jour: 3, ouverture: '10:00', fermeture: '21:00' }],
   services: {
     livraison: true,
@@ -55,6 +56,8 @@ describe('inscription d’un restaurant', () => {
     assert.equal(r.status, 400);
     assert.equal(r.body.code, 'VALIDATION');
     assert.equal(r.body.details.champs.adresse, 'REQUIS');
+    assert.equal(r.body.details.champs.position, 'REQUIS');
+    assert.equal(r.body.details.champs.horaires, 'REQUIS');
     const q = await http()
       .post('/restaurants')
       .set(AUTRE_RESTO)
@@ -73,6 +76,8 @@ describe('inscription d’un restaurant', () => {
     assert.equal(r.body.proprietaireId, AUTRE_RESTO['x-utilisateur-id']);
     assert.equal(r.body.services.delaiPreparationMinutes, 30);
     assert.equal(r.body.services.emporter, false);
+    assert.deepEqual(r.body.position, saisie.position);
+    assert.deepEqual(r.body.horaires, saisie.horaires);
     assert.equal(r.body.photoUrl, 'https://example.org/photo.jpg');
     const id = r.body.id as string;
 

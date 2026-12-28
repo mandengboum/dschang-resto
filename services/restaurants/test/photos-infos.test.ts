@@ -189,6 +189,8 @@ describe('informations du restaurant (responsable, papiers, encaissement)', () =
         quartier: 'foto',
         telephone: '+237690000777',
         cuisines: ['camerounaise'],
+        position: { lat: 5.4521, lng: 10.0611 },
+        horaires: [{ jour: 1, ouverture: '08:00', fermeture: '22:00' }],
         ...infos,
       });
     assert.equal(r.status, 201, JSON.stringify(r.body));

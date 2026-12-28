@@ -17,6 +17,7 @@ import '../auth/cadre_auth.dart' show MessageErreurFormulaire, emailPlausible, n
 import '../livreur/champs_livreur.dart' show ChoixOperateur;
 import '../pro/commun_pro.dart';
 import 'choix_cuisines.dart';
+import 'choix_horaires.dart';
 import 'etat_restaurateur.dart';
 import 'reglages_reservation.dart';
 
@@ -46,7 +47,14 @@ class PorteRestaurateur extends ConsumerWidget {
       data: (liste) {
         if (liste.isEmpty) return const EcranInscriptionRestaurant();
         final r = restaurantPrincipal(liste);
+        // Inscrit avant que la position et les horaires soient obligatoires.
+        final manquants = [if (r.position == null) l.positionResto, if (r.horaires.isEmpty) l.restoChampHoraires];
         final bandeau = switch (r.statut) {
+          StatutRestaurant.enAttente || StatutRestaurant.valide when manquants.isNotEmpty => BandeauStatut(
+            message: l.restoBandeauIncomplet(r.nom, manquants.join(', ')),
+            couleur: Couleurs.safranClair,
+            onTap: () => context.push('/restaurateur/mon-restaurant'),
+          ),
           StatutRestaurant.enAttente => BandeauStatut(
             message: l.restoBandeauEnAttente(r.nom),
             couleur: Couleurs.safranClair,
@@ -65,23 +73,28 @@ class PorteRestaurateur extends ConsumerWidget {
 }
 
 class BandeauStatut extends StatelessWidget {
-  const BandeauStatut({super.key, required this.message, required this.couleur});
+  const BandeauStatut({super.key, required this.message, required this.couleur, this.onTap});
   final String message;
   final Color couleur;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Material(
     color: couleur,
     child: SafeArea(
       bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Espace.e16, vertical: Espace.e12),
-        child: Row(
-          children: [
-            const Icon(Icons.info_outline_rounded, size: 20),
-            const SizedBox(width: Espace.e12),
-            Expanded(child: Text(message, style: texte(14, graisse: 500))),
-          ],
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Espace.e16, vertical: Espace.e12),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline_rounded, size: 20),
+              const SizedBox(width: Espace.e12),
+              Expanded(child: Text(message, style: texte(14, graisse: 500))),
+              if (onTap != null) const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
         ),
       ),
     ),
@@ -163,8 +176,8 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   late bool _emporter = widget.existant?.services.emporter ?? true;
   late bool _reservation = widget.existant?.services.reservation ?? false;
   late final _reglages = ReglagesReservation(widget.existant);
-  late int _ouverture = _heure(widget.existant?.horaires.firstOrNull?.ouverture, 8);
-  late int _fermeture = _heure(widget.existant?.horaires.firstOrNull?.fermeture, 22);
+  // Rien n'est coché d'avance : le restaurateur indique lui-même ses jours d'ouverture.
+  late List<Horaire> _horaires = [...?widget.existant?.horaires];
   // Photos : la première de la galerie sert de couverture.
   late final List<String> _photos = [...?widget.existant?.photos];
   late String? _logo = widget.existant?.logoUrl;
@@ -188,15 +201,6 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   bool _tente = false;
   bool _enCours = false;
   String? _erreur;
-
-  static int _heure(String? hhmm, int defaut) => int.tryParse(hhmm?.split(':').first ?? '') ?? defaut;
-
-  /// Horaires affichés modifiés : sinon ils ne sont pas renvoyés, pour garder ceux qui changent
-  /// selon le jour ou qui ne tombent pas sur l'heure pile.
-  bool get _horairesModifies {
-    final h = widget.existant?.horaires.firstOrNull;
-    return h == null || _ouverture != _heure(h.ouverture, 8) || _fermeture != _heure(h.fermeture, 22);
-  }
 
   @override
   void dispose() {
@@ -225,13 +229,21 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
     final l = AppLocalizations.of(context);
     setState(() => _tente = true);
     final tel = normaliserTelephone(_tel.text);
-    if (_nom.text.trim().isEmpty ||
-        _adresse.text.trim().isEmpty ||
-        _quartier == null ||
-        _cuisines.isEmpty ||
-        tel == null ||
-        (_horairesModifies && _fermeture <= _ouverture)) {
-      setState(() => _erreur = l.restoFormulaireIncomplet);
+    final manquants = [
+      if (_nom.text.trim().isEmpty) l.restoChampNom,
+      if (_adresse.text.trim().isEmpty) l.restoChampAdresse,
+      if (_position == null) l.positionResto,
+      if (_quartier == null) l.restoChampQuartier,
+      if (_cuisines.isEmpty) l.restoChampCuisines,
+      if (tel == null) l.profilTelephone,
+      if (_horaires.isEmpty) l.restoChampHoraires,
+    ];
+    if (manquants.isNotEmpty) {
+      setState(() => _erreur = l.restoFormulaireIncomplet(manquants.join(', ')));
+      return;
+    }
+    if ([for (var j = 1; j <= 7; j++) j].any((j) => plagesEnConflit(_horaires, j))) {
+      setState(() => _erreur = l.horairesConflit);
       return;
     }
     final erreurReservation = _reservation ? _reglages.erreur(l) : null;
@@ -245,19 +257,17 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
     }
     String? t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final momo = normaliserTelephone(_momo.text);
-    String h(int x) => '${x.toString().padLeft(2, '0')}:00';
     final saisie = <String, Object?>{
       'nom': _nom.text.trim(),
       'adresse': _adresse.text.trim(),
       'quartier': _quartier,
-      'position': _position?.toJson(),
+      'position': _position!.toJson(),
       'telephone': tel,
       'cuisines': _cuisines.toList(),
       'description': t(_description),
-      if (_horairesModifies)
-        'horaires': [
-          for (var j = 1; j <= 7; j++) {'jour': j, 'ouverture': h(_ouverture), 'fermeture': h(_fermeture)},
-        ],
+      'horaires': [
+        for (final h in _horaires) {'jour': h.jour, 'ouverture': h.ouverture, 'fermeture': h.fermeture},
+      ],
       'services': {
         'livraison': _livraison,
         'emporter': _emporter,
@@ -390,6 +400,8 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
           libelle: l.positionResto,
           aide: l.positionRestoAide,
           valeur: _position,
+          obligatoire: true,
+          erreur: requis(_position != null),
           onChanged: (p) => setState(() => _position = p),
         ),
         const SizedBox(height: Espace.e12),
@@ -433,34 +445,10 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
           decoration: InputDecoration(labelText: l.restoChampDescription),
         ),
         const SizedBox(height: Espace.e8),
-        Text(l.restoChampHoraires, style: texte(14, graisse: 600)),
-        const SizedBox(height: Espace.e8),
-        Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                initialValue: _ouverture,
-                decoration: InputDecoration(labelText: l.restoOuverture),
-                items: [
-                  for (final h in {for (var h = 5; h <= 14; h++) h, _ouverture})
-                    DropdownMenuItem(value: h, child: Text('${h}h00')),
-                ],
-                onChanged: (v) => setState(() => _ouverture = v ?? _ouverture),
-              ),
-            ),
-            const SizedBox(width: Espace.e12),
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                initialValue: _fermeture,
-                decoration: InputDecoration(labelText: l.restoFermeture),
-                items: [
-                  for (final h in {for (var h = 12; h <= 23; h++) h, _fermeture})
-                    DropdownMenuItem(value: h, child: Text('${h}h00')),
-                ],
-                onChanged: (v) => setState(() => _fermeture = v ?? _fermeture),
-              ),
-            ),
-          ],
+        ChoixHoraires(
+          horaires: _horaires,
+          erreur: requis(_horaires.isNotEmpty),
+          onChange: (h) => setState(() => _horaires = h),
         ),
         const SizedBox(height: Espace.e16),
         Text(l.restoChampServices, style: texte(14, graisse: 600)),

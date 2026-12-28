@@ -369,8 +369,6 @@ void main() {
       expect(find.text('Utilisateurs'), findsOneWidget);
       expect(find.textContaining(RegExp(r'^\d+ comptes$')), findsOneWidget);
 
-      await t.tap(find.text('Client').first);
-      await t.pumpAndSettle();
       await t.enterText(find.widgetWithText(TextField, 'Rechercher un compte'), 'brice k');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
@@ -476,7 +474,7 @@ void main() {
         throwsA(isA<ErreurApi>().having((e) => e.code, 'code', 'UTILISATEUR_INTROUVABLE')),
       );
       // La session de l'admin reste ouverte après la création des comptes de démo.
-      expect((await api.lireProfil()).roles, [Role.admin]);
+      expect((await api.lireProfil()).roles, [Role.client, Role.admin]);
 
       final auj = DateTime.now().toIso8601String().substring(0, 10);
       final cmd = await api.listerCommandesAdmin(du: auj, au: auj, taillePage: 100);

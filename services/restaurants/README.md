@@ -33,6 +33,8 @@ PostgreSQL de `TEST_DATABASE_URL`, sinon `DATABASE_URL` (fourni par la CI), sino
   Seuls les plats disponibles des restaurants `valide` sortent.
 - **Horaires** : jour ISO (1 = lundi), plusieurs plages par jour, une plage dont la fermeture est
   avant l'ouverture finit le lendemain, et une plage où elles sont égales dure 24 h. `ouvertMaintenant` est calculé à l'heure d'`Africa/Douala`.
+- **Inscription** : la position sur la carte et au moins un jour d'ouverture sont obligatoires (`REQUIS`).
+  Une modification ne peut pas les retirer ; une ancienne fiche qui ne les a pas reste modifiable.
 - **Statuts** : `en_attente` → `valide` | `refuse` ; `valide` ↔ `suspendu` (motif requis pour
   refuser ou suspendre). Un restaurant `refuse` modifié par son propriétaire repasse `en_attente`.
 - **Réservations** : `services.typesTable` (10 au plus, prix d'au moins 500 FCFA) et `services.tranchesReservation` (jours,

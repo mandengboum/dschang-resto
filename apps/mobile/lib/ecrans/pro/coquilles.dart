@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/modeles.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/barre_espaces.dart';
 import '../../ui/composants.dart';
 import '../admin/tableau.dart';
 import '../livreur/courses.dart';
@@ -20,21 +22,24 @@ class CoquilleRestaurateur extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    return PorteRestaurateur(
-      construire: (bandeau) => CoquillePro(
-        coquille: coquille,
-        bandeau: bandeau,
-        onglets: [
-          (icone: Icons.receipt_long_outlined, libelle: l.restoOngletCommandes),
-          (icone: Icons.menu_book_outlined, libelle: l.restoOngletCarte),
-          (icone: Icons.calendar_today_outlined, libelle: l.ongletReservations),
-          (icone: Icons.two_wheeler_outlined, libelle: l.restoOngletLivreurs),
-          (icone: Icons.bar_chart_rounded, libelle: l.restoOngletStats),
-        ],
-        onChoisir: (i) {
-          if (i == 2) ref.invalidate(reservationsAVenirProvider);
-          if (i == 3) ref.invalidate(livreursRestoProvider);
-        },
+    return AvecBarreEspaces(
+      espace: Role.restaurateur,
+      child: PorteRestaurateur(
+        construire: (bandeau) => CoquillePro(
+          coquille: coquille,
+          bandeau: bandeau,
+          onglets: [
+            (icone: Icons.receipt_long_outlined, libelle: l.restoOngletCommandes),
+            (icone: Icons.menu_book_outlined, libelle: l.restoOngletCarte),
+            (icone: Icons.calendar_today_outlined, libelle: l.ongletReservations),
+            (icone: Icons.two_wheeler_outlined, libelle: l.restoOngletLivreurs),
+            (icone: Icons.bar_chart_rounded, libelle: l.restoOngletStats),
+          ],
+          onChoisir: (i) {
+            if (i == 2) ref.invalidate(reservationsAVenirProvider);
+            if (i == 3) ref.invalidate(livreursRestoProvider);
+          },
+        ),
       ),
     );
   }
@@ -48,18 +53,21 @@ class CoquilleLivreur extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    return PorteLivreur(
-      construire: (bandeau) => CoquillePro(
-        coquille: coquille,
-        bandeau: bandeau,
-        onglets: [
-          (icone: Icons.two_wheeler_outlined, libelle: l.livreurOngletCourses),
-          (icone: Icons.history_rounded, libelle: l.livreurHistorique),
-          (icone: Icons.person_outline_rounded, libelle: l.ongletProfil),
-        ],
-        onChoisir: (i) {
-          if (i == 0) ref.invalidate(coursesActivesProvider);
-        },
+    return AvecBarreEspaces(
+      espace: Role.livreur,
+      child: PorteLivreur(
+        construire: (bandeau) => CoquillePro(
+          coquille: coquille,
+          bandeau: bandeau,
+          onglets: [
+            (icone: Icons.two_wheeler_outlined, libelle: l.livreurOngletCourses),
+            (icone: Icons.history_rounded, libelle: l.livreurHistorique),
+            (icone: Icons.person_outline_rounded, libelle: l.ongletProfil),
+          ],
+          onChoisir: (i) {
+            if (i == 0) ref.invalidate(coursesActivesProvider);
+          },
+        ),
       ),
     );
   }
@@ -73,19 +81,22 @@ class CoquilleAdmin extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    return CoquillePro(
-      coquille: coquille,
-      onglets: [
-        (icone: Icons.dashboard_outlined, libelle: l.adminOngletTableau),
-        (icone: Icons.storefront_outlined, libelle: l.adminOngletRestaurants),
-        (icone: Icons.group_outlined, libelle: l.adminOngletComptes),
-        (icone: Icons.picture_as_pdf_outlined, libelle: l.adminOngletRapports),
-        (icone: Icons.person_outline_rounded, libelle: l.ongletProfil),
-      ],
-      onChoisir: (i) {
-        if (i == 0) ref.invalidate(statsGlobalesProvider);
-        if (i == 1) ref.invalidate(restaurantsAdminProvider);
-      },
+    return AvecBarreEspaces(
+      espace: Role.admin,
+      child: CoquillePro(
+        coquille: coquille,
+        onglets: [
+          (icone: Icons.dashboard_outlined, libelle: l.adminOngletTableau),
+          (icone: Icons.storefront_outlined, libelle: l.adminOngletRestaurants),
+          (icone: Icons.group_outlined, libelle: l.adminOngletComptes),
+          (icone: Icons.picture_as_pdf_outlined, libelle: l.adminOngletRapports),
+          (icone: Icons.person_outline_rounded, libelle: l.ongletProfil),
+        ],
+        onChoisir: (i) {
+          if (i == 0) ref.invalidate(statsGlobalesProvider);
+          if (i == 1) ref.invalidate(restaurantsAdminProvider);
+        },
+      ),
     );
   }
 }

@@ -15,7 +15,7 @@ export interface SaisieRestaurant {
   videoId?: string | null;
   horaires?: Plage[];
   services?: SaisieServices;
-  position?: { lat: number; lng: number } | null;
+  position?: { lat: number; lng: number };
   logoUrl?: string | null;
   whatsapp?: string | null;
   email?: string | null;
@@ -195,17 +195,22 @@ export function validerRestaurant(corps: unknown, creation: boolean): Resultat<S
     }
   }
 
-  if (corps.horaires !== undefined) s.horaires = validerHoraires(v, corps.horaires);
+  // Sans jours d'ouverture ni position, un restaurant ne peut ni s'inscrire ni être modifié pour
+  // les retirer. Les fiches plus anciennes qui ne les ont pas restent modifiables champ par champ.
+  if (corps.horaires === undefined) {
+    if (creation) v.ko('horaires', 'REQUIS');
+  } else s.horaires = validerHoraires(v, corps.horaires);
 
   if (corps.services !== undefined) {
     if (!estObjet(corps.services)) v.ko('services', 'OBJET_ATTENDU');
     else s.services = validerServices(v, corps.services);
   }
 
-  if (corps.position !== undefined) {
+  if (corps.position === undefined || corps.position === null) {
+    if (creation || corps.position === null) v.ko('position', 'REQUIS');
+  } else {
     const p = corps.position;
-    if (p === null) s.position = null;
-    else if (
+    if (
       !estObjet(p) ||
       typeof p.lat !== 'number' ||
       typeof p.lng !== 'number' ||
@@ -315,6 +320,7 @@ function validerEncaissement(
 
 function validerHoraires(v: Verificateur, valeur: unknown): Plage[] | undefined {
   if (!Array.isArray(valeur) || valeur.length > 50) return v.ko('horaires', 'LISTE_ATTENDUE');
+  if (valeur.length === 0) return v.ko('horaires', 'REQUIS');
   const plages: Plage[] = [];
   for (const [i, h] of valeur.entries()) {
     if (
