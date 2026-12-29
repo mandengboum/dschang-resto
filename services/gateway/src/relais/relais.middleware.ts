@@ -10,6 +10,7 @@ import {
   estPublique,
   FLUX_SSE,
   PAS_ENCORE_SERVIES,
+  refuseJetonPerime,
   trouverService,
   urlService,
 } from './routes.js';
@@ -89,7 +90,10 @@ export class RelaisMiddleware implements NestMiddleware {
     if (identite) {
       enTetes.set('x-utilisateur-id', identite.utilisateurId);
       enTetes.set('x-roles', identite.roles.join(','));
-    } else if (!estPublique(req.method, chemin)) {
+    } else if (
+      !estPublique(req.method, chemin) ||
+      (identite === null && refuseJetonPerime(req.method, chemin))
+    ) {
       return identite === null
         ? erreur(res, 401, 'JETON_INVALIDE', 'Jeton invalide ou expiré.')
         : erreur(res, 401, 'AUTHENTIFICATION_REQUISE', 'Authentification requise.');

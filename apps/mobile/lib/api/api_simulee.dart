@@ -412,7 +412,7 @@ class ApiSimulee implements ApiDschang {
   Session sessionDemo(Role role) {
     final noms = {
       Role.client: 'Ange',
-      Role.restaurateur: 'Mama Ngo',
+      Role.restaurateur: 'Chez Mama Ngo',
       Role.livreur: 'Paul T.',
       Role.admin: 'Admin Dschang',
     };
@@ -2635,6 +2635,70 @@ class ApiSimulee implements ApiDschang {
         creeLe: maintenant.subtract(Duration(days: i)),
       );
     }
+    _amorcerCommentaires(maintenant);
+  }
+
+  void _amorcerCommentaires(DateTime maintenant) {
+    const mama = restaurantDemo;
+    const menoua = 'a1b2c3d4-0000-4000-8000-000000000002';
+    String client(int i) => 'c0000000-0000-4000-8000-00000000003$i';
+    // (numéro, restaurant, rang du plat ou -1 pour la livraison, réponse à, auteur, nom, texte, heures)
+    for (final (i, rid, rang, parent, auteur, nom, texte, heures) in [
+      (
+        1,
+        mama,
+        0,
+        0,
+        client(1),
+        'Clarisse F.',
+        'Un vrai délice ! Les crevettes sont bien fraîches et la sauce est généreuse.',
+        26,
+      ),
+      (2, mama, 0, 1, _idDemo(Role.restaurateur), 'Chez Mama Ngo', 'Merci Clarisse, à très vite !', 24),
+      (3, mama, 0, 1, client(2), 'Rodrigue T.', 'Je confirme, goûtez aussi avec le miondo.', 20),
+      (4, mama, -1, 0, client(2), 'Rodrigue T.', 'Livré en 25 minutes, repas encore chaud. Livreur très poli.', 30),
+      (5, menoua, -1, 0, client(3), 'Anonyme 237', 'Appelez-moi au 6 99 00 00 00, je livre moins cher !!!', 8),
+    ]) {
+      final racine = parent == 0 ? null : _commentaires['e4000000-0000-4000-8000-00000000000$parent'];
+      final plat = rang < 0 ? null : _restaurants[rid]!.carte[rang];
+      final id = 'e4000000-0000-4000-8000-00000000000$i';
+      _commentaires[id] = Commentaire(
+        id: id,
+        restaurantId: rid,
+        cible: plat == null ? CibleCommentaire.livraison : CibleCommentaire.plat,
+        platId: plat?.id,
+        platNom: plat?.nom,
+        parentId: racine?.id,
+        auteurId: auteur,
+        auteurNom: nom,
+        parRestaurant: auteur == _idDemo(Role.restaurateur),
+        texte: texte,
+        creeLe: maintenant.subtract(Duration(hours: heures)),
+      );
+    }
+    _jaimes['e4000000-0000-4000-8000-000000000001'] = {client(2), client(3), _idDemo(Role.restaurateur)};
+    _contenusSignales['e4000000-0000-4000-8000-000000000005'] = {
+      client(1): MotifSignalement.publicite,
+      client(2): MotifSignalement.donneePersonnelle,
+    };
+
+    // Paul a déjà été noté sur une partie de ses courses ; il reste des livraisons à noter.
+    final faites = _courses.values.where((k) => k.livreurId == livreurDemo && k.statut == StatutCourse.livree).toList();
+    for (final (i, k) in faites.indexed) {
+      if (i.isOdd) continue;
+      _notesLivreurs[k.id] = NoteLivreur(
+        id: _uuid.v4(),
+        courseId: k.id,
+        commandeId: k.commandeId,
+        restaurantId: k.restaurantId,
+        restaurantNom: k.restaurantNom,
+        livreurId: livreurDemo,
+        livreurNom: k.livreurNom,
+        note: i == 2 ? 2 : 5,
+        commentaire: i == 2 ? 'Arrivé en retard au restaurant.' : 'Ponctuel et soigneux.',
+        creeLe: k.historique.last.le.add(const Duration(minutes: 20)),
+      );
+    }
   }
 
   @override
@@ -2708,39 +2772,40 @@ class ApiSimulee implements ApiDschang {
 
   // ------------------------------------------------------- avis (sprint 2)
 
-  Avis _majAvis(Avis a, {StatutAvis? statut, ReponseAvis? reponse}) => _avis[a.id] = Avis(
-    id: a.id,
-    restaurantId: a.restaurantId,
-    clientId: a.clientId,
-    clientNom: a.clientNom,
-    note: a.note,
-    commentaire: a.commentaire,
-    statut: statut ?? a.statut,
-    reponse: reponse ?? a.reponse,
-    creeLe: a.creeLe,
-  );
+  Avis _majAvis(Avis a, {StatutAvis? statut, ReponseAvis? reponse, List<MotifSignalement> signalements = const []}) =>
+      _avis[a.id] = Avis(
+        id: a.id,
+        restaurantId: a.restaurantId,
+        clientId: a.clientId,
+        clientNom: a.clientNom,
+        note: a.note,
+        commentaire: a.commentaire,
+        statut: statut ?? a.statut,
+        reponse: reponse ?? a.reponse,
+        signalements: signalements,
+        creeLe: a.creeLe,
+      );
 
   @override
   Future<PageAvis> listerAvis(String restaurantId, {int page = 1, int taillePage = 20}) => _attendre(() {
     final l = _avis.values.where((a) => a.restaurantId == restaurantId && a.statut == StatutAvis.publie).toList()
       ..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+    final moi = _utilisateur?.id;
     return PageAvis(
       page: _paginer(l, page, taillePage),
       noteMoyenne: l.isEmpty ? null : l.fold(0, (s, a) => s + a.note) / l.length,
       repartition: {for (var n = 1; n <= 5; n++) n: l.where((a) => a.note == n).length},
+      monAvis: _avis.values.where((a) => a.restaurantId == restaurantId && a.clientId == moi).firstOrNull,
+      peutNoter: moi != null && _commandeTerminee(moi, restaurantId, null, null) != null,
     );
   });
 
   @override
   Future<Avis> publierAvis(String restaurantId, {required int note, String? commentaire}) => _attendre(() {
     final u = _moi;
-    final aCommande = _commandes.values.any(
-      (c) =>
-          c.clientId == u.id &&
-          c.restaurantId == restaurantId &&
-          (c.statut == StatutCommande.livree || c.statut == StatutCommande.servie),
-    );
-    if (!aCommande) throw const ErreurApi('COMMANDE_REQUISE', statutHttp: 403);
+    if (_commandeTerminee(u.id, restaurantId, null, null) == null) {
+      throw const ErreurApi('COMMANDE_REQUISE', statutHttp: 403);
+    }
     final existant = _avis.values.where((a) => a.clientId == u.id && a.restaurantId == restaurantId).firstOrNull;
     final a = Avis(
       id: existant?.id ?? _uuid.v4(),
@@ -2780,18 +2845,338 @@ class ApiSimulee implements ApiDschang {
   });
 
   @override
-  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId}) => _attendre(
+  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId, bool signales = false}) => _attendre(
     () => _avis.values
         .where(
-          (a) => (statut == null || a.statut == statut) && (restaurantId == null || a.restaurantId == restaurantId),
+          (a) =>
+              (statut == null || a.statut == statut) &&
+              (restaurantId == null || a.restaurantId == restaurantId) &&
+              (!signales || _contenusSignales.containsKey(a.id)),
         )
+        .map((a) => _majAvis(a, signalements: _motifsDe(a.id)))
         .toList(),
   );
 
   @override
   Future<Avis> modererAvis(String avisId, StatutAvis statut, {String? motif}) => _attendre(() {
     final a = _avis[avisId] ?? (throw const ErreurApi('AVIS_INTROUVABLE', statutHttp: 404));
+    _clore(avisId, a.clientId, a.restaurantId, a.statut, statut, motif);
     return _majAvis(a, statut: statut);
+  });
+
+  // -------------------------------------- commentaires et signalements
+
+  final _commentaires = <String, Commentaire>{};
+
+  /// Personnes qui aiment un commentaire.
+  final _jaimes = <String, Set<String>>{};
+
+  /// Signalements à examiner : contenu → personne → motif.
+  final _contenusSignales = <String, Map<String, MotifSignalement>>{};
+
+  /// Notes des livreurs, par course.
+  final _notesLivreurs = <String, NoteLivreur>{};
+
+  List<MotifSignalement> _motifsDe(String id) => [...?_contenusSignales[id]?.values];
+
+  /// Ferme les signalements ; prévient l'auteur si son contenu vient d'être retiré.
+  void _clore(String id, String auteurId, String restaurantId, StatutAvis avant, StatutAvis apres, String? motif) {
+    if (apres == StatutAvis.masque && motif == null) throw const ErreurApi('MOTIF_REQUIS', statutHttp: 400);
+    _contenusSignales.remove(id);
+    if (apres != StatutAvis.masque || avant == StatutAvis.masque) return;
+    _notifier(
+      auteurId,
+      'contenu_retire',
+      fr: ('Publication retirée', 'Un administrateur a retiré ce que vous avez écrit : $motif'),
+      en: ('Post removed', 'An administrator removed what you wrote: $motif'),
+      lien: '/restaurants/$restaurantId/avis',
+    );
+  }
+
+  Commande? _commandeTerminee(String clientId, String restaurantId, CibleCommentaire? cible, String? platId) =>
+      _commandes.values
+          .where(
+            (c) =>
+                c.clientId == clientId &&
+                c.restaurantId == restaurantId &&
+                (c.statut == StatutCommande.livree ||
+                    (c.statut == StatutCommande.servie && cible != CibleCommentaire.livraison)) &&
+                (platId == null || c.lignes.any((x) => x.platId == platId)),
+          )
+          .firstOrNull;
+
+  /// Prénom et initiale, comme le service Avis et rapports.
+  String _nomAffiche(String nom) {
+    final mots = nom.trim().split(RegExp(r'\s+'));
+    return mots.length < 2 ? nom.trim() : '${mots.first} ${mots.last[0].toUpperCase()}.';
+  }
+
+  Commentaire _vue(Commentaire c) {
+    final j = _jaimes[c.id] ?? const <String>{};
+    final reponses = _commentaires.values.where((r) => r.parentId == c.id && r.statut == StatutAvis.publie).toList()
+      ..sort((a, b) => a.creeLe.compareTo(b.creeLe));
+    return c.avec(
+      nombreJaime: j.length,
+      jaime: j.contains(_utilisateur?.id),
+      reponses: [for (final r in reponses) _vue(r)],
+    );
+  }
+
+  Commentaire _commentairePublie(String id) {
+    final c = _commentaires[id];
+    if (c?.statut != StatutAvis.publie) throw const ErreurApi('COMMENTAIRE_INTROUVABLE', statutHttp: 404);
+    return c!;
+  }
+
+  Commentaire _leMien(String id) {
+    final c = _commentairePublie(id);
+    if (c.auteurId != _moi.id) throw const ErreurApi('NON_AUTEUR', statutHttp: 403);
+    return c;
+  }
+
+  @override
+  Future<PageCommentaires> listerCommentaires(
+    String restaurantId, {
+    CibleCommentaire? cible,
+    String? platId,
+    int page = 1,
+    int taillePage = 20,
+  }) => _attendre(() {
+    final l =
+        _commentaires.values
+            .where(
+              (c) =>
+                  c.restaurantId == restaurantId &&
+                  c.parentId == null &&
+                  c.statut == StatutAvis.publie &&
+                  (cible == null || c.cible == cible) &&
+                  (platId == null || c.platId == platId),
+            )
+            .map(_vue)
+            .toList()
+          ..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+    final moi = _utilisateur?.id;
+    return PageCommentaires(
+      page: _paginer(l, page, taillePage),
+      peutCommenter:
+          moi != null &&
+          (platId != null || cible == CibleCommentaire.livraison) &&
+          _commandeTerminee(moi, restaurantId, cible, platId) != null,
+    );
+  });
+
+  @override
+  Future<Commentaire> publierCommentaire(
+    String restaurantId, {
+    required String texte,
+    CibleCommentaire? cible,
+    String? platId,
+    String? parentId,
+  }) => _attendre(() {
+    final u = _moi;
+    final gere = _proprietaire(restaurantId) == u.id;
+    final vise = parentId == null ? null : _commentairePublie(parentId);
+    final racine = vise?.parentId == null ? vise : _commentairePublie(vise!.parentId!);
+    String? platNom = racine?.platNom;
+    if (racine == null) {
+      if (gere) throw const ErreurApi('PROPRE_RESTAURANT', statutHttp: 403);
+      final c = _commandeTerminee(u.id, restaurantId, cible, platId);
+      if (c == null) throw const ErreurApi('COMMANDE_REQUISE', statutHttp: 403);
+      platNom = c.lignes.where((x) => x.platId == platId).firstOrNull?.nom;
+    }
+    final c = Commentaire(
+      id: _uuid.v4(),
+      restaurantId: restaurantId,
+      cible: racine?.cible ?? cible!,
+      platId: racine?.platId ?? platId,
+      platNom: platNom,
+      parentId: racine?.id,
+      auteurId: u.id,
+      auteurNom: gere ? _restaurants[restaurantId]?.nom : _nomAffiche(u.nom),
+      parRestaurant: gere,
+      texte: texte,
+      creeLe: DateTime.now().toUtc(),
+    );
+    final lien = '/restaurants/$restaurantId/avis';
+    if (vise != null && vise.auteurId != u.id) {
+      _notifier(
+        vise.auteurId,
+        'commentaire_reponse',
+        fr: ('Réponse à votre commentaire', 'Quelqu’un a répondu à votre commentaire.'),
+        en: ('Reply to your comment', 'Someone replied to your comment.'),
+        lien: lien,
+      );
+    }
+    if (!gere && vise?.auteurId != _proprietaire(restaurantId)) {
+      _notifier(
+        _proprietaire(restaurantId),
+        'commentaire_nouveau',
+        fr: ('Nouveau commentaire', 'Un client a commenté ${platNom ?? 'la livraison'}.'),
+        en: ('New comment', 'A customer commented on ${platNom ?? 'the delivery'}.'),
+        lien: lien,
+      );
+    }
+    return _commentaires[c.id] = c;
+  });
+
+  @override
+  Future<Commentaire> corrigerCommentaire(String commentaireId, String texte) =>
+      _attendre(() => _vue(_commentaires[commentaireId] = _leMien(commentaireId).avec(texte: texte, modifie: true)));
+
+  @override
+  Future<void> supprimerCommentaire(String commentaireId) => _attendre(() {
+    _commentaires.remove(_leMien(commentaireId).id);
+  });
+
+  @override
+  Future<void> aimerCommentaire(String commentaireId) =>
+      _attendre(() => (_jaimes[_commentairePublie(commentaireId).id] ??= {}).add(_moi.id));
+
+  @override
+  Future<void> nePlusAimerCommentaire(String commentaireId) =>
+      _attendre(() => _jaimes[_commentairePublie(commentaireId).id]?.remove(_moi.id));
+
+  @override
+  Future<void> signalerContenu(TypeContenuAvis type, String contenuId, MotifSignalement motif) => _attendre(() {
+    final moi = _moi.id;
+    switch (type) {
+      case TypeContenuAvis.avis:
+        if (_avis[contenuId]?.statut != StatutAvis.publie) {
+          throw const ErreurApi('AVIS_INTROUVABLE', statutHttp: 404);
+        }
+      case TypeContenuAvis.commentaire:
+        _commentairePublie(contenuId);
+      case TypeContenuAvis.noteLivreur:
+        final n = _notesLivreurs.values.where((n) => n.id == contenuId).firstOrNull;
+        if (n?.livreurId != moi) throw const ErreurApi('NOTE_INTROUVABLE', statutHttp: 404);
+    }
+    final deja = _contenusSignales.containsKey(contenuId);
+    (_contenusSignales[contenuId] ??= {}).putIfAbsent(moi, () => motif);
+    if (deja) return;
+    _notifier(
+      _idDemo(Role.admin),
+      'contenu_signale',
+      fr: ('Contenu signalé', 'Un contenu signalé attend votre décision.'),
+      en: ('Reported content', 'Reported content is awaiting your decision.'),
+      lien: '/admin/avis',
+    );
+  });
+
+  @override
+  Future<List<Commentaire>> listerCommentairesAdmin({StatutAvis? statut, bool signales = false}) => _attendre(
+    () =>
+        _commentaires.values
+            .where((c) => (statut == null || c.statut == statut) && (!signales || _contenusSignales.containsKey(c.id)))
+            .map((c) => c.avec(signalements: _motifsDe(c.id)))
+            .toList()
+          ..sort((a, b) => b.creeLe.compareTo(a.creeLe)),
+  );
+
+  @override
+  Future<Commentaire> modererCommentaire(String commentaireId, StatutAvis statut, {String? motif}) => _attendre(() {
+    final c = _commentaires[commentaireId] ?? (throw const ErreurApi('COMMENTAIRE_INTROUVABLE', statutHttp: 404));
+    _clore(c.id, c.auteurId, c.restaurantId, c.statut, statut, motif);
+    return _commentaires[c.id] = c.avec(statut: statut);
+  });
+
+  // ------------------------------------------------- étoiles des livreurs
+
+  List<NoteLivreur> _notes(bool Function(NoteLivreur) garder) =>
+      _notesLivreurs.values.where(garder).toList()..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+
+  NoteLivreur _copieNote(NoteLivreur n, {StatutAvis? statut, List<MotifSignalement> signalements = const []}) =>
+      NoteLivreur(
+        id: n.id,
+        courseId: n.courseId,
+        commandeId: n.commandeId,
+        restaurantId: n.restaurantId,
+        restaurantNom: n.restaurantNom,
+        livreurId: n.livreurId,
+        livreurNom: n.livreurNom,
+        note: n.note,
+        commentaire: n.commentaire,
+        statut: statut ?? n.statut,
+        creeLe: n.creeLe,
+        signalements: signalements,
+      );
+
+  MoyenneLivreur? _moyenne(String livreurId) {
+    final l = _notes((n) => n.livreurId == livreurId && n.statut == StatutAvis.publie);
+    if (l.isEmpty) return null;
+    return MoyenneLivreur(
+      livreurId: livreurId,
+      noteMoyenne: (l.fold(0, (s, n) => s + n.note) / l.length * 10).round() / 10,
+      nombreNotes: l.length,
+    );
+  }
+
+  @override
+  Future<NoteLivreur> noterLivreur(String courseId, {required int note, String? commentaire}) => _attendre(() {
+    final k = _courses[courseId] ?? (throw const ErreurApi('COURSE_INTROUVABLE', statutHttp: 404));
+    if (_proprietaire(k.restaurantId) != _moi.id) throw const ErreurApi('NON_PROPRIETAIRE', statutHttp: 403);
+    if (k.livreurId == null || !const {StatutCourse.livree, StatutCourse.nonRemise}.contains(k.statut)) {
+      throw const ErreurApi('COURSE_NON_TERMINEE', statutHttp: 409);
+    }
+    final avant = _notesLivreurs[courseId];
+    if (avant?.note != note) {
+      _notifier(
+        k.livreurId,
+        'livreur_note',
+        fr: ('Nouvelle note', '${k.restaurantNom} vous a donné $note étoile(s) sur 5.'),
+        en: ('New rating', '${k.restaurantNom} gave you $note star(s) out of 5.'),
+        lien: '/livreurs/${k.livreurId}',
+      );
+    }
+    return _notesLivreurs[courseId] = NoteLivreur(
+      id: avant?.id ?? _uuid.v4(),
+      courseId: courseId,
+      commandeId: k.commandeId,
+      restaurantId: k.restaurantId,
+      restaurantNom: k.restaurantNom,
+      livreurId: k.livreurId!,
+      livreurNom: k.livreurNom,
+      note: note,
+      commentaire: commentaire,
+      statut: avant?.statut ?? StatutAvis.publie,
+      creeLe: avant?.creeLe ?? DateTime.now().toUtc(),
+    );
+  });
+
+  @override
+  Future<MesNotes> lireMesNotes() => _attendre(() {
+    final m = _moyenne(_moi.id);
+    return MesNotes(
+      noteMoyenne: m?.noteMoyenne,
+      nombreNotes: m?.nombreNotes ?? 0,
+      elements: _notes((n) => n.livreurId == _moi.id && n.statut == StatutAvis.publie),
+    );
+  });
+
+  @override
+  Future<List<MoyenneLivreur>> lireMoyennesLivreurs(List<String> ids) =>
+      _attendre(() => [for (final id in ids) ?_moyenne(id)]);
+
+  @override
+  Future<List<NoteLivreur>> listerNotesLivreursRestaurant(String restaurantId) =>
+      _attendre(() => _notes((n) => n.restaurantId == restaurantId));
+
+  @override
+  Future<List<NoteLivreur>> listerNotesLivreursAdmin({StatutAvis? statut, bool signales = false}) => _attendre(
+    () => [
+      for (final n in _notes(
+        (n) => (statut == null || n.statut == statut) && (!signales || _contenusSignales.containsKey(n.id)),
+      ))
+        _copieNote(n, signalements: _motifsDe(n.id)),
+    ],
+  );
+
+  @override
+  Future<NoteLivreur> modererNoteLivreur(String noteId, StatutAvis statut, {String? motif}) => _attendre(() {
+    final n =
+        _notesLivreurs.values.where((n) => n.id == noteId).firstOrNull ??
+        (throw const ErreurApi('NOTE_INTROUVABLE', statutHttp: 404));
+    _clore(n.id, _proprietaire(n.restaurantId) ?? '', n.restaurantId, n.statut, statut, motif);
+    return _notesLivreurs[n.courseId] = _copieNote(n, statut: statut);
   });
 
   // ----------------------------------------------- statistiques (sprint 2)

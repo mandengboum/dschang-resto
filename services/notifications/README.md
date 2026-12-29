@@ -17,25 +17,29 @@ Port 3007, base `notifications`.
 
 Un consommateur JetStream durable par flux (`notifications-<flux>`), filtré sur les sujets utiles :
 
-| Événement                                                              | Destinataire                                     | Type                                               |
-| ---------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
-| `commandes.commande.creee`                                             | restaurateur                                     | `commande_nouvelle`                                |
-| `commandes.commande.statut_change`                                     | client (annulation par le client : restaurateur) | `commande_statut`, `commande_annulee_client`       |
-| `commandes.commande.paiement_change` (reussi/echoue, hors espèces)     | client                                           | `paiement_reussi`, `paiement_echoue`               |
-| `reservations.reservation.creee`                                       | restaurateur                                     | `reservation_nouvelle`                             |
-| `reservations.reservation.statut_change` (confirmee, refusee, annulee) | client (annulation par le client : restaurateur) | `reservation_statut`, `reservation_annulee_client` |
-| `livraisons.course.statut_change` (proposee)                           | livreur                                          | `course_proposee`                                  |
-| `livraisons.collaboration.demandee`                                    | restaurateur                                     | `collaboration_demandee`                           |
-| `livraisons.collaboration.acceptee/refusee`                            | livreur                                          | `collaboration_decidee`                            |
-| `livraisons.course.statut_change` (refus ou abandon du livreur)        | restaurateur                                     | `course_refusee`                                   |
-| `livraisons.livreur.inscrit` (indépendant)                             | admins connus                                    | `livreur_a_valider`                                |
-| `livraisons.livreur.statut_change` (valide, refuse, suspendu)          | livreur                                          | `livreur_decide`                                   |
-| `restaurants.restaurant.soumis`                                        | admins connus                                    | `restaurant_a_valider`                             |
-| `restaurants.restaurant.valide/refuse/suspendu`                        | restaurateur                                     | `restaurant_decide`                                |
-| `avis.avis.publie`                                                     | restaurateur                                     | `avis_publie`                                      |
-| `avis.reponse.publiee`                                                 | client                                           | `avis_reponse`                                     |
-| `notifications.annonce.publiee`                                        | utilisateurs connus de la cible                  | `annonce`                                          |
-| rappel programmé                                                       | client, 2 h avant le créneau                     | `reservation_rappel`                               |
+| Événement                                                              | Destinataire                                            | Type                                               |
+| ---------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| `commandes.commande.creee`                                             | restaurateur                                            | `commande_nouvelle`                                |
+| `commandes.commande.statut_change`                                     | client (annulation par le client : restaurateur)        | `commande_statut`, `commande_annulee_client`       |
+| `commandes.commande.paiement_change` (reussi/echoue, hors espèces)     | client                                                  | `paiement_reussi`, `paiement_echoue`               |
+| `reservations.reservation.creee`                                       | restaurateur                                            | `reservation_nouvelle`                             |
+| `reservations.reservation.statut_change` (confirmee, refusee, annulee) | client (annulation par le client : restaurateur)        | `reservation_statut`, `reservation_annulee_client` |
+| `livraisons.course.statut_change` (proposee)                           | livreur                                                 | `course_proposee`                                  |
+| `livraisons.collaboration.demandee`                                    | restaurateur                                            | `collaboration_demandee`                           |
+| `livraisons.collaboration.acceptee/refusee`                            | livreur                                                 | `collaboration_decidee`                            |
+| `livraisons.course.statut_change` (refus ou abandon du livreur)        | restaurateur                                            | `course_refusee`                                   |
+| `livraisons.livreur.inscrit` (indépendant)                             | admins connus                                           | `livreur_a_valider`                                |
+| `livraisons.livreur.statut_change` (valide, refuse, suspendu)          | livreur                                                 | `livreur_decide`                                   |
+| `restaurants.restaurant.soumis`                                        | admins connus                                           | `restaurant_a_valider`                             |
+| `restaurants.restaurant.valide/refuse/suspendu`                        | restaurateur                                            | `restaurant_decide`                                |
+| `avis.avis.publie`                                                     | restaurateur                                            | `avis_publie`                                      |
+| `avis.reponse.publiee`                                                 | client                                                  | `avis_reponse`                                     |
+| `avis.commentaire.publie`                                              | restaurateur, et auteur du commentaire auquel on répond | `commentaire_nouveau`, `commentaire_reponse`       |
+| `avis.livreur.note`                                                    | livreur                                                 | `livreur_note`                                     |
+| `avis.contenu.signale`                                                 | admins connus                                           | `contenu_signale`                                  |
+| `avis.contenu.retire`                                                  | auteur du contenu retiré                                | `contenu_retire`                                   |
+| `notifications.annonce.publiee`                                        | utilisateurs connus de la cible                         | `annonce`                                          |
+| rappel programmé                                                       | client, 2 h avant le créneau                            | `reservation_rappel`                               |
 
 - **Restaurateur** : `restaurants.restaurant.resume` (nom, propriétaire), gardé en cache dans `proprietaires`. Le cache
   est rempli par `restaurants.restaurant.soumis` et vidé par `valide`, `refuse`, `suspendu`. Si Restaurants ne répond

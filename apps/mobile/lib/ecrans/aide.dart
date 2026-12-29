@@ -42,6 +42,7 @@ List<QuestionAide> questionsEspace(AppLocalizations l, Role r) => switch (r) {
     (l.aideSuivreQ, l.aideSuivreR),
     (l.aideCodeQ, l.aideCodeR),
     (l.aideNonRemiseQ, l.aideNonRemiseR),
+    (l.aideClientAvisQ, l.aideClientAvisR),
     (l.aideReserverQ, l.aideReserverR),
     (l.aideProchesQ, l.aideProchesR),
   ],

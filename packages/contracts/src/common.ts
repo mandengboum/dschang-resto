@@ -25,7 +25,7 @@ export const TAUX_COMMISSION_MAX = 0.05;
  * La même valeur est affichée par l'app (`versionConditions`). La changer redemande l'accord de
  * chaque compte à sa prochaine ouverture de l'app.
  */
-export const VERSION_CONDITIONS = '2026-12-30';
+export const VERSION_CONDITIONS = '2026-12-31';
 
 export type Langue = 'fr' | 'en';
 
@@ -170,6 +170,14 @@ export const CODES_ERREUR_METIER = {
   avis: {
     AVIS_INTROUVABLE: 404,
     COMMANDE_REQUISE: 403,
+    COMMENTAIRE_INTROUVABLE: 404,
+    NOTE_INTROUVABLE: 404,
+    /** Un restaurateur ne note pas et ne commente pas son propre restaurant (il répond aux clients). */
+    PROPRE_RESTAURANT: 403,
+    /** Modifier ou supprimer le commentaire de quelqu'un d'autre. */
+    NON_AUTEUR: 403,
+    /** Le livreur ne se note qu'une fois la livraison terminée. */
+    COURSE_NON_TERMINEE: 409,
   },
   rapports: {
     PERIODE_INVALIDE: 400,

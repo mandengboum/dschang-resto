@@ -912,8 +912,11 @@ class ApiHttp implements ApiDschang {
       _appel(() => _dio.put('avis/$avisId/reponse', data: {'texte': texte}), (d) => Avis.fromJson(d as Json));
 
   @override
-  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId}) => _appel(
-    () => _dio.get('admin/avis', queryParameters: _sansNuls({'statut': statut?.valeur, 'restaurantId': restaurantId})),
+  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId, bool signales = false}) => _appel(
+    () => _dio.get(
+      'admin/avis',
+      queryParameters: {..._filtreModeration(statut, signales), 'restaurantId': ?restaurantId},
+    ),
     (d) => _tableau(d, Avis.fromJson),
   );
 
@@ -921,6 +924,108 @@ class ApiHttp implements ApiDschang {
   Future<Avis> modererAvis(String avisId, StatutAvis statut, {String? motif}) => _appel(
     () => _dio.post('admin/avis/$avisId/moderation', data: _sansNuls({'statut': statut.valeur, 'motif': motif})),
     (d) => Avis.fromJson(d as Json),
+  );
+
+  Json _filtreModeration(StatutAvis? statut, bool signales) => {
+    'statut': ?statut?.valeur,
+    if (signales) 'signales': 'true',
+  };
+
+  @override
+  Future<PageCommentaires> listerCommentaires(
+    String restaurantId, {
+    CibleCommentaire? cible,
+    String? platId,
+    int page = 1,
+    int taillePage = 20,
+  }) => _appel(
+    () => _dio.get(
+      'restaurants/$restaurantId/commentaires',
+      queryParameters: {'cible': ?cible?.valeur, 'platId': ?platId, 'page': page, 'taillePage': taillePage},
+    ),
+    (d) => PageCommentaires.fromJson(d as Json),
+  );
+
+  @override
+  Future<Commentaire> publierCommentaire(
+    String restaurantId, {
+    required String texte,
+    CibleCommentaire? cible,
+    String? platId,
+    String? parentId,
+  }) => _appel(
+    () => _dio.post(
+      'restaurants/$restaurantId/commentaires',
+      data: {'texte': texte, 'cible': ?cible?.valeur, 'platId': ?platId, 'parentId': ?parentId},
+    ),
+    (d) => Commentaire.fromJson(d as Json),
+  );
+
+  @override
+  Future<Commentaire> corrigerCommentaire(String commentaireId, String texte) => _appel(
+    () => _dio.put('commentaires/$commentaireId', data: {'texte': texte}),
+    (d) => Commentaire.fromJson(d as Json),
+  );
+
+  @override
+  Future<void> supprimerCommentaire(String commentaireId) =>
+      _appel(() => _dio.delete('commentaires/$commentaireId'), (_) {});
+
+  @override
+  Future<void> aimerCommentaire(String commentaireId) =>
+      _appel(() => _dio.put('commentaires/$commentaireId/jaime'), (_) {});
+
+  @override
+  Future<void> nePlusAimerCommentaire(String commentaireId) =>
+      _appel(() => _dio.delete('commentaires/$commentaireId/jaime'), (_) {});
+
+  @override
+  Future<void> signalerContenu(TypeContenuAvis type, String contenuId, MotifSignalement motif) => _appel(
+    () => _dio.post('signalements', data: {'type': type.valeur, 'contenuId': contenuId, 'motif': motif.valeur}),
+    (_) {},
+  );
+
+  @override
+  Future<List<Commentaire>> listerCommentairesAdmin({StatutAvis? statut, bool signales = false}) => _appel(
+    () => _dio.get('admin/commentaires', queryParameters: _filtreModeration(statut, signales)),
+    (d) => _tableau(d, Commentaire.fromJson),
+  );
+
+  @override
+  Future<Commentaire> modererCommentaire(String commentaireId, StatutAvis statut, {String? motif}) => _appel(
+    () => _dio.post('admin/commentaires/$commentaireId/moderation', data: {'statut': statut.valeur, 'motif': ?motif}),
+    (d) => Commentaire.fromJson(d as Json),
+  );
+
+  @override
+  Future<NoteLivreur> noterLivreur(String courseId, {required int note, String? commentaire}) => _appel(
+    () => _dio.put('courses/$courseId/note', data: {'note': note, 'commentaire': ?commentaire}),
+    (d) => NoteLivreur.fromJson(d as Json),
+  );
+
+  @override
+  Future<MesNotes> lireMesNotes() => _appel(() => _dio.get('livreurs/moi/notes'), (d) => MesNotes.fromJson(d as Json));
+
+  @override
+  Future<List<MoyenneLivreur>> lireMoyennesLivreurs(List<String> ids) => _appel(
+    () => _dio.get('notes-livreurs', queryParameters: {'ids': ids.join(',')}),
+    (d) => _tableau(d, MoyenneLivreur.fromJson),
+  );
+
+  @override
+  Future<List<NoteLivreur>> listerNotesLivreursRestaurant(String restaurantId) =>
+      _appel(() => _dio.get('restaurants/$restaurantId/notes-livreurs'), (d) => _tableau(d, NoteLivreur.fromJson));
+
+  @override
+  Future<List<NoteLivreur>> listerNotesLivreursAdmin({StatutAvis? statut, bool signales = false}) => _appel(
+    () => _dio.get('admin/notes-livreurs', queryParameters: _filtreModeration(statut, signales)),
+    (d) => _tableau(d, NoteLivreur.fromJson),
+  );
+
+  @override
+  Future<NoteLivreur> modererNoteLivreur(String noteId, StatutAvis statut, {String? motif}) => _appel(
+    () => _dio.post('admin/notes-livreurs/$noteId/moderation', data: {'statut': statut.valeur, 'motif': ?motif}),
+    (d) => NoteLivreur.fromJson(d as Json),
   );
 
   // ---------------------------------------------------------- statistiques

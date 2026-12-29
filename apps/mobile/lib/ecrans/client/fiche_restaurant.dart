@@ -109,20 +109,39 @@ class _EtatFiche extends ConsumerState<EcranFicheRestaurant> {
                 : Etiquette(libelle: l.restaurantFerme, fond: Couleurs.pimentClair, couleur: Couleurs.pimentTexte),
           ],
         ),
-        const SizedBox(height: Espace.e8),
         Wrap(
           spacing: Espace.e12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (r.noteMoyenne != null)
-              Note(valeur: r.noteMoyenne!, avis: r.nombreAvis == null ? null : l.nombreAvis(r.nombreAvis!)),
+            // La note mène aux avis et aux commentaires.
+            InkWell(
+              onTap: () => context.push('/client/restaurants/${r.id}/avis'),
+              borderRadius: BorderRadius.circular(Rayons.champ),
+              child: Semantics(
+                button: true,
+                hint: l.avisTitre,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Espace.e8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (r.noteMoyenne != null)
+                        Note(valeur: r.noteMoyenne!, avis: r.nombreAvis == null ? null : l.nombreAvis(r.nombreAvis!))
+                      else
+                        Text(l.avisTitre, style: texte(13, graisse: 700, couleur: Couleurs.indigo)),
+                      const Icon(Icons.chevron_right_rounded, size: 18, color: Couleurs.gris),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             Meta([
               for (final c in r.cuisines) libelleDe(cat?.cuisines, c, l.localeName),
               libelleDe(cat?.quartiers, r.quartier, l.localeName),
             ]),
           ],
         ),
-        const SizedBox(height: Espace.e14),
+        const SizedBox(height: 6),
         _BandeauInfos(restaurant: r),
         const SizedBox(height: Espace.e14),
         PresentationRestaurant(restaurant: r),

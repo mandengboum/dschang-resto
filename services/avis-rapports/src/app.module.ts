@@ -2,7 +2,14 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { AvisController } from './avis/avis.controller.js';
 import { AvisService } from './avis/avis.service.js';
+import { CommentairesController } from './avis/commentaires.controller.js';
+import { CommentairesService } from './avis/commentaires.service.js';
 import { DepotAvis } from './avis/depot.js';
+import { DepotCommentaires } from './avis/depot-commentaires.js';
+import { NotesLivreursController } from './avis/notes-livreurs.controller.js';
+import { NotesLivreursService } from './avis/notes-livreurs.service.js';
+import { Signalements } from './avis/signalements.js';
+import { SignalementsController } from './avis/signalements.controller.js';
 import { Base } from './db/base.js';
 import { RelaisOutbox } from './evenements/outbox.js';
 import { PUBLICATEUR } from './evenements/publicateur.js';
@@ -18,7 +25,14 @@ import { ConsommateursVentes } from './ventes/consommateurs.js';
 import { ProjectionVentes } from './ventes/projection.js';
 
 @Module({
-  controllers: [HealthController, AvisController, RapportsController],
+  controllers: [
+    HealthController,
+    AvisController,
+    CommentairesController,
+    NotesLivreursController,
+    SignalementsController,
+    RapportsController,
+  ],
   providers: [
     { provide: Base, useFactory: () => new Base() },
     ConnexionNats,
@@ -27,6 +41,10 @@ import { ProjectionVentes } from './ventes/projection.js';
     { provide: APP_FILTER, useClass: FiltreErreurs },
     DepotAvis,
     AvisService,
+    DepotCommentaires,
+    CommentairesService,
+    NotesLivreursService,
+    Signalements,
     CalculStatistiques,
     RelaisOutbox,
     ProjectionVentes,

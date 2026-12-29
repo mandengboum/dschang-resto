@@ -8,7 +8,10 @@
  */
 import type { IsoDate, IsoDateTime, HeureLocale, MontantXaf, Role, Uuid } from './common.js';
 import type {
+  CibleCommentaire,
   MotifReclamation,
+  MotifSignalement,
+  TypeContenuAvis,
   StatutCourse,
   StatutLivreur,
   TypeLivreur,
@@ -213,6 +216,35 @@ export interface ChargesUtiles {
     nombreAvis: number;
   };
   'avis.reponse.publiee': { avisId: Uuid; restaurantId: Uuid; clientId: Uuid };
+  /** Nouveau commentaire sur un plat ou sur la livraison, ou réponse à un commentaire (`parentAuteurId`). */
+  'avis.commentaire.publie': {
+    commentaireId: Uuid;
+    restaurantId: Uuid;
+    auteurId: Uuid;
+    cible: CibleCommentaire;
+    platNom?: string;
+    parentAuteurId?: Uuid;
+    /** Écrit par le restaurant : inutile de le prévenir. */
+    parRestaurant: boolean;
+  };
+  /** Le restaurant a noté le livreur après une course. */
+  'avis.livreur.note': {
+    noteId: Uuid;
+    courseId: Uuid;
+    restaurantId: Uuid;
+    livreurId: Uuid;
+    note: number;
+  };
+  /** Un contenu est signalé pour la première fois depuis la dernière décision : à examiner par un admin. */
+  'avis.contenu.signale': { type: TypeContenuAvis; contenuId: Uuid; motif: MotifSignalement };
+  /** Un admin a retiré un contenu : son auteur est prévenu, avec le motif. */
+  'avis.contenu.retire': {
+    type: TypeContenuAvis;
+    contenuId: Uuid;
+    restaurantId: Uuid;
+    auteurId: Uuid;
+    motif: string;
+  };
 
   'notifications.annonce.publiee': {
     annonceId: Uuid;
@@ -345,6 +377,10 @@ export const SUJETS: readonly SujetEvenement[] = [
   'avis.avis.publie',
   'avis.avis.masque',
   'avis.reponse.publiee',
+  'avis.commentaire.publie',
+  'avis.livreur.note',
+  'avis.contenu.signale',
+  'avis.contenu.retire',
   'notifications.annonce.publiee',
 ];
 

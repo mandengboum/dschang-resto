@@ -9,6 +9,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../client/commun_client.dart' show libelleDe;
+import '../avis/notes_livreur.dart';
 import '../pro/commun_pro.dart';
 import '../restaurateur/livreurs.dart' show libelleMoyen;
 import 'courses.dart';
@@ -105,6 +106,8 @@ class _EtatHistorique extends ConsumerState<EcranHistoriqueLivreur> {
                     ],
                   );
                 }),
+                const SizedBox(height: Espace.e16),
+                const LienMesNotes(),
                 titreSection(l.livreurCoursesTerminees),
                 asynchrone(context, courses, () => ref.invalidate(coursesTermineesProvider(_periode)), (ks) {
                   if (ks.isEmpty) {
@@ -187,6 +190,8 @@ class EcranProfilLivreur extends ConsumerWidget {
             Text(libelleMoyen(l, p.moyen!), style: texte(15, graisse: 600)),
             const SizedBox(height: Espace.e16),
           ],
+          const LienMesNotes(),
+          const SizedBox(height: Espace.e4),
           Text(l.livreurRestaurantsPartenaires, style: texte(13, couleur: Couleurs.gris)),
           const SizedBox(height: Espace.e4),
           if (p.restaurants.isEmpty)
