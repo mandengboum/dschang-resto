@@ -46,6 +46,8 @@ Si `flutter` est introuvable ou si Chrome n'apparaît pas, lancer `flutter docto
 1. Se connecter à GitHub, puis ouvrir la [liste des exécutions CI de `main`](https://github.com/mandengboum/dschang-resto/actions/workflows/ci.yml?query=branch%3Amain).
 2. Ouvrir la plus récente avec une coche verte et descendre jusqu'à **Artifacts**.
 3. Télécharger **`dschang-saveurs-demo-apk`** et décompresser le `.zip` : il contient `app-release.apk`.
+   Une fois la variable GitHub `API_URL` créée, **`dschang-saveurs-apk`** est aussi proposé : c'est l'app reliée au vrai
+   serveur.
 4. Envoyer ce fichier sur le téléphone (câble USB, Drive, WhatsApp) et l'ouvrir.
 5. Accepter « Autoriser l'installation depuis cette source », puis **Installer**.
 
@@ -148,7 +150,7 @@ La démo web est déjà publique. Pour une plateforme réelle, dans cet ordre :
 4. **Le site** : créer la variable GitHub `API_URL`, puis relancer la publication
    ([étape 5 du guide](deploiement.md#5-brancher-le-site)). La démo reste en ligne tant que le serveur et sa base ne
    répondent pas. Pour un autre nom de domaine, l'ajouter à `CORS_ORIGINES` et aux origines Google.
-5. **L'app Android** : construire avec les mêmes `--dart-define` (`flutter build apk --release …`) et partager l'APK.
+5. **L'app Android** : prendre l'APK `dschang-saveurs-apk` ([partie 2.1](#21-android--installer-lapk-de-démo-rien-à-compiler)) et le partager.
    Pour le Play Store, il faut un compte Google Play Console (payant), une vraie clé de signature (l'app est encore
    signée avec une clé de test) et un fichier `flutter build appbundle --release …`.
 6. **L'app iPhone** : il faut un Mac et l'adhésion annuelle payante à l'Apple Developer Program, pour TestFlight puis
