@@ -260,7 +260,7 @@ abstract class AppLocalizations {
   /// No description provided for @erreurPaiementEchoue.
   ///
   /// In fr, this message translates to:
-  /// **'Le paiement a échoué. Réessayez ou payez en espèces.'**
+  /// **'Le paiement a échoué. Réessayez.'**
   String get erreurPaiementEchoue;
 
   /// No description provided for @erreurCreneauComplet.
@@ -2882,7 +2882,7 @@ abstract class AppLocalizations {
   /// No description provided for @authAtoutPayer.
   ///
   /// In fr, this message translates to:
-  /// **'Payez par MTN MoMo, Orange Money ou en espèces.'**
+  /// **'Payez par MTN MoMo ou Orange Money.'**
   String get authAtoutPayer;
 
   /// No description provided for @champCodeSms.
@@ -4364,7 +4364,7 @@ abstract class AppLocalizations {
   /// No description provided for @aidePayerR.
   ///
   /// In fr, this message translates to:
-  /// **'Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.'**
+  /// **'Par MTN Mobile Money ou Orange Money : confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne. Vous pouvez aussi payer en espèces, une fois tous les 2 achats payés en ligne et reçus.'**
   String get aidePayerR;
 
   /// No description provided for @aideSuivreQ.
@@ -5462,7 +5462,7 @@ abstract class AppLocalizations {
   /// No description provided for @bienvenuePaiementTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Par MTN MoMo, Orange Money ou en espèces.'**
+  /// **'Par MTN MoMo ou Orange Money. En espèces aussi, une fois tous les 2 achats en ligne.'**
   String get bienvenuePaiementTexte;
 
   /// No description provided for @bienvenueEtape.
@@ -6232,6 +6232,24 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Vous voyez le montant avant d\'accepter. Si le client a payé par Mobile Money, la plateforme l\'envoie sur votre compte dès que vous saisissez son code. S\'il paie en espèces, vous gardez votre gain et remettez le reste au restaurant.'**
   String get aideLivreurGainR;
+
+  /// No description provided for @especesManquants.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Encore 1 achat payé en ligne et reçu pour pouvoir payer en espèces.} other{Encore {n} achats payés en ligne et reçus pour pouvoir payer en espèces.}}'**
+  String especesManquants(int n);
+
+  /// No description provided for @especesRegle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Possible une fois tous les {n} achats en ligne.'**
+  String especesRegle(int n);
+
+  /// No description provided for @especesUnRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'En espèces, commandez dans un seul restaurant à la fois.'**
+  String get especesUnRestaurant;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

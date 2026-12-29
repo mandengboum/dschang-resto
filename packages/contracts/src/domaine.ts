@@ -149,6 +149,12 @@ export const DISTANCE_PROBLEME_METRES = 200;
 export const SIGNALEMENTS_SANS_ESPECES = 2;
 export const SIGNALEMENTS_BLOCAGE = 3;
 
+/**
+ * Un client paie en espèces une fois, après ce nombre d'achats payés en ligne et reçus ; puis il lui en faut
+ * autant pour la fois suivante. La plateforme ne touche rien sur les espèces : elle gagne sur ces achats.
+ */
+export const ACHATS_EN_LIGNE_AVANT_ESPECES = 2;
+
 /** Après la fin d'une course, le client a ce délai pour réclamer ; un gain `non_remise` attend sa fin. */
 export const JOURS_RECLAMATION = 7;
 

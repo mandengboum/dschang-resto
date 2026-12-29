@@ -22,6 +22,7 @@ class ApiSimulee implements ApiDschang {
     this.latence = const Duration(milliseconds: 350),
     this.pasSuivi = const Duration(seconds: 6),
     this.delaiProbleme = const Duration(minutes: 10),
+    this.achatsAvantEspeces = 2,
   }) {
     _amorcer();
   }
@@ -30,6 +31,9 @@ class ApiSimulee implements ApiDschang {
 
   /// Attente du client après un problème signalé par le livreur (10 minutes, comme le serveur).
   final Duration delaiProbleme;
+
+  /// Achats payés en ligne avant chaque paiement en espèces, comme le serveur ; 0 : toujours permis.
+  final int achatsAvantEspeces;
 
   /// Intervalle entre deux changements de statut simulés dans le suivi de commande.
   final Duration pasSuivi;
@@ -917,6 +921,10 @@ class ApiSimulee implements ApiDschang {
       if (signalements >= 2 && saisie.modePaiement == ModePaiement.especes) {
         throw const ErreurApi('ESPECES_REFUSEES', statutHttp: 403);
       }
+      final manquants = _achatsManquants();
+      if (manquants > 0 && saisie.modePaiement == ModePaiement.especes) {
+        throw ErreurApi('ESPECES_APRES_ACHATS', statutHttp: 403, details: {'achatsManquants': manquants});
+      }
       if (!r.ouvertMaintenant) throw const ErreurApi('RESTAURANT_FERME', statutHttp: 422);
       final proposes = {
         ModeCommande.livraison: r.services.livraison,
@@ -1020,6 +1028,33 @@ class ApiSimulee implements ApiDschang {
     }
     return n;
   }
+
+  /// Comme le service Commandes : achats en ligne reçus depuis la dernière commande en espèces.
+  int _achatsManquants() {
+    final miennes = _commandes.values.where((c) => c.clientId == _moi.id).toList();
+    const sansSuite = {StatutCommande.refusee, StatutCommande.annulee};
+    final especes = miennes.where((c) => c.modePaiement == ModePaiement.especes && !sansSuite.contains(c.statut));
+    final derniere = especes.map((c) => c.creeLe).fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    bool recue(EtapeCommande e) =>
+        (e.statut == StatutCommande.livree || e.statut == StatutCommande.servie) &&
+        (derniere == null || e.le.isAfter(derniere));
+    final achats = miennes.where(
+      (c) =>
+          c.modePaiement == ModePaiement.mobileMoney &&
+          c.statutPaiement == StatutPaiementCommande.reussi &&
+          c.historique.any(recue),
+    );
+    return max(0, achatsAvantEspeces - achats.length);
+  }
+
+  @override
+  Future<EtatEspeces> lireEtatEspeces() => _attendre(() {
+    if (_signalements(_moi.id) >= 2) {
+      return EtatEspeces(disponible: false, achatsRequis: achatsAvantEspeces, nonRemises: true);
+    }
+    final manquants = _achatsManquants();
+    return EtatEspeces(disponible: manquants == 0, achatsRequis: achatsAvantEspeces, achatsManquants: manquants);
+  });
 
   @override
   Future<PageResultat<Commande>> listerMesCommandes({int page = 1, int taillePage = 20}) => _attendre(() {

@@ -672,7 +672,9 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Commande' }
         '403':
-          description: ESPECES_REFUSEES après 2 livraisons non remises, CLIENT_BLOQUE après 3
+          description: |
+            ESPECES_APRES_ACHATS : pas encore assez d'achats en ligne (`details.achatsManquants`) ;
+            ESPECES_REFUSEES après 2 livraisons non remises, CLIENT_BLOQUE après 3
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Erreur' }
@@ -695,6 +697,20 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - properties:
                       elements: { type: array, items: { $ref: '#/components/schemas/Commande' } }
+  /commandes/especes:
+    get:
+      operationId: lireEtatEspeces
+      tags: [commandes]
+      summary: Le client peut-il payer sa prochaine commande en espèces ?
+      description: |
+        Une commande en espèces pour 2 achats payés en ligne et reçus. Le compteur repart après chaque
+        commande en espèces, sauf si elle est refusée ou annulée.
+      responses:
+        '200':
+          description: Droit aux espèces
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatEspeces' }
   /commandes/{commandeId}:
     parameters: [{ $ref: '#/components/parameters/CommandeId' }]
     get:
@@ -2533,6 +2549,17 @@ components:
             properties:
               statut: { $ref: '#/components/schemas/StatutCourse' }
               le: { type: string, format: date-time }
+    EtatEspeces:
+      type: object
+      required: [disponible, achatsRequis, achatsManquants]
+      properties:
+        disponible: { type: boolean }
+        achatsRequis: { type: integer, description: 0 si les espèces sont toujours permises }
+        achatsManquants: { type: integer }
+        raison:
+          type: string
+          enum: [achats, non_remises]
+          description: Absente quand les espèces sont permises
     GainCourse:
       description: Présent pour le livreur, une fois la course finie
       type: object

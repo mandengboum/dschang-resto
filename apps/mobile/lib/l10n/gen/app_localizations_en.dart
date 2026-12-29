@@ -96,7 +96,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get erreurPaiementEnAttente => 'The payment isn\'t confirmed yet.';
 
   @override
-  String get erreurPaiementEchoue => 'The payment failed. Try again or pay cash.';
+  String get erreurPaiementEchoue => 'The payment failed. Please try again.';
 
   @override
   String get erreurCreneauComplet => 'This time slot is full. Pick another time.';
@@ -1570,7 +1570,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authAtoutReserver => 'Book your table in seconds.';
 
   @override
-  String get authAtoutPayer => 'Pay with MTN MoMo, Orange Money or cash.';
+  String get authAtoutPayer => 'Pay with MTN MoMo or Orange Money.';
 
   @override
   String get champCodeSms => 'Code received by SMS (6 digits)';
@@ -2380,7 +2380,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aidePayerR =>
-      'With MTN Mobile Money, Orange Money or cash. With Mobile Money, confirm the payment on your phone with your PIN. Never share your PIN with anyone.';
+      'With MTN Mobile Money or Orange Money: confirm the payment on your phone with your PIN. Never share your PIN with anyone. You can also pay in cash, once for every 2 purchases paid online and received.';
 
   @override
   String get aideSuivreQ => 'Where is my order?';
@@ -3033,7 +3033,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bienvenuePaiementTitre => 'Pay the way you like';
 
   @override
-  String get bienvenuePaiementTexte => 'With MTN MoMo, Orange Money or cash.';
+  String get bienvenuePaiementTexte => 'With MTN MoMo or Orange Money. Cash too, once every 2 online purchases.';
 
   @override
   String bienvenueEtape(int numero, int total) {
@@ -3484,4 +3484,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aideLivreurGainR =>
       'You see the amount before accepting. If the customer paid by Mobile Money, the platform sends it to your account as soon as you enter their code. If they pay in cash, you keep your pay and hand the rest to the restaurant.';
+
+  @override
+  String especesManquants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n more purchases paid online and received before you can pay in cash.',
+      one: '1 more purchase paid online and received before you can pay in cash.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String especesRegle(int n) {
+    return 'Available once every $n online purchases.';
+  }
+
+  @override
+  String get especesUnRestaurant => 'To pay in cash, order from one restaurant at a time.';
 }

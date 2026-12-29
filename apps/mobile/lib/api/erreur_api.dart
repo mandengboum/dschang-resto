@@ -83,6 +83,7 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'COLLABORATION_EXISTANTE' => l.erreurCollaborationExistante,
     'CODE_REMISE_INVALIDE' => l.erreurCodeRemiseInvalide,
     'TROP_D_ESSAIS_CODE' => l.erreurTropDEssaisCode,
+    'ESPECES_APRES_ACHATS' => l.especesManquants((details?['achatsManquants'] as num?)?.toInt() ?? 2),
     'ESPECES_REFUSEES' => l.erreurEspecesRefusees,
     'CLIENT_BLOQUE' => l.erreurClientBloque,
     'TROP_LOIN_DU_CLIENT' => l.erreurTropLoinDuClient,

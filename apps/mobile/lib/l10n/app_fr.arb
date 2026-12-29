@@ -35,7 +35,7 @@
   "erreurRestaurantFerme": "Ce restaurant est fermé pour le moment.",
   "erreurHorsZone": "Ce quartier n'est pas desservi par le restaurant.",
   "erreurPaiementEnAttente": "Le paiement n'est pas encore confirmé.",
-  "erreurPaiementEchoue": "Le paiement a échoué. Réessayez ou payez en espèces.",
+  "erreurPaiementEchoue": "Le paiement a échoué. Réessayez.",
   "erreurCreneauComplet": "Ce créneau est complet. Choisissez une autre heure.",
   "erreurReservationsFermees": "Ce restaurant ne prend pas de réservation pour l'instant.",
   "erreurDatePassee": "Cette date est déjà passée.",
@@ -850,7 +850,7 @@
   "authAccroche": "Les saveurs de Dschang, à portée de main.",
   "authAtoutCommander": "Commandez dans les restaurants de votre quartier, livrés ou à emporter.",
   "authAtoutReserver": "Réservez votre table en quelques secondes.",
-  "authAtoutPayer": "Payez par MTN MoMo, Orange Money ou en espèces.",
+  "authAtoutPayer": "Payez par MTN MoMo ou Orange Money.",
   "champCodeSms": "Code reçu par SMS (6 chiffres)",
   "champNom": "Nom complet",
   "champRequis": "Champ requis",
@@ -1265,7 +1265,7 @@
   "aideCommanderQ": "Comment commander ?",
   "aideCommanderR": "Ouvrez un restaurant, ajoutez des plats au panier, puis choisissez la livraison, le retrait ou le service sur place, selon ce que le restaurant propose.",
   "aidePayerQ": "Comment payer ?",
-  "aidePayerR": "Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.",
+  "aidePayerR": "Par MTN Mobile Money ou Orange Money : confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne. Vous pouvez aussi payer en espèces, une fois tous les 2 achats payés en ligne et reçus.",
   "aideSuivreQ": "Où en est ma commande ?",
   "aideSuivreR": "Ouvrez l'onglet Commandes puis votre commande. Le suivi montre chaque étape et, quand le livreur la partage, sa position sur la carte.",
   "aideCodeQ": "À quoi sert le code de remise ?",
@@ -1478,7 +1478,7 @@
   "bienvenueTableTitre": "Réservez votre table",
   "bienvenueTableTexte": "Choisissez la date, l'heure et le nombre de places. Le restaurant vous répond dans l'app.",
   "bienvenuePaiementTitre": "Payez comme vous voulez",
-  "bienvenuePaiementTexte": "Par MTN MoMo, Orange Money ou en espèces.",
+  "bienvenuePaiementTexte": "Par MTN MoMo ou Orange Money. En espèces aussi, une fois tous les 2 achats en ligne.",
   "bienvenueEtape": "Écran {numero} sur {total}",
   "@bienvenueEtape": {
     "placeholders": {
@@ -1638,5 +1638,10 @@
   "restoCourseGain": "Le livreur gagne {montant}, payé par la plateforme.",
   "@restoCourseGain": {"placeholders": {"montant": {"type": "String"}}},
   "aideLivreurGainQ": "Comment suis-je payé ?",
-  "aideLivreurGainR": "Vous voyez le montant avant d'accepter. Si le client a payé par Mobile Money, la plateforme l'envoie sur votre compte dès que vous saisissez son code. S'il paie en espèces, vous gardez votre gain et remettez le reste au restaurant."
+  "aideLivreurGainR": "Vous voyez le montant avant d'accepter. Si le client a payé par Mobile Money, la plateforme l'envoie sur votre compte dès que vous saisissez son code. S'il paie en espèces, vous gardez votre gain et remettez le reste au restaurant.",
+  "especesManquants": "{n, plural, =1{Encore 1 achat payé en ligne et reçu pour pouvoir payer en espèces.} other{Encore {n} achats payés en ligne et reçus pour pouvoir payer en espèces.}}",
+  "@especesManquants": {"placeholders": {"n": {"type": "int"}}},
+  "especesRegle": "Possible une fois tous les {n} achats en ligne.",
+  "@especesRegle": {"placeholders": {"n": {"type": "int"}}},
+  "especesUnRestaurant": "En espèces, commandez dans un seul restaurant à la fois."
 }

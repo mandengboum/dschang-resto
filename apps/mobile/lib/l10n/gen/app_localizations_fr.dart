@@ -96,7 +96,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get erreurPaiementEnAttente => 'Le paiement n\'est pas encore confirmé.';
 
   @override
-  String get erreurPaiementEchoue => 'Le paiement a échoué. Réessayez ou payez en espèces.';
+  String get erreurPaiementEchoue => 'Le paiement a échoué. Réessayez.';
 
   @override
   String get erreurCreneauComplet => 'Ce créneau est complet. Choisissez une autre heure.';
@@ -1582,7 +1582,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get authAtoutReserver => 'Réservez votre table en quelques secondes.';
 
   @override
-  String get authAtoutPayer => 'Payez par MTN MoMo, Orange Money ou en espèces.';
+  String get authAtoutPayer => 'Payez par MTN MoMo ou Orange Money.';
 
   @override
   String get champCodeSms => 'Code reçu par SMS (6 chiffres)';
@@ -2399,7 +2399,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aidePayerR =>
-      'Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.';
+      'Par MTN Mobile Money ou Orange Money : confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne. Vous pouvez aussi payer en espèces, une fois tous les 2 achats payés en ligne et reçus.';
 
   @override
   String get aideSuivreQ => 'Où en est ma commande ?';
@@ -3064,7 +3064,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bienvenuePaiementTitre => 'Payez comme vous voulez';
 
   @override
-  String get bienvenuePaiementTexte => 'Par MTN MoMo, Orange Money ou en espèces.';
+  String get bienvenuePaiementTexte =>
+      'Par MTN MoMo ou Orange Money. En espèces aussi, une fois tous les 2 achats en ligne.';
 
   @override
   String bienvenueEtape(int numero, int total) {
@@ -3518,4 +3519,23 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get aideLivreurGainR =>
       'Vous voyez le montant avant d\'accepter. Si le client a payé par Mobile Money, la plateforme l\'envoie sur votre compte dès que vous saisissez son code. S\'il paie en espèces, vous gardez votre gain et remettez le reste au restaurant.';
+
+  @override
+  String especesManquants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Encore $n achats payés en ligne et reçus pour pouvoir payer en espèces.',
+      one: 'Encore 1 achat payé en ligne et reçu pour pouvoir payer en espèces.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String especesRegle(int n) {
+    return 'Possible une fois tous les $n achats en ligne.';
+  }
+
+  @override
+  String get especesUnRestaurant => 'En espèces, commandez dans un seul restaurant à la fois.';
 }

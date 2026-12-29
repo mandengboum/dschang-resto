@@ -133,6 +133,8 @@ export const CODES_ERREUR_METIER = {
     MODE_NON_LIVRAISON: 422,
     /** Trop de livraisons non remises : paiement en espèces refusé, Mobile Money accepté. */
     ESPECES_REFUSEES: 403,
+    /** Pas encore assez d'achats en ligne pour payer en espèces (`details.achatsManquants`). */
+    ESPECES_APRES_ACHATS: 403,
     /** Trop de livraisons non remises : le client ne peut plus commander. */
     CLIENT_BLOQUE: 403,
   },

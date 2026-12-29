@@ -63,7 +63,7 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
     [
       'Le prix des plats, les frais de livraison et le total sont affichés en FCFA avant que vous validiez la commande.',
       "La vente est conclue quand le restaurant accepte la commande. Il peut la refuser, par exemple si un plat n'est plus disponible.",
-      'Le paiement se fait par Mobile Money ou en espèces, selon ce que propose le restaurant.',
+      'Le paiement se fait par Mobile Money. Vous pouvez payer en espèces une fois tous les 2 achats payés en ligne et reçus.',
       "Tant que le restaurant n'a pas accepté la commande, vous pouvez l'annuler gratuitement depuis son suivi.",
       "Les repas sont préparés à la demande et périssables : une fois acceptée par le restaurant, la commande ne peut être ni annulée ni retournée, sauf erreur ou problème de qualité.",
       'Vérifiez votre commande à la réception et signalez tout problème le jour même.',
@@ -252,7 +252,7 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
     [
       'The price of the dishes, the delivery fee and the total are shown in FCFA before you confirm the order.',
       'The sale is concluded when the restaurant accepts the order. It may decline it, for example if a dish is no longer available.',
-      'You pay by Mobile Money or in cash, depending on what the restaurant offers.',
+      'You pay by Mobile Money. You can pay in cash once for every 2 purchases paid online and received.',
       'Until the restaurant has accepted the order, you can cancel it free of charge from its tracking page.',
       'Meals are made to order and perishable: once the restaurant has accepted the order, it cannot be cancelled or returned, except in case of a mistake or a quality problem.',
       'Check your order when you receive it and report any problem the same day.',

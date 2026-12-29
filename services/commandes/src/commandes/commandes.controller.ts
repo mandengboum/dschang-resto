@@ -130,6 +130,12 @@ export class CommandesController {
     return this.service.listerMesCommandes(identite, p, t);
   }
 
+  // Avant `commandes/:commandeId`, qui prendrait « especes » pour un id.
+  @Get('commandes/especes')
+  especes(@Req() req: Request) {
+    return this.service.etatEspeces(exigerIdentite(req));
+  }
+
   @Get('commandes/:commandeId')
   lire(@Req() req: Request, @Param('commandeId') commandeId: string) {
     const identite = exigerIdentite(req);
