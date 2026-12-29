@@ -18,7 +18,7 @@ function erreur(res: Response, statut: number, code: string, message: string) {
 // Flux temps réel (Server-Sent Events) servis par la passerelle depuis NATS JetStream.
 // Commandes : à chaque événement commandes.commande.*, la commande est relue par
 // `commandes.commande.lire` puis envoyée en `event: commande`.
-// Courses : à chaque `livraisons.course.statut_change`, la course est relue par
+// Courses : à chaque `livraisons.course.statut_change` ou `plat_remis`, la course est relue par
 // `livraisons.course.lire` puis envoyée en `event: course`.
 // L'`id` SSE est la séquence JetStream : avec `Last-Event-ID`, le client reprend où il en était.
 @Controller()
@@ -102,7 +102,8 @@ export class FluxController {
       return erreur(res, 503, 'SERVICE_INDISPONIBLE', 'Service momentanément indisponible.');
     }
     await this.diffuser(req, res, 'LIVRAISONS', 'course', (e) =>
-      e.sujet === 'livraisons.course.statut_change' &&
+      (e.sujet === 'livraisons.course.statut_change' ||
+        e.sujet === 'livraisons.course.plat_remis') &&
       (e.donnees as { courseId?: string }).courseId === courseId
         ? () => this.source.lireCourse(courseId)
         : undefined,

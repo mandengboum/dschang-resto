@@ -37,6 +37,11 @@ export interface CourseApi {
   telephoneClient?: string;
   position?: { lat: number; lng: number };
   positionLivreur?: { lat: number; lng: number; le: string };
+  /** Heure où le plat doit être prêt, et s'il l'est déjà. */
+  preteVers?: string;
+  platPret?: boolean;
+  /** Heure où le restaurant a dit avoir remis le plat au livreur. */
+  platRemisLe?: string;
   aEncaisser: number;
   fraisLivraison: number;
   codeRemise?: string;
@@ -163,6 +168,9 @@ export class CoursesService {
           }
         : {}),
       ...(course.positionLivreur ? { positionLivreur: course.positionLivreur } : {}),
+      ...(course.preteVers ? { preteVers: course.preteVers } : {}),
+      ...(course.platPret !== undefined ? { platPret: course.platPret } : {}),
+      ...(course.platRemisLe ? { platRemisLe: course.platRemisLe } : {}),
       aEncaisser: course.aEncaisser,
       fraisLivraison: course.fraisLivraison,
       ...(vue.code && CODE_UTILE.includes(course.statut)
@@ -291,13 +299,35 @@ export class CoursesService {
     });
   }
 
-  /** Commande annulée ou refusée : la course est annulée si elle n'est pas encore récupérée. */
+  /** Heure prévue du plat : le livreur sait quand venir au restaurant. */
+  async surEstimation(
+    e: Evenement<'commandes.commande.estimation_change'>,
+  ): Promise<'applique' | 'doublon' | 'ignore'> {
+    return this.depot.base.transaction(async (c) => {
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      const { commandeId, preteVers } = e.donnees;
+      const n = await this.depot.majPreparation(c, commandeId, { preteVers: new Date(preteVers) });
+      return n > 0 ? 'applique' : 'ignore';
+    });
+  }
+
+  /**
+   * Commande annulée ou refusée : la course est annulée si elle n'est pas encore récupérée.
+   * Commande prête : le livreur le voit sur sa course.
+   */
   async surStatutCommande(
     e: Evenement<'commandes.commande.statut_change'>,
-  ): Promise<'annulee' | 'doublon' | 'ignore'> {
+  ): Promise<'annulee' | 'prete' | 'doublon' | 'ignore'> {
     return this.depot.base.transaction(async (c) => {
       if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
       const { nouveau, commandeId, parUtilisateurId, motif } = e.donnees;
+      if (nouveau === 'prete') {
+        await this.depot.majPreparation(c, commandeId, {
+          preteVers: new Date(e.produitLe),
+          platPret: true,
+        });
+        return 'prete';
+      }
       if (nouveau !== 'annulee' && nouveau !== 'refusee') return 'ignore';
       const course = await this.depot.lireCourseParCommande(commandeId, c, true);
       if (!course || !coursePermise(course.statut, 'annulee')) return 'ignore';
@@ -410,24 +440,10 @@ export class CoursesService {
     // `recuperee` exige la commande `prete` : lue chez Commandes, hors transaction.
     let aEncaisser: number | undefined;
     if (vers === 'recuperee' && coursePermise(course.statut, vers)) {
-      const infos = await this.sources.livraisonCommande(course.commandeId);
-      if (!infos.ok) {
-        throw new ErreurMetier('SERVICE_INDISPONIBLE', { requete: 'commandes.commande.livraison' });
-      }
-      // `en_route` : commande partie avant d'avoir un livreur dans l'application.
-      if (infos.valeur.statut !== 'prete' && infos.valeur.statut !== 'en_route') {
-        throw new ErreurMetier('TRANSITION_INTERDITE', {
-          de: course.statut,
-          vers,
-          commande: infos.valeur.statut,
-        });
-      }
-      aEncaisser = infos.valeur.aEncaisser;
+      const infos = await this.exigerPlatPret(course, vers);
+      aEncaisser = infos.aEncaisser;
       if (!course.livraison) {
-        await this.depot.majInfosLivraison(course.id, {
-          livraison: infos.valeur.livraison,
-          aEncaisser,
-        });
+        await this.depot.majInfosLivraison(course.id, { livraison: infos.livraison, aEncaisser });
       }
     }
 
@@ -511,6 +527,68 @@ export class CoursesService {
       throw new ErreurMetier('CODE_REMISE_INVALIDE', { essaisRestants: resultat.faux });
     }
     return this.versApi((await this.depot.lireCourse(courseId))!, { preuve: role === 'livreur' });
+  }
+
+  /** Plat prêt chez Commandes, sinon 409 ; 503 si Commandes ne répond pas. */
+  private async exigerPlatPret(course: Course, vers: StatutCourse) {
+    const infos = await this.sources.livraisonCommande(course.commandeId);
+    if (!infos.ok) {
+      throw new ErreurMetier('SERVICE_INDISPONIBLE', { requete: 'commandes.commande.livraison' });
+    }
+    // `en_route` : commande partie avant d'avoir un livreur dans l'application.
+    if (infos.valeur.statut !== 'prete' && infos.valeur.statut !== 'en_route') {
+      throw new ErreurMetier('TRANSITION_INTERDITE', {
+        de: course.statut,
+        vers,
+        commande: infos.valeur.statut,
+      });
+    }
+    return infos.valeur;
+  }
+
+  /**
+   * Restaurateur propriétaire ou admin : « plat remis au livreur ». Le livreur confirme de son côté avec
+   * `recuperee`, avant ou après : aucun des deux n'attend l'autre. Redemander ne change rien.
+   */
+  async confirmerRemise(
+    identite: Identite,
+    courseId: string,
+    correlationId?: string,
+  ): Promise<CourseApi> {
+    const course = await this.exigerCourse(courseId);
+    await this.droits.exigerGestionnaire(identite, course.restaurantId);
+    if (course.statut === 'acceptee') await this.exigerPlatPret(course, 'recuperee');
+    await this.depot.base.transaction(async (c) => {
+      const cr = (await this.depot.lireCourse(courseId, c, true))!;
+      if ((cr.statut !== 'acceptee' && cr.statut !== 'recuperee') || !cr.livreurId) {
+        throw new ErreurMetier('TRANSITION_INTERDITE', { de: cr.statut, vers: cr.statut });
+      }
+      if (cr.platRemisLe) return;
+      await this.depot.marquerPlatRemis(c, cr.id, new Date());
+      await this.depot.historiser(
+        c,
+        cr.id,
+        cr.statut,
+        cr.statut,
+        cr.livreurId,
+        identite.utilisateurId,
+        'plat remis au livreur',
+      );
+      await ajouterEvenement(
+        c,
+        'livraisons.course.plat_remis',
+        {
+          courseId: cr.id,
+          commandeId: cr.commandeId,
+          restaurantId: cr.restaurantId,
+          clientId: cr.clientId,
+          livreurId: cr.livreurId,
+          dejaRecupere: cr.statut === 'recuperee',
+        },
+        correlationId,
+      );
+    });
+    return this.versApi((await this.depot.lireCourse(courseId))!);
   }
 
   /**

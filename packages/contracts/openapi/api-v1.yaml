@@ -712,7 +712,7 @@ paths:
     post:
       operationId: changerStatutCommande
       tags: [commandes]
-      summary: Changer le statut (restaurateur ; le client peut seulement annuler une commande `recue`)
+      summary: Changer le statut (restaurateur ; le client annule une commande `recue`, ou `acceptee` à partir de `annulableLe`)
       requestBody:
         required: true
         content:
@@ -723,6 +723,11 @@ paths:
               properties:
                 statut: { $ref: '#/components/schemas/StatutCommande' }
                 motif: { type: string, description: Requis pour refusee et annulee }
+                preparationMinutes:
+                  type: integer
+                  minimum: 5
+                  maximum: 120
+                  description: Avec acceptee - temps de préparation ; sans lui, le délai habituel du restaurant
       responses:
         '200':
           description: Commande mise à jour
@@ -734,6 +739,28 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Erreur' }
+  /commandes/{commandeId}/preparation:
+    parameters: [{ $ref: '#/components/parameters/CommandeId' }]
+    post:
+      operationId: ajouterTempsPreparation
+      tags: [commandes]
+      summary: Ajouter du temps de préparation (restaurateur, commande acceptee ou en_preparation). Le client reçoit la nouvelle heure.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [minutes]
+              properties:
+                minutes: { type: integer, minimum: 5, maximum: 60 }
+      responses:
+        '200':
+          description: Commande avec sa nouvelle heure
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commande' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /restaurants/{restaurantId}/commandes:
     parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
     get:
@@ -1539,6 +1566,19 @@ paths:
               schema: { $ref: '#/components/schemas/Course' }
         '409': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/remise:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [livraisons]
+      operationId: confirmerRemiseLivreur
+      summary: Restaurateur - plat remis au livreur (course acceptee ou recuperee, plat prêt). Le livreur confirme de son côté avec recuperee.
+      responses:
+        '200':
+          description: Remise notée ; sans effet si elle l'était déjà
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Course' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /courses/{courseId}/probleme:
     parameters: [{ $ref: '#/components/parameters/CourseId' }]
     post:
@@ -2341,6 +2381,32 @@ components:
               statut: { $ref: '#/components/schemas/StatutCommande' }
               le: { type: string, format: date-time }
               motif: { type: string }
+        trajetMinutes:
+          { type: integer, description: Trajet estimé du restaurant au client (livraison) }
+        preparationMinutes: { type: integer, description: Temps choisi par le restaurant }
+        preteVers: { type: string, format: date-time, description: Heure où le plat doit être prêt }
+        promiseLe:
+          type: string
+          format: date-time
+          description: Heure annoncée à l'acceptation ; ne change plus, le retard se mesure par rapport à elle
+        arriveeVers:
+          type: string
+          format: date-time
+          description: |
+            Fin de la fourchette annoncée (le début est 10 minutes avant), recalculée à chaque étape.
+            Livraison, ou plat prêt sans livraison. Absente avant l'acceptation.
+        annulableLe:
+          type: string
+          format: date-time
+          description: Commande acceptee mais pas commencée - le client peut l'annuler à partir de cette heure
+        retard:
+          type: object
+          description: Livrée après promiseLe ; visible du restaurateur et de l'admin, dans les listes seulement
+          required: [minutes, restaurantMinutes, livreurMinutes]
+          properties:
+            minutes: { type: integer }
+            restaurantMinutes: { type: integer }
+            livreurMinutes: { type: integer }
         creeLe: { type: string, format: date-time }
     StatutReservation:
       { type: string, enum: [demandee, confirmee, refusee, annulee, honoree, absent] }
@@ -2485,6 +2551,10 @@ components:
               required: [le]
               properties:
                 le: { type: string, format: date-time }
+        preteVers: { type: string, format: date-time, description: Heure où le plat doit être prêt }
+        platPret: { type: boolean }
+        platRemisLe:
+          { type: string, format: date-time, description: Le restaurant dit avoir remis le plat }
         aEncaisser: { $ref: '#/components/schemas/Montant' }
         fraisLivraison: { $ref: '#/components/schemas/Montant' }
         codeRemise: { type: string, description: Présent uniquement pour le client de la commande }

@@ -86,6 +86,7 @@ export interface Contexte {
 
 export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
+  process.env.RETARDS_INTERVALLE_MS = '0';
   const base = new Base(BASE_TEST);
   await base.migrer();
   await base.vider();

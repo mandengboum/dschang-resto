@@ -762,6 +762,10 @@ export class RestaurantsService {
       statut: l.statut === 'valide' ? ('valide' as const) : ('autre' as const),
       services: { livraison: l.livraison, emporter: l.emporter, reservation: l.reservation },
       fraisLivraison: l.frais_livraison,
+      ...(l.position_lat !== null && l.position_lng !== null
+        ? { position: { lat: l.position_lat, lng: l.position_lng } }
+        : {}),
+      delaiPreparationMinutes: l.delai_preparation_minutes,
       zoneLivraison: l.zone_livraison,
       plats: rows.map((p) => ({
         platId: p._id,

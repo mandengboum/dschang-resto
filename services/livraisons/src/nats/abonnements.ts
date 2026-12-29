@@ -15,6 +15,7 @@ import { RepondeurRequetes } from './repondeur.js';
 export const SUJETS_COMMANDES = [
   'commandes.commande.creee',
   'commandes.commande.statut_change',
+  'commandes.commande.estimation_change',
 ] as const;
 export const SUJETS_COMPTE = ['comptes.utilisateur.supprime'] as const;
 const REESSAI_MS = 5_000;
@@ -30,12 +31,15 @@ export async function traiterEvenementCommande(
   if (e.sujet === 'commandes.commande.statut_change') {
     return courses.surStatutCommande(e as Evenement<'commandes.commande.statut_change'>);
   }
+  if (e.sujet === 'commandes.commande.estimation_change') {
+    return courses.surEstimation(e as Evenement<'commandes.commande.estimation_change'>);
+  }
   return 'ignore';
 }
 
 /**
  * Branche Livraisons sur NATS : répond aux requêtes internes (`livraisons.restaurant.livreurs`,
- * `livraisons.course.lire`) et consomme `commandes.commande.creee/statut_change` et
+ * `livraisons.course.lire`) et consomme `commandes.commande.creee/statut_change/estimation_change` et
  * `comptes.utilisateur.supprime` par des consommateurs JetStream durables. Tout est retenté en
  * arrière-plan tant que NATS ou les flux de ces services manquent.
  */
@@ -127,7 +131,11 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     const jsm = await jetstreamManager(nc);
     await jsm.streams.info(flux);
     try {
-      await jsm.consumers.info(flux, durable);
+      const { config } = await jsm.consumers.info(flux, durable);
+      // Consommateur créé par une version précédente : on lui ajoute les nouveaux sujets.
+      const actuels = config.filter_subjects ?? [config.filter_subject];
+      if (sujets.some((s) => !actuels.includes(s)))
+        await jsm.consumers.update(flux, durable, { filter_subjects: [...sujets] });
     } catch {
       await jsm.consumers.add(flux, {
         durable_name: durable,

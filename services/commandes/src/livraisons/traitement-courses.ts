@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { marquerTraite } from '@resto/base-mongo';
 import type { Evenement, StatutCommande } from '@resto/contracts';
 import { CommandesService } from '../commandes/commandes.service.js';
+import { mesurerRetard } from '../domaine/estimation.js';
 import { DepotCommandes, type CommandeStockee } from '../commandes/depot.js';
 import { appliquerStatut } from '../commandes/transitions.js';
 
@@ -18,6 +19,7 @@ export const SUJETS_RECLAMATION = ['livraisons.reclamation.tranchee'] as const;
  *   et une commande en espèces passe alors à `statutPaiement` `reussi` (+ `paiement_change`).
  * - `non_remise` la clôt en `non_remise` ; si le livreur a encaissé tout le montant (client parti avec
  *   le repas sans donner le code), le paiement en espèces passe aussi à `reussi`.
+ * L'heure de chaque étape est gardée : à la livraison, le retard est réparti entre restaurant et livreur.
  * Une transition déjà faite n'est pas refaite ; un `id` déjà traité est ignoré.
  */
 @Injectable()
@@ -47,6 +49,20 @@ export class TraitementCourses {
         statut: d.nouveau,
         ...(livreurId ? { livreurId } : {}),
       });
+
+      const le = new Date(e.produitLe);
+      if (d.nouveau !== d.ancien) {
+        const temps =
+          d.nouveau === 'acceptee'
+            ? { courseAccepteeLe: le }
+            : d.nouveau === 'recuperee'
+              ? { recupereeLe: le }
+              : d.nouveau === 'a_attribuer'
+                ? { courseAccepteeLe: undefined }
+                : {};
+        await this.depot.majTemps(c, cmd.id, temps);
+        cmd = { ...cmd, temps: { ...cmd.temps, ...temps } };
+      }
 
       const cible: StatutCommande | undefined =
         d.nouveau === 'recuperee'
@@ -84,6 +100,11 @@ export class TraitementCourses {
           undefined,
           e.correlationId,
         );
+      }
+      if (d.nouveau === 'livree' && etapes.length > 0) {
+        const prete = cmd.historique.find((h) => h.statut === 'prete')?.le;
+        const retard = mesurerRetard(cmd.temps, prete ? new Date(prete) : undefined, le);
+        if (retard) await this.depot.enregistrerRetard(c, cmd.id, retard);
       }
       const encaisse =
         cible === 'livree' ||

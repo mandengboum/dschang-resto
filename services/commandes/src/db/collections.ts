@@ -43,6 +43,18 @@ export interface DocCommande {
   /** Renseigné tant qu'un livreur tient la course (proposée, acceptée, récupérée, livrée). */
   livreur_id: string | null;
   statut_course: StatutCourse | null;
+  /** Temps de la commande (voir `domaine/estimation.ts`) ; absents d'une commande d'avant les estimations. */
+  delai_preparation?: number | null;
+  trajet_minutes?: number | null;
+  preparation_minutes?: number | null;
+  prete_vers?: Date | null;
+  prete_vers_initiale?: Date | null;
+  promise_le?: Date | null;
+  arrivee_vers?: Date | null;
+  retards_prevenus?: number | null;
+  course_acceptee_le?: Date | null;
+  recuperee_le?: Date | null;
+  retard?: { minutes: number; restaurant_minutes: number; livreur_minutes: number } | null;
   /** L'admin a donné raison au client : la commande ne compte plus dans ses signalements. */
   signalement_annule: boolean;
   lignes: {
@@ -113,6 +125,23 @@ export const COLLECTIONS: Collection[] = [
           'non_remise',
         ),
       ),
+      delai_preparation: ouNul(entier(0)),
+      trajet_minutes: ouNul(entier(0)),
+      preparation_minutes: ouNul(entier(0)),
+      prete_vers: ouNul(instant),
+      prete_vers_initiale: ouNul(instant),
+      promise_le: ouNul(instant),
+      arrivee_vers: ouNul(instant),
+      retards_prevenus: ouNul(entier(0)),
+      course_acceptee_le: ouNul(instant),
+      recuperee_le: ouNul(instant),
+      retard: ouNul(
+        sousDocument({
+          minutes: entier(1),
+          restaurant_minutes: entier(0),
+          livreur_minutes: entier(0),
+        }),
+      ),
       signalement_annule: booleen,
       lignes: liste(
         sousDocument({
@@ -141,6 +170,7 @@ export const COLLECTIONS: Collection[] = [
       { key: { restaurant_id: 1, cree_le: -1 }, name: 'commandes_restaurant' },
       { key: { cree_le: -1 }, name: 'commandes_recentes' },
       { key: { livreur_id: 1, statut: 1 }, name: 'commandes_livreur' },
+      { key: { statut: 1, arrivee_vers: 1 }, name: 'commandes_retard' },
     ],
   },
   { nom: 'compteurs_numeros', champs: { _id: uuid, dernier: entier(1) } },

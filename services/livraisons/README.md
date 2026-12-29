@@ -20,6 +20,7 @@ Livreurs du restaurant et indépendants, collaborations, courses avec code de re
 | GET     | `/commandes/{id}/course`                     | client (avec `codeRemise`), livreur de la course, restaurateur, admin |
 | POST    | `/courses/{id}/attribution`                  | restaurateur propriétaire ou admin                                    |
 | POST    | `/courses/{id}/statut`                       | livreur de la course ; restaurateur (`a_attribuer` : retirer)         |
+| POST    | `/courses/{id}/remise`                       | restaurateur propriétaire ou admin (plat remis au livreur)            |
 | PUT     | `/courses/{id}/position`                     | livreur de la course (`acceptee` ou `recuperee`)                      |
 | POST    | `/courses/{id}/code/reinitialisation`        | restaurateur propriétaire ou admin                                    |
 | POST    | `/courses/{id}/probleme`                     | livreur de la course (`recuperee`)                                    |

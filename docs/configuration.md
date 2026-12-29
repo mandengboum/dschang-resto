@@ -309,4 +309,5 @@ réseau local (`http://192.168.1.20:3000/api/v1`) ; sur l'émulateur Android, `h
 | `BCRYPT_COUT`               | comptes       | 12                      | coût du hachage des mots de passe                                  |
 | `PAIEMENTS_URL_PUBLIQUE`    | paiements     | `http://localhost:3005` | adresse par laquelle le simulateur rappelle le service             |
 | `PROBLEMES_INTERVALLE_MS`   | livraisons    | 15000                   | fermeture des livraisons sans code (0 désactive)                   |
+| `RETARDS_INTERVALLE_MS`     | commandes     | 60000                   | relève des livraisons en retard (0 désactive)                      |
 | `RAPPELS_INTERVALLE_MS`     | notifications | 60000                   | relecture des rappels de réservation (0 désactive)                 |

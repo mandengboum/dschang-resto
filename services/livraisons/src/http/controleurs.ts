@@ -417,6 +417,17 @@ export class CoursesController {
     );
   }
 
+  @Post('courses/:courseId/remise')
+  @HttpCode(200)
+  confirmerRemise(@Req() req: Request, @Param('courseId') courseId: string) {
+    const identite = exigerIdentite(req);
+    return this.courses.confirmerRemise(
+      identite,
+      idOuIntrouvable(courseId, 'COURSE_INTROUVABLE'),
+      correlation(req),
+    );
+  }
+
   @Put('courses/:courseId/position')
   @HttpCode(204)
   async envoyerPosition(

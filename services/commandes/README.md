@@ -10,6 +10,7 @@ Passer une commande (sur place, à emporter, livraison) et suivre ses statuts. P
 | GET     | `/commandes?page&taillePage`                  | utilisateur connecté (les siennes)                       |
 | GET     | `/commandes/{id}`                             | client de la commande, restaurateur du restaurant, admin |
 | POST    | `/commandes/{id}/statut`                      | client (annuler) ; restaurateur propriétaire ou admin    |
+| POST    | `/commandes/{id}/preparation`                 | restaurateur propriétaire ou admin (ajouter du temps)    |
 | GET     | `/restaurants/{id}/commandes?statut=a,b&date` | restaurateur propriétaire ou admin                       |
 
 Les flux SSE (`/commandes/{id}/flux`, `/restaurants/{id}/commandes/flux`) sont servis par la passerelle, qui relit
@@ -25,8 +26,10 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
   `PLAT_INDISPONIBLE` (`details.platIds`). Restaurant inconnu : 404 `RESTAURANT_INTROUVABLE`.
 - **Numéro** lisible par restaurant (`DR-0001`, `DR-0002`…), tiré d'un compteur verrouillé dans la transaction.
 - **Statuts** : `transitionCommandePermise` des contrats, sinon 409 `TRANSITION_INTERDITE`. Le client ne peut
-  qu'annuler une commande `recue`. Motif obligatoire pour `refusee` et `annulee` (400 `MOTIF_REQUIS`). Une commande
+  qu'annuler une commande `recue`, ou `acceptee` à partir de `annulableLe`. Motif obligatoire pour `refusee` et `annulee` (400 `MOTIF_REQUIS`). Une commande
   Mobile Money ne passe à `acceptee` qu'avec un paiement `reussi` (409 `PAIEMENT_EN_ATTENTE`).
+- **Temps** (`src/domaine/estimation.ts`) : heure prévue à chaque étape, retards annoncés au client, retard réparti
+  entre restaurant et livreur. Règles dans [docs/architecture.md](../../docs/architecture.md).
 - **Paiement** : `statutPaiement` vaut `a_encaisser` (espèces, `reussi` quand la commande est livrée, retirée ou
   servie) ou `en_attente` (Mobile Money), puis suit
   `paiements.paiement.reussi/echoue` (consommateur durable `commandes-paiements` sur le flux `PAIEMENTS`). Un succès
@@ -55,7 +58,8 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
 
 ## Variables
 
-`PORT` (3003), `MONGODB_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais).
+`PORT` (3003), `MONGODB_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais),
+`RETARDS_INTERVALLE_MS` (60000 ; 0 désactive la relève des retards).
 Collections, règles et index (`src/db/collections.ts`) sont créés au démarrage.
 
 ## Tests

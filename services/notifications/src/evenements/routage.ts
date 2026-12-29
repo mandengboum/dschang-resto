@@ -40,6 +40,7 @@ export const SUJETS_ECOUTES = [
   'commandes.commande.creee',
   'commandes.commande.statut_change',
   'commandes.commande.paiement_change',
+  'commandes.commande.estimation_change',
   'reservations.reservation.creee',
   'reservations.reservation.statut_change',
   'livraisons.livreur.inscrit',
@@ -48,6 +49,7 @@ export const SUJETS_ECOUTES = [
   'livraisons.collaboration.acceptee',
   'livraisons.collaboration.refusee',
   'livraisons.course.statut_change',
+  'livraisons.course.plat_remis',
   'livraisons.course.code_bloque',
   'livraisons.probleme.signale',
   'livraisons.reclamation.ouverte',
@@ -184,6 +186,24 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
         },
       ];
     }
+    case 'commandes.commande.estimation_change': {
+      const d = (e as Evenement<'commandes.commande.estimation_change'>).donnees;
+      // À l'acceptation, le client reçoit déjà « votre commande a été acceptée ».
+      if (d.cause === 'acceptation') return [];
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: {
+            type: 'commande_retard',
+            cause: d.cause,
+            arriveeVers: d.arriveeVers,
+            ...(restaurant ? { restaurant } : {}),
+          },
+          lien: `/commandes/${d.commandeId}`,
+        },
+      ];
+    }
     case 'reservations.reservation.creee': {
       const d = (e as Evenement<'reservations.reservation.creee'>).donnees;
       return pourProprietaire(
@@ -261,6 +281,18 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
         {
           utilisateurId: d.livreurId,
           gabarit: { type: 'course_proposee', ...(restaurant ? { restaurant } : {}) },
+          lien: `/commandes/${d.commandeId}/course`,
+        },
+      ];
+    }
+    case 'livraisons.course.plat_remis': {
+      const d = (e as Evenement<'livraisons.course.plat_remis'>).donnees;
+      if (d.dejaRecupere) return [];
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: { type: 'plat_remis', ...(restaurant ? { restaurant } : {}) },
           lien: `/commandes/${d.commandeId}/course`,
         },
       ];

@@ -1,10 +1,12 @@
 import type { StatutCommande, StatutPaiementCommande } from '@resto/contracts';
 import { ajouterEvenement, type Acces } from '@resto/base-mongo';
+import { tempsApres } from '../domaine/estimation.js';
 import type { CommandeStockee, DepotCommandes } from './depot.js';
 
 /**
  * Applique un changement de statut déjà autorisé : statut, historique et événement
- * `commandes.commande.statut_change`, dans la transaction `c`. Renvoie la commande à jour (en mémoire).
+ * `commandes.commande.statut_change`, dans la transaction `c`. L'heure prévue est recalculée, et annoncée
+ * (`estimation_change`) à l'acceptation ou si elle recule. Renvoie la commande à jour (en mémoire).
  */
 export async function appliquerStatut(
   depot: DepotCommandes,
@@ -14,7 +16,11 @@ export async function appliquerStatut(
   parUtilisateurId: string,
   motif?: string,
   correlationId?: string,
+  preparationMinutes?: number,
 ): Promise<CommandeStockee> {
+  const { champs, retard } = tempsApres(cmd.temps, cmd.mode, vers, new Date(), preparationMinutes);
+  if (retard) champs.retardsPrevenus = (cmd.temps.retardsPrevenus ?? 0) + 1;
+  await depot.majTemps(c, cmd.id, champs);
   await depot.changerStatut(c, cmd.id, cmd.statut, vers, parUtilisateurId, motif);
   await ajouterEvenement(
     c,
@@ -31,7 +37,35 @@ export async function appliquerStatut(
     },
     correlationId,
   );
-  return { ...cmd, statut: vers };
+  const apres = { ...cmd, statut: vers, temps: { ...cmd.temps, ...champs } };
+  if (vers === 'acceptee') await annoncerEstimation(c, apres, 'acceptation', correlationId);
+  else if (retard) await annoncerEstimation(c, apres, 'retard', correlationId);
+  return apres;
+}
+
+/** Publie l'heure prévue de la commande (`commandes.commande.estimation_change`), dans la transaction `c`. */
+export async function annoncerEstimation(
+  c: Acces,
+  cmd: CommandeStockee,
+  cause: 'acceptation' | 'ajout' | 'retard',
+  correlationId?: string,
+) {
+  const { preteVers, arriveeVers } = cmd.temps;
+  if (!preteVers || !arriveeVers) return;
+  await ajouterEvenement(
+    c,
+    'commandes.commande.estimation_change',
+    {
+      commandeId: cmd.id,
+      restaurantId: cmd.restaurantId,
+      clientId: cmd.clientId,
+      mode: cmd.mode,
+      cause,
+      preteVers: preteVers.toISOString(),
+      arriveeVers: arriveeVers.toISOString(),
+    },
+    correlationId,
+  );
 }
 
 /** Change `statutPaiement` et publie `commandes.commande.paiement_change`, dans la transaction `c`. */

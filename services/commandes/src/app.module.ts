@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { CommandesController } from './commandes/commandes.controller.js';
 import { CommandesService } from './commandes/commandes.service.js';
 import { DepotCommandes } from './commandes/depot.js';
+import { SurveillanceRetards } from './commandes/surveillance-retards.js';
 import { Base } from './db/base.js';
 import { RelaisOutbox } from './evenements/outbox.js';
 import { PUBLICATEUR } from './evenements/publicateur.js';
@@ -31,6 +32,7 @@ import { SourceRestaurantsNats } from './restaurants/source-restaurants-nats.js'
     { provide: MAGASIN_IDEMPOTENCE, useClass: MagasinIdempotenceRedis },
     { provide: APP_FILTER, useClass: FiltreErreurs },
     DepotCommandes,
+    SurveillanceRetards,
     CommandesService,
     Idempotence,
     RelaisOutbox,

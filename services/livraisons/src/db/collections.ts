@@ -84,6 +84,11 @@ export interface DocCourse {
   livreur_lat: number | null;
   livreur_lng: number | null;
   livreur_position_le: Date | null;
+  /** Heure où le plat doit être prêt, et s'il l'est ; absents d'une course d'avant les estimations. */
+  prete_vers?: Date | null;
+  plat_pret?: boolean | null;
+  /** Le restaurant dit avoir remis le plat au livreur, qui confirme de son côté (`recuperee`). */
+  plat_remis_le?: Date | null;
   livree_le: Date | null;
   non_remise_le: Date | null;
   /** L'admin a retiré le gain après une réclamation du client. */
@@ -220,6 +225,9 @@ export const COLLECTIONS: Collection[] = [
       livreur_lat: ouNul(nombre()),
       livreur_lng: ouNul(nombre()),
       livreur_position_le: ouNul(instant),
+      prete_vers: ouNul(instant),
+      plat_pret: ouNul(booleen),
+      plat_remis_le: ouNul(instant),
       livree_le: ouNul(instant),
       non_remise_le: ouNul(instant),
       gain_retire: booleen,

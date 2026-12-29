@@ -27,6 +27,7 @@ export type Gabarit =
       aEmporter?: boolean;
     }
   | { type: 'commande_annulee_client' }
+  | { type: 'commande_retard'; restaurant?: string; cause: 'ajout' | 'retard'; arriveeVers: string }
   | { type: 'paiement_reussi'; restaurant?: string }
   | { type: 'paiement_echoue'; restaurant?: string }
   | { type: 'paiement_rembourse'; restaurant?: string }
@@ -50,6 +51,7 @@ export type Gabarit =
   | { type: 'reservation_annulee_client'; date?: string; heure?: string }
   | { type: 'reservation_rappel'; restaurant?: string; heure: string; personnes: number }
   | { type: 'course_proposee'; restaurant?: string }
+  | { type: 'plat_remis'; restaurant?: string }
   | { type: 'code_bloque' }
   | { type: 'livraison_probleme'; restaurant?: string; echeance: string }
   | { type: 'livraison_non_remise'; restaurant?: string; probleme: TypeProbleme }
@@ -174,6 +176,19 @@ export function composer(g: Gabarit, langue: Langue): Message {
       return fr
         ? { titre: 'Commande annulée', texte: 'Le client a annulé sa commande.' }
         : { titre: 'Order cancelled', texte: 'The customer cancelled their order.' };
+    case 'commande_retard': {
+      const heure = heureLocale(g.arriveeVers);
+      const [t, en] =
+        g.cause === 'ajout'
+          ? ['le restaurant a besoin de plus de temps.', 'the restaurant needs more time.']
+          : ['votre commande a du retard.', 'your order is running late.'];
+      return fr
+        ? { titre: 'Nouvelle heure prévue', texte: `${resto(g.restaurant, t!)} Comptez ${heure}.` }
+        : {
+            titre: 'New expected time',
+            texte: `${resto(g.restaurant, en!)} Expect it by ${heure}.`,
+          };
+    }
     case 'paiement_reussi':
       return fr
         ? {
@@ -280,6 +295,22 @@ export function composer(g: Gabarit, langue: Langue): Message {
             texte: resto(g.restaurant, 'une livraison vous est proposée.'),
           }
         : { titre: 'New delivery', texte: resto(g.restaurant, 'a delivery is offered to you.') };
+    case 'plat_remis':
+      return fr
+        ? {
+            titre: 'Confirmez le plat',
+            texte: resto(
+              g.restaurant,
+              'le restaurant indique vous avoir remis le plat. Confirmez que vous l’avez.',
+            ),
+          }
+        : {
+            titre: 'Confirm the meal',
+            texte: resto(
+              g.restaurant,
+              'the restaurant says it handed you the meal. Confirm that you have it.',
+            ),
+          };
     case 'code_bloque':
       return fr
         ? {

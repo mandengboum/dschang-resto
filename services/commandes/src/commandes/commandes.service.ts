@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ajouterEvenement, type Acces } from '@resto/base-mongo';
 import {
+  minutesTrajet,
+  PREPARATION_PAR_DEFAUT_MINUTES,
   SIGNALEMENTS_BLOCAGE,
   SIGNALEMENTS_SANS_ESPECES,
   type ModeCommande,
@@ -8,6 +10,7 @@ import {
   type StatutCommande,
 } from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
+import { tempsAjoute } from '../domaine/estimation.js';
 import { figerCommande, type LigneSaisie } from '../domaine/prix.js';
 import {
   refusTransition,
@@ -23,11 +26,12 @@ import { SOURCE_RESTAURANTS, type SourceRestaurants } from '../restaurants/sourc
 import {
   DepotCommandes,
   versApi,
+  versApiPro,
   type Commande,
   type CommandeStockee,
   type Livraison,
 } from './depot.js';
-import { appliquerStatut, appliquerStatutPaiement } from './transitions.js';
+import { annoncerEstimation, appliquerStatut, appliquerStatutPaiement } from './transitions.js';
 
 export interface DemandeCommande {
   restaurantId: string;
@@ -88,6 +92,11 @@ export class CommandesService {
           ...(demande.mode === 'livraison' && demande.livraison
             ? { livraison: demande.livraison }
             : {}),
+          delaiPreparation: carte.delaiPreparationMinutes ?? PREPARATION_PAR_DEFAUT_MINUTES,
+          trajetMinutes:
+            demande.mode === 'livraison'
+              ? minutesTrajet(carte.position, demande.livraison?.position)
+              : 0,
           ...(demande.mode === 'sur_place' && demande.table ? { table: demande.table } : {}),
         },
         identite.utilisateurId,
@@ -154,7 +163,7 @@ export class CommandesService {
       ...(filtres.statuts ? { statuts: filtres.statuts } : {}),
       ...(filtres.date ? bornesJourLocal(filtres.date) : {}),
     });
-    return commandes.map(versApi);
+    return commandes.map(versApiPro);
   }
 
   /** GET /admin/commandes : toutes les commandes, plus récentes d'abord (admin seulement). */
@@ -176,7 +185,34 @@ export class CommandesService {
       page,
       taillePage,
     );
-    return { elements: elements.map(versApi), page, taillePage, total };
+    return { elements: elements.map(versApiPro), page, taillePage, total };
+  }
+
+  /** Restaurateur ou admin : le plat prendra `minutes` de plus ; le client reçoit la nouvelle heure. */
+  async ajouterTemps(
+    identite: Identite,
+    commandeId: string,
+    minutes: number,
+    correlationId?: string,
+  ): Promise<Commande> {
+    const actuelle = await this.depot.lire(commandeId);
+    if (!actuelle) throw new ErreurMetier('COMMANDE_INTROUVABLE');
+    if (!(await this.estGestionnaire(identite, actuelle.restaurantId))) {
+      throw new ErreurMetier(
+        identite.roles.includes('restaurateur') ? 'NON_PROPRIETAIRE' : 'COMMANDE_INTROUVABLE',
+      );
+    }
+    await this.depot.base.transaction(async (c) => {
+      const cmd = (await this.depot.lire(commandeId, c, true))!;
+      if (cmd.statut !== 'acceptee' && cmd.statut !== 'en_preparation') {
+        throw new ErreurMetier('TRANSITION_INTERDITE', { de: cmd.statut, vers: cmd.statut });
+      }
+      const champs = tempsAjoute(cmd.temps, cmd.mode, minutes, new Date());
+      await this.depot.majTemps(c, commandeId, champs);
+      const apres = { ...cmd, temps: { ...cmd.temps, ...champs } };
+      await annoncerEstimation(c, apres, 'ajout', correlationId);
+    });
+    return versApi((await this.depot.lire(commandeId))!);
   }
 
   async changerStatut(
@@ -185,6 +221,7 @@ export class CommandesService {
     vers: StatutCommande,
     motif: string | undefined,
     correlationId?: string,
+    preparationMinutes?: number,
   ): Promise<Commande> {
     if (STATUTS_AVEC_MOTIF.includes(vers) && !motif) throw new ErreurMetier('MOTIF_REQUIS');
     const actuelle = await this.depot.lire(commandeId);
@@ -240,6 +277,7 @@ export class CommandesService {
         identite.utilisateurId,
         motif,
         correlationId,
+        preparationMinutes,
       );
       // Retrait ou service en salle : les espèces sont encaissées ici ; en livraison, c'est la course qui le fait.
       return vers === 'servie' ? this.encaisserEspeces(c, apres, correlationId) : apres;

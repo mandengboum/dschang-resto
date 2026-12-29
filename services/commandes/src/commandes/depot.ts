@@ -11,6 +11,7 @@ import type {
 } from '@resto/contracts';
 import { Base } from '../db/base.js';
 import type { DocCommande, DocCompteur } from '../db/collections.js';
+import { annulableLe, type Retard, type Temps } from '../domaine/estimation.js';
 import { formaterNumero } from '../domaine/numero.js';
 import type { LigneFigee } from '../domaine/prix.js';
 
@@ -40,6 +41,17 @@ export interface Commande {
   livraison?: Livraison;
   table?: string;
   historique: { statut: StatutCommande; le: IsoDateTime; motif?: string }[];
+  /** Trajet estimé du restaurant au client, en minutes (livraison seulement). */
+  trajetMinutes?: number;
+  /** À partir de l'acceptation : temps choisi, heure où le plat sera prêt, heure annoncée au client. */
+  preparationMinutes?: number;
+  preteVers?: IsoDateTime;
+  promiseLe?: IsoDateTime;
+  arriveeVers?: IsoDateTime;
+  /** Commande acceptée mais pas commencée : le client peut l'annuler à partir de cette heure. */
+  annulableLe?: IsoDateTime;
+  /** Livrée en retard : visible du restaurateur et de l'admin seulement. */
+  retard?: Retard;
   creeLe: IsoDateTime;
 }
 
@@ -54,6 +66,7 @@ export interface CourseSuivie {
 export interface CommandeStockee extends Commande {
   commission: MontantXaf;
   course?: CourseSuivie;
+  temps: Temps;
 }
 
 export interface NouvelleCommande {
@@ -71,6 +84,8 @@ export interface NouvelleCommande {
   commission: MontantXaf;
   livraison?: Livraison;
   table?: string;
+  delaiPreparation: number;
+  trajetMinutes: number;
 }
 
 const commandes = (a: Acces) => a.col<DocCommande>('commandes');
@@ -78,11 +93,35 @@ const commandes = (a: Acces) => a.col<DocCommande>('commandes');
 /** Statuts où plus rien n'est attendu. */
 const STATUTS_TERMINES: StatutCommande[] = ['refusee', 'livree', 'servie', 'annulee', 'non_remise'];
 
-/** Retire la commission : l'objet `Commande` de l'API ne l'expose pas. */
+/** Statuts où une heure annoncée au client peut encore être dépassée. */
+const STATUTS_ATTENDUS: StatutCommande[] = ['acceptee', 'en_preparation', 'prete', 'en_route'];
+/** Une commande oubliée ouverte n'est plus surveillée. */
+const SURVEILLANCE_MS = 6 * 3_600_000;
+
+/** Retire la commission et le détail du retard : l'objet `Commande` du client ne les expose pas. */
 export function versApi(c: CommandeStockee): Commande {
-  const { commission: _commission, course: _course, ...commande } = c;
+  const { retard: _retard, ...commande } = versApiPro(c);
   return commande;
 }
+
+/** Pour le restaurateur et l'admin : avec le retard et sa répartition. */
+export function versApiPro(c: CommandeStockee): Commande {
+  const { commission: _commission, course: _course, temps: _temps, ...commande } = c;
+  return commande;
+}
+
+const CHAMPS_TEMPS = {
+  delaiPreparation: 'delai_preparation',
+  trajetMinutes: 'trajet_minutes',
+  preparationMinutes: 'preparation_minutes',
+  preteVers: 'prete_vers',
+  preteVersInitiale: 'prete_vers_initiale',
+  promiseLe: 'promise_le',
+  arriveeVers: 'arrivee_vers',
+  retardsPrevenus: 'retards_prevenus',
+  courseAccepteeLe: 'course_acceptee_le',
+  recupereeLe: 'recuperee_le',
+} as const satisfies Record<keyof Temps, keyof DocCommande>;
 
 @Injectable()
 export class DepotCommandes {
@@ -119,6 +158,17 @@ export class DepotCommandes {
       course_id: null,
       livreur_id: null,
       statut_course: null,
+      delai_preparation: n.delaiPreparation,
+      trajet_minutes: n.trajetMinutes,
+      preparation_minutes: null,
+      prete_vers: null,
+      prete_vers_initiale: null,
+      promise_le: null,
+      arrivee_vers: null,
+      retards_prevenus: null,
+      course_acceptee_le: null,
+      recuperee_le: null,
+      retard: null,
       signalement_annule: false,
       lignes: n.lignes.map((l) => ({
         plat_id: l.platId,
@@ -184,6 +234,48 @@ export class DepotCommandes {
       livreur_id: course.livreurId ?? null,
       statut_course: course.statut,
     });
+  }
+
+  async majTemps(c: Acces, id: string, temps: { [K in keyof Temps]?: Temps[K] | null }) {
+    const champs = Object.fromEntries(
+      Object.entries(temps).map(([cle, v]) => [CHAMPS_TEMPS[cle as keyof Temps], v ?? null]),
+    ) as Partial<DocCommande>;
+    if (Object.keys(champs).length) await this.modifier(c, id, champs);
+  }
+
+  async enregistrerRetard(c: Acces, id: string, r: Retard) {
+    await this.modifier(c, id, {
+      retard: {
+        minutes: r.minutes,
+        restaurant_minutes: r.restaurantMinutes,
+        livreur_minutes: r.livreurMinutes,
+      },
+    });
+  }
+
+  /** Commandes dont l'heure annoncée est passée et dont le client n'a pas été trop prévenu. */
+  async commandesEnRetard(maintenant: Date, prevenusMax: number): Promise<string[]> {
+    const docs = await commandes(this.base.acces).trouver(
+      {
+        statut: { $in: STATUTS_ATTENDUS },
+        arrivee_vers: { $lt: maintenant, $gt: new Date(maintenant.getTime() - SURVEILLANCE_MS) },
+        retards_prevenus: { $lt: prevenusMax },
+      },
+      { projection: { _id: 1, mode: 1, statut: 1 }, sort: { arrivee_vers: 1 }, limit: 200 },
+    );
+    return docs.filter((d) => d.statut !== 'prete' || d.mode === 'livraison').map((d) => d._id);
+  }
+
+  /** Même règle que `commandesEnRetard`, sur une commande relue sous verrou. */
+  estEnRetard(c: CommandeStockee, maintenant: Date, prevenusMax: number): boolean {
+    return (
+      STATUTS_ATTENDUS.includes(c.statut) &&
+      // Prête sur place ou à emporter : c'est le client qu'on attend.
+      (c.statut !== 'prete' || c.mode === 'livraison') &&
+      c.temps.arriveeVers !== undefined &&
+      c.temps.arriveeVers < maintenant &&
+      (c.temps.retardsPrevenus ?? 0) < prevenusMax
+    );
   }
 
   /** Dernière commande `livree` ou `servie` du client dans ce restaurant (avis). */
@@ -316,7 +408,17 @@ function versFiltre(f: Filtres): Filter<DocCommande> {
   };
 }
 
+function versTemps(d: DocCommande): Temps {
+  return Object.fromEntries(
+    Object.entries(CHAMPS_TEMPS)
+      .map(([cle, champ]) => [cle, d[champ] ?? undefined])
+      .filter(([, v]) => v !== undefined),
+  ) as Temps;
+}
+
 function versCommande(d: DocCommande): CommandeStockee {
+  const temps = versTemps(d);
+  const annulable = d.statut === 'acceptee' ? annulableLe(temps) : undefined;
   return {
     id: d._id,
     numero: d.numero,
@@ -354,6 +456,26 @@ function versCommande(d: DocCommande): CommandeStockee {
       le: h.le.toISOString(),
       ...(h.motif ? { motif: h.motif } : {}),
     })),
+    temps,
+    ...(d.mode === 'livraison' && temps.trajetMinutes !== undefined
+      ? { trajetMinutes: temps.trajetMinutes }
+      : {}),
+    ...(temps.preparationMinutes !== undefined
+      ? { preparationMinutes: temps.preparationMinutes }
+      : {}),
+    ...(temps.preteVers ? { preteVers: temps.preteVers.toISOString() } : {}),
+    ...(temps.promiseLe ? { promiseLe: temps.promiseLe.toISOString() } : {}),
+    ...(temps.arriveeVers ? { arriveeVers: temps.arriveeVers.toISOString() } : {}),
+    ...(annulable ? { annulableLe: annulable.toISOString() } : {}),
+    ...(d.retard
+      ? {
+          retard: {
+            minutes: d.retard.minutes,
+            restaurantMinutes: d.retard.restaurant_minutes,
+            livreurMinutes: d.retard.livreur_minutes,
+          },
+        }
+      : {}),
     creeLe: d.cree_le.toISOString(),
   };
 }
