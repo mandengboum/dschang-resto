@@ -108,3 +108,14 @@ jobs:
         with:
           name: dschang-saveurs-demo-web
           path: apps/mobile/build/web
+      # Avec la variable API_URL : un second APK, relié au vrai serveur. Même clé de test que l'APK de démo.
+      - if: steps.app.outputs.presente == 'oui' && vars.API_URL != ''
+        working-directory: apps/mobile
+        env:
+          VARIABLES: ${{ toJSON(vars) }}
+        run: ../../infra/outils/config-appli.sh > config.json && flutter build apk --release --dart-define-from-file=config.json
+      - if: steps.app.outputs.presente == 'oui' && vars.API_URL != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: dschang-saveurs-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk

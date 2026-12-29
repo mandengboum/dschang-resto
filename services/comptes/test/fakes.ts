@@ -207,6 +207,10 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     this.outbox.push(evenement([...u.roles]));
     return [...u.roles];
   }
+  async definirMotDePasse(id: string, hash: string) {
+    const u = this.utilisateurs.get(id);
+    if (u) u.hashMotDePasse = hash;
+  }
   async definirRoles(
     id: string,
     roles: Role[],

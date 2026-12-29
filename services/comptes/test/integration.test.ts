@@ -52,6 +52,29 @@ describe('intégration MongoDB / Redis / NATS', { skip: ignorer }, () => {
     await base.migrer();
   });
 
+  test('changer le mot de passe ferme les sessions ouvertes de ce compte seulement', async () => {
+    const depot = new DepotUtilisateursMongo(base);
+    const depotJetons = new DepotJetonsMongo(base);
+    const [id, autre] = [randomUUID(), randomUUID()];
+    for (const u of [id, autre]) {
+      await depot.creer(
+        { id: u, nom: 'Awa', email: `${u}@exemple.cm`, roles: ['client'], langue: 'fr' },
+        evenement(u),
+      );
+      await depotJetons.enregistrer({
+        id: randomUUID(),
+        utilisateurId: u,
+        familleId: randomUUID(),
+        hash: `h-${u}`,
+        expireLe: new Date(Date.now() + 60_000),
+      });
+    }
+    await depot.definirMotDePasse(id, 'nouveau-hash');
+    assert.equal((await depot.parEmail(`${id}@exemple.cm`))?.hashMotDePasse, 'nouveau-hash');
+    assert.ok((await depotJetons.parHash(`h-${id}`))?.revoqueLe);
+    assert.equal((await depotJetons.parHash(`h-${autre}`))?.revoqueLe, undefined);
+  });
+
   test('utilisateur et outbox dans la même transaction ; doublons traduits en codes métier', async () => {
     const depot = new DepotUtilisateursMongo(base);
     const id = randomUUID();

@@ -266,6 +266,21 @@ export class DepotUtilisateursMongo implements DepotUtilisateurs {
     });
   }
 
+  definirMotDePasse(id: string, hash: string) {
+    const maintenant = new Date();
+    return this.base.transaction(async (tx) => {
+      await tx
+        .col<DocUtilisateur>('utilisateurs')
+        .modifier({ _id: id }, { $set: { hash_mot_de_passe: hash, modifie_le: maintenant } });
+      await tx
+        .col<DocJeton>('jetons_rafraichissement')
+        .modifierTous(
+          { utilisateur_id: id, revoque_le: null },
+          { $set: { revoque_le: maintenant } },
+        );
+    });
+  }
+
   definirRoles(
     id: string,
     roles: Role[],

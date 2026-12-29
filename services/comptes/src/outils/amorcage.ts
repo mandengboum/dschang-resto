@@ -30,8 +30,8 @@ export async function creerComptesDemo(app: INestApplicationContext, journal = c
 }
 
 /**
- * Crée le compte administrateur, ou ajoute le rôle admin si l'e-mail existe déjà
- * (le mot de passe n'est alors pas modifié). Idempotent.
+ * Crée le compte administrateur, ou, si l'e-mail existe déjà, lui ajoute le rôle admin et lui donne
+ * ce mot de passe : l'app n'a pas d'écran pour le changer, il se règle seulement ici. Idempotent.
  */
 export async function creerAdmin(
   app: INestApplicationContext,
@@ -51,6 +51,10 @@ export async function creerAdmin(
       donnees: { utilisateurId: existant.id, roles },
     }));
     if (roles) journal(`Rôle admin ajouté à ${email}.`);
+    if (!(await bcrypt.compare(a.motDePasse, existant.hashMotDePasse ?? ''))) {
+      await depot.definirMotDePasse(existant.id, await bcrypt.hash(a.motDePasse, 12));
+      journal(`Mot de passe du compte admin ${email} mis à jour.`);
+    }
     return;
   }
   await app.get(ComptesService).creer(
