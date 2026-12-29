@@ -9,6 +9,7 @@ import '../../etat/donnees_client.dart' show categoriesProvider;
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/champ_quartier.dart';
 import '../../ui/composants.dart';
 import '../livreur/champs_livreur.dart';
 import '../regles.dart';
@@ -58,7 +59,11 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
   }
 
   /// Champs propres au rôle, vérifiés avant l'envoi du code comme avant Google.
-  bool _roleValide(AppLocalizations l) => _role != Role.livreur || _livreur.valide(l);
+  bool _roleValide(AppLocalizations l) => switch (_role) {
+    Role.livreur => _livreur.valide(l),
+    Role.client => _quartier == null || quartierValide(_quartier),
+    _ => true,
+  };
 
   String? get _telephone => _tel.text.trim().isEmpty ? null : normaliserTelephone(_tel.text);
 
@@ -273,13 +278,14 @@ class _EtatInscription extends ConsumerState<EcranInscription> {
               cat.when(
                 loading: () => const LinearProgressIndicator(),
                 error: (_, _) => const SizedBox.shrink(),
-                data: (c) => DropdownButtonFormField<String>(
-                  initialValue: _quartier,
-                  decoration: InputDecoration(labelText: l.inscriptionQuartierFacultatif),
-                  items: [
-                    for (final q in c.quartiers) DropdownMenuItem(value: q.code, child: Text(q.libelle(l.localeName))),
-                  ],
-                  onChanged: _codeEnvoye ? null : (v) => setState(() => _quartier = v),
+                data: (c) => ChampQuartier(
+                  quartiers: c.quartiers,
+                  valeur: _quartier,
+                  libelle: l.inscriptionQuartierFacultatif,
+                  tente: _tente,
+                  obligatoire: false,
+                  actif: !_codeEnvoye,
+                  onChanged: (v) => setState(() => _quartier = v),
                 ),
               ),
               const SizedBox(height: Espace.e12),

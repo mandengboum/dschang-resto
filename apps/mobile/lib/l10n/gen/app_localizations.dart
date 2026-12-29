@@ -527,6 +527,24 @@ abstract class AppLocalizations {
   /// **'Quartier'**
   String get filtreQuartier;
 
+  /// No description provided for @quartierAutre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autre'**
+  String get quartierAutre;
+
+  /// No description provided for @quartierAutreNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du quartier'**
+  String get quartierAutreNom;
+
+  /// No description provided for @quartierAutreErreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écrivez le nom du quartier (2 à 40 caractères).'**
+  String get quartierAutreErreur;
+
   /// No description provided for @filtrePrix.
   ///
   /// In fr, this message translates to:
@@ -3575,11 +3593,47 @@ abstract class AppLocalizations {
   /// **'Facultatif, mais accélère la validation. Visible seulement par vous et l\'administrateur.'**
   String get restoPapiersAide;
 
+  /// No description provided for @restoChampCni.
+  ///
+  /// In fr, this message translates to:
+  /// **'N° de CNI (facultatif)'**
+  String get restoChampCni;
+
+  /// No description provided for @restoAideCni.
+  ///
+  /// In fr, this message translates to:
+  /// **'Information sensible : écrivez NA si vous ne souhaitez pas la donner.'**
+  String get restoAideCni;
+
   /// No description provided for @restoChampNiu.
   ///
   /// In fr, this message translates to:
-  /// **'NIU (numéro d\'identifiant unique)'**
+  /// **'NIU, numéro d\'identifiant unique (facultatif)'**
   String get restoChampNiu;
+
+  /// No description provided for @restoAideNiu.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas de NIU ? Écrivez NA ou laissez vide.'**
+  String get restoAideNiu;
+
+  /// No description provided for @adminNiu.
+  ///
+  /// In fr, this message translates to:
+  /// **'NIU : {valeur}'**
+  String adminNiu(String valeur);
+
+  /// No description provided for @adminCniFournie.
+  ///
+  /// In fr, this message translates to:
+  /// **'CNI : fournie'**
+  String get adminCniFournie;
+
+  /// No description provided for @adminCniNa.
+  ///
+  /// In fr, this message translates to:
+  /// **'CNI : NA'**
+  String get adminCniNa;
 
   /// No description provided for @restoChampRccm.
   ///

@@ -641,8 +641,22 @@ class ApiSimulee implements ApiDschang {
   );
 
   @override
-  Future<Categories> listerCategories() =>
-      _attendre(() => Categories(quartiers: quartiers, cuisines: [...cuisines, ..._cuisinesAjoutees]));
+  Future<Categories> listerCategories() => _attendre(() {
+    // Quartiers écrits à la main, connus une fois le restaurant validé (ou pour son propriétaire).
+    final libres = {
+      for (final r in _restaurants.values)
+        if ((r.statut == StatutRestaurant.valide || r.proprietaireId == _utilisateur?.id) &&
+            !quartiers.any((q) => q.code == r.quartier))
+          r.quartier,
+    };
+    return Categories(
+      quartiers: [
+        ...quartiers,
+        for (final q in libres) Categorie(code: q, libelleFr: q, libelleEn: q),
+      ],
+      cuisines: [...cuisines, ..._cuisinesAjoutees],
+    );
+  });
 
   /// Types de cuisine ajoutés pendant la démo.
   final _cuisinesAjoutees = <Categorie>[];

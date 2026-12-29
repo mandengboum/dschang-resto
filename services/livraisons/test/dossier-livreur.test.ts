@@ -57,6 +57,12 @@ describe('dossier du livreur (inscription et profil)', () => {
     assert.equal(moi.body.pieceIdentiteUrl, COMPLET.pieceIdentiteUrl);
   });
 
+  test('un quartier écrit à la main (option « Autre ») est accepté', async () => {
+    const r = await inscrire({ ...COMPLET, zones: ['foto', 'Nkong bas'] });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.deepEqual(r.body.zones, ['foto', 'Nkong bas']);
+  });
+
   test('l’admin voit le dossier ; jamais le restaurant', async () => {
     await inscrire().expect(201);
     const admin = await ctx.http().get('/admin/livreurs').set(en(ADMIN, 'admin'));
@@ -87,7 +93,7 @@ describe('dossier du livreur (inscription et profil)', () => {
     const r = await inscrire({
       nom: 'P',
       telephone: '+237670000001',
-      zones: ['Foto Centre'],
+      zones: ['!!'],
       numeroCni: '!',
       mobileMoney: { operateur: 'wave', numero: '+237690000001' },
       contactUrgence: { nom: 'M', telephone: '690' },

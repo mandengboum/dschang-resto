@@ -421,7 +421,7 @@ paths:
     get:
       operationId: listerCategories
       tags: [restaurants]
-      summary: Quartiers de Dschang et types de cuisine, pour les filtres
+      summary: Quartiers de Dschang et types de cuisine, pour les filtres (avec les quartiers écrits à la main par les restaurants validés)
       security: []
       responses:
         '200':
@@ -1199,7 +1199,12 @@ paths:
                   description: Photo de la CNI (image privée) ; l'admin la regarde avant validation
                 moyen: { type: string, enum: [moto, velo, pied, voiture] }
                 photoUrl: { $ref: '#/components/schemas/Photo' }
-                zones: { type: array, items: { type: string }, description: Quartiers desservis }
+                zones:
+                  {
+                    type: array,
+                    items: { type: string },
+                    description: 'Quartiers desservis : codes de la liste, ou noms écrits à la main',
+                  }
                 numeroCni: { type: string }
                 numeroPermis: { type: string }
                 immatriculation: { type: string }
@@ -2022,7 +2027,11 @@ components:
           items: { $ref: '#/components/schemas/Role' }
         langue: { $ref: '#/components/schemas/Langue' }
         photoUrl: { $ref: '#/components/schemas/Photo' }
-        quartier: { type: string, description: Quartier habituel (code) }
+        quartier:
+          {
+            type: string,
+            description: 'Quartier habituel : code de la liste, ou nom écrit à la main',
+          }
         adresse: { type: string, description: Adresse ou point de repère habituel }
         conditionsVersion:
           type: string
@@ -2177,12 +2186,12 @@ components:
           properties:
             nom: { type: string }
             fonction: { type: string, enum: [proprietaire, gerant] }
-            numeroCni: { type: string }
+            numeroCni: { type: string, description: Facultatif et sensible (NA si non fourni) }
         infosLegales:
           type: object
           description: Réservé au propriétaire et à l'admin ; facultatif
           properties:
-            niu: { type: string, description: Numéro d'identifiant unique (carte de contribuable) }
+            niu: { type: string, description: Numéro d'identifiant unique (NA si aucun) }
             rccm: { type: string, description: Registre du commerce (NA si aucun) }
         encaissement:
           allOf:
