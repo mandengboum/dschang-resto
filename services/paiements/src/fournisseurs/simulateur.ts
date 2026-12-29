@@ -4,6 +4,7 @@ import { signatureValide, signer } from '../domaine/signature.js';
 import type {
   DemandePaiement,
   DemandeRemboursement,
+  DemandeVersement,
   EnTetes,
   FournisseurPaiement,
   NotificationPaiement,
@@ -91,6 +92,19 @@ export class Simulateur implements FournisseurPaiement {
 
   async lireStatutRemboursement(): Promise<StatutFournisseur> {
     return { statut: 'reussi' };
+  }
+
+  /** Versement simulé, aucun argent envoyé : même règle que les paiements, un numéro finissant par 0 échoue. */
+  async verser(d: DemandeVersement) {
+    return {
+      referenceAgregateur: `${d.telephone.endsWith('0') ? 'SIMV-KO' : 'SIMV'}-${d.referenceId}`,
+    };
+  }
+
+  async lireStatutVersement(referenceAgregateur: string): Promise<StatutFournisseur> {
+    return referenceAgregateur.startsWith('SIMV-KO')
+      ? { statut: 'echoue', raison: RAISON_REFUS_SIMULE }
+      : { statut: 'reussi' };
   }
 
   /** Corps envoyé : `{ reference, referenceMarchand, statut, raison?, montant }`. */

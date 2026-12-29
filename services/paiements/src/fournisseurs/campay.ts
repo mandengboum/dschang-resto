@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type {
   DemandePaiement,
   DemandeRemboursement,
+  DemandeVersement,
   EnTetes,
   FournisseurPaiement,
   NotificationPaiement,
@@ -104,19 +105,38 @@ export class Campay implements FournisseurPaiement {
     const numero = chaine(origine.phone_number)?.replace(/^\+/, '');
     if (!numero || !/^237[0-9]{9}$/.test(numero))
       throw new Error('CamPay : numéro du payeur introuvable');
-    const corps = await this.appel('POST', '/api/withdraw/', {
-      amount: String(d.montant),
-      to: numero,
-      description: `Remboursement Dschang Saveurs ${d.remboursementId.slice(0, 8)}`,
-      external_reference: d.remboursementId,
-    });
-    const reference = chaine(corps.reference);
-    if (!reference) throw new Error('CamPay : retrait sans référence');
-    return { referenceAgregateur: reference };
+    return this.retirer(d.montant, numero, 'Remboursement', d.remboursementId);
   }
 
   lireStatutRemboursement(referenceAgregateur: string) {
     return this.lireStatut(referenceAgregateur);
+  }
+
+  /** Gain d'un livreur : retrait depuis le solde CamPay de la plateforme vers son numéro. */
+  verser(d: DemandeVersement) {
+    return this.retirer(
+      d.montant,
+      d.telephone.replace(/^\+/, ''),
+      'Gain de livraison',
+      d.referenceId,
+    );
+  }
+
+  lireStatutVersement(referenceAgregateur: string) {
+    return this.lireStatut(referenceAgregateur);
+  }
+
+  /** `POST /api/withdraw/` : la même `external_reference` renvoie le résultat de la première demande. */
+  private async retirer(montant: number, numero: string, objet: string, referenceId: string) {
+    const corps = await this.appel('POST', '/api/withdraw/', {
+      amount: String(montant),
+      to: numero,
+      description: `${objet} Dschang Saveurs ${referenceId.slice(0, 8)}`,
+      external_reference: referenceId,
+    });
+    const reference = chaine(corps.reference);
+    if (!reference) throw new Error('CamPay : retrait sans référence');
+    return { referenceAgregateur: reference };
   }
 
   private async appel(

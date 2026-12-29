@@ -199,7 +199,10 @@ export class LivreursService {
     return livreurs.map((l) => ({ ...l, ...suivi.get(l.id) }));
   }
 
-  /** Total dû à chaque livreur du restaurant sur la période ; le restaurant les paie lui-même. */
+  /**
+   * Gains de chaque livreur du restaurant sur la période, payés par la plateforme, et espèces qu'il doit
+   * remettre au restaurant.
+   */
   async gainsDuRestaurant(identite: Identite, restaurantId: string, du: string, au: string) {
     await this.droits.exigerGestionnaire(identite, restaurantId);
     const { debut, fin } = bornesPeriodeLocale(du, au);
@@ -373,8 +376,19 @@ export class LivreursService {
     return {
       total: lignes.reduce((s, r) => s + r.gains, 0),
       especesEncaissees: lignes.reduce((s, r) => s + r.especes, 0),
-      parRestaurant: lignes.map(({ especes: _e, ...r }) => r),
+      especesARemettre: lignes.reduce((s, r) => s + r.especesARemettre, 0),
+      verse: lignes.reduce((s, r) => s + r.verse, 0),
+      enAttente: lignes.reduce((s, r) => s + r.enAttente, 0),
+      parRestaurant: lignes.map(({ especes: _e, verse: _v, enAttente: _a, ...r }) => r),
     };
+  }
+
+  /** Requête interne `livraisons.livreur.compte` : où verser ses gains. `null` : livreur inconnu. */
+  async compteVersement(livreurId: string) {
+    const l = await this.depot.lireLivreur(livreurId);
+    if (!l) return null;
+    const mobileMoney = l.dossier?.mobileMoney;
+    return mobileMoney ? { mobileMoney } : {};
   }
 
   /** Requête interne `livraisons.restaurant.livreurs` : livreurs validés et rattachés au restaurant. */

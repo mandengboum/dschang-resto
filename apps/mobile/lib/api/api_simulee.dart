@@ -1828,12 +1828,16 @@ class ApiSimulee implements ApiDschang {
   @override
   Future<List<Course>> listerMesCourses({String? restaurantId, bool? enCours}) => _attendre(() {
     _cloreEcheances();
-    return _courses.values.where((c) {
-      if (c.livreurId != _moi.id) return false;
-      if (restaurantId != null && c.restaurantId != restaurantId) return false;
-      final fini = const {StatutCourse.livree, StatutCourse.annulee, StatutCourse.nonRemise}.contains(c.statut);
-      return enCours == null || enCours != fini;
-    }).toList();
+    return _courses.values
+        .where((c) {
+          if (c.livreurId != _moi.id) return false;
+          if (restaurantId != null && c.restaurantId != restaurantId) return false;
+          final fini = const {StatutCourse.livree, StatutCourse.annulee, StatutCourse.nonRemise}.contains(c.statut);
+          return enCours == null || enCours != fini;
+          // Comme le service Livraisons : le téléphone du client n'est montré qu'une fois la course acceptée.
+        })
+        .map((c) => c.avec(sansTelephoneClient: c.statut == StatutCourse.proposee))
+        .toList();
   });
 
   @override
@@ -1848,11 +1852,17 @@ class ApiSimulee implements ApiDschang {
         restaurantNom: c.restaurantNom,
         courses: (g?.courses ?? 0) + 1,
         gains: (g?.gains ?? 0) + (c.fraisLivraison ?? 0),
+        especesARemettre: (g?.especesARemettre ?? 0) + _aRemettre(c),
       );
     }
+    int verses(bool Function(StatutVersement) si) =>
+        payees.fold(0, (s, c) => s + (c.gain != null && si(c.gain!.versement) ? c.gain!.aVerser : 0));
     return Gains(
       total: parResto.values.fold(0, (s, g) => s + g.gains),
       especesEncaissees: payees.fold(0, (s, c) => s + _especes(c)),
+      especesARemettre: payees.fold(0, (s, c) => s + _aRemettre(c)),
+      verse: verses((s) => s == StatutVersement.verse),
+      enAttente: verses((s) => s != StatutVersement.verse && s != StatutVersement.annule),
       parRestaurant: parResto.values.toList(),
     );
   });
@@ -1903,6 +1913,7 @@ class ApiSimulee implements ApiDschang {
         disponible: lv.disponible,
         telephone: lv.telephone,
         moyen: lv.moyen,
+        dossier: lv.dossier,
         restaurants: [
           ...lv.restaurants,
           RestaurantDuLivreur(restaurantId: c.restaurantId, restaurantNom: c.restaurantNom),
@@ -1955,6 +1966,7 @@ class ApiSimulee implements ApiDschang {
         position: c.livraison?.position,
         aEncaisser: c.modePaiement == ModePaiement.especes ? c.total : 0,
         fraisLivraison: c.fraisLivraison,
+        articles: [for (final x in c.lignes) ArticleCourse(nom: x.nom, quantite: x.quantite)],
         codeRemise: (1000 + c.numero.hashCode.abs() % 9000).toString(),
         essaisCodeRestants: 5,
       );
@@ -1971,6 +1983,7 @@ class ApiSimulee implements ApiDschang {
     int? essais,
     PositionLivreur? positionLivreur,
     Probleme? probleme,
+    GainCourse? gain,
   }) {
     final historique = statut == null
         ? null
@@ -1991,6 +2004,7 @@ class ApiSimulee implements ApiDschang {
         position: k.position,
         aEncaisser: k.aEncaisser,
         fraisLivraison: k.fraisLivraison,
+        articles: k.articles,
         codeRemise: k.codeRemise,
         essaisCodeRestants: k.essaisCodeRestants,
         historique: historique!,
@@ -2004,7 +2018,25 @@ class ApiSimulee implements ApiDschang {
       sansPositionLivreur: !const {StatutCourse.acceptee, StatutCourse.recuperee}.contains(statut ?? k.statut),
       essaisCodeRestants: essais,
       probleme: probleme,
+      gain: gain,
       historique: historique,
+    );
+  }
+
+  /// Gain d'une course finie, comme le service Livraisons : gardé sur les espèces, sinon versé par la
+  /// plateforme (tout de suite après la remise, 7 jours après une course non remise).
+  GainCourse _gain(Course k, {required bool remise, bool encaisse = false}) {
+    final frais = k.fraisLivraison ?? 0;
+    final especes = (k.aEncaisser ?? 0) > 0 && (remise || encaisse) ? frais : 0;
+    final aVerser = frais - especes;
+    return GainCourse(
+      especes: especes,
+      aVerser: aVerser,
+      versement: aVerser == 0
+          ? StatutVersement.aucun
+          : remise
+          ? StatutVersement.verse
+          : StatutVersement.retenu,
     );
   }
 
@@ -2085,11 +2117,22 @@ class ApiSimulee implements ApiDschang {
       );
     }
     final attente = k.probleme?.statut == StatutProbleme.attente;
+    final gain = statut == StatutCourse.livree ? _gain(k, remise: true) : null;
     final n = _majCourse(
       k,
       statut: statut,
+      gain: gain,
       probleme: statut == StatutCourse.livree && attente ? k.probleme!.avec(statut: StatutProbleme.resolu) : null,
     );
+    if (gain != null && gain.versement == StatutVersement.verse && k.livreurId != null) {
+      _notifier(
+        k.livreurId!,
+        'gain_verse',
+        fr: ('Gain versé', '${gain.aVerser} FCFA envoyés sur votre compte Mobile Money.'),
+        en: ('Earnings paid', '${gain.aVerser} FCFA sent to your Mobile Money account.'),
+        lien: '/commandes/${k.commandeId}/course',
+      );
+    }
     // La commande suit sa course : récupérée = en route, livrée = livrée.
     final c = _commandes[k.commandeId];
     if (c != null && !c.statut.estFinal) {
@@ -2129,6 +2172,7 @@ class ApiSimulee implements ApiDschang {
     return _majCourse(
       k,
       statut: StatutCourse.nonRemise,
+      gain: _gain(k, remise: false, encaisse: encaisse),
       probleme: k.probleme!.avec(statut: StatutProbleme.clos),
     );
   }
@@ -2252,6 +2296,9 @@ class ApiSimulee implements ApiDschang {
         probleme: acceptee && k.statut == StatutCourse.nonRemise
             ? k.probleme?.avec(statut: StatutProbleme.annule)
             : null,
+        gain: retirerGain && k.gain?.versement == StatutVersement.retenu
+            ? GainCourse(especes: k.gain!.especes, aVerser: k.gain!.aVerser, versement: StatutVersement.annule)
+            : null,
         reclamation: Reclamation(
           id: r.id,
           courseId: r.courseId,
@@ -2279,6 +2326,9 @@ class ApiSimulee implements ApiDschang {
 
   int _especes(Course c) => c.statut == StatutCourse.livree || _encaissees.contains(c.id) ? c.aEncaisser ?? 0 : 0;
 
+  /// Part de ces espèces due au restaurant.
+  int _aRemettre(Course c) => max(0, _especes(c) - (c.gain?.especes ?? 0));
+
   @override
   Future<GainsLivreurs> lireGainsLivreursRestaurant(String restaurantId, {required String du, required String au}) =>
       _attendre(() {
@@ -2295,6 +2345,7 @@ class ApiSimulee implements ApiDschang {
             nonRemises: (g?.nonRemises ?? 0) + (c.statut == StatutCourse.nonRemise ? 1 : 0),
             gains: (g?.gains ?? 0) + (c.fraisLivraison ?? 0),
             especesEncaissees: (g?.especesEncaissees ?? 0) + _especes(c),
+            especesARemettre: (g?.especesARemettre ?? 0) + _aRemettre(c),
           );
         }
         final l = par.values.toList()..sort((a, b) => b.gains.compareTo(a.gains));
@@ -2328,6 +2379,9 @@ class ApiSimulee implements ApiDschang {
         disponible: true,
         moyen: 'moto',
         restaurants: [rd(mama), rd(menoua)],
+        dossier: const DossierLivreur(
+          mobileMoney: CompteMobileMoney(operateur: OperateurMobileMoney.mtn, numero: '+237690123441'),
+        ),
       ),
       Livreur(
         id: 'd0000000-0000-4000-8000-000000000002',
@@ -2522,7 +2576,11 @@ class ApiSimulee implements ApiDschang {
       quartier: 'ngui',
     );
     final kp = _courseDe(proposee);
-    _courses[kp.id] = _majCourse(kp, statut: StatutCourse.proposee, livreurId: livreurDemo);
+    _courses[kp.id] = _majCourse(
+      kp.avec(position: positionQuartierDemo['ngui']),
+      statut: StatutCourse.proposee,
+      livreurId: livreurDemo,
+    );
     for (final c in passees.where((c) => c.mode == ModeCommande.livraison && c.statut == StatutCommande.livree)) {
       if (c.restaurantId != mama && c.restaurantId != menoua) continue;
       final k = _courseDe(c);
@@ -2544,6 +2602,8 @@ class ApiSimulee implements ApiDschang {
         position: k.position,
         aEncaisser: k.aEncaisser,
         fraisLivraison: k.fraisLivraison,
+        articles: k.articles,
+        gain: _gain(k, remise: true),
         codeRemise: k.codeRemise,
         essaisCodeRestants: 5,
         historique: [
@@ -2569,6 +2629,7 @@ class ApiSimulee implements ApiDschang {
     _courses[kc.id] = kc.avec(
       statut: StatutCourse.nonRemise,
       livreur: _livreurs['d0000000-0000-4000-8000-000000000002'],
+      gain: _gain(kc, remise: false),
       probleme: Probleme(
         type: TypeProbleme.clientAbsent,
         statut: StatutProbleme.clos,

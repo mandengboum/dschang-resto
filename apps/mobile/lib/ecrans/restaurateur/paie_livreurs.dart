@@ -17,7 +17,7 @@ import 'etat_restaurateur.dart';
   return (du: lundi, au: DateTime(lundi.year, lundi.month, lundi.day + 6));
 }
 
-/// Sommes dues aux livreurs, par nombre de semaines en arrière (0 : semaine en cours).
+/// Gains des livreurs, par nombre de semaines en arrière (0 : semaine en cours).
 final paieLivreursProvider = FutureProvider.autoDispose.family<GainsLivreurs, int>((ref, recul) async {
   final r = await ref.watch(monRestaurantProvider.future);
   final s = semaine(recul);
@@ -25,7 +25,7 @@ final paieLivreursProvider = FutureProvider.autoDispose.family<GainsLivreurs, in
   return ref.watch(apiProvider).lireGainsLivreursRestaurant(r.id, du: f.format(s.du), au: f.format(s.au));
 });
 
-/// 12 bis · Ce que le restaurant doit à chacun de ses livreurs, semaine par semaine.
+/// 12 bis · Gains de chaque livreur, payés par la plateforme, et espèces qu'il doit remettre.
 class EcranPaieLivreurs extends ConsumerStatefulWidget {
   const EcranPaieLivreurs({super.key});
 
@@ -148,8 +148,8 @@ class _LignePaie extends StatelessWidget {
             ].join(', '),
             style: texte(13, couleur: Couleurs.gris),
           ),
-          if (g.especesEncaissees > 0)
-            Text(l.paieEspeces(formaterXaf(context, g.especesEncaissees)), style: texte(13, couleur: Couleurs.gris)),
+          if (g.especesARemettre > 0)
+            Text(l.paieARemettre(formaterXaf(context, g.especesARemettre)), style: texte(14, graisse: 600)),
         ],
       ),
     );

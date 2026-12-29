@@ -208,6 +208,8 @@ void main() {
 
   testWidgets('livreur : partage pendant la course, arrêté à la livraison', (t) async {
     await lancer(t, 'Livreur');
+    await t.ensureVisible(find.text('Accepter'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Accepter'));
     await t.pumpAndSettle();
     expect(find.text("Votre position n'est pas partagée avec le client."), findsOneWidget);

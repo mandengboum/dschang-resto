@@ -12,6 +12,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/carte.dart' show messageLocalisation;
 import '../../ui/composants.dart';
 import '../../ui/photos.dart';
+import 'gain_course.dart' show etatGain;
 
 String libelleProbleme(AppLocalizations l, TypeProbleme t) => switch (t) {
   TypeProbleme.clientAbsent => l.problemeAbsent,
@@ -262,6 +263,7 @@ class CourseNonRemise extends StatelessWidget {
               l.nonRemiseGain(formaterXaf(context, course.fraisLivraison ?? 0)),
               style: texte(14, graisse: 700, couleur: Couleurs.feuilleTexte),
             ),
+            if (etatGain(context, course.gain) case final etat?) Text(etat, style: texte(13)),
           ],
         ],
       ),

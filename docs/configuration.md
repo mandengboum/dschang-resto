@@ -197,6 +197,11 @@ retrait depuis votre solde : autorisez les retraits par API dans les réglages d
 suffisant. Avec Notch Pay, renseignez `NOTCHPAY_CLE_PRIVEE`. Tant que l'agrégateur refuse, la demande est retentée et
 l'erreur est dans les journaux du service Paiements.
 
+**Paie des livreurs.** La plateforme envoie le gain des courses payées en Mobile Money avec les mêmes retraits CamPay :
+retraits par API autorisés et solde suffisant sont donc indispensables. Si le solde manque, l'envoi est retenté tout seul
+et le livreur voit son gain « en attente ». Notch Pay ne paie pas les livreurs. Les courses en espèces non remises sont
+payées par le solde de la plateforme, 7 jours après.
+
 **Notch Pay (repli).** Compte sur <https://business.notchpay.co>, clés dans _Settings > API keys_. Adresse du webhook :
 `https://<passerelle>/api/v1/paiements/notifications/notchpay`. À vérifier en mode test avant la production : la
 documentation de Notch Pay varie d'une page à l'autre sur la forme des réponses ; le code lit les deux formes connues.

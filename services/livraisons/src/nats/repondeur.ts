@@ -22,6 +22,18 @@ export class RepondeurRequetes {
     return { livreurs: await this.livreurs.livreursActifs(requete.restaurantId.toLowerCase()) };
   }
 
+  /** Paiements → Livraisons : compte Mobile Money du livreur, lu au moment de verser. */
+  async compteLivreur(
+    requete: Partial<RequetesInternes['livraisons.livreur.compte']['requete']>,
+  ): Promise<ReponseInterne<'livraisons.livreur.compte'>> {
+    if (!estUuid(requete?.livreurId)) return INVALIDE;
+    return (
+      (await this.livreurs.compteVersement(requete.livreurId.toLowerCase())) ?? {
+        erreur: { code: 'LIVREUR_INTROUVABLE' },
+      }
+    );
+  }
+
   /** Passerelle → Livraisons : objet `Course` sans code de remise, pour le flux SSE. */
   async lireCourse(
     requete: Partial<RequetesInternes['livraisons.course.lire']['requete']>,

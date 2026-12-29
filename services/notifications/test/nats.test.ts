@@ -19,6 +19,7 @@ test('un consommateur par flux, chacun filtré sur ses sujets', () => {
     'COMPTES',
     'LIVRAISONS',
     'NOTIFICATIONS',
+    'PAIEMENTS',
     'RESERVATIONS',
     'RESTAURANTS',
   ]);

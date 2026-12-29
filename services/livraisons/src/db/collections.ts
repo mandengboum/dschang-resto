@@ -19,6 +19,7 @@ import type {
   StatutCourse,
   StatutLivreur,
   StatutReclamation,
+  StatutVersement,
   TypeLivreur,
   TypeProbleme,
 } from '@resto/contracts';
@@ -88,6 +89,15 @@ export interface DocCourse {
   non_remise_le: Date | null;
   /** L'admin a retiré le gain après une réclamation du client. */
   gain_retire: boolean;
+  /** Contenu de la commande, pour que le livreur sache ce qu'il transporte. Absent des anciennes courses. */
+  articles?: { nom: string; quantite: number }[];
+  /** Part du gain gardée sur les espèces, et part versée par la plateforme ; `null` avant la fin. */
+  gain_especes?: number | null;
+  gain_a_verser?: number | null;
+  /** Absent des courses finies avant que la plateforme paie les livreurs. */
+  versement?: StatutVersement | null;
+  /** Gain `retenu` : pas de versement avant cette date. */
+  versement_le?: Date | null;
   historique: {
     ancien: StatutCourse | null;
     nouveau: StatutCourse;
@@ -223,6 +233,11 @@ export const COLLECTIONS: Collection[] = [
       livree_le: ouNul(instant),
       non_remise_le: ouNul(instant),
       gain_retire: booleen,
+      articles: liste(sousDocument({ nom: texte, quantite: entier(1) })),
+      gain_especes: ouNul(entier(0)),
+      gain_a_verser: ouNul(entier(0)),
+      versement: ouNul(parmi('aucun', 'retenu', 'en_cours', 'bloque', 'verse', 'annule')),
+      versement_le: ouNul(instant),
       historique: liste(
         sousDocument({
           ancien: ouNul(texte),
@@ -241,6 +256,11 @@ export const COLLECTIONS: Collection[] = [
       { key: { livreur_id: 1, cree_le: -1 }, name: 'courses_livreur' },
       { key: { restaurant_id: 1, cree_le: -1 }, name: 'courses_restaurant' },
       { key: { client_id: 1 }, name: 'courses_client' },
+      {
+        key: { versement_le: 1 },
+        name: 'courses_gains_retenus',
+        partialFilterExpression: { versement: 'retenu' },
+      },
     ],
   },
   {

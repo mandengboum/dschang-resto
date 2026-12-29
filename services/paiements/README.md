@@ -27,6 +27,13 @@ Port 3005, base `paiements`. Mobile Money (MTN, Orange) en mode test au sprint 1
 - **CamPay** n'a pas de remboursement : c'est un retrait (`POST /api/withdraw/`) vers le numéro relu dans la transaction d'origine. **Notch Pay** : `POST /refunds`, après lecture des remboursements déjà créés pour ce paiement.
 - La commission n'intervient pas ici : voir Avis et rapports.
 
+## Versements aux livreurs
+
+- Le service écoute `livraisons.gain.a_verser` et envoie le montant sur le compte Mobile Money du livreur, relu par `livraisons.livreur.compte`. Un seul document `versements` par course (`_id` = id de la course) : un événement rejoué ne paie jamais deux fois.
+- Mêmes garanties que les remboursements : même référence après une réponse perdue, nouvelle référence seulement après un échec confirmé, essais espacés de 30 s à 6 h, sans abandon. Numéro absent : revérifié toutes les 5 minutes.
+- Résultat publié : `paiements.versement.reussi`, ou `.echoue` au premier blocage (le livreur est prévenu une fois).
+- **CamPay** : retrait `POST /api/withdraw/`, `external_reference` unique. **Notch Pay** : pas de versement, faute de garantie contre le double envoi dans sa documentation ; les gains restent en attente. **Simulateur** : un numéro finissant par 0 échoue.
+
 ## Simulateur (sprint 1)
 
 Un numéro finissant par 0 échoue (`REFUS_OPERATEUR`), sinon réussite après 5 s. Le simulateur rappelle réellement `POST /paiements/notifications/simulateur` avec `X-Signature: sha256=<hex>` (HMAC-SHA256 du corps brut, secret `PAIEMENTS_SIMULATEUR_SECRET`). Corps : `{ reference, referenceMarchand, statut, raison?, montant }`.

@@ -7,17 +7,21 @@ import { lireConfig } from './config.js';
 import { Base } from './db/base.js';
 import { creerFournisseurs } from './fournisseurs/registre.js';
 import { DepotMongo } from './infra/depot-mongo.js';
+import { DepotVersements } from './infra/depot-versements.js';
 import { creerClientRedis, IdempotenceRedis } from './infra/idempotence-redis.js';
 import {
   connecterNats,
   declarerFlux,
   ecouterCommandesCloses,
+  ecouterGains,
   ecouterReclamations,
   publieur,
   SourceCommandesNats,
+  SourceComptesLivreursNats,
 } from './infra/nats.js';
 import { ecouterReservationsARembourser, SourceReservationsNats } from './infra/reservations.js';
 import { PaiementsService } from './paiements.service.js';
+import { VersementsService } from './versements.service.js';
 
 async function bootstrap() {
   const config = lireConfig();
@@ -46,6 +50,12 @@ async function bootstrap() {
     config.fournisseur,
     new SourceReservationsNats(nc),
   );
+  const versements = new VersementsService(
+    new DepotVersements(base),
+    new SourceComptesLivreursNats(nc),
+    fournisseurs,
+    config.fournisseur,
+  );
   const redis = creerClientRedis(config.redisUrl);
 
   const app = await NestFactory.create(
@@ -63,6 +73,13 @@ async function bootstrap() {
           .catch((e: Error) => logger.warn(`Remboursements : ${e.message}`)),
       30_000,
     ),
+    setInterval(
+      () =>
+        void versements
+          .traiter()
+          .catch((e: Error) => logger.warn(`Versements aux livreurs : ${e.message}`)),
+      30_000,
+    ),
   ];
   // Les flux de Commandes, de Réservations et de Livraisons peuvent ne pas exister encore : nouvel essai toutes les 5 s.
   let arret = false;
@@ -78,6 +95,7 @@ async function bootstrap() {
   const rembourser = (id: string) => service.commandeClose(id);
   void ecouter('Commandes closes', () => ecouterCommandesCloses(nc, rembourser));
   void ecouter('Réclamations', () => ecouterReclamations(nc, rembourser));
+  void ecouter('Gains des livreurs', () => ecouterGains(nc, (d) => versements.surGain(d)));
   void ecouter('Réservations à rembourser', () => ecouterReservationsARembourser(nc, rembourser));
   process.once('SIGTERM', async () => {
     arret = true;

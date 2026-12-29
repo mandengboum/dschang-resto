@@ -1,4 +1,13 @@
-import { entier, instant, ouNul, parmi, texte, uuid, type Collection } from '@resto/base-mongo';
+import {
+  booleen,
+  entier,
+  instant,
+  ouNul,
+  parmi,
+  texte,
+  uuid,
+  type Collection,
+} from '@resto/base-mongo';
 import type { PaiementEnregistre } from '../domaine/modele.js';
 
 /**
@@ -36,6 +45,30 @@ export interface DocRemboursement {
   reference_agregateur: string | null;
   essais: number;
   raison: string | null;
+  prochain_essai: Date;
+  cree_le: Date;
+  modifie_le: Date;
+}
+
+/** Gain d'une course à envoyer au livreur ; `_id` est l'id de la course : jamais deux pour la même. */
+export interface DocVersement {
+  _id: string;
+  commande_id: string;
+  restaurant_id: string;
+  livreur_id: string;
+  montant: number;
+  statut: 'a_faire' | 'envoye' | 'fait';
+  /** Notre référence chez l'agrégateur ; change seulement après un échec confirmé par lui. */
+  reference_id: string;
+  reference_agregateur: string | null;
+  /** Écrits avant l'envoi : une réponse perdue est reprise chez le même agrégateur. */
+  fournisseur: string | null;
+  operateur: 'mtn' | 'orange' | null;
+  telephone_masque: string | null;
+  essais: number;
+  raison: string | null;
+  /** Le livreur a été prévenu que son numéro manque ou est refusé. */
+  signale: boolean;
   prochain_essai: Date;
   cree_le: Date;
   modifie_le: Date;
@@ -100,6 +133,36 @@ export const COLLECTIONS: Collection[] = [
         name: 'remboursements_a_traiter',
         partialFilterExpression: { statut: { $in: ['a_faire', 'envoye'] } },
       },
+    ],
+  },
+  {
+    nom: 'versements',
+    champs: {
+      _id: uuid,
+      commande_id: uuid,
+      restaurant_id: uuid,
+      livreur_id: uuid,
+      montant: entier(1),
+      statut: parmi('a_faire', 'envoye', 'fait'),
+      reference_id: uuid,
+      reference_agregateur: ouNul(texte),
+      fournisseur: ouNul(texte),
+      operateur: ouNul(parmi('mtn', 'orange')),
+      telephone_masque: ouNul(texte),
+      essais: entier(0),
+      raison: ouNul(texte),
+      signale: booleen,
+      prochain_essai: instant,
+      cree_le: instant,
+      modifie_le: instant,
+    },
+    index: [
+      {
+        key: { prochain_essai: 1 },
+        name: 'versements_a_traiter',
+        partialFilterExpression: { statut: { $in: ['a_faire', 'envoye'] } },
+      },
+      { key: { livreur_id: 1, cree_le: -1 }, name: 'versements_livreur' },
     ],
   },
 ];

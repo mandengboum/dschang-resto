@@ -462,7 +462,12 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
           TextField(
             controller: _frais,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: l.restoChampFraisLivraison, suffixText: 'FCFA'),
+            decoration: InputDecoration(
+              labelText: l.restoChampFraisLivraison,
+              helperText: l.restoFraisAide,
+              helperMaxLines: 3,
+              suffixText: 'FCFA',
+            ),
           ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

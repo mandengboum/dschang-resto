@@ -296,7 +296,16 @@ class _LivreurDeLaCommande extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e8),
-              child: Text(l.restoChoisirLivreur, style: titre(Typo.section)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.restoChoisirLivreur, style: titre(Typo.section)),
+                  Text(
+                    l.restoCourseGain(formaterXaf(context, course.fraisLivraison ?? 0)),
+                    style: texte(13, couleur: Couleurs.gris),
+                  ),
+                ],
+              ),
             ),
             if (livreurs.isEmpty)
               Padding(

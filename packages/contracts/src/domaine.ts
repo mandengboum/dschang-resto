@@ -149,6 +149,18 @@ export const DISTANCE_PROBLEME_METRES = 200;
 export const SIGNALEMENTS_SANS_ESPECES = 2;
 export const SIGNALEMENTS_BLOCAGE = 3;
 
+/** Après la fin d'une course, le client a ce délai pour réclamer ; un gain `non_remise` attend sa fin. */
+export const JOURS_RECLAMATION = 7;
+
+/**
+ * Où en est la part du gain que la plateforme envoie au livreur :
+ * - `aucun` : rien à envoyer (le livreur a gardé son gain sur les espèces) ;
+ * - `retenu` : attend la fin du délai de réclamation, ou la décision de l'admin ;
+ * - `en_cours` : demandé à Paiements ; `bloque` : le numéro Mobile Money manque ou est refusé ;
+ * - `verse` : reçu par le livreur ; `annule` : gain retiré par l'admin avant l'envoi.
+ */
+export type StatutVersement = 'aucun' | 'retenu' | 'en_cours' | 'bloque' | 'verse' | 'annule';
+
 /** Problème signalé par le client sur sa livraison, traité par l'admin. */
 export type MotifReclamation =
   'non_recue' | 'incomplete' | 'mauvais_etat' | 'signalement_injuste' | 'autre';
