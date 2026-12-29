@@ -4,9 +4,12 @@
 // Si un service, NATS ou Redis s'arrête, tout le conteneur s'arrête et l'hébergeur le redémarre.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { Worker } from 'node:worker_threads';
+import { expliquerMongo, verifierConfiguration } from './configuration.mjs';
 
 const RACINE = process.env.RACINE ?? '/app';
 const PORTS = {
@@ -46,27 +49,49 @@ function attendrePort(port, delaiMs = DELAI_DEMARRAGE_MS) {
   });
 }
 
-if (!process.env.MONGODB_URL)
-  arreter(
-    'MONGODB_URL manquante : coller la chaîne de connexion MongoDB Atlas (docs/deploiement.md)',
-  );
+// Render cherche le port public en envoyant des requêtes HTTP partout : NATS et Redis s'en plaignent chaque seconde.
+const BRUIT = /Client parser ERROR.*HTTP|Possible SECURITY ATTACK/;
+function lancer(commande, options) {
+  const p = spawn(commande, options, { stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const flux of [p.stdout, p.stderr])
+    createInterface({ input: flux }).on('line', (l) => BRUIT.test(l) || console.log(l));
+  return p;
+}
+
+// 0. Variables et base : tout ce qui manque est dit en une fois, avant de démarrer quoi que ce soit.
+const { env, problemes, avis } = verifierConfiguration(process.env);
+for (const a of avis) console.warn(`[lanceur] attention : ${a}`);
+if (problemes.length)
+  arreter(`variables à corriger dans Environment\n${problemes.map((p) => `  - ${p}`).join('\n')}`);
+
+const { MongoClient } = createRequire(resolve(RACINE, 'packages/base-mongo/package.json'))(
+  'mongodb',
+);
+try {
+  const mongo = new MongoClient(env.MONGODB_URL, { serverSelectionTimeoutMS: 20_000 });
+  await mongo.db('admin').command({ ping: 1 });
+  await mongo.close();
+  console.log('[lanceur] MongoDB répond');
+} catch (e) {
+  arreter(expliquerMongo(e));
+}
 
 // 1. NATS JetStream (stockage éphémère : seuls les événements en transit sont perdus au redémarrage).
-const nats = spawn('nats-server', ['-js', '-sd', '/tmp/nats', '-a', '127.0.0.1', '-p', '4222'], {
-  stdio: 'inherit',
-});
+const nats = lancer('nats-server', ['-js', '-sd', '/tmp/nats', '-a', '127.0.0.1', '-p', '4222']);
 nats.on('exit', (code) => arreter(`nats-server terminé (${code})`));
 
 // Redis : celui de REDIS_URL s'il est donné, sinon un petit Redis en mémoire dans le conteneur
 // (codes de connexion en cours, clés d'idempotence : vidés au redémarrage).
 let redis;
-if (!process.env.REDIS_URL) {
+if (!env.REDIS_URL) {
   const options = '--bind 127.0.0.1 --port 6379 --appendonly no --maxmemory 32mb';
-  redis = spawn(
-    'redis-server',
-    ['--save', '', ...options.split(' '), '--maxmemory-policy', 'allkeys-lru'],
-    { stdio: 'inherit' },
-  );
+  redis = lancer('redis-server', [
+    '--save',
+    '',
+    ...options.split(' '),
+    '--maxmemory-policy',
+    'allkeys-lru',
+  ]);
   redis.on('exit', (code) => arreter(`redis-server terminé (${code})`));
 }
 await Promise.all([attendrePort(4222), redis && attendrePort(6379)]);
@@ -75,7 +100,7 @@ await Promise.all([attendrePort(4222), redis && attendrePort(6379)]);
 const commun = {
   NODE_ENV: 'production',
   NATS_URL,
-  REDIS_URL: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
+  REDIS_URL: env.REDIS_URL || 'redis://127.0.0.1:6379',
   ...Object.fromEntries(
     Object.entries(PORTS).map(([s, p]) => [`${variable(s)}_URL`, `http://127.0.0.1:${p}`]),
   ),
@@ -89,8 +114,8 @@ const services = Object.keys(PORTS).filter((s) => entree(s));
 
 function demarrer(service, port) {
   const w = new Worker(entree(service), {
-    env: { ...process.env, ...commun, PORT: String(port) },
-    resourceLimits: { maxOldGenerationSizeMb: Number(process.env.MEMOIRE_SERVICE_MO ?? 64) },
+    env: { ...env, ...commun, PORT: String(port) },
+    resourceLimits: { maxOldGenerationSizeMb: Number(env.MEMOIRE_SERVICE_MO || 64) },
   });
   w.on('error', (e) => arreter(`${service} : ${e.stack ?? e}`));
   w.on('exit', (code) => arreter(`${service} terminé (${code})`));
@@ -98,7 +123,7 @@ function demarrer(service, port) {
 
 for (const s of services) demarrer(s, PORTS[s]);
 await Promise.all(services.map((s) => attendrePort(PORTS[s])));
-demarrer('gateway', Number(process.env.PORT ?? 3000));
+demarrer('gateway', Number(env.PORT || 3000));
 console.log(
   `[lanceur] démarré : NATS, ${redis ? 'Redis, ' : ''}${services.join(', ') || 'aucun service'}, passerelle`,
 );
