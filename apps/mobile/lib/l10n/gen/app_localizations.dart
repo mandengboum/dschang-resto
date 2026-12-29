@@ -179,6 +179,12 @@ abstract class AppLocalizations {
   /// **'Pas de connexion. Vérifiez votre réseau puis réessayez.'**
   String get erreurReseau;
 
+  /// No description provided for @reveilServeur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connexion au serveur en cours. Cela peut prendre 1 à 2 minutes.'**
+  String get reveilServeur;
+
   /// No description provided for @erreurInconnue.
   ///
   /// In fr, this message translates to:

@@ -9,6 +9,7 @@ import 'etat/notifications.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'routeur.dart';
 import 'theme/app_theme.dart';
+import 'ui/bandeau_reveil.dart';
 import 'ui/mouvement.dart';
 import 'ui/notifications.dart';
 
@@ -36,7 +37,7 @@ class AppDschang extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: ref.watch(routeurProvider),
-      builder: (_, enfant) => HoteNotifications(child: enfant ?? const SizedBox.shrink()),
+      builder: (_, enfant) => BandeauReveil(child: HoteNotifications(child: enfant ?? const SizedBox.shrink())),
     );
   }
 }

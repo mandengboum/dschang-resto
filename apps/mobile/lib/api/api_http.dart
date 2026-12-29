@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'api_dschang.dart';
@@ -10,6 +11,7 @@ import 'erreur_api.dart';
 import 'modeles.dart';
 import 'modeles_sprint2.dart';
 import 'plateforme/client_flux.dart';
+import 'reveil_serveur.dart';
 import 'sse.dart';
 
 /// Ce dont l'API a besoin pour authentifier ses requêtes. Implémenté par la session.
@@ -29,15 +31,18 @@ class ApiHttp implements ApiDschang {
     required this.langue,
     Dio? dio,
     http.Client? clientFlux,
+    ReveilServeur? reveil,
     this.delaiReconnexion = const Duration(seconds: 2),
   }) : _base = urlBase.endsWith('/') ? urlBase.substring(0, urlBase.length - 1) : urlBase,
        _dio = dio ?? Dio(),
        _clientFlux = clientFlux ?? creerClientFlux() {
     _dio.options
       ..baseUrl = '$_base/'
-      ..connectTimeout = const Duration(seconds: 15)
+      // Sur le web, ce délai court jusqu'à la réponse, pas seulement jusqu'à la connexion.
+      ..connectTimeout = const Duration(seconds: kIsWeb ? 45 : 15)
       ..receiveTimeout = const Duration(seconds: 30)
       ..contentType = Headers.jsonContentType;
+    if (reveil != null) _dio.interceptors.add(IntercepteurReveil(reveil));
     _dio.interceptors.add(_IntercepteurAuth(this));
   }
 

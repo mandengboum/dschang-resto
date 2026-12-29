@@ -57,6 +57,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get erreurReseau => 'Pas de connexion. Vérifiez votre réseau puis réessayez.';
 
   @override
+  String get reveilServeur => 'Connexion au serveur en cours. Cela peut prendre 1 à 2 minutes.';
+
+  @override
   String get erreurInconnue => 'Un problème est survenu. Réessayez dans un instant.';
 
   @override

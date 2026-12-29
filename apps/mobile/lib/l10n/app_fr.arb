@@ -22,6 +22,7 @@
     }
   },
   "erreurReseau": "Pas de connexion. Vérifiez votre réseau puis réessayez.",
+  "reveilServeur": "Connexion au serveur en cours. Cela peut prendre 1 à 2 minutes.",
   "erreurInconnue": "Un problème est survenu. Réessayez dans un instant.",
   "erreurIdentifiants": "E-mail ou mot de passe incorrect.",
   "erreurSessionExpiree": "Votre session a expiré. Reconnectez-vous.",

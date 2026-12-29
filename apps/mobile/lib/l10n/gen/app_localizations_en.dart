@@ -57,6 +57,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get erreurReseau => 'No connection. Check your network and try again.';
 
   @override
+  String get reveilServeur => 'Connecting to the server. This can take 1 to 2 minutes.';
+
+  @override
   String get erreurInconnue => 'Something went wrong. Try again in a moment.';
 
   @override

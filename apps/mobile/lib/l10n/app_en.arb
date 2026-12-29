@@ -15,6 +15,7 @@
   "actionReessayer": "Try again",
   "montantXaf": "{montant} FCFA",
   "erreurReseau": "No connection. Check your network and try again.",
+  "reveilServeur": "Connecting to the server. This can take 1 to 2 minutes.",
   "erreurInconnue": "Something went wrong. Try again in a moment.",
   "erreurIdentifiants": "Wrong email or password.",
   "erreurSessionExpiree": "Your session has expired. Sign in again.",

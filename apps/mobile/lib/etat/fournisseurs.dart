@@ -8,6 +8,7 @@ import '../api/api_http.dart';
 import '../api/api_simulee.dart';
 import '../api/modeles.dart';
 import '../api/modeles_sprint2.dart';
+import '../api/reveil_serveur.dart';
 import 'preferences.dart';
 import 'push.dart';
 import 'stockage_session.dart';
@@ -67,9 +68,23 @@ class ControleurBienvenue extends Notifier<bool?> {
 
 final bienvenueVueProvider = NotifierProvider<ControleurBienvenue, bool?>(ControleurBienvenue.new);
 
+/// Réveil du serveur, lancé dès l'ouverture de l'app ; `null` en mode démo.
+final reveilProvider = Provider<ReveilServeur?>((ref) {
+  if (urlApi.isEmpty) return null;
+  final reveil = ReveilServeur(urlApi);
+  // Un échec ici est sans suite : la première requête réessaiera et affichera l'erreur.
+  unawaited(reveil.attendre().catchError((_) {}));
+  return reveil;
+});
+
 final apiProvider = Provider<ApiDschang>((ref) {
   if (urlApi.isEmpty) return ApiSimulee();
-  return ApiHttp(urlBase: urlApi, jetons: _JetonsSession(ref), langue: () => ref.read(langueProvider).languageCode);
+  return ApiHttp(
+    urlBase: urlApi,
+    jetons: _JetonsSession(ref),
+    langue: () => ref.read(langueProvider).languageCode,
+    reveil: ref.watch(reveilProvider),
+  );
 });
 
 bool get modeDemo => urlApi.isEmpty;
