@@ -102,6 +102,8 @@ export interface DepotUtilisateurs {
     role: Role,
     evenement: (roles: Role[]) => Evenement<'comptes.utilisateur.roles_modifies'>,
   ): Promise<Role[] | null>;
+  /** Remplace le mot de passe et ferme les sessions ouvertes avec l'ancien, dans la même transaction. */
+  definirMotDePasse(id: string, hash: string): Promise<void>;
   /**
    * Remplace les rôles (admin) et écrit `comptes.utilisateur.roles_modifies` dans l'outbox si
    * l'ensemble change, dans la même transaction. `null` si l'utilisateur est inconnu.

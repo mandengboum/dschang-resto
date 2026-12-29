@@ -348,4 +348,42 @@ describe('compte administrateur par défaut', () => {
       /12 caractères/,
     );
   });
+
+  test('mot de passe changé dans la configuration : le nouveau remplace l’ancien, une seule fois', async () => {
+    const { amorcer } = await import('../src/outils/amorcage.js');
+    const journal: string[] = [];
+    const demarrer = (motDePasse: string) =>
+      amorcer(m.app, { ADMIN_MOT_DE_PASSE: motDePasse }, (x) => journal.push(x));
+    const connexion = async (motDePasse: string) =>
+      (await http().post('/auth/connexion').send({ email: 'admin@gmail.com', motDePasse })).status;
+
+    await demarrer('ancien-mot-de-passe');
+    await demarrer('nouveau-mot-de-passe');
+    assert.equal(await connexion('ancien-mot-de-passe'), 401);
+    assert.equal(await connexion('nouveau-mot-de-passe'), 200);
+    assert.equal(m.utilisateurs.utilisateurs.size, 1);
+
+    const lignes = journal.length;
+    await demarrer('nouveau-mot-de-passe');
+    assert.equal(journal.length, lignes, 'rien ne change au redémarrage suivant');
+    assert.ok(!journal.join().includes('nouveau-mot-de-passe'), 'jamais écrit dans le journal');
+  });
+
+  test('compte créé avant par code e-mail : devient admin et peut se connecter', async () => {
+    const { amorcer } = await import('../src/outils/amorcage.js');
+    await m.utilisateurs.creer(
+      { id: 'u1', nom: 'Awa', email: 'awa@exemple.cm', roles: ['client'], langue: 'fr' },
+      {} as never,
+    );
+    await amorcer(
+      m.app,
+      { ADMIN_EMAIL: 'awa@exemple.cm', ADMIN_MOT_DE_PASSE: 'un-mot-de-passe-long' },
+      () => undefined,
+    );
+    const c = await http()
+      .post('/auth/connexion')
+      .send({ email: 'awa@exemple.cm', motDePasse: 'un-mot-de-passe-long' });
+    assert.equal(c.status, 200);
+    assert.ok(c.body.utilisateur.roles.includes('admin'));
+  });
 });

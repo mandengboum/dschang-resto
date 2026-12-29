@@ -80,11 +80,11 @@ Réglages facultatifs : `MONGODB_POOL_MAX` (connexions par service, 10 par défa
 
 ## Comptes : jetons et administrateur
 
-| Clé                                              | Rôle                                                                                                                               | Valeur                                                          |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `JWT_CLE_PRIVEE`, `JWT_CLE_PUBLIQUE`             | paire Ed25519 : Comptes signe les jetons, la passerelle les vérifie                                                                | générées par `pnpm env:preparer`                                |
-| `CODES_SMS_SECRET`                               | secret du HMAC des codes SMS (seul le HMAC est stocké)                                                                             | généré                                                          |
-| `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `ADMIN_NOM` | compte administrateur créé au démarrage de Comptes, ou rôle admin ajouté si l'e-mail existe. Mot de passe de 12 caractères minimum | `admin@gmail.com` ; mot de passe généré par `pnpm env:preparer` |
+| Clé                                              | Rôle                                                                                                                                                                                                                   | Valeur                                                          |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `JWT_CLE_PRIVEE`, `JWT_CLE_PUBLIQUE`             | paire Ed25519 : Comptes signe les jetons, la passerelle les vérifie                                                                                                                                                    | générées par `pnpm env:preparer`                                |
+| `CODES_SMS_SECRET`                               | secret du HMAC des codes SMS (seul le HMAC est stocké)                                                                                                                                                                 | généré                                                          |
+| `ADMIN_EMAIL`, `ADMIN_MOT_DE_PASSE`, `ADMIN_NOM` | compte administrateur créé au démarrage de Comptes, ou rôle admin et mot de passe donnés au compte si l'e-mail existe. Changer la valeur puis redémarrer change le mot de passe. Mot de passe de 12 caractères minimum | `admin@gmail.com` ; mot de passe généré par `pnpm env:preparer` |
 
 Aucune route publique ne donne le rôle admin : c'est le seul moyen de créer un administrateur. Sans
 `ADMIN_MOT_DE_PASSE`, aucun administrateur n'est créé (le service l'écrit dans son journal).
