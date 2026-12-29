@@ -86,8 +86,8 @@ Le site ouvre alors sur une base **vide** : se connecter en administrateur, puis
 ## Limites de l'offre gratuite
 
 - **Mise en veille** : après [15 minutes sans visite](https://render.com/docs/free), le serveur s'endort. Au réveil, il
-  faut compter 1 à 2 minutes : la première action d'un visiteur peut échouer et devoir être recommencée. Avant une
-  présentation, ouvrir `/health` 2 minutes plus tôt.
+  faut compter 1 à 2 minutes : l'app l'attend et affiche « Connexion au serveur en cours ». Avant une présentation,
+  ouvrir `/health` 2 minutes plus tôt.
 - **Puissance** : mesuré avec 0,1 processeur et 512 Mo, le serveur démarre en une minute environ, occupe 340 Mo et répond
   à une lecture en 0,1 à 0,6 s ; une connexion par mot de passe prend 4 s.
 - **Heures** : 750 h gratuites par mois et par compte, assez pour un seul service allumé en permanence.
