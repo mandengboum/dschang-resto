@@ -24,7 +24,7 @@ const MANOEUVRE_MINUTES = 3;
 
 /**
  * Durée estimée d'un trajet en ville, en minutes. Seul endroit du serveur où elle est calculée : un
- * service de cartes (ex. Google Maps) se brancherait ici. L'app a la même formule (`etat/estimation.dart`).
+ * service de cartes (ex. Google Maps) se brancherait ici. L'app a la même formule (`api/trajet.dart`).
  */
 export function minutesTrajet(de?: PositionGps | null, vers?: PositionGps | null): number {
   if (!de || !vers) return TRAJET_PAR_DEFAUT_MINUTES;

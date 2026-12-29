@@ -1,8 +1,6 @@
 import 'dart:io';
 
 import 'package:dschang_saveurs/api/erreur_api.dart';
-import 'package:dschang_saveurs/api/modeles.dart';
-import 'package:dschang_saveurs/ecrans/client/suivi_commande.dart';
 import 'package:dschang_saveurs/l10n/gen/app_localizations_fr.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,26 +26,5 @@ void main() {
     expect(messageErreur(l, const ErreurApi('NOUVEAU_CODE', statutHttp: 404)), l.erreurIntrouvable);
     expect(messageErreur(l, const ErreurApi('NOUVEAU_CODE', statutHttp: 500)), l.erreurInconnue);
     expect(messageErreur(l, const ErreurApi(ErreurApi.reseau)), l.erreurReseau);
-  });
-
-  test('l\'estimation suit le délai de préparation du restaurant', () {
-    Commande c(StatutCommande s, ModeCommande m) => Commande(
-      id: 'c',
-      numero: 'DR-1',
-      restaurantId: 'r',
-      clientId: 'u',
-      mode: m,
-      modePaiement: ModePaiement.especes,
-      statut: s,
-      lignes: const [],
-      sousTotal: 0,
-      fraisLivraison: 0,
-      total: 0,
-      creeLe: DateTime.utc(2026),
-    );
-    expect(minutesRestantes(c(StatutCommande.recue, ModeCommande.livraison), 25), 25 + minutesTrajet);
-    expect(minutesRestantes(c(StatutCommande.enPreparation, ModeCommande.emporter), 25), 13);
-    expect(minutesRestantes(c(StatutCommande.prete, ModeCommande.emporter), 25), isNull);
-    expect(minutesRestantes(c(StatutCommande.livree, ModeCommande.livraison), 25), isNull);
   });
 }

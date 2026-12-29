@@ -204,6 +204,42 @@ void main() {
     expect(k.statut.valeur, 'recuperee');
   });
 
+  test('temps de préparation et double confirmation : chemins, corps et champs lus', () async {
+    final a = api(
+      (o) => o.path.startsWith('courses/')
+          ? json({
+              'id': 'k',
+              'commandeId': 'c',
+              'restaurantId': 'r',
+              'statut': 'acceptee',
+              'platPret': true,
+              'preteVers': '2026-12-29T12:20:00.000Z',
+              'platRemisLe': '2026-12-29T12:25:00.000Z',
+            }, 200)
+          : json({
+              ...commandeJson,
+              'trajetMinutes': 12,
+              'preparationMinutes': 20,
+              'preteVers': '2026-12-29T12:20:00.000Z',
+              'arriveeVers': '2026-12-29T12:42:00.000Z',
+              'retard': {'minutes': 15, 'restaurantMinutes': 10, 'livreurMinutes': 5},
+            }, 200),
+    );
+    final c = await a.changerStatutCommande('c', StatutCommande.acceptee, preparationMinutes: 20);
+    expect((c.trajetMinutes, c.preparationMinutes, c.retard!.restaurant), (12, 20, 10));
+    expect(c.arriveeVers, DateTime.utc(2026, 12, 29, 12, 42));
+    await a.ajouterTempsPreparation('c', 15);
+    final k = await a.confirmerRemiseLivreur('k');
+    expect((k.platPret, k.platRemisLe), (true, DateTime.utc(2026, 12, 29, 12, 25)));
+    expect(adaptateur.requetes.map((r) => r.path), [
+      'commandes/c/statut',
+      'commandes/c/preparation',
+      'courses/k/remise',
+    ]);
+    expect(adaptateur.requetes.first.data, {'statut': 'acceptee', 'preparationMinutes': 20});
+    expect(adaptateur.requetes[1].data, {'minutes': 15});
+  });
+
   test('changerStatutCourse envoie le code de remise ; un code faux donne CODE_REMISE_INVALIDE', () async {
     final a = api((_) => json({'code': 'CODE_REMISE_INVALIDE', 'message': ''}, 422));
     await expectLater(

@@ -105,7 +105,7 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
   (consommateur `paiements-commandes` sur `commandes.commande.statut_change`), puis publie
   `paiements.paiement.rembourse` ; Commandes passe `statutPaiement` à `rembourse`.
 - La plateforme garde sa commission (5 % du sous-total) quand le restaurant refuse ou annule une commande payée ; elle est à la
-  charge du restaurant. Si le client annule avant l'acceptation, il n'y a pas de commission (règle courante du secteur). Avis et rapports la compte dans `commissions` et la déduit du `net` du restaurant. Le reversement de ce
+  charge du restaurant. Si le client annule, il n'y a pas de commission (règle courante du secteur). Avis et rapports la compte dans `commissions` et la déduit du `net` du restaurant. Le reversement de ce
   net au restaurant n'est pas automatisé.
 - Flux SSE : la passerelle relit la commande complète par la requête `commandes.commande.lire` à chaque événement. Les événements restent légers.
 - Le filtre `date` s'applique en heure locale (Africa/Douala).

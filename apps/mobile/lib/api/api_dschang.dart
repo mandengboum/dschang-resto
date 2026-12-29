@@ -114,7 +114,15 @@ abstract interface class ApiDschang {
   Future<Commande> passerCommande(CommandeSaisie saisie, {required String cleIdempotence});
   Future<PageResultat<Commande>> listerMesCommandes({int page = 1, int taillePage = 20});
   Future<Commande> lireCommande(String commandeId);
-  Future<Commande> changerStatutCommande(String commandeId, StatutCommande statut, {String? motif});
+
+  /// [preparationMinutes] : temps choisi par le restaurant, avec `acceptee`.
+  Future<Commande> changerStatutCommande(
+    String commandeId,
+    StatutCommande statut, {
+    String? motif,
+    int? preparationMinutes,
+  });
+  Future<Commande> ajouterTempsPreparation(String commandeId, int minutes);
   Future<List<Commande>> listerCommandesRestaurant(String restaurantId, {List<StatutCommande>? statuts, String? date});
 
   /// Flux temps réel : chaque élément est la commande complète à jour.
@@ -217,6 +225,8 @@ abstract interface class ApiDschang {
   });
 
   /// Position GPS du livreur, envoyée pendant sa course ; le client la voit sur la carte du suivi.
+  /// Restaurant : « plat remis au livreur ».
+  Future<Course> confirmerRemiseLivreur(String courseId);
   Future<void> envoyerPositionCourse(String courseId, Position position);
   Future<Course> reinitialiserCodeRemise(String courseId);
 

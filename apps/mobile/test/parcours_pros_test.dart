@@ -93,6 +93,8 @@ void main() {
 
       await t.tap(find.text('Accepter').first);
       await t.pumpAndSettle();
+      await t.tap(find.text('30 min'));
+      await t.pumpAndSettle();
       expect(find.text('Nouvelles · 1'), findsOneWidget);
       expect(find.text('En cours · 3'), findsOneWidget);
 
@@ -244,8 +246,8 @@ void main() {
 
       await t.tap(find.text('Accepter'));
       await t.pumpAndSettle();
-      expect(find.text("J'ai récupéré la commande"), findsOneWidget);
-      await t.tap(find.text("J'ai récupéré la commande"));
+      expect(find.text("J'ai récupéré le plat"), findsOneWidget);
+      await t.tap(find.text("J'ai récupéré le plat"));
       await t.pumpAndSettle();
       expect(find.text('Code de remise donné par le client'), findsOneWidget);
 

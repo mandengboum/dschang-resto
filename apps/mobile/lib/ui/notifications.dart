@@ -30,12 +30,14 @@ import 'composants.dart';
   'course_refusee' ||
   'code_bloque' ||
   'livraison_probleme' ||
+  'commande_retard' ||
   'livraison_non_remise' ||
   'course_non_remise' => (Icons.error_outline_rounded, Couleurs.pimentClair, Couleurs.pimentTexte),
   'reservation_nouvelle' ||
   'reservation_statut' ||
   'reservation_rappel' => (Icons.calendar_today_outlined, Couleurs.safranClair, CouleursStatut.preparationTexte),
   'course_proposee' ||
+  'plat_remis' ||
   'collaboration_demandee' ||
   'collaboration_decidee' ||
   'livreur_a_valider' => (Icons.two_wheeler_outlined, Couleurs.indigoClair, Couleurs.indigo),

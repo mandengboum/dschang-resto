@@ -41,7 +41,7 @@ enum Langue with ValeurApi {
 
 /// Version en vigueur des conditions et de la politique de confidentialité (textes dans `ecrans/regles.dart`).
 /// Même valeur que `VERSION_CONDITIONS` côté serveur : la changer redemande l'accord de tout le monde.
-const versionConditions = '2026-12-30';
+const versionConditions = '2026-12-31';
 
 class Utilisateur {
   const Utilisateur({
@@ -756,6 +756,20 @@ class EtapeCommande {
   );
 }
 
+/// Minutes de retard d'une livraison, réparties entre le restaurant et le livreur.
+class RetardCommande {
+  const RetardCommande({required this.minutes, required this.restaurant, required this.livreur});
+  final int minutes;
+  final int restaurant;
+  final int livreur;
+
+  factory RetardCommande.fromJson(Json j) => RetardCommande(
+    minutes: j['minutes'] as int,
+    restaurant: j['restaurantMinutes'] as int,
+    livreur: j['livreurMinutes'] as int,
+  );
+}
+
 class Commande {
   const Commande({
     required this.id,
@@ -774,6 +788,13 @@ class Commande {
     this.statutPaiement,
     this.livraison,
     this.historique = const [],
+    this.trajetMinutes,
+    this.preparationMinutes,
+    this.preteVers,
+    this.promiseLe,
+    this.arriveeVers,
+    this.annulableLe,
+    this.retard,
   });
 
   final String id;
@@ -793,6 +814,23 @@ class Commande {
   final AdresseLivraison? livraison;
   final List<EtapeCommande> historique;
 
+  /// Trajet estimé du restaurant au client (livraison).
+  final int? trajetMinutes;
+
+  /// À partir de l'acceptation : temps choisi par le restaurant et heure où le plat doit être prêt.
+  final int? preparationMinutes;
+  final DateTime? preteVers;
+
+  /// Première heure annoncée au client, puis fin de la fourchette actuelle.
+  final DateTime? promiseLe;
+  final DateTime? arriveeVers;
+
+  /// Commande acceptée mais pas commencée : le client peut l'annuler à partir de cette heure.
+  final DateTime? annulableLe;
+
+  /// Livrée en retard ; reçu par le restaurateur et l'admin seulement.
+  final RetardCommande? retard;
+
   factory Commande.fromJson(Json j) => Commande(
     id: j['id'] as String,
     numero: j['numero'] as String,
@@ -810,6 +848,13 @@ class Commande {
     statutPaiement: _opt(j['statutPaiement'], StatutPaiementCommande.depuis),
     livraison: _opt(j['livraison'], (v) => AdresseLivraison.fromJson(v as Json)),
     historique: _liste(j['historique'], EtapeCommande.fromJson),
+    trajetMinutes: j['trajetMinutes'] as int?,
+    preparationMinutes: j['preparationMinutes'] as int?,
+    preteVers: _opt(j['preteVers'], (v) => DateTime.parse(v as String)),
+    promiseLe: _opt(j['promiseLe'], (v) => DateTime.parse(v as String)),
+    arriveeVers: _opt(j['arriveeVers'], (v) => DateTime.parse(v as String)),
+    annulableLe: _opt(j['annulableLe'], (v) => DateTime.parse(v as String)),
+    retard: _opt(j['retard'], (v) => RetardCommande.fromJson(v as Json)),
   );
 }
 

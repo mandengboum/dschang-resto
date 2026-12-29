@@ -477,18 +477,112 @@ class AppLocalizationsFr extends AppLocalizations {
   String get suiviAnnulee => 'Commande annulée';
 
   @override
-  String suiviArriveeVers(String heure) {
-    return 'Arrivée vers $heure';
-  }
-
-  @override
-  String suiviPreteVers(String heure) {
-    return 'Prête vers $heure';
-  }
-
-  @override
   String suiviNumero(String numero) {
     return 'Commande $numero';
+  }
+
+  @override
+  String suiviArriveeEntre(String debut, String fin) {
+    return 'Arrivée entre $debut et $fin';
+  }
+
+  @override
+  String suiviPreteEntre(String debut, String fin) {
+    return 'Prête entre $debut et $fin';
+  }
+
+  @override
+  String suiviFourchette(int min, int max) {
+    return '$min à $max';
+  }
+
+  @override
+  String suiviRetard(String heure) {
+    return 'Votre commande a du retard. Nouvelle heure prévue : $heure au plus tard.';
+  }
+
+  @override
+  String get suiviAnnulerRetardAide =>
+      'Le restaurant n\'a pas commencé votre commande. Vous pouvez l\'annuler gratuitement.';
+
+  @override
+  String get suiviAnnulerRetardTexte =>
+      'Le restaurant a trop de retard : l\'annulation est gratuite. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.';
+
+  @override
+  String get restoTempsTitre => 'Dans combien de temps le plat sera-t-il prêt ?';
+
+  @override
+  String get restoTempsAide => 'Le client voit cette heure, avec le trajet du livreur en plus.';
+
+  @override
+  String restoTempsMinutes(int n) {
+    return '$n min';
+  }
+
+  @override
+  String restoPretPour(String heure) {
+    return 'Prêt pour $heure';
+  }
+
+  @override
+  String restoPretEnRetard(String heure) {
+    return 'Prévu à $heure, en retard';
+  }
+
+  @override
+  String get restoAjouterTemps => 'Ajouter du temps';
+
+  @override
+  String get restoAjouterTempsTitre => 'Combien de minutes en plus ?';
+
+  @override
+  String get restoAjouterTempsAide => 'Le client reçoit la nouvelle heure.';
+
+  @override
+  String restoTempsPlus(int n) {
+    return '+ $n min';
+  }
+
+  @override
+  String get restoMomentLivreur => 'Le plat est bientôt prêt : c\'est le moment de proposer la course.';
+
+  @override
+  String get restoPlatRemis => 'Plat remis au livreur';
+
+  @override
+  String restoPlatRemisAttente(String heure) {
+    return 'Plat remis à $heure. Le livreur doit confirmer.';
+  }
+
+  @override
+  String get restoPlatRemisConfirme => 'Remise confirmée des deux côtés.';
+
+  @override
+  String get restoPlatRemisOubli => 'Le livreur dit avoir le plat. Confirmez la remise.';
+
+  @override
+  String livreurPlatPretVers(String heure) {
+    return 'Plat prêt vers $heure';
+  }
+
+  @override
+  String get livreurPlatPasPret => 'Vous pourrez confirmer quand le restaurant aura marqué le plat prêt.';
+
+  @override
+  String get livreurPlatPret => 'Le plat est prêt';
+
+  @override
+  String livreurPlatRemis(String heure) {
+    return 'Le restaurant indique vous avoir remis le plat à $heure. Confirmez si vous l\'avez.';
+  }
+
+  @override
+  String get adminRetard => 'Retard de livraison';
+
+  @override
+  String adminRetardDetail(int total, int resto, int livreur) {
+    return '$total min (restaurant $resto, livreur $livreur)';
   }
 
   @override
@@ -1088,7 +1182,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get livreurCopierNumero => 'Copier le numéro';
 
   @override
-  String get livreurJaiRecupere => 'J\'ai récupéré la commande';
+  String get livreurJaiRecupere => 'J\'ai récupéré le plat';
 
   @override
   String get livreurCodeRemise => 'Code de remise donné par le client';

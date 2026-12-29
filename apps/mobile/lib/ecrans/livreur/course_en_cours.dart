@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/erreur_api.dart';
@@ -87,10 +88,11 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
     }
   }
 
-  /// Le livreur attend le client ou un déblocage : la course change sans qu'il touche l'écran.
+  /// Le livreur attend le plat, le client ou un déblocage : la course change sans qu'il touche l'écran.
   void _suivreAttente() {
     final k = _course;
     final attend =
+        k?.statut == StatutCourse.acceptee ||
         k?.statut == StatutCourse.recuperee && (k?.probleme?.statut == StatutProbleme.attente || codeBloque(k!));
     if (!attend) {
       _relecture?.cancel();
@@ -314,11 +316,26 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
           ),
         ];
       case StatutCourse.acceptee:
+        String heure(DateTime d) => DateFormat.Hm(l.localeName).format(d.toLocal());
+        // Absent sur une course d'avant les estimations : le livreur confirme comme avant.
+        final attendre = k.platPret == false;
+        final (consigne, aide) = attendre
+            ? (k.preteVers == null ? null : l.livreurPlatPretVers(heure(k.preteVers!)), l.livreurPlatPasPret)
+            : k.platRemisLe != null
+            ? (l.livreurPlatRemis(heure(k.platRemisLe!)), null)
+            : (k.platPret == true ? l.livreurPlatPret : null, null);
         return [
+          if (consigne != null) ...[Text(consigne, style: texte(15, graisse: 700)), const SizedBox(height: Espace.e4)],
+          if (aide != null) Text(aide, style: texte(13, couleur: Couleurs.gris)),
+          if (consigne != null || aide != null) const SizedBox(height: Espace.e12),
           ElevatedButton(
-            onPressed: _enCours ? null : () => _changer(StatutCourse.recuperee),
+            onPressed: _enCours || attendre ? null : () => _changer(StatutCourse.recuperee),
             child: Text(l.livreurJaiRecupere),
           ),
+          if (_erreurCode != null) ...[
+            const SizedBox(height: Espace.e8),
+            Text(_erreurCode!, style: texte(13, graisse: 600, couleur: Couleurs.pimentTexte)),
+          ],
         ];
       case StatutCourse.recuperee:
         final attente = k.probleme?.statut == StatutProbleme.attente;

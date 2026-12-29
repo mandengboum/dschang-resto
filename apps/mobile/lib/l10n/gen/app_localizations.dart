@@ -947,23 +947,167 @@ abstract class AppLocalizations {
   /// **'Commande annulée'**
   String get suiviAnnulee;
 
-  /// No description provided for @suiviArriveeVers.
-  ///
-  /// In fr, this message translates to:
-  /// **'Arrivée vers {heure}'**
-  String suiviArriveeVers(String heure);
-
-  /// No description provided for @suiviPreteVers.
-  ///
-  /// In fr, this message translates to:
-  /// **'Prête vers {heure}'**
-  String suiviPreteVers(String heure);
-
   /// No description provided for @suiviNumero.
   ///
   /// In fr, this message translates to:
   /// **'Commande {numero}'**
   String suiviNumero(String numero);
+
+  /// No description provided for @suiviArriveeEntre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Arrivée entre {debut} et {fin}'**
+  String suiviArriveeEntre(String debut, String fin);
+
+  /// No description provided for @suiviPreteEntre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prête entre {debut} et {fin}'**
+  String suiviPreteEntre(String debut, String fin);
+
+  /// No description provided for @suiviFourchette.
+  ///
+  /// In fr, this message translates to:
+  /// **'{min} à {max}'**
+  String suiviFourchette(int min, int max);
+
+  /// No description provided for @suiviRetard.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre commande a du retard. Nouvelle heure prévue : {heure} au plus tard.'**
+  String suiviRetard(String heure);
+
+  /// No description provided for @suiviAnnulerRetardAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant n\'a pas commencé votre commande. Vous pouvez l\'annuler gratuitement.'**
+  String get suiviAnnulerRetardAide;
+
+  /// No description provided for @suiviAnnulerRetardTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant a trop de retard : l\'annulation est gratuite. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.'**
+  String get suiviAnnulerRetardTexte;
+
+  /// No description provided for @restoTempsTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans combien de temps le plat sera-t-il prêt ?'**
+  String get restoTempsTitre;
+
+  /// No description provided for @restoTempsAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client voit cette heure, avec le trajet du livreur en plus.'**
+  String get restoTempsAide;
+
+  /// No description provided for @restoTempsMinutes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n} min'**
+  String restoTempsMinutes(int n);
+
+  /// No description provided for @restoPretPour.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prêt pour {heure}'**
+  String restoPretPour(String heure);
+
+  /// No description provided for @restoPretEnRetard.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prévu à {heure}, en retard'**
+  String restoPretEnRetard(String heure);
+
+  /// No description provided for @restoAjouterTemps.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter du temps'**
+  String get restoAjouterTemps;
+
+  /// No description provided for @restoAjouterTempsTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Combien de minutes en plus ?'**
+  String get restoAjouterTempsTitre;
+
+  /// No description provided for @restoAjouterTempsAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client reçoit la nouvelle heure.'**
+  String get restoAjouterTempsAide;
+
+  /// No description provided for @restoTempsPlus.
+  ///
+  /// In fr, this message translates to:
+  /// **'+ {n} min'**
+  String restoTempsPlus(int n);
+
+  /// No description provided for @restoMomentLivreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le plat est bientôt prêt : c\'est le moment de proposer la course.'**
+  String get restoMomentLivreur;
+
+  /// No description provided for @restoPlatRemis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plat remis au livreur'**
+  String get restoPlatRemis;
+
+  /// No description provided for @restoPlatRemisAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plat remis à {heure}. Le livreur doit confirmer.'**
+  String restoPlatRemisAttente(String heure);
+
+  /// No description provided for @restoPlatRemisConfirme.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remise confirmée des deux côtés.'**
+  String get restoPlatRemisConfirme;
+
+  /// No description provided for @restoPlatRemisOubli.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur dit avoir le plat. Confirmez la remise.'**
+  String get restoPlatRemisOubli;
+
+  /// No description provided for @livreurPlatPretVers.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plat prêt vers {heure}'**
+  String livreurPlatPretVers(String heure);
+
+  /// No description provided for @livreurPlatPasPret.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez confirmer quand le restaurant aura marqué le plat prêt.'**
+  String get livreurPlatPasPret;
+
+  /// No description provided for @livreurPlatPret.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le plat est prêt'**
+  String get livreurPlatPret;
+
+  /// No description provided for @livreurPlatRemis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le restaurant indique vous avoir remis le plat à {heure}. Confirmez si vous l\'avez.'**
+  String livreurPlatRemis(String heure);
+
+  /// No description provided for @adminRetard.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retard de livraison'**
+  String get adminRetard;
+
+  /// No description provided for @adminRetardDetail.
+  ///
+  /// In fr, this message translates to:
+  /// **'{total} min (restaurant {resto}, livreur {livreur})'**
+  String adminRetardDetail(int total, int resto, int livreur);
 
   /// No description provided for @suiviMin.
   ///
@@ -2012,7 +2156,7 @@ abstract class AppLocalizations {
   /// No description provided for @livreurJaiRecupere.
   ///
   /// In fr, this message translates to:
-  /// **'J\'ai récupéré la commande'**
+  /// **'J\'ai récupéré le plat'**
   String get livreurJaiRecupere;
 
   /// No description provided for @livreurCodeRemise.

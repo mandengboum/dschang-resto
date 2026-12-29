@@ -294,6 +294,10 @@ class _CarteCommandeAdmin extends StatelessWidget {
                   style: texte(14, couleur: Couleurs.gris),
                 ),
               ],
+              if (c.retard case final r?) ...[
+                const SizedBox(height: Espace.e8),
+                ligne(l.adminRetard, l.adminRetardDetail(r.minutes, r.restaurant, r.livreur)),
+              ],
               if (c.mode == ModeCommande.livraison && c.statut == StatutCommande.enRoute)
                 DeblocageCode(commandeId: c.id),
               if (c.historique.isNotEmpty) ...[
