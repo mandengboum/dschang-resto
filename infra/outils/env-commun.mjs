@@ -1,4 +1,4 @@
-// Outils partagés par preparer-env.mjs (.env local) et env-railway.mjs (variables du serveur en ligne).
+// Outils partagés par preparer-env.mjs (.env local) et env-serveur.mjs (variables du serveur en ligne).
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

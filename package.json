@@ -12,12 +12,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "env:preparer": "node infra/outils/preparer-env.mjs",
-    "env:railway": "node infra/outils/env-railway.mjs",
+    "env:serveur": "node infra/outils/env-serveur.mjs",
     "infra:up": "node infra/outils/preparer-env.mjs && docker compose --env-file .env -f infra/docker-compose.yml up -d --build",
     "infra:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f",
     "infra:down": "docker compose --env-file .env -f infra/docker-compose.yml down"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "prettier": "^3"
   }
 }

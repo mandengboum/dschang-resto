@@ -138,12 +138,12 @@ obtenir chaque clé est dans [configuration.md](configuration.md).
 
 La démo web est déjà publique. Pour une plateforme réelle, dans cet ordre :
 
-1. **Le serveur** : créer un compte MongoDB Atlas (base de données) et un compte Railway, puis suivre
-   [deploiement.md](deploiement.md). Vérifier que `https://<votre-domaine>.up.railway.app/health` répond.
-2. **Les comptes de démo** : garder `SEED_DEMO=false`, comme le prépare `pnpm env:railway`. Sinon le serveur crée un
+1. **Le serveur** : créer un compte MongoDB Atlas (base de données) et un compte Render, puis suivre
+   [deploiement.md](deploiement.md). Vérifier que `https://<votre-service>.onrender.com/health` répond.
+2. **Les comptes de démo** : garder `SEED_DEMO=false`, comme le prépare `pnpm env:serveur`. Sinon le serveur crée un
    administrateur de démo dont le mot de passe est public dans ce dépôt.
-3. **Les clés** : saisir celles de la partie 4 dans Railway, onglet _Variables_. Pour les e-mails, prendre **Brevo ou
-   Resend** : Railway [réserve SMTP à son offre Pro](https://docs.railway.com/networking/outbound-networking), donc
+3. **Les clés** : saisir celles de la partie 4 dans Render, _Environment_. Pour les e-mails, prendre **Brevo ou
+   Resend** : l'offre gratuite de Render [bloque SMTP](https://render.com/docs/free), donc
    Gmail n'y marche pas.
 4. **Le site** : créer la variable GitHub `API_URL`, puis relancer la publication
    ([étape 5 du guide](deploiement.md#5-brancher-le-site)). La démo reste en ligne tant que le serveur et sa base ne
@@ -154,5 +154,5 @@ La démo web est déjà publique. Pour une plateforme réelle, dans cet ordre :
 6. **L'app iPhone** : il faut un Mac et l'adhésion annuelle payante à l'Apple Developer Program, pour TestFlight puis
    l'App Store.
 
-L'offre gratuite de Railway convient à un début d'activité ; voir son [coût et ses limites](deploiement.md#coût) avant
-d'accueillir beaucoup de clients.
+L'offre gratuite de Render s'endort après 15 minutes sans visite et met 1 à 2 minutes à se réveiller : voir
+[ses limites](deploiement.md#limites-de-loffre-gratuite) avant d'accueillir de vrais clients.

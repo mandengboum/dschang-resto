@@ -55,7 +55,7 @@ jobs:
             docker build -f "$f" -t "resto-$s" .
             echo "::endgroup::"
           done
-      - name: Construire l'image du serveur en ligne (Railway)
+      - name: Construire l'image du serveur en ligne (Render)
         run: docker build -f infra/serveur/Dockerfile -t resto-serveur .
 
   mobile:

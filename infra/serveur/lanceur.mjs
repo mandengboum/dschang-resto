@@ -1,4 +1,4 @@
-// Lance toute la plateforme dans UN conteneur (offre gratuite de Railway, 512 Mo) :
+// Lance toute la plateforme dans UN conteneur (offre gratuite de Render : 512 Mo, 0,1 processeur) :
 // nats-server et redis-server en processus enfants, puis chaque service NestJS dans son propre worker thread,
 // avec son propre process.env (PORT…). Les services se parlent en localhost.
 // Si un service, NATS ou Redis s'arrête, tout le conteneur s'arrête et l'hébergeur le redémarre.
@@ -21,6 +21,8 @@ const PORTS = {
 };
 // Nom de variable d'un service : avis-rapports → AVIS_RAPPORTS.
 const variable = (service) => service.toUpperCase().replace('-', '_');
+// Large : avec 0,1 processeur, les services mettent une minute à démarrer, parfois plus.
+const DELAI_DEMARRAGE_MS = 5 * 60_000;
 const NATS_URL = 'nats://127.0.0.1:4222';
 
 function arreter(raison) {
@@ -28,7 +30,7 @@ function arreter(raison) {
   process.exit(1);
 }
 
-function attendrePort(port, delaiMs = 30_000) {
+function attendrePort(port, delaiMs = DELAI_DEMARRAGE_MS) {
   const fin = Date.now() + delaiMs;
   return new Promise((ok, ko) => {
     const essayer = () => {
@@ -78,9 +80,9 @@ const commun = {
     Object.entries(PORTS).map(([s, p]) => [`${variable(s)}_URL`, `http://127.0.0.1:${p}`]),
   ),
 };
-// Point d'entrée compilé d'un service : dist/main.js ou dist/src/main.js selon son tsconfig.
+// Point d'entrée d'un service : fichier regroupé (regrouper.mjs), sinon dist/main.js ou dist/src/main.js.
 const entree = (service) =>
-  ['dist/main.js', 'dist/src/main.js']
+  ['dist/serveur.mjs', 'dist/main.js', 'dist/src/main.js']
     .map((f) => resolve(RACINE, 'services', service, f))
     .find((f) => existsSync(f));
 const services = Object.keys(PORTS).filter((s) => entree(s));
@@ -95,7 +97,7 @@ function demarrer(service, port) {
 }
 
 for (const s of services) demarrer(s, PORTS[s]);
-await Promise.all(services.map((s) => attendrePort(PORTS[s], 60_000)));
+await Promise.all(services.map((s) => attendrePort(PORTS[s])));
 demarrer('gateway', Number(process.env.PORT ?? 3000));
 console.log(
   `[lanceur] démarré : NATS, ${redis ? 'Redis, ' : ''}${services.join(', ') || 'aucun service'}, passerelle`,

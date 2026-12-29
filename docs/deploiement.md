@@ -1,4 +1,4 @@
-# Mettre le serveur en ligne (Railway)
+# Mettre le serveur en ligne (Render)
 
 ## La démo reste en ligne
 
@@ -15,62 +15,62 @@ Pour revenir à la démo : supprimer la variable `API_URL`, puis relancer la pub
 
 ## Principe
 
-Une **seule image** (`infra/serveur/Dockerfile`) contient toute la plateforme, pour ne payer qu'un petit service :
+Une **seule image** (`infra/serveur/Dockerfile`) contient toute la plateforme, pour tenir dans un seul service gratuit :
 
 - `nats-server` (événements) et `redis-server` (codes de connexion en cours), joignables seulement dans le conteneur ;
-- chaque service NestJS de `services/*` dans son propre _worker thread_ (`infra/serveur/lanceur.mjs`), ports 3001 à 3008 ;
+- chaque service NestJS de `services/*` dans son propre _worker thread_ (`infra/serveur/lanceur.mjs`), ports 3001 à 3008, regroupé
+  en un fichier (`infra/serveur/regrouper.mjs`) pour démarrer vite ;
 - la passerelle, seule ouverte au public, sur `PORT`.
 
-| Élément          | Outil                                                 | Limite à connaître                                                                                           |
-| ---------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Serveur          | Railway, offre gratuite                               | 512 Mo de mémoire et [5 $ d'usage par mois](https://docs.railway.com/pricing/plans.md), voir « Coût »        |
-| Base de données  | MongoDB Atlas, cluster gratuit (une base par service) | 0,5 Go, 100 opérations par seconde, en pause après 30 jours sans connexion                                   |
-| Photos et vidéos | Cloudinary, offre gratuite                            | sans clé, elles vont dans MongoDB et remplissent ses 0,5 Go                                                  |
-| E-mails          | Brevo ou Resend                                       | SMTP (Gmail) est [réservé à l'offre Pro](https://docs.railway.com/networking/outbound-networking) de Railway |
-| Site             | GitHub Pages                                          | —                                                                                                            |
+| Élément          | Outil                                                 | Limite à connaître                                                                     |
+| ---------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Serveur          | Render, offre gratuite                                | 512 Mo, 0,1 processeur, s'endort après 15 min sans visite, voir « Limites »            |
+| Base de données  | MongoDB Atlas, cluster gratuit (une base par service) | 0,5 Go, 100 opérations par seconde, en pause après 30 jours sans connexion             |
+| Photos et vidéos | Cloudinary, offre gratuite                            | sans clé, elles vont dans MongoDB et remplissent ses 0,5 Go                            |
+| E-mails          | Brevo ou Resend                                       | SMTP (Gmail) est [bloqué sur l'offre gratuite](https://render.com/docs/free) de Render |
+| Site             | GitHub Pages                                          | —                                                                                      |
 
 ## Mise en place, une seule fois
 
 ### 1. Créer la base MongoDB Atlas
 
 Suivre [configuration.md](configuration.md#base-de-données-mongodb) : cluster gratuit à Francfort, un utilisateur avec un
-mot de passe long, accès réseau `0.0.0.0/0` (l'adresse de Railway change). Garder l'adresse `mongodb+srv://…`.
+mot de passe long, accès réseau `0.0.0.0/0` (l'adresse de Render change). Garder l'adresse `mongodb+srv://…`.
 
 ### 2. Préparer les variables, sur votre PC
 
 ```bash
 git pull
-pnpm env:railway
+pnpm env:serveur
 ```
 
-La commande écrit `.env.railway` : elle génère les secrets, reprend les clés externes déjà présentes dans votre `.env`,
+La commande écrit `.env.serveur` : elle génère les secrets, reprend les clés externes déjà présentes dans votre `.env`,
 affiche le mot de passe administrateur et dit ce qui manque. Ouvrir le fichier et compléter au moins `MONGODB_URL`. Il
 contient des secrets : ne jamais l'envoyer ni le mettre sur GitHub (git l'ignore). Le garder : relancer la commande
 conserve les mêmes secrets.
 
-### 3. Créer le serveur sur Railway
+### 3. Créer le serveur sur Render
 
-1. Créer un compte sur <https://railway.com> **avec GitHub**. Un compte non vérifié a un
-   [accès réseau limité](https://docs.railway.com/pricing/free-plan) qui peut empêcher de joindre MongoDB.
-2. Créer un projet à partir du dépôt GitHub `dschang-resto`. Un premier déploiement en échec est normal : les variables
-   manquent encore.
-3. Ouvrir le service, onglet **Variables > RAW Editor**, coller tout le contenu de `.env.railway`, puis valider avec
-   **Deploy**. `RAILWAY_DOCKERFILE_PATH` indique à Railway quelle image construire.
-4. Dans **Settings**, ajouter un contrôle de santé (_healthcheck_) HTTP sur `/health`, et générer un domaine public
-   (_Generate Domain_, port `3000`).
+1. Ouvrir <https://dashboard.render.com> et se connecter avec GitHub (aucune carte demandée).
+2. **New > Blueprint**, puis **Connect** à côté du dépôt `dschang-resto` et **Deploy Blueprint**. Render lit
+   `render.yaml` et crée le service `dschang-resto`. Un premier déploiement en échec est normal : les variables manquent
+   encore.
+3. Ouvrir ce service, **Environment**, menu **Add variable > Import from .env**, et y mettre le contenu de
+   `.env.serveur`.
+4. Enregistrer avec **Save, rebuild, and deploy**.
 
-Ne pas ajouter de `railway.json` : Railway a
-[abandonné ce format](https://docs.railway.com/config-as-code) pour les nouveaux services.
+Si un ancien service `dschang-resto` existe déjà dans Render (version PostgreSQL), le supprimer d'abord : il ne sert plus.
 
 ### 4. Vérifier le serveur
 
-Ouvrir `https://<votre-domaine>.up.railway.app/health` : la réponse doit contenir `"status":"ok"`. Sinon, lire le journal
-du déploiement ; une base absente ou injoignable y est indiquée.
+Ouvrir l'adresse affichée en haut du service, suivie de `/health`, par exemple
+`https://dschang-resto.onrender.com/health` : la réponse doit contenir `"status":"ok"`. Sinon, lire **Logs** ; une base
+absente ou injoignable y est indiquée.
 
 ### 5. Brancher le site
 
 1. Dans GitHub, [Settings > Secrets and variables > Actions > Variables](https://github.com/mandengboum/dschang-resto/settings/variables/actions),
-   créer `API_URL` avec `https://<votre-domaine>.up.railway.app/api/v1` (sans `/` à la fin).
+   créer `API_URL` avec `https://<votre-service>.onrender.com/api/v1` (sans `/` à la fin).
 2. Lancer [Site web (GitHub Pages)](https://github.com/mandengboum/dschang-resto/actions/workflows/pages.yml), bouton
    **Run workflow**.
 
@@ -78,22 +78,26 @@ Le site ouvre alors sur une base **vide** : se connecter en administrateur, puis
 
 ## Avant d'accueillir de vrais clients
 
-- **E-mails** : avec `EMAIL_FOURNISSEUR=console`, les codes de connexion restent dans le journal de Railway et personne
+- **E-mails** : avec `EMAIL_FOURNISSEUR=console`, les codes de connexion restent dans le journal de Render et personne
   ne les reçoit. Remplir les clés Brevo ou Resend ([configuration.md](configuration.md)).
 - **Paiements** : avec `PAIEMENTS_FOURNISSEUR=simulateur`, une commande est « payée » sans argent réel.
 - **Comptes de démo** : laisser `SEED_DEMO=false`. Leurs mots de passe sont publics dans ce dépôt.
 
-## Coût
+## Limites de l'offre gratuite
 
-Mesuré sur l'image complète, sans visiteur : 370 à 400 Mo de mémoire et 4 % d'un processeur. Aux
-[tarifs de Railway](https://docs.railway.com/pricing/plans.md) (10 $ par Go et 20 $ par processeur, par mois), cela fait
-**4,50 à 5 $ par mois** : c'est tout juste couvert par les 5 $ offerts, et un vrai trafic les dépassera. Surveiller
-_Usage_ dans Railway et prévoir l'offre payante avant l'ouverture. Le serveur interroge sa base en continu : la mise en
-veille de Railway (_Serverless_) ne se déclenche donc pas.
+- **Mise en veille** : après [15 minutes sans visite](https://render.com/docs/free), le serveur s'endort. Au réveil, il
+  faut compter 1 à 2 minutes : la première action d'un visiteur peut échouer et devoir être recommencée. Avant une
+  présentation, ouvrir `/health` 2 minutes plus tôt.
+- **Puissance** : mesuré avec 0,1 processeur et 512 Mo, le serveur démarre en une minute environ, occupe 340 Mo et répond
+  à une lecture en 0,1 à 0,6 s ; une connexion par mot de passe prend 4 s.
+- **Heures** : 750 h gratuites par mois et par compte, assez pour un seul service allumé en permanence.
+
+C'est suffisant pour tester avec quelques restaurants. Avant d'accueillir de vrais clients, passer le service à une offre
+payante : il ne s'endort plus.
 
 ## Ce qui est perdu au redémarrage
 
-Le serveur redémarre à chaque déploiement.
+Le serveur redémarre à chaque déploiement et à chaque réveil.
 
 - **NATS** est stocké dans `/tmp` : les événements publiés mais pas encore traités sont perdus. Les données métier
   restent dans MongoDB, et ce qui n'était pas encore sorti de la collection `outbox` d'un service est publié ensuite.
