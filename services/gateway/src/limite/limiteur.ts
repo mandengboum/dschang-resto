@@ -8,7 +8,7 @@ export interface Limiteur {
 
 export const LIMITEUR = Symbol('LIMITEUR');
 
-/** Limites par adresse IP sur /auth (règle 2 de docs/architecture.md). */
+/** Limites par adresse IP sur la connexion et le mot de passe (règle 2 de docs/architecture.md). */
 export const LIMITES_AUTH: ReadonlyArray<{ motif: RegExp; max: number; fenetreSecondes: number }> =
   [
     // Chaque demande envoie un SMS ou un e-mail : limite stricte (Comptes limite aussi par numéro).
@@ -18,6 +18,8 @@ export const LIMITES_AUTH: ReadonlyArray<{ motif: RegExp; max: number; fenetreSe
       fenetreSecondes: 600,
     },
     { motif: /^\/auth\//, max: Number(process.env.LIMITE_AUTH ?? 30), fenetreSecondes: 60 },
+    // Une session volée ne doit pas servir à deviner le mot de passe actuel.
+    { motif: /^\/moi\/mot-de-passe$/, max: 10, fenetreSecondes: 900 },
   ];
 
 export class LimiteurMemoire implements Limiteur {

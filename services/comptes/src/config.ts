@@ -17,6 +17,7 @@ export const LIMITES = {
   ENVOIS_PAR_FENETRE: 3,
   ESSAIS_PAR_CODE: 5,
   LONGUEUR_MOT_DE_PASSE: 8,
+  LONGUEUR_MOT_DE_PASSE_ADMIN: 12,
 } as const;
 
 export const JWT = {

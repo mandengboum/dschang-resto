@@ -110,6 +110,8 @@ export const CODES_ERREUR_METIER = {
     GOOGLE_JETON_INVALIDE: 401,
     /** Compte administrateur : connexion par mot de passe seulement (ni code e-mail, ni Google). */
     MOT_DE_PASSE_REQUIS: 403,
+    /** Changement de mot de passe : le mot de passe actuel donné est faux. */
+    MOT_DE_PASSE_INCORRECT: 403,
     /** Création d'un compte sans accord aux conditions en vigueur (`conditionsVersion`). */
     CONDITIONS_REQUISES: 400,
     /** Suppression refusée : commande ou livraison en cours, ou compte administrateur. */

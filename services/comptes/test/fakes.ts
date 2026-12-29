@@ -211,6 +211,13 @@ export class DepotUtilisateursMemoire implements DepotUtilisateurs {
     const u = this.utilisateurs.get(id);
     if (u) u.hashMotDePasse = hash;
   }
+  configures = new Map<string, string>();
+  async motDePasseConfigure(id: string) {
+    return this.configures.get(id) ?? null;
+  }
+  async retenirMotDePasseConfigure(id: string, hash: string) {
+    this.configures.set(id, hash);
+  }
   async definirRoles(
     id: string,
     roles: Role[],

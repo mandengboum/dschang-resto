@@ -36,6 +36,7 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'SUPPRESSION_IMPOSSIBLE' =>
       details?['raison'] == 'administrateur' ? l.suppressionAdmin : l.erreurSuppressionEnCours,
     'MOT_DE_PASSE_REQUIS' => l.erreurMotDePasseRequis,
+    'MOT_DE_PASSE_INCORRECT' => l.erreurMotDePasseIncorrect,
     'GOOGLE_JETON_INVALIDE' => l.erreurGoogle,
     'EMAIL_DEJA_UTILISE' => l.erreurEmailDejaUtilise,
     'TELEPHONE_DEJA_UTILISE' => l.erreurTelephoneDejaUtilise,

@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Patch, Post } from '@nestjs/common';
 import { ErreurMetier } from '../commun/erreurs.js';
 import * as v from '../commun/validation.js';
+import { LIMITES } from '../config.js';
 import { ComptesService } from '../domaine/comptes.service.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +48,19 @@ export class MoiController {
   accepterConditions(@Body() corps: unknown, @Headers('x-utilisateur-id') id?: string) {
     const uid = utilisateurId(id);
     return this.comptes.accepterConditions(uid, v.conditionsVersion(v.corpsObjet(corps ?? {})));
+  }
+
+  /** Change le mot de passe ; ferme les autres sessions et en renvoie une neuve pour cet appareil. */
+  @Post('mot-de-passe')
+  @HttpCode(200)
+  changerMotDePasse(@Body() corps: unknown, @Headers('x-utilisateur-id') id?: string) {
+    const uid = utilisateurId(id);
+    const c = v.corpsObjet(corps ?? {});
+    return this.comptes.changerMotDePasse(
+      uid,
+      v.motDePasse(c, 1, 'actuel'),
+      v.motDePasse(c, LIMITES.LONGUEUR_MOT_DE_PASSE, 'nouveau'),
+    );
   }
 
   /** Devenir aussi restaurateur (ou client) ; renvoie une session avec le nouveau rôle. */

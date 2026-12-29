@@ -3305,6 +3305,72 @@ abstract class AppLocalizations {
   /// **'La connexion Google a échoué. Réessayez ou utilisez un code par e-mail.'**
   String get erreurGoogle;
 
+  /// No description provided for @motDePasseChanger.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer mon mot de passe'**
+  String get motDePasseChanger;
+
+  /// No description provided for @motDePasseActuel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mot de passe actuel'**
+  String get motDePasseActuel;
+
+  /// No description provided for @motDePasseNouveau.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouveau mot de passe'**
+  String get motDePasseNouveau;
+
+  /// No description provided for @motDePasseConfirmation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Répéter le nouveau mot de passe'**
+  String get motDePasseConfirmation;
+
+  /// No description provided for @motDePasseAfficher.
+  ///
+  /// In fr, this message translates to:
+  /// **'Afficher les mots de passe'**
+  String get motDePasseAfficher;
+
+  /// No description provided for @motDePasseActuelRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Saisissez votre mot de passe actuel.'**
+  String get motDePasseActuelRequis;
+
+  /// No description provided for @motDePasseDifferents.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les deux nouveaux mots de passe sont différents.'**
+  String get motDePasseDifferents;
+
+  /// No description provided for @motDePasseChange.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mot de passe changé. Vos autres appareils sont déconnectés.'**
+  String get motDePasseChange;
+
+  /// No description provided for @erreurMotDePasseIncorrect.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le mot de passe actuel est incorrect.'**
+  String get erreurMotDePasseIncorrect;
+
+  /// No description provided for @motDePasseLongueur.
+  ///
+  /// In fr, this message translates to:
+  /// **'{min} caractères minimum'**
+  String motDePasseLongueur(int min);
+
+  /// No description provided for @motDePasseTropCourt.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le nouveau mot de passe doit avoir au moins {min} caractères.'**
+  String motDePasseTropCourt(int min);
+
   /// No description provided for @erreurMotDePasseRequis.
   ///
   /// In fr, this message translates to:

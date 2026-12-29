@@ -579,6 +579,13 @@ class ApiSimulee implements ApiDschang {
   Future<Utilisateur> accepterConditions(String conditionsVersion) =>
       _attendre(() => _utilisateur = _moi.avec(conditionsVersion: _accord(conditionsVersion)));
 
+  /// Démo : même règle qu'à la connexion, tout mot de passe d'au moins 4 caractères est accepté.
+  @override
+  Future<Session> changerMotDePasse({required String actuel, required String nouveau}) => _attendre(() {
+    if (actuel.length < 4) throw const ErreurApi('MOT_DE_PASSE_INCORRECT', statutHttp: 403);
+    return sessionDemo(_moi.rolePrincipal);
+  });
+
   @override
   Future<void> supprimerMonCompte() => _attendre(() {
     final u = _moi;

@@ -9,6 +9,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../theme/tokens.g.dart';
 import '../ui/adaptatif.dart';
 import '../ui/composants.dart';
+import 'auth/cadre_auth.dart' show MessageErreurFormulaire;
 
 /// Bloc « Mon compte » commun à tous les profils : identité (nom modifiable), espaces du compte,
 /// et rejoindre la plateforme comme restaurateur ou livreur.
@@ -98,6 +99,14 @@ class SectionCompte extends ConsumerWidget {
             if (u.email != null) _Ligne(icone: Icons.mail_outline_rounded, titre: l.champEmail, valeur: u.email!),
             if (u.telephone != null)
               _Ligne(icone: Icons.phone_outlined, titre: l.profilTelephone, valeur: u.telephone!),
+            // Seul l'administrateur se connecte avec un mot de passe ; les autres reçoivent un code.
+            if (u.roles.contains(Role.admin))
+              ListTile(
+                leading: const Icon(Icons.lock_outline_rounded, color: Couleurs.gris, size: 20),
+                title: Text(l.motDePasseChanger, style: texte(15, graisse: 600)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => showDialog<void>(context: context, builder: (_) => const DialogueMotDePasse()),
+              ),
           ],
         ),
         if (autres.isNotEmpty) ...[
@@ -144,6 +153,116 @@ class SectionCompte extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: Espace.e24),
+      ],
+    );
+  }
+}
+
+/// Changement du mot de passe administrateur : l'actuel, puis le nouveau deux fois.
+class DialogueMotDePasse extends ConsumerStatefulWidget {
+  const DialogueMotDePasse({super.key});
+
+  @override
+  ConsumerState<DialogueMotDePasse> createState() => _EtatMotDePasse();
+}
+
+class _EtatMotDePasse extends ConsumerState<DialogueMotDePasse> {
+  static const _longueurMin = 12;
+  final _actuel = TextEditingController();
+  final _nouveau = TextEditingController();
+  final _confirmation = TextEditingController();
+  bool _visible = false;
+  bool _enCours = false;
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _actuel.dispose();
+    _nouveau.dispose();
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enregistrer() async {
+    if (_enCours) return;
+    final l = AppLocalizations.of(context);
+    final erreur = _actuel.text.isEmpty
+        ? l.motDePasseActuelRequis
+        : _nouveau.text.length < _longueurMin
+        ? l.motDePasseTropCourt(_longueurMin)
+        : _nouveau.text != _confirmation.text
+        ? l.motDePasseDifferents
+        : null;
+    setState(() {
+      _erreur = erreur;
+      _enCours = erreur == null;
+    });
+    if (erreur != null) return;
+    final messager = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(sessionProvider.notifier).changerMotDePasse(actuel: _actuel.text, nouveau: _nouveau.text);
+      if (mounted) Navigator.of(context).pop();
+      messager.showSnackBar(SnackBar(content: Text(l.motDePasseChange)));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _erreur = messageErreur(l, e);
+          _enCours = false;
+        });
+      }
+    }
+  }
+
+  Widget _champ(TextEditingController c, String libelle, String indice, {bool dernier = false, String? aide}) =>
+      TextField(
+        controller: c,
+        obscureText: !_visible,
+        autofillHints: [indice],
+        textInputAction: dernier ? TextInputAction.done : TextInputAction.next,
+        decoration: InputDecoration(labelText: libelle, helperText: aide),
+        onSubmitted: dernier ? (_) => _enregistrer() : null,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l.motDePasseChanger),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: AutofillGroup(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: Espace.e8),
+                _champ(_actuel, l.motDePasseActuel, AutofillHints.password),
+                const SizedBox(height: Espace.e12),
+                _champ(
+                  _nouveau,
+                  l.motDePasseNouveau,
+                  AutofillHints.newPassword,
+                  aide: l.motDePasseLongueur(_longueurMin),
+                ),
+                const SizedBox(height: Espace.e12),
+                _champ(_confirmation, l.motDePasseConfirmation, AutofillHints.newPassword, dernier: true),
+                CheckboxListTile(
+                  value: _visible,
+                  onChanged: (v) => setState(() => _visible = v ?? false),
+                  title: Text(l.motDePasseAfficher, style: texte(14)),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                if (_erreur != null) MessageErreurFormulaire(_erreur!),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _enCours ? null : () => Navigator.of(context).pop(), child: Text(l.actionAnnuler)),
+        FilledButton(onPressed: _enCours ? null : _enregistrer, child: Text(l.actionEnregistrer)),
       ],
     );
   }

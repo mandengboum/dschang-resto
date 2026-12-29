@@ -58,11 +58,11 @@ export function emailEffacable(corps: Corps): string | null | undefined {
   return effacable(corps, 'email', () => email(corps));
 }
 
-export function motDePasse(corps: Corps, longueurMin: number): string {
-  const v = corps.motDePasse;
+export function motDePasse(corps: Corps, longueurMin: number, champ = 'motDePasse'): string {
+  const v = corps[champ];
   // bcrypt ne prend en compte que 72 octets : au-delà, on refuse plutôt que de tronquer en silence.
   if (typeof v !== 'string' || v.length < longueurMin || Buffer.byteLength(v) > 72) {
-    invalide('motDePasse');
+    invalide(champ);
   }
   return v;
 }

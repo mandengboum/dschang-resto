@@ -223,6 +223,12 @@ class ApiHttp implements ApiDschang {
   );
 
   @override
+  Future<Session> changerMotDePasse({required String actuel, required String nouveau}) => _appel(
+    () => _dio.post('moi/mot-de-passe', data: {'actuel': actuel, 'nouveau': nouveau}),
+    (d) => Session.fromJson(d as Json),
+  );
+
+  @override
   Future<void> supprimerMonCompte() => _appel(() => _dio.delete('moi'), (_) {});
 
   @override

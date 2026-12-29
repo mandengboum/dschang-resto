@@ -963,6 +963,31 @@
   "connexionParMotDePasse": "Mot de passe",
   "connexionPremiereFoisEmail": "Pas encore de compte avec cet e-mail ? Indiquez votre nom pour créer votre compte client.",
   "erreurGoogle": "La connexion Google a échoué. Réessayez ou utilisez un code par e-mail.",
+  "motDePasseChanger": "Changer mon mot de passe",
+  "motDePasseActuel": "Mot de passe actuel",
+  "motDePasseNouveau": "Nouveau mot de passe",
+  "motDePasseConfirmation": "Répéter le nouveau mot de passe",
+  "motDePasseAfficher": "Afficher les mots de passe",
+  "motDePasseActuelRequis": "Saisissez votre mot de passe actuel.",
+  "motDePasseDifferents": "Les deux nouveaux mots de passe sont différents.",
+  "motDePasseChange": "Mot de passe changé. Vos autres appareils sont déconnectés.",
+  "erreurMotDePasseIncorrect": "Le mot de passe actuel est incorrect.",
+  "motDePasseLongueur": "{min} caractères minimum",
+  "@motDePasseLongueur": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "motDePasseTropCourt": "Le nouveau mot de passe doit avoir au moins {min} caractères.",
+  "@motDePasseTropCourt": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
   "erreurMotDePasseRequis": "Ce compte se connecte uniquement avec son mot de passe.",
   "googleNonConfigure": "La connexion Google n'est pas encore configurée sur cette version de l'application.",
   "inscriptionAdresseFacultative": "Adresse ou repère (facultatif)",
