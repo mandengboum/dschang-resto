@@ -1816,6 +1816,43 @@ class AppLocalizationsFr extends AppLocalizations {
   String get erreurGoogle => 'La connexion Google a échoué. Réessayez ou utilisez un code par e-mail.';
 
   @override
+  String get motDePasseChanger => 'Changer mon mot de passe';
+
+  @override
+  String get motDePasseActuel => 'Mot de passe actuel';
+
+  @override
+  String get motDePasseNouveau => 'Nouveau mot de passe';
+
+  @override
+  String get motDePasseConfirmation => 'Répéter le nouveau mot de passe';
+
+  @override
+  String get motDePasseAfficher => 'Afficher les mots de passe';
+
+  @override
+  String get motDePasseActuelRequis => 'Saisissez votre mot de passe actuel.';
+
+  @override
+  String get motDePasseDifferents => 'Les deux nouveaux mots de passe sont différents.';
+
+  @override
+  String get motDePasseChange => 'Mot de passe changé. Vos autres appareils sont déconnectés.';
+
+  @override
+  String get erreurMotDePasseIncorrect => 'Le mot de passe actuel est incorrect.';
+
+  @override
+  String motDePasseLongueur(int min) {
+    return '$min caractères minimum';
+  }
+
+  @override
+  String motDePasseTropCourt(int min) {
+    return 'Le nouveau mot de passe doit avoir au moins $min caractères.';
+  }
+
+  @override
   String get erreurMotDePasseRequis => 'Ce compte se connecte uniquement avec son mot de passe.';
 
   @override

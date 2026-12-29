@@ -9,6 +9,7 @@ import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
 import 'package:dschang_saveurs/etat/stockage_session.dart';
+import 'package:dschang_saveurs/routeur.dart';
 import 'package:dschang_saveurs/ui/carte.dart';
 import 'package:dschang_saveurs/ui/photos.dart';
 import 'package:flutter/services.dart';
@@ -571,5 +572,38 @@ void main() {
       expect(n.livreurId, isNull);
       expect(await api.listerMesCourses(enCours: true), isEmpty);
     });
+  });
+
+  testWidgets('admin : changer son mot de passe depuis le profil', (t) async {
+    await lancer(t, 'Administrateur');
+    final routeur = ProviderScope.containerOf(t.element(find.byType(AppDschang))).read(routeurProvider);
+    routeur.go('/admin/profil');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Changer mon mot de passe'));
+    await t.pumpAndSettle();
+
+    final champs = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    Future<void> saisir(String actuel, String nouveau, String confirmation) async {
+      for (final (i, v) in [actuel, nouveau, confirmation].indexed) {
+        await t.enterText(champs.at(i), v);
+      }
+      await t.tap(find.text('Enregistrer'));
+      await t.pumpAndSettle();
+    }
+
+    await saisir('ancien-mot', 'court', 'court');
+    expect(find.textContaining('au moins 12 caractères'), findsOneWidget);
+    await saisir('ancien-mot', 'un-nouveau-mot-long', 'un-autre-mot-long');
+    expect(find.textContaining('sont différents'), findsOneWidget);
+    await saisir('non', 'un-nouveau-mot-long', 'un-nouveau-mot-long');
+    expect(find.textContaining('actuel est incorrect'), findsOneWidget);
+    if (Platform.environment['CAPTURE'] != null) {
+      await expectLater(find.byType(AppDschang), matchesGoldenFile('/tmp/mdp.png'));
+    }
+    await saisir('ancien-mot', 'un-nouveau-mot-long', 'un-nouveau-mot-long');
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Mot de passe changé'), findsOneWidget);
+    expect(routeur.state.uri.path, '/admin/profil', reason: 'reste connecté, sur la même page');
+    await fermer(t);
   });
 }

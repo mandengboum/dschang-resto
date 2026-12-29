@@ -9,6 +9,7 @@ import {
   type StatutCompte,
 } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
+import { LIMITES } from '../config.js';
 import { HORLOGE, type Horloge } from '../commun/horloge.js';
 import { CodesEmailService } from './codes-email.service.js';
 import { CodesSmsService } from './codes-sms.service.js';
@@ -214,6 +215,23 @@ export class ComptesService {
     if (!u || !u.hashMotDePasse || !ok) throw new ErreurMetier('IDENTIFIANTS_INVALIDES');
     // Après la vérification du mot de passe : on ne révèle pas qu'un compte suspendu existe.
     await this.refuserSiSuspendu(u.id);
+    const { hashMotDePasse: _, ...utilisateur } = u;
+    return this.jetons.ouvrir(utilisateur);
+  }
+
+  /**
+   * POST /moi/mot-de-passe. Ferme toutes les sessions du compte, puis en ouvre une pour cet appareil.
+   * Un compte sans mot de passe (code ou Google) ne peut pas s'en donner un ici.
+   */
+  async changerMotDePasse(id: string, actuel: string, nouveau: string): Promise<Session> {
+    const { email, roles } = await this.lireProfil(id);
+    if (roles.includes('admin') && nouveau.length < LIMITES.LONGUEUR_MOT_DE_PASSE_ADMIN)
+      throw new ErreurMetier('VALIDATION', { champ: 'nouveau' });
+    const u = email ? await this.utilisateurs.parEmail(email) : null;
+    const ok = await bcrypt.compare(actuel, u?.hashMotDePasse ?? this.hashFactice);
+    if (!u?.hashMotDePasse || !ok) throw new ErreurMetier('MOT_DE_PASSE_INCORRECT');
+    await this.refuserSiSuspendu(id);
+    await this.utilisateurs.definirMotDePasse(id, await bcrypt.hash(nouveau, this.coutBcrypt));
     const { hashMotDePasse: _, ...utilisateur } = u;
     return this.jetons.ouvrir(utilisateur);
   }

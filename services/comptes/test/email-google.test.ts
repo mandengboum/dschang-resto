@@ -369,6 +369,50 @@ describe('compte administrateur par défaut', () => {
     assert.ok(!journal.join().includes('nouveau-mot-de-passe'), 'jamais écrit dans le journal');
   });
 
+  test('mot de passe changé dans l’app : gardé au redémarrage, sauf si la variable change', async () => {
+    const { amorcer } = await import('../src/outils/amorcage.js');
+    const demarrer = (motDePasse: string) =>
+      amorcer(m.app, { ADMIN_MOT_DE_PASSE: motDePasse }, () => undefined);
+    const connecter = (motDePasse: string) =>
+      http().post('/auth/connexion').send({ email: 'admin@gmail.com', motDePasse });
+
+    await demarrer('mot-de-passe-render');
+    const session = (await connecter('mot-de-passe-render')).body;
+    const changer = (corps: object) =>
+      http().post('/moi/mot-de-passe').set('x-utilisateur-id', session.utilisateur.id).send(corps);
+
+    const faux = await changer({ actuel: 'pas-le-bon', nouveau: 'choisi-dans-l-app' });
+    assert.equal(faux.status, 403);
+    assert.equal(faux.body.code, 'MOT_DE_PASSE_INCORRECT');
+    const court = await changer({ actuel: 'mot-de-passe-render', nouveau: 'onze-lettre' });
+    assert.equal(court.status, 400, '12 caractères pour un administrateur');
+
+    const ok = await changer({ actuel: 'mot-de-passe-render', nouveau: 'choisi-dans-l-app' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.ok(ok.body.jetonAcces && ok.body.jetonRafraichissement);
+    assert.equal(ok.body.utilisateur.hashMotDePasse, undefined, 'jamais le hash');
+
+    await demarrer('mot-de-passe-render');
+    assert.equal((await connecter('choisi-dans-l-app')).status, 200, 'gardé au redémarrage');
+    assert.equal((await connecter('mot-de-passe-render')).status, 401);
+
+    await demarrer('nouvelle-variable-render');
+    assert.equal((await connecter('nouvelle-variable-render')).status, 200, 'secours si oublié');
+    assert.equal((await connecter('choisi-dans-l-app')).status, 401);
+  });
+
+  test('changer de mot de passe : refusé sans connexion et pour un compte sans mot de passe', async () => {
+    const corps = { actuel: 'x', nouveau: 'un-mot-de-passe-long' };
+    assert.equal((await http().post('/moi/mot-de-passe').send(corps)).status, 401);
+    const id = '11111111-1111-4111-8111-111111111111';
+    await m.utilisateurs.creer(
+      { id, nom: 'Awa', email: 'awa@exemple.cm', roles: ['client'], langue: 'fr' },
+      {} as never,
+    );
+    const r = await http().post('/moi/mot-de-passe').set('x-utilisateur-id', id).send(corps);
+    assert.equal(r.body.code, 'MOT_DE_PASSE_INCORRECT');
+  });
+
   test('compte créé avant par code e-mail : devient admin et peut se connecter', async () => {
     const { amorcer } = await import('../src/outils/amorcage.js');
     await m.utilisateurs.creer(

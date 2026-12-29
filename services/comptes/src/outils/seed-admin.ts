@@ -6,7 +6,7 @@ import { ADMIN_EMAIL_DEFAUT, creerAdmin } from './amorcage.js';
 // Crée le compte administrateur (aucune API publique ne donne le rôle admin).
 //   ADMIN_EMAIL=... ADMIN_MOT_DE_PASSE=... ADMIN_NOM=... pnpm --filter @resto/comptes seed:admin
 // Le service le fait aussi au démarrage quand ADMIN_EMAIL et ADMIN_MOT_DE_PASSE sont définis.
-// Si l'e-mail existe déjà, ajoute le rôle admin et remplace le mot de passe.
+// Si l'e-mail existe déjà, ajoute le rôle admin et applique le mot de passe s'il est nouveau.
 async function principal() {
   const email = process.env.ADMIN_EMAIL?.trim() || ADMIN_EMAIL_DEFAUT;
   const motDePasse = process.env.ADMIN_MOT_DE_PASSE;

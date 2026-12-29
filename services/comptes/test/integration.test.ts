@@ -73,6 +73,11 @@ describe('intégration MongoDB / Redis / NATS', { skip: ignorer }, () => {
     assert.equal((await depot.parEmail(`${id}@exemple.cm`))?.hashMotDePasse, 'nouveau-hash');
     assert.ok((await depotJetons.parHash(`h-${id}`))?.revoqueLe);
     assert.equal((await depotJetons.parHash(`h-${autre}`))?.revoqueLe, undefined);
+
+    assert.equal(await depot.motDePasseConfigure(id), null);
+    await depot.retenirMotDePasseConfigure(id, 'h1');
+    await depot.retenirMotDePasseConfigure(id, 'h2');
+    assert.equal(await depot.motDePasseConfigure(id), 'h2');
   });
 
   test('utilisateur et outbox dans la même transaction ; doublons traduits en codes métier', async () => {

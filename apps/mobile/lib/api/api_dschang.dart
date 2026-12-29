@@ -57,6 +57,10 @@ abstract interface class ApiDschang {
   /// Accepte les conditions en vigueur ; [conditionsVersion] est la version montrée à la personne.
   Future<Utilisateur> accepterConditions(String conditionsVersion);
 
+  /// Change le mot de passe du compte connecté et ferme ses autres sessions ; la session renvoyée
+  /// remplace celle de l'appareil. MOT_DE_PASSE_INCORRECT si [actuel] est faux.
+  Future<Session> changerMotDePasse({required String actuel, required String nouveau});
+
   /// Supprime le compte connecté et ses données, sans retour possible. SUPPRESSION_IMPOSSIBLE tant
   /// qu'une commande ou une livraison est en cours, ou pour un compte administrateur.
   Future<void> supprimerMonCompte();

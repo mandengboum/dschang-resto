@@ -293,6 +293,34 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Utilisateur' }
         '400': { $ref: '#/components/responses/Erreur' }
+  /moi/mot-de-passe:
+    post:
+      operationId: changerMotDePasse
+      tags: [comptes]
+      summary: Change le mot de passe du compte connecté (compte qui en a un, comme l'administrateur)
+      description: >-
+        Les autres sessions du compte sont fermées. Le nouveau mot de passe compte 8 caractères au moins,
+        12 pour un administrateur, et 72 octets au plus. `MOT_DE_PASSE_INCORRECT` si l'actuel est faux ou
+        si le compte n'a pas de mot de passe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actuel, nouveau]
+              properties:
+                actuel: { type: string }
+                nouveau: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Session neuve, qui remplace celle de l'appareil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '429': { $ref: '#/components/responses/Erreur' }
   /moi/roles:
     post:
       operationId: ajouterMonRole

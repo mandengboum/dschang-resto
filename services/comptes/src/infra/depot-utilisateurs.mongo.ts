@@ -3,7 +3,7 @@ import { ajouterEnveloppe, champsEnDouble, echapperRegex, type Filter } from '@r
 import type { Evenement, Role, StatutCompte } from '@resto/contracts';
 import { ErreurMetier } from '../commun/erreurs.js';
 import { Base } from '../db/base.js';
-import type { DocJeton, DocUtilisateur } from '../db/collections.js';
+import type { DocJeton, DocMotDePasseConfigure, DocUtilisateur } from '../db/collections.js';
 import type {
   AccordConditions,
   ChampsAdmin,
@@ -279,6 +279,19 @@ export class DepotUtilisateursMongo implements DepotUtilisateurs {
           { $set: { revoque_le: maintenant } },
         );
     });
+  }
+
+  async motDePasseConfigure(id: string) {
+    const l = await this.base.acces.col<DocMotDePasseConfigure>('mots_de_passe_configures').un({
+      _id: id,
+    });
+    return l?.hash ?? null;
+  }
+
+  async retenirMotDePasseConfigure(id: string, hash: string) {
+    await this.base.acces
+      .col<DocMotDePasseConfigure>('mots_de_passe_configures')
+      .modifier({ _id: id }, { $set: { hash, applique_le: new Date() } }, { upsert: true });
   }
 
   definirRoles(

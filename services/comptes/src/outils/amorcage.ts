@@ -2,6 +2,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { VERSION_CONDITIONS } from '@resto/contracts';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
+import { LIMITES } from '../config.js';
 import { ComptesService } from '../domaine/comptes.service.js';
 import { DEPOT_UTILISATEURS, type DepotUtilisateurs } from '../domaine/modele.js';
 import { COMPTES_DEMO } from './comptes-demo.js';
@@ -30,8 +31,9 @@ export async function creerComptesDemo(app: INestApplicationContext, journal = c
 }
 
 /**
- * Crée le compte administrateur, ou, si l'e-mail existe déjà, lui ajoute le rôle admin et lui donne
- * ce mot de passe : l'app n'a pas d'écran pour le changer, il se règle seulement ici. Idempotent.
+ * Crée le compte administrateur, ou, si l'e-mail existe déjà, lui ajoute le rôle admin. Le mot de passe
+ * donné est appliqué quand il est nouveau : un redémarrage n'annule pas celui choisi depuis dans l'app,
+ * et changer la variable suffit à reprendre la main si ce dernier est oublié. Idempotent.
  */
 export async function creerAdmin(
   app: INestApplicationContext,
@@ -39,7 +41,10 @@ export async function creerAdmin(
   journal = console.log,
 ) {
   const email = a.email.trim().toLowerCase();
-  if (a.motDePasse.length < 12) throw new Error('ADMIN_MOT_DE_PASSE : 12 caractères minimum');
+  if (a.motDePasse.length < LIMITES.LONGUEUR_MOT_DE_PASSE_ADMIN)
+    throw new Error(
+      `ADMIN_MOT_DE_PASSE : ${LIMITES.LONGUEUR_MOT_DE_PASSE_ADMIN} caractères minimum`,
+    );
   const depot = app.get<DepotUtilisateurs>(DEPOT_UTILISATEURS);
   const existant = await depot.parEmail(email);
   if (existant) {
@@ -51,21 +56,28 @@ export async function creerAdmin(
       donnees: { utilisateurId: existant.id, roles },
     }));
     if (roles) journal(`Rôle admin ajouté à ${email}.`);
-    if (!(await bcrypt.compare(a.motDePasse, existant.hashMotDePasse ?? ''))) {
-      await depot.definirMotDePasse(existant.id, await bcrypt.hash(a.motDePasse, 12));
+    const configure = await depot.motDePasseConfigure(existant.id);
+    if (configure && (await bcrypt.compare(a.motDePasse, configure))) return;
+    let hash = existant.hashMotDePasse;
+    if (!hash || !(await bcrypt.compare(a.motDePasse, hash))) {
+      hash = await bcrypt.hash(a.motDePasse, 12);
+      await depot.definirMotDePasse(existant.id, hash);
       journal(`Mot de passe du compte admin ${email} mis à jour.`);
     }
+    await depot.retenirMotDePasseConfigure(existant.id, hash);
     return;
   }
-  await app.get(ComptesService).creer(
+  const hash = await bcrypt.hash(a.motDePasse, 12);
+  const { id } = await app.get(ComptesService).creer(
     {
       nom: a.nom?.trim() || 'Administrateur',
       email,
       roles: ['client', 'admin'],
-      hashMotDePasse: await bcrypt.hash(a.motDePasse, 12),
+      hashMotDePasse: hash,
     },
     { langue: 'fr' },
   );
+  await depot.retenirMotDePasseConfigure(id, hash);
   journal(`Compte admin ${email} créé.`);
 }
 

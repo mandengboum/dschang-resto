@@ -238,6 +238,13 @@ class ControleurSession extends Notifier<EtatSession> {
   /// Accepte les conditions en vigueur pour un compte déjà ouvert.
   Future<void> accepterConditions() async => majUtilisateur(await _api.accepterConditions(versionConditions));
 
+  /// Change le mot de passe ; la nouvelle session remplace l'ancienne sans quitter la page.
+  Future<void> changerMotDePasse({required String actuel, required String nouveau}) async {
+    final s = await _api.changerMotDePasse(actuel: actuel, nouveau: nouveau);
+    state = EtatSession(session: s, chargee: true);
+    if (!modeDemo) await _stockage.ecrire(s);
+  }
+
   /// Supprime le compte et ses données, puis ferme la session de l'appareil.
   Future<void> supprimerCompte() async {
     await _api.supprimerMonCompte();

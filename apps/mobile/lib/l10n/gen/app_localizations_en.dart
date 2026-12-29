@@ -1803,6 +1803,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get erreurGoogle => 'Google sign-in failed. Try again or use an email code.';
 
   @override
+  String get motDePasseChanger => 'Change my password';
+
+  @override
+  String get motDePasseActuel => 'Current password';
+
+  @override
+  String get motDePasseNouveau => 'New password';
+
+  @override
+  String get motDePasseConfirmation => 'Repeat the new password';
+
+  @override
+  String get motDePasseAfficher => 'Show passwords';
+
+  @override
+  String get motDePasseActuelRequis => 'Enter your current password.';
+
+  @override
+  String get motDePasseDifferents => 'The two new passwords do not match.';
+
+  @override
+  String get motDePasseChange => 'Password changed. Your other devices are signed out.';
+
+  @override
+  String get erreurMotDePasseIncorrect => 'The current password is incorrect.';
+
+  @override
+  String motDePasseLongueur(int min) {
+    return 'At least $min characters';
+  }
+
+  @override
+  String motDePasseTropCourt(int min) {
+    return 'The new password must have at least $min characters.';
+  }
+
+  @override
   String get erreurMotDePasseRequis => 'This account can only sign in with its password.';
 
   @override

@@ -35,6 +35,13 @@ export interface DocJeton {
   cree_le: Date;
 }
 
+/** Dernier ADMIN_MOT_DE_PASSE appliqué à un compte administrateur ; `_id` est celui du compte. */
+export interface DocMotDePasseConfigure {
+  _id: string;
+  hash: string;
+  applique_le: Date;
+}
+
 /** Valeur unique quand elle est renseignée : plusieurs comptes peuvent ne pas en avoir. */
 const uniqueSiRenseigne = (champ: string, nom: string) => ({
   key: { [champ]: 1 },
@@ -106,5 +113,9 @@ export const COLLECTIONS: Collection[] = [
       { key: { famille_id: 1 }, name: 'jetons_famille' },
       { key: { utilisateur_id: 1 }, name: 'jetons_utilisateur' },
     ],
+  },
+  {
+    nom: 'mots_de_passe_configures',
+    champs: { _id: uuid, hash: texte, applique_le: instant },
   },
 ];
