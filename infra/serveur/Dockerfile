@@ -20,7 +20,7 @@ WORKDIR /app
 COPY --from=nats /usr/local/bin/nats-server /usr/local/bin/nats-server
 COPY --from=redis /usr/local/bin/redis-server /usr/local/bin/redis-server
 COPY --from=build /repo /app
-COPY infra/serveur/lanceur.mjs /app/lanceur.mjs
+COPY infra/serveur/lanceur.mjs infra/serveur/configuration.mjs /app/
 USER node
 EXPOSE 3000
 CMD ["node", "--max-semi-space-size=1", "/app/lanceur.mjs"]
