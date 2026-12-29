@@ -1,0 +1,20 @@
+# Serveur en ligne sur Render (offre gratuite) : New > Blueprint > ce dépôt. Guide : docs/deploiement.md.
+# Aucune variable ici : `pnpm env:serveur` les prépare, puis Environment > Import from .env dans Render.
+# Render garde ces valeurs quand ce fichier change.
+services:
+  - type: web
+    name: dschang-resto
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infra/serveur/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    # Un changement de l'app ou des guides ne redémarre pas le serveur.
+    buildFilter:
+      ignoredPaths:
+        - apps/**
+        - docs/**
+        - .github/**
+        - '**/*.md'

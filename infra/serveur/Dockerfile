@@ -1,6 +1,6 @@
-# Image unique du serveur en ligne (Railway) : tous les services, NATS et Redis dans un conteneur.
+# Image unique du serveur en ligne (Render) : tous les services, NATS et Redis dans un conteneur.
 # Construite depuis la racine : docker build -f infra/serveur/Dockerfile .
-# Railway la trouve grâce à la variable RAILWAY_DOCKERFILE_PATH (docs/deploiement.md).
+# Render la trouve grâce à render.yaml (docs/deploiement.md).
 FROM node:22-alpine AS build
 RUN corepack enable
 ENV CI=true
@@ -8,6 +8,7 @@ WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm -r build \
+ && node infra/serveur/regrouper.mjs \
  && rm -rf services/*/src services/*/test packages/*/src packages/*/test
 
 FROM nats:2-alpine AS nats
