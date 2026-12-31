@@ -19,7 +19,7 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
 
 - **Prix côté serveur** : `restaurants.carte.verifier` donne nom, état, services, frais, zone et prix. Les prix sont
   figés dans `lignes_commande` ; ceux envoyés par l'app sont ignorés. Frais de livraison seulement en mode livraison.
-  Commission `calculerCommission(sousTotal)`, hors frais de livraison, gardée en base mais absente de l'API.
+  Commission `calculerCommission(sousTotal)` (7,5 %, 0 en espèces), figée à la création, hors frais de livraison, gardée en base mais absente de l'API.
 - **Refus à la création** (422) : `RESTAURANT_FERME` (non validé ou fermé), `MODE_NON_PROPOSE` (`sur_place` toujours
   permis), `HORS_ZONE_LIVRAISON` (zone non vide sans le quartier, sans tenir compte de la casse),
   `PLAT_INDISPONIBLE` (`details.platIds`). Restaurant inconnu : 404 `RESTAURANT_INTROUVABLE`.

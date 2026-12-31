@@ -1392,7 +1392,7 @@
   "ventesCommissions": "Commissions de la plateforme",
   "ventesDontRemboursees": "dont commandes remboursées",
   "ventesRembourse": "Remboursé aux clients",
-  "ventesNetAide": "Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S'il annule avant votre acceptation, vous ne payez rien.",
+  "ventesNetAide": "Ventes terminées moins commissions : 7,5 % du prix des plats payés en ligne, rien sur les espèces. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S'il annule avant votre acceptation, vous ne payez rien.",
   "restoRefusPayee": "Cette commande est déjà payée. Le client sera remboursé de {montant} et la commission de la plateforme restera à votre charge.",
   "@restoRefusPayee": {"placeholders": {"montant": {"type": "String"}}},
   "suiviRemboursementEnCours": "Remboursement de {montant} en cours sur votre Mobile Money.",

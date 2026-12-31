@@ -922,7 +922,7 @@
   "ventesCommissions": "Platform commissions",
   "ventesDontRemboursees": "of which refunded orders",
   "ventesRembourse": "Refunded to customers",
-  "ventesNetAide": "Completed sales minus commissions. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.",
+  "ventesNetAide": "Completed sales minus commissions: 7.5% of the price of dishes paid online, nothing on cash. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.",
   "restoRefusPayee": "This order is already paid. The customer will be refunded {montant} and the platform commission will remain payable by you.",
   "suiviRemboursementEnCours": "Refund of {montant} in progress to your Mobile Money.",
   "suiviAnnuler": "Cancel the order",

@@ -562,7 +562,7 @@ void main() {
       final semaine = await api.lireStatistiquesGlobales(du: il7, au: auj);
       expect(semaine.commandes, greaterThan(jour.commandes));
       expect(semaine.parJour, hasLength(7));
-      expect(semaine.commissions, inInclusiveRange(1, semaine.chiffreAffaires * 5 ~/ 100));
+      expect(semaine.commissions, inInclusiveRange(1, semaine.chiffreAffaires * 75 ~/ 1000));
       expect(semaine.net, semaine.chiffreAffaires - semaine.commissions);
       await expectLater(
         api.lireStatistiquesGlobales(du: auj, au: il7),

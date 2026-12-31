@@ -112,6 +112,7 @@ export class CommandesService {
       demande.mode,
       demande.lignes,
       demande.livraison?.quartier,
+      demande.modePaiement,
     );
 
     const requis = achatsRequis();

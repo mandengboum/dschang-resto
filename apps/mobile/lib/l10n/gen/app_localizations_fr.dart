@@ -2813,7 +2813,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ventesNetAide =>
-      'Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.';
+      'Ventes terminées moins commissions : 7,5 % du prix des plats payés en ligne, rien sur les espèces. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.';
 
   @override
   String restoRefusPayee(String montant) {

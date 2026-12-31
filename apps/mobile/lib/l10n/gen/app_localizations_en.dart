@@ -2782,7 +2782,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ventesNetAide =>
-      'Completed sales minus commissions. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.';
+      'Completed sales minus commissions: 7.5% of the price of dishes paid online, nothing on cash. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.';
 
   @override
   String restoRefusPayee(String montant) {

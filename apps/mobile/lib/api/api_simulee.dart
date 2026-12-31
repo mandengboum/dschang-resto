@@ -2928,7 +2928,8 @@ class ApiSimulee implements ApiDschang {
         );
       }
     }
-    int commission(Iterable<Commande> x) => x.fold(0, (s, c) => s + c.sousTotal * 5 ~/ 100);
+    int commission(Iterable<Commande> x) =>
+        x.fold(0, (s, c) => s + (c.modePaiement == ModePaiement.especes ? 0 : c.sousTotal * 75 ~/ 1000));
     final remboursees = periode.where((c) => c.statutPaiement == StatutPaiementCommande.rembourse);
     // Annulée par le client avant acceptation : remboursée sans commission.
     final refusees = remboursees.where((c) => c.statut != StatutCommande.annulee);
