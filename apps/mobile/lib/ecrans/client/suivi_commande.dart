@@ -14,6 +14,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/carte.dart';
 import '../../ui/composants.dart';
 import '../../ui/squelettes.dart';
+import '../avis/avis_restaurant.dart';
 import 'bons.dart';
 import 'reclamation.dart';
 
@@ -287,6 +288,7 @@ class _Feuille extends ConsumerWidget {
           const SizedBox(height: Espace.e16),
           _EncartPaiement(commande: c),
         ],
+        if (const {StatutCommande.livree, StatutCommande.servie}.contains(c.statut)) BlocAvisCommande(commande: c),
         if (c.mode == ModeCommande.livraison &&
             const {StatutCommande.enRoute, StatutCommande.livree, StatutCommande.nonRemise}.contains(c.statut))
           BlocReclamation(commande: c),

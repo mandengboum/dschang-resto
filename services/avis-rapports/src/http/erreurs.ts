@@ -10,6 +10,7 @@ const CODES = {
   ...CODES_ERREUR_METIER.avis,
   ...CODES_ERREUR_METIER.rapports,
   RESTAURANT_INTROUVABLE: CODES_ERREUR_METIER.restaurants.RESTAURANT_INTROUVABLE,
+  COURSE_INTROUVABLE: CODES_ERREUR_METIER.livraisons.COURSE_INTROUVABLE,
   ROUTE_INCONNUE: 404,
   ERREUR_INTERNE: 500,
 } as const;
@@ -19,8 +20,8 @@ export type CodeErreur = keyof typeof CODES;
 const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
   VALIDATION: { fr: 'Données invalides.', en: 'Invalid data.' },
   MOTIF_REQUIS: {
-    fr: 'Un motif est requis pour masquer un avis.',
-    en: 'A reason is required to hide a review.',
+    fr: 'Un motif est requis pour retirer ce contenu.',
+    en: 'A reason is required to remove this content.',
   },
   NON_AUTHENTIFIE: { fr: 'Authentification requise.', en: 'Authentication required.' },
   ROLE_REQUIS: {
@@ -37,8 +38,27 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
   },
   AVIS_INTROUVABLE: { fr: 'Avis introuvable.', en: 'Review not found.' },
   COMMANDE_REQUISE: {
-    fr: 'Vous pourrez noter ce restaurant après une commande livrée ou servie.',
-    en: 'You can rate this restaurant after a delivered or served order.',
+    fr: 'Réservé aux clients dont la commande a été livrée ou servie.',
+    en: 'Only for customers whose order was delivered or served.',
+  },
+  COMMENTAIRE_INTROUVABLE: { fr: 'Commentaire introuvable.', en: 'Comment not found.' },
+  NOTE_INTROUVABLE: { fr: 'Note introuvable.', en: 'Rating not found.' },
+  COURSE_INTROUVABLE: { fr: 'Course introuvable.', en: 'Delivery not found.' },
+  COURSE_NON_TERMINEE: {
+    fr: 'Vous pourrez noter le livreur une fois la livraison terminée.',
+    en: 'You can rate the courier once the delivery is finished.',
+  },
+  PROPRE_RESTAURANT: {
+    fr: 'Vous ne pouvez pas noter ou commenter votre propre restaurant.',
+    en: 'You cannot rate or comment on your own restaurant.',
+  },
+  NON_AUTEUR: {
+    fr: 'Seul l’auteur peut modifier ce commentaire.',
+    en: 'Only the author can change this comment.',
+  },
+  TROP_DE_DEMANDES: {
+    fr: 'Trop de commentaires en peu de temps, réessayez plus tard.',
+    en: 'Too many comments in a short time, try again later.',
   },
   PERIODE_INVALIDE: {
     fr: 'Période invalide : la date de fin doit suivre la date de début.',

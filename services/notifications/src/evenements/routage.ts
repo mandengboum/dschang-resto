@@ -65,6 +65,10 @@ export const SUJETS_ECOUTES = [
   'paiements.prime.echoue',
   'avis.avis.publie',
   'avis.reponse.publiee',
+  'avis.commentaire.publie',
+  'avis.livreur.note',
+  'avis.contenu.signale',
+  'avis.contenu.retire',
   'notifications.annonce.publiee',
 ] as const satisfies readonly SujetEvenement[];
 
@@ -486,6 +490,49 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
         {
           utilisateurId: d.clientId,
           gabarit: { type: 'avis_reponse', ...(restaurant ? { restaurant } : {}) },
+          lien: `/restaurants/${d.restaurantId}/avis`,
+        },
+      ];
+    }
+    case 'avis.commentaire.publie': {
+      const d = (e as Evenement<'avis.commentaire.publie'>).donnees;
+      const lien = `/restaurants/${d.restaurantId}/avis`;
+      const plat = d.platNom ? { plat: d.platNom } : {};
+      const auRestaurant = d.parRestaurant
+        ? []
+        : await pourProprietaire(
+            d.restaurantId,
+            { type: 'commentaire_nouveau', reponse: d.parentAuteurId !== undefined, ...plat },
+            lien,
+          );
+      const parent = d.parentAuteurId;
+      // Répondre à soi-même, ou au restaurant déjà prévenu : pas de seconde notification.
+      if (!parent || parent === d.auteurId || auRestaurant.some((n) => n.utilisateurId === parent))
+        return auRestaurant;
+      return [
+        ...auRestaurant,
+        { utilisateurId: parent, gabarit: { type: 'commentaire_reponse', ...plat }, lien },
+      ];
+    }
+    case 'avis.livreur.note': {
+      const d = (e as Evenement<'avis.livreur.note'>).donnees;
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: { type: 'livreur_note', note: d.note, ...(restaurant ? { restaurant } : {}) },
+          lien: `/livreurs/${d.livreurId}`,
+        },
+      ];
+    }
+    case 'avis.contenu.signale':
+      return pourAdmins({ type: 'contenu_signale' }, '/admin/avis');
+    case 'avis.contenu.retire': {
+      const d = (e as Evenement<'avis.contenu.retire'>).donnees;
+      return [
+        {
+          utilisateurId: d.auteurId,
+          gabarit: { type: 'contenu_retire', motif: d.motif },
           lien: `/restaurants/${d.restaurantId}/avis`,
         },
       ];

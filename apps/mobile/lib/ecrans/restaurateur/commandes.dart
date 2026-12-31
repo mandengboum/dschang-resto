@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles.dart';
 import '../../api/modeles_sprint2.dart';
+import '../../etat/avis.dart';
 import '../../etat/estimation.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -401,6 +402,10 @@ class _LivreurDeLaCommande extends ConsumerWidget {
   Future<void> _attribuer(BuildContext context, WidgetRef ref, Course course) async {
     final l = AppLocalizations.of(context);
     final livreurs = await ref.read(livreursRestoProvider.future);
+    // Les étoiles aident à choisir ; sans elles, l'attribution reste possible.
+    final moyennes = await ref
+        .read(moyennesLivreursProvider(cleMoyennes(livreurs)).future)
+        .catchError((_) => const <String, MoyenneLivreur>{});
     if (!context.mounted) return;
     final choix = await showModalBottomSheet<Livreur>(
       context: context,
@@ -432,6 +437,10 @@ class _LivreurDeLaCommande extends ConsumerWidget {
                 leading: Avatar(nom: lv.nom, taille: 40),
                 title: Text(lv.nom, style: texte(15, graisse: 600)),
                 subtitle: Text(lv.disponible ? l.proDisponible : l.proIndisponible),
+                trailing: switch (moyennes[lv.id]) {
+                  final m? => Note(valeur: m.noteMoyenne, avis: '${m.nombreNotes}'),
+                  null => null,
+                },
                 enabled: lv.disponible,
                 onTap: () => Navigator.of(c).pop(lv),
               ),

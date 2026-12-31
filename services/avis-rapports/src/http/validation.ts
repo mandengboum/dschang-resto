@@ -1,4 +1,6 @@
-import { ErreurMetier } from './erreurs.js';
+import type { StatutAvis } from '@resto/contracts';
+import type { Request } from 'express';
+import { ErreurMetier, type CodeErreur } from './erreurs.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -76,9 +78,39 @@ export class Verificateur {
     return v as number;
   }
 
+  /** `page` et `taillePage` de l'adresse, avec leurs valeurs par défaut. */
+  pagination(q: Record<string, unknown>): { page: number; taillePage: number } {
+    return {
+      page: q.page === undefined ? 1 : this.entier('page', q.page, 1, 1_000_000),
+      taillePage: q.taillePage === undefined ? 20 : this.entier('taillePage', q.taillePage, 1, 50),
+    };
+  }
+
   verifier(): void {
     if (Object.keys(this.champs).length > 0) {
       throw new ErreurMetier('VALIDATION', { champs: this.champs });
     }
   }
+}
+
+export const STATUTS_MODERATION: readonly StatutAvis[] = ['publie', 'masque'];
+
+export const correlation = (req: Request) => req.header('x-request-id') ?? undefined;
+export const corpsObjet = (b: unknown) =>
+  (b && typeof b === 'object' ? b : {}) as Record<string, unknown>;
+
+/** Identifiant de l'adresse, en minuscules ; mal formé, il ne désigne rien : 404. */
+export function idOu404(id: string, code: CodeErreur): string {
+  if (!estUuid(id)) throw new ErreurMetier(code);
+  return id.toLowerCase();
+}
+
+/** Corps commun des routes `/admin/…/moderation`. */
+export function saisieModeration(b: unknown): { statut: StatutAvis; motif: string | undefined } {
+  const corps = corpsObjet(b);
+  const v = new Verificateur();
+  const statut = v.parmi('statut', corps.statut, STATUTS_MODERATION);
+  const motif = v.texteOptionnel('motif', corps.motif, 500);
+  v.verifier();
+  return { statut, motif };
 }

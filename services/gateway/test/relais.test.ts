@@ -50,6 +50,7 @@ before(async () => {
     'RESERVATIONS',
     'PAIEMENTS',
     'LIVRAISONS',
+    'AVIS_RAPPORTS',
   ]) {
     process.env[`${s}_URL`] = base;
   }
@@ -133,6 +134,14 @@ test('route publique avec jeton valide : identité transmise', async () => {
     .set('Authorization', 'Bearer bon');
   assert.equal(res.status, 200);
   assert.equal(res.body.enTetes['x-utilisateur-id'], 'u1');
+});
+
+test('avis et commentaires : publics, mais un jeton expiré répond 401 pour être renouvelé', async () => {
+  const lire = () => request(app.getHttpServer()).get('/api/v1/restaurants/r1/commentaires');
+  assert.equal((await lire()).status, 200);
+  assert.equal((await lire().set('Authorization', 'Bearer faux')).status, 401);
+  const connu = await lire().set('Authorization', 'Bearer bon');
+  assert.equal(connu.body.enTetes['x-utilisateur-id'], 'u1');
 });
 
 test('route publique avec jeton invalide : reste publique, sans identité', async () => {

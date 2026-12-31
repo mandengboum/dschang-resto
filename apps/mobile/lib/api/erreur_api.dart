@@ -40,13 +40,15 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'GOOGLE_JETON_INVALIDE' => l.erreurGoogle,
     'EMAIL_DEJA_UTILISE' => l.erreurEmailDejaUtilise,
     'TELEPHONE_DEJA_UTILISE' => l.erreurTelephoneDejaUtilise,
-    'ROLE_REQUIS' || 'NON_PROPRIETAIRE' => l.erreurAccesRefuse,
+    'ROLE_REQUIS' || 'NON_PROPRIETAIRE' || 'NON_AUTEUR' => l.erreurAccesRefuse,
     'UTILISATEUR_INTROUVABLE' ||
     'LIVREUR_INTROUVABLE' ||
     'COURSE_INTROUVABLE' ||
     'RECLAMATION_INTROUVABLE' ||
     'COLLABORATION_INTROUVABLE' ||
     'AVIS_INTROUVABLE' ||
+    'COMMENTAIRE_INTROUVABLE' ||
+    'NOTE_INTROUVABLE' ||
     'RESTAURANT_INTROUVABLE' ||
     'PLAT_INTROUVABLE' ||
     'IMAGE_INTROUVABLE' ||
@@ -95,6 +97,8 @@ String messageErreur(AppLocalizations l, Object erreur) {
     'RECLAMATION_EXISTANTE' => l.erreurReclamationExistante,
     'RECLAMATION_IMPOSSIBLE' => l.erreurReclamationImpossible,
     'COMMANDE_REQUISE' => l.erreurCommandeRequise,
+    'PROPRE_RESTAURANT' => l.erreurPropreRestaurant,
+    'COURSE_NON_TERMINEE' => l.erreurCourseNonTerminee,
     'PERIODE_INVALIDE' => l.erreurPeriodeInvalide,
     'PERIODE_TROP_LONGUE' => l.erreurPeriodeTropLongue,
     'VALIDATION' || 'IDEMPOTENCY_KEY_REQUISE' => l.erreurDonneesInvalides,

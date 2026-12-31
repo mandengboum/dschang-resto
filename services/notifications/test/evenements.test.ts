@@ -426,6 +426,67 @@ describe('routage des événements vers les destinataires', () => {
     ]);
   });
 
+  const commentaire = (d: {
+    parentAuteurId?: string;
+    auteurId?: string;
+    parRestaurant?: boolean;
+  }) =>
+    evt('avis.commentaire.publie', {
+      commentaireId: randomUUID(),
+      restaurantId: RESTAURANT,
+      auteurId: CLIENT,
+      cible: 'plat',
+      platNom: 'Ndolé',
+      parRestaurant: false,
+      ...d,
+    });
+
+  test('commentaire d’un client : le restaurateur seulement', async () => {
+    await ctx.traitement.traiter(commentaire({}));
+    const [n] = await boite(ctx.base, PROPRIETAIRE);
+    assert.equal(n!.texte, 'Un client a commenté Ndolé.');
+    assert.equal(n!.lien, `/restaurants/${RESTAURANT}/avis`);
+    assert.equal((await boite(ctx.base, CLIENT)).length, 0);
+  });
+
+  test('réponse du restaurant : l’auteur seulement ; réponse au restaurant : une seule notification', async () => {
+    await ctx.traitement.traiter(
+      commentaire({ auteurId: PROPRIETAIRE, parentAuteurId: CLIENT, parRestaurant: true }),
+    );
+    assert.equal((await boite(ctx.base, CLIENT))[0]!.type, 'commentaire_reponse');
+    assert.equal((await boite(ctx.base, PROPRIETAIRE)).length, 0);
+    await ctx.traitement.traiter(commentaire({ parentAuteurId: PROPRIETAIRE }));
+    assert.deepEqual(
+      (await boite(ctx.base, PROPRIETAIRE)).map((n) => n.titre),
+      ['Nouvelle réponse'],
+    );
+  });
+
+  test('note du livreur : le livreur ; contenu retiré : son auteur, avec le motif', async () => {
+    await ctx.traitement.traiter(
+      evt('avis.livreur.note', {
+        noteId: randomUUID(),
+        courseId: randomUUID(),
+        restaurantId: RESTAURANT,
+        livreurId: LIVREUR,
+        note: 5,
+      }),
+    );
+    const [n] = await boite(ctx.base, LIVREUR);
+    assert.equal(n!.type, 'livreur_note');
+    assert.match(n!.texte, /vous a noté 5\/5/);
+    await ctx.traitement.traiter(
+      evt('avis.contenu.retire', {
+        type: 'commentaire',
+        contenuId: randomUUID(),
+        restaurantId: RESTAURANT,
+        auteurId: CLIENT,
+        motif: 'Insultes',
+      }),
+    );
+    assert.match((await boite(ctx.base, CLIENT))[0]!.texte, /Motif : Insultes/);
+  });
+
   test('propriétaire en cache après restaurants.restaurant.soumis ; validé : cache invalidé', async () => {
     const restaurantId = randomUUID();
     await ctx.traitement.traiter(

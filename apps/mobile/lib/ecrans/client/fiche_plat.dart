@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles.dart';
+import '../../api/modeles_sprint2.dart';
 import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/adaptatif.dart';
 import '../../ui/composants.dart';
 import '../../ui/visionneuse.dart';
+import '../avis/commentaires.dart';
 import 'commun_client.dart';
 
 /// Ouvre la fiche d'un plat : feuille du bas sur téléphone, fenêtre au centre sur grand écran.
@@ -147,6 +149,15 @@ class FichePlat extends ConsumerWidget {
                             ),
                           ),
                         ),
+                      const Divider(height: Espace.e32, color: Couleurs.ligne),
+                      Text(l.avisCommentaires, style: titre(Typo.section)),
+                      const SizedBox(height: Espace.e8),
+                      FilCommentaires(
+                        restaurantId: restaurant.id,
+                        cible: CibleCommentaire.plat,
+                        platId: p.id,
+                        sujet: p.nom,
+                      ),
                     ],
                   ),
                 ),

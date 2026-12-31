@@ -35,6 +35,16 @@ test('chaque route du contrat va au bon service', () => {
     '/admin/annonces': 'notifications',
     '/restaurants/r1/avis': 'avis-rapports',
     '/avis/a1/reponse': 'avis-rapports',
+    '/restaurants/r1/commentaires': 'avis-rapports',
+    '/restaurants/r1/notes-livreurs': 'avis-rapports',
+    '/commentaires/c1/jaime': 'avis-rapports',
+    '/signalements': 'avis-rapports',
+    '/notes-livreurs': 'avis-rapports',
+    '/courses/c1/note': 'avis-rapports',
+    '/courses/c1/statut': 'livraisons',
+    '/livreurs/moi/notes': 'avis-rapports',
+    '/admin/commentaires/c1/moderation': 'avis-rapports',
+    '/admin/notes-livreurs': 'avis-rapports',
     '/restaurants/r1/statistiques': 'avis-rapports',
     '/restaurants/r1/rapport.pdf': 'avis-rapports',
     '/admin/avis/a1/moderation': 'avis-rapports',
@@ -69,6 +79,9 @@ test('routes publiques selon le contrat', () => {
   assert.ok(!estPublique('POST', '/categories/cuisines'));
   assert.ok(estPublique('GET', '/restaurants/r1/avis'));
   assert.ok(!estPublique('POST', '/restaurants/r1/avis'));
+  assert.ok(estPublique('GET', '/restaurants/r1/commentaires'));
+  assert.ok(!estPublique('POST', '/restaurants/r1/commentaires'));
+  assert.ok(!estPublique('GET', '/restaurants/r1/notes-livreurs'));
   assert.ok(estPublique('POST', '/auth/email/demande'));
   assert.ok(estPublique('POST', '/auth/email/verification'));
   assert.ok(estPublique('POST', '/auth/google'));

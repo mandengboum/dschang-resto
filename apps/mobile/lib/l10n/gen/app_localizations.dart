@@ -1376,7 +1376,7 @@ abstract class AppLocalizations {
   /// No description provided for @erreurCommandeRequise.
   ///
   /// In fr, this message translates to:
-  /// **'Vous pourrez noter ce restaurant après une commande livrée ou servie.'**
+  /// **'Vous pourrez donner votre avis après une commande livrée ou servie.'**
   String get erreurCommandeRequise;
 
   /// No description provided for @erreurPeriodeInvalide.
@@ -2530,36 +2530,6 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Aucun avis pour le moment.'**
   String get adminAvisVide;
-
-  /// No description provided for @adminAvisVideAide.
-  ///
-  /// In fr, this message translates to:
-  /// **'Les avis des clients apparaissent ici, les plus sévères en premier.'**
-  String get adminAvisVideAide;
-
-  /// No description provided for @adminMasque.
-  ///
-  /// In fr, this message translates to:
-  /// **'Masqué'**
-  String get adminMasque;
-
-  /// No description provided for @adminMasquer.
-  ///
-  /// In fr, this message translates to:
-  /// **'Masquer'**
-  String get adminMasquer;
-
-  /// No description provided for @adminRepublier.
-  ///
-  /// In fr, this message translates to:
-  /// **'Republier'**
-  String get adminRepublier;
-
-  /// No description provided for @adminMasquerAvis.
-  ///
-  /// In fr, this message translates to:
-  /// **'Masquer l\'avis'**
-  String get adminMasquerAvis;
 
   /// No description provided for @adminRapportsTitre.
   ///
@@ -4922,7 +4892,7 @@ abstract class AppLocalizations {
   /// No description provided for @suppressionEffaceTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Votre nom, votre e-mail, votre téléphone, vos adresses, vos photos et papiers, vos notifications et le texte de vos avis. Vos réservations à venir sont annulées. Si vous avez un restaurant, il disparaît de l\'application avec ses photos et ses papiers.'**
+  /// **'Votre nom, votre e-mail, votre téléphone, vos adresses, vos photos et papiers, vos notifications, vos commentaires et le texte de vos avis. Vos réservations à venir sont annulées. Si vous avez un restaurant, il disparaît de l\'application avec ses photos et ses papiers.'**
   String get suppressionEffaceTexte;
 
   /// No description provided for @suppressionGarde.
@@ -5210,7 +5180,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminSupprimerTexte.
   ///
   /// In fr, this message translates to:
-  /// **'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.'**
+  /// **'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers, les commentaires et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.'**
   String get adminSupprimerTexte;
 
   /// No description provided for @adminSupprimerResto.
@@ -6754,6 +6724,588 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Ce livreur a atteint son nombre de courses du jour, à cause de retards répétés. Choisissez-en un autre.'**
   String get erreurLivreurLimite;
+
+  /// No description provided for @erreurPropreRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous ne pouvez pas noter ni commenter votre propre restaurant.'**
+  String get erreurPropreRestaurant;
+
+  /// No description provided for @erreurCourseNonTerminee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez noter le livreur une fois la livraison terminée.'**
+  String get erreurCourseNonTerminee;
+
+  /// No description provided for @avisTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Avis et commentaires'**
+  String get avisTitre;
+
+  /// No description provided for @avisNotes.
+  ///
+  /// In fr, this message translates to:
+  /// **'Notes'**
+  String get avisNotes;
+
+  /// No description provided for @avisCommentaires.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commentaires'**
+  String get avisCommentaires;
+
+  /// No description provided for @avisNoter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Noter ce restaurant'**
+  String get avisNoter;
+
+  /// No description provided for @avisModifierNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier ma note'**
+  String get avisModifierNote;
+
+  /// No description provided for @avisNoterTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre note pour {nom}'**
+  String avisNoterTitre(String nom);
+
+  /// No description provided for @avisNoterAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre prénom et votre note sont visibles par tous.'**
+  String get avisNoterAide;
+
+  /// No description provided for @avisCommentaireFacultatif.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre avis (facultatif)'**
+  String get avisCommentaireFacultatif;
+
+  /// No description provided for @avisEnvoyer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Publier'**
+  String get avisEnvoyer;
+
+  /// No description provided for @avisMerci.
+  ///
+  /// In fr, this message translates to:
+  /// **'Merci, votre note est publiée.'**
+  String get avisMerci;
+
+  /// No description provided for @avisVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune note pour le moment'**
+  String get avisVide;
+
+  /// No description provided for @avisVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les clients peuvent noter après une commande.'**
+  String get avisVideAide;
+
+  /// No description provided for @avisVotreNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre note'**
+  String get avisVotreNote;
+
+  /// No description provided for @avisRetire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre avis a été retiré par un administrateur.'**
+  String get avisRetire;
+
+  /// No description provided for @avisReponseDe.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réponse du restaurant'**
+  String get avisReponseDe;
+
+  /// No description provided for @avisEtoile1.
+  ///
+  /// In fr, this message translates to:
+  /// **'Très mauvais'**
+  String get avisEtoile1;
+
+  /// No description provided for @avisEtoile2.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mauvais'**
+  String get avisEtoile2;
+
+  /// No description provided for @avisEtoile3.
+  ///
+  /// In fr, this message translates to:
+  /// **'Correct'**
+  String get avisEtoile3;
+
+  /// No description provided for @avisEtoile4.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bien'**
+  String get avisEtoile4;
+
+  /// No description provided for @avisEtoile5.
+  ///
+  /// In fr, this message translates to:
+  /// **'Excellent'**
+  String get avisEtoile5;
+
+  /// No description provided for @avisEtoiles.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 étoile sur 5} other{{n} étoiles sur 5}}'**
+  String avisEtoiles(int n);
+
+  /// No description provided for @avisSuiviTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment était votre commande ?'**
+  String get avisSuiviTitre;
+
+  /// No description provided for @avisSuiviAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donnez une note à {nom}.'**
+  String avisSuiviAide(String nom);
+
+  /// No description provided for @avisSuiviCommenter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Laisser un commentaire sur'**
+  String get avisSuiviCommenter;
+
+  /// No description provided for @avisLaLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'La livraison'**
+  String get avisLaLivraison;
+
+  /// No description provided for @commentaireTous.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tous'**
+  String get commentaireTous;
+
+  /// No description provided for @commentairePlats.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plats'**
+  String get commentairePlats;
+
+  /// No description provided for @commentaireLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livraison'**
+  String get commentaireLivraison;
+
+  /// No description provided for @commentaireEcrire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écrire un commentaire…'**
+  String get commentaireEcrire;
+
+  /// No description provided for @commentaireSur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commenter : {sujet}'**
+  String commentaireSur(String sujet);
+
+  /// No description provided for @commentaireTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre commentaire'**
+  String get commentaireTexte;
+
+  /// No description provided for @commentaireAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restez poli et parlez de ce que vous avez vécu. N\'écrivez pas de numéro de téléphone.'**
+  String get commentaireAide;
+
+  /// No description provided for @commentairePublie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commentaire publié.'**
+  String get commentairePublie;
+
+  /// No description provided for @commentaireCommanderPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez commenter ce plat après l\'avoir commandé.'**
+  String get commentaireCommanderPlat;
+
+  /// No description provided for @commentaireRecevoirLivraison.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez commenter la livraison après en avoir reçu une de ce restaurant.'**
+  String get commentaireRecevoirLivraison;
+
+  /// No description provided for @commentaireOuvrirPlat.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pour commenter un plat, ouvrez-le depuis la carte du restaurant.'**
+  String get commentaireOuvrirPlat;
+
+  /// No description provided for @commentaireVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun commentaire pour le moment.'**
+  String get commentaireVide;
+
+  /// No description provided for @commentaireRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Restaurant'**
+  String get commentaireRestaurant;
+
+  /// No description provided for @commentaireModifie.
+  ///
+  /// In fr, this message translates to:
+  /// **'modifié'**
+  String get commentaireModifie;
+
+  /// No description provided for @commentaireJaime.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'aime'**
+  String get commentaireJaime;
+
+  /// No description provided for @commentaireNombreJaime.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 personne aime} other{{n} personnes aiment}}'**
+  String commentaireNombreJaime(int n);
+
+  /// No description provided for @commentaireRepondre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Répondre'**
+  String get commentaireRepondre;
+
+  /// No description provided for @commentaireRepondreA.
+  ///
+  /// In fr, this message translates to:
+  /// **'Répondre à {nom}'**
+  String commentaireRepondreA(String nom);
+
+  /// No description provided for @commentaireVoirReponses.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Voir 1 autre réponse} other{Voir {n} autres réponses}}'**
+  String commentaireVoirReponses(int n);
+
+  /// No description provided for @commentaireModifier.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier le commentaire'**
+  String get commentaireModifier;
+
+  /// No description provided for @commentaireSupprimer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer'**
+  String get commentaireSupprimer;
+
+  /// No description provided for @commentaireSupprimerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer ce commentaire ?'**
+  String get commentaireSupprimerTitre;
+
+  /// No description provided for @commentaireSupprimerAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ses réponses disparaissent aussi.'**
+  String get commentaireSupprimerAide;
+
+  /// No description provided for @commentaireOptions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Options du commentaire'**
+  String get commentaireOptions;
+
+  /// No description provided for @commentaireAnonyme.
+  ///
+  /// In fr, this message translates to:
+  /// **'Utilisateur'**
+  String get commentaireAnonyme;
+
+  /// No description provided for @signalerAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Signaler'**
+  String get signalerAction;
+
+  /// No description provided for @signalerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pourquoi signaler ce contenu ?'**
+  String get signalerTitre;
+
+  /// No description provided for @signalerAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur l\'examine et peut le supprimer. L\'auteur ne sait pas qui l\'a signalé.'**
+  String get signalerAide;
+
+  /// No description provided for @signalerInsulte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Insulte ou menace'**
+  String get signalerInsulte;
+
+  /// No description provided for @signalerMensonge.
+  ///
+  /// In fr, this message translates to:
+  /// **'C\'est faux'**
+  String get signalerMensonge;
+
+  /// No description provided for @signalerPublicite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Publicité ou arnaque'**
+  String get signalerPublicite;
+
+  /// No description provided for @signalerDonnee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donnée personnelle'**
+  String get signalerDonnee;
+
+  /// No description provided for @signalerAutre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autre'**
+  String get signalerAutre;
+
+  /// No description provided for @signalerMerci.
+  ///
+  /// In fr, this message translates to:
+  /// **'Merci. Un administrateur va l\'examiner.'**
+  String get signalerMerci;
+
+  /// No description provided for @noteLivreurANoter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livraisons à noter'**
+  String get noteLivreurANoter;
+
+  /// No description provided for @noteLivreurNoter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Noter'**
+  String get noteLivreurNoter;
+
+  /// No description provided for @noteLivreurTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre note pour {nom}'**
+  String noteLivreurTitre(String nom);
+
+  /// No description provided for @noteLivreurAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur voit votre note et votre explication. Les autres restaurants voient seulement sa moyenne.'**
+  String get noteLivreurAide;
+
+  /// No description provided for @noteLivreurExplication.
+  ///
+  /// In fr, this message translates to:
+  /// **'Explication'**
+  String get noteLivreurExplication;
+
+  /// No description provided for @noteLivreurExplicationRequise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Expliquez pourquoi vous donnez moins de 3 étoiles.'**
+  String get noteLivreurExplicationRequise;
+
+  /// No description provided for @noteLivreurEnregistree.
+  ///
+  /// In fr, this message translates to:
+  /// **'Note enregistrée.'**
+  String get noteLivreurEnregistree;
+
+  /// No description provided for @noteLivreurPonctuel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ponctuel'**
+  String get noteLivreurPonctuel;
+
+  /// No description provided for @noteLivreurSoigneux.
+  ///
+  /// In fr, this message translates to:
+  /// **'Soigneux'**
+  String get noteLivreurSoigneux;
+
+  /// No description provided for @noteLivreurPoli.
+  ///
+  /// In fr, this message translates to:
+  /// **'Poli'**
+  String get noteLivreurPoli;
+
+  /// No description provided for @noteLivreurRetard.
+  ///
+  /// In fr, this message translates to:
+  /// **'En retard'**
+  String get noteLivreurRetard;
+
+  /// No description provided for @noteLivreurAbime.
+  ///
+  /// In fr, this message translates to:
+  /// **'Repas abîmé'**
+  String get noteLivreurAbime;
+
+  /// No description provided for @noteLivreurImpoli.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impoli'**
+  String get noteLivreurImpoli;
+
+  /// No description provided for @mesNotesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes notes'**
+  String get mesNotesTitre;
+
+  /// No description provided for @mesNotesAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{Aucune note pour le moment} =1{1 note reçue} other{{n} notes reçues}}'**
+  String mesNotesAide(int n);
+
+  /// No description provided for @mesNotesVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune note pour le moment'**
+  String get mesNotesVide;
+
+  /// No description provided for @mesNotesVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les restaurants peuvent vous noter après chaque livraison.'**
+  String get mesNotesVideAide;
+
+  /// No description provided for @mesNotesContester.
+  ///
+  /// In fr, this message translates to:
+  /// **'Contester'**
+  String get mesNotesContester;
+
+  /// No description provided for @mesNotesContesterTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pourquoi contester cette note ?'**
+  String get mesNotesContesterTitre;
+
+  /// No description provided for @mesNotesContesterAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un administrateur l\'examine. S\'il vous donne raison, elle ne compte plus dans votre moyenne.'**
+  String get mesNotesContesterAide;
+
+  /// No description provided for @moderationSignales.
+  ///
+  /// In fr, this message translates to:
+  /// **'Signalés'**
+  String get moderationSignales;
+
+  /// No description provided for @moderationLivreurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livreurs'**
+  String get moderationLivreurs;
+
+  /// No description provided for @moderationSupprimer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer'**
+  String get moderationSupprimer;
+
+  /// No description provided for @moderationSupprimerTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer ce contenu ?'**
+  String get moderationSupprimerTitre;
+
+  /// No description provided for @moderationSupprimerAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il disparaît de l\'application et son auteur reçoit le motif. Vous pourrez le remettre en ligne.'**
+  String get moderationSupprimerAide;
+
+  /// No description provided for @moderationGarder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Garder'**
+  String get moderationGarder;
+
+  /// No description provided for @moderationRemettre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remettre en ligne'**
+  String get moderationRemettre;
+
+  /// No description provided for @moderationSupprime.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimé'**
+  String get moderationSupprime;
+
+  /// No description provided for @moderationSignalePar.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Signalé 1 fois} other{Signalé {n} fois}} : {motifs}'**
+  String moderationSignalePar(int n, String motifs);
+
+  /// No description provided for @moderationVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rien à examiner'**
+  String get moderationVide;
+
+  /// No description provided for @moderationVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les avis, commentaires et notes signalés arrivent ici.'**
+  String get moderationVideAide;
+
+  /// No description provided for @moderationListeVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rien dans cette liste.'**
+  String get moderationListeVide;
+
+  /// No description provided for @moderationASupprimer.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 contenu signalé} other{{n} contenus signalés}}'**
+  String moderationASupprimer(int n);
+
+  /// No description provided for @moderationNoteDe.
+  ///
+  /// In fr, this message translates to:
+  /// **'{restaurant} note {livreur}'**
+  String moderationNoteDe(String restaurant, String livreur);
+
+  /// No description provided for @aideClientAvisQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment noter un restaurant ou commenter un plat ?'**
+  String get aideClientAvisQ;
+
+  /// No description provided for @aideClientAvisR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Après une commande livrée ou servie, ouvrez son suivi : donnez de 1 à 5 étoiles et commentez un plat ou la livraison. Un contenu choquant ? Touchez les trois points, puis Signaler.'**
+  String get aideClientAvisR;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

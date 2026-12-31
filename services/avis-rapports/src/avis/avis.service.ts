@@ -8,6 +8,8 @@ import { ErreurMetier } from '../http/erreurs.js';
 import { estAdmin, exigerRole, type Identite } from '../http/identite.js';
 import { SOURCES, type SourcesExternes } from '../sources/sources.js';
 import { DepotAvis, versApi, type AvisApi } from './depot.js';
+import { DepotCommentaires } from './depot-commentaires.js';
+import { Signalements } from './signalements.js';
 
 /** Nombre maximal d'avis renvoyés par la liste de modération. */
 export const LIMITE_ADMIN = 500;
@@ -17,6 +19,8 @@ export class AvisService {
   constructor(
     private readonly depot: DepotAvis,
     @Inject(SOURCES) private readonly sources: SourcesExternes,
+    private readonly signalements: Signalements,
+    private readonly commentaires: DepotCommentaires,
   ) {}
 
   /**
@@ -35,6 +39,7 @@ export class AvisService {
     if (!(await this.sources.aCommandeTerminee(clientId, restaurantId))) {
       throw new ErreurMetier('COMMANDE_REQUISE');
     }
+    if (await this.gere(identite, restaurantId)) throw new ErreurMetier('PROPRE_RESTAURANT');
     const clientNom = nomAffiche(await this.sources.nomUtilisateur(clientId));
     const avis = await this.depot.base.transaction(async (c) => {
       await this.depot.verrouillerRestaurant(c, restaurantId);
@@ -96,6 +101,7 @@ export class AvisService {
       if (!avant) throw new ErreurMetier('AVIS_INTROUVABLE');
       await this.depot.verrouillerRestaurant(c, avant.restaurant_id);
       const a = await this.depot.moderer(c, avisId, statut, identite.utilisateurId, motif);
+      await this.signalements.clore(c, 'avis', avisId);
       if (avant.statut === statut) return a; // rien ne change pour la fiche du restaurant
       if (statut === 'publie') {
         await this.publierNote(c, a, correlationId);
@@ -114,16 +120,40 @@ export class AvisService {
           },
           correlationId,
         );
+        await ajouterEvenement(
+          c,
+          'avis.contenu.retire',
+          {
+            type: 'avis',
+            contenuId: a._id,
+            restaurantId: a.restaurant_id,
+            auteurId: a.client_id,
+            motif: motif!,
+          },
+          correlationId,
+        );
       }
       return a;
     });
     return versApi(avis);
   }
 
-  async lister(restaurantId: string, page: number, taillePage: number) {
-    const [{ elements, total }, note] = await Promise.all([
+  /** L'utilisateur est-il restaurateur de ce restaurant ? Aucune requête pour un simple client. */
+  private async gere(identite: Identite, restaurantId: string): Promise<boolean> {
+    return (
+      identite.roles.includes('restaurateur') &&
+      (await this.sources.estProprietaire(restaurantId, identite.utilisateurId))
+    );
+  }
+
+  /** [identite] : lecteur connecté, facultatif. Il reçoit en plus son propre avis et s'il peut noter. */
+  async lister(restaurantId: string, page: number, taillePage: number, identite?: Identite) {
+    const moi = identite?.utilisateurId;
+    const [{ elements, total }, note, mien, client] = await Promise.all([
       this.depot.listerPublies(restaurantId, page, taillePage),
       this.depot.note(restaurantId),
+      moi ? this.depot.duClient(restaurantId, moi) : null,
+      moi ? this.commentaires.commandeTerminee(moi, restaurantId) : null,
     ]);
     return {
       elements: elements.map(versApi),
@@ -132,12 +162,22 @@ export class AvisService {
       total,
       noteMoyenne: note.noteMoyenne,
       repartition: note.repartition,
+      ...(mien ? { monAvis: versApi(mien) } : {}),
+      peutNoter: client !== null,
     };
   }
 
-  async listerAdmin(identite: Identite, filtre: { statut?: StatutAvis; restaurantId?: string }) {
+  async listerAdmin(
+    identite: Identite,
+    { signales, ...filtre }: { statut?: StatutAvis; restaurantId?: string; signales?: boolean },
+  ) {
     exigerRole(identite, 'admin');
-    return (await this.depot.listerAdmin(filtre, LIMITE_ADMIN)).map(versApi);
+    const motifs = await this.signalements.ouverts('avis');
+    const ids = signales ? [...motifs.keys()] : undefined;
+    return (await this.depot.listerAdmin({ ...filtre, ids }, LIMITE_ADMIN)).map((a) => ({
+      ...versApi(a),
+      signalements: motifs.get(a._id) ?? [],
+    }));
   }
 
   private async publierNote(c: Acces, a: DocAvis, correlationId?: string) {

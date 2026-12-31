@@ -1,4 +1,4 @@
-import type { RequetesInternes } from '@resto/contracts';
+import type { RequetesInternes, StatutCourse } from '@resto/contracts';
 
 /** Ligne figée d'une commande, telle que relue par `commandes.commande.lire`. */
 export interface LigneLue {
@@ -24,6 +24,17 @@ export interface CommandeLue {
   creeLe: string;
 }
 
+/** Partie de l'objet `Course` de l'OpenAPI utile à la note du livreur. */
+export interface CourseLue {
+  id: string;
+  commandeId: string;
+  restaurantId: string;
+  restaurantNom?: string;
+  livreurId?: string;
+  livreurNom?: string;
+  statut: StatutCourse;
+}
+
 /** Identité du restaurant ; les champs facultatifs manquent s'ils ne sont pas renseignés. */
 export type ResumeRestaurant = RequetesInternes['restaurants.restaurant.resume']['reponse'];
 
@@ -47,6 +58,8 @@ export interface SourcesExternes {
   lireImage(url: string): Promise<Buffer | null>;
   /** Commandes : commande complète ; `null` si inconnue. */
   lireCommande(commandeId: string): Promise<CommandeLue | null>;
+  /** Livraisons : course ; `null` si inconnue. */
+  lireCourse(courseId: string): Promise<CourseLue | null>;
 }
 
 export const SOURCES = Symbol('SOURCES');

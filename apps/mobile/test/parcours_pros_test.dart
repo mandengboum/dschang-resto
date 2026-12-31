@@ -5,6 +5,7 @@ import 'package:dschang_saveurs/api/erreur_api.dart';
 import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/api/modeles_sprint2.dart';
 import 'package:dschang_saveurs/app.dart';
+import 'package:dschang_saveurs/ecrans/admin/moderation.dart';
 import 'package:dschang_saveurs/ecrans/livreur/gain_course.dart' show adresseItineraire;
 import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
@@ -339,6 +340,7 @@ void main() {
       await lancer(t, 'Livreur');
       await onglet(t, 'Profil');
       await voir(t, find.text('Demander à travailler avec un restaurant'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Demander à travailler avec un restaurant'));
       await t.pumpAndSettle();
       expect(find.textContaining('le restaurateur reçoit votre demande'), findsOneWidget);
@@ -389,14 +391,16 @@ void main() {
 
       await t.tap(find.text('Avis'));
       await t.pumpAndSettle();
-      expect(find.text('Poisson trop salé, livreur injoignable !!!'), findsOneWidget);
-      await t.tap(find.text('Masquer').first);
+      await t.tap(find.text('Notes'));
+      await t.pumpAndSettle();
+      final carte = find.widgetWithText(CarteModeration, 'Poisson trop salé, livreur injoignable !!!');
+      await t.tap(find.descendant(of: carte, matching: find.text('Supprimer')));
       await t.pumpAndSettle();
       await t.tap(find.text('Propos injurieux'));
       await t.pumpAndSettle();
       await t.tap(find.text('Confirmer'));
       await t.pumpAndSettle();
-      expect(find.text('Masqué'), findsOneWidget);
+      expect(find.descendant(of: carte, matching: find.text('Supprimé')), findsOneWidget);
 
       await onglet(t, 'Rapports');
       await voir(t, find.widgetWithText(TextField, 'Titre (français)'));
@@ -484,6 +488,8 @@ void main() {
 
     testWidgets('ouvre toutes les commandes depuis le tableau, filtre et lit le détail', (t) async {
       await lancer(t, 'Administrateur');
+      await t.ensureVisible(find.text('Voir tout'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Voir tout'));
       await t.pumpAndSettle();
       expect(find.text('Toutes les commandes'), findsOneWidget);

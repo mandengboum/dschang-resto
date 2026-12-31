@@ -184,6 +184,14 @@ export const CODES_ERREUR_METIER = {
   avis: {
     AVIS_INTROUVABLE: 404,
     COMMANDE_REQUISE: 403,
+    COMMENTAIRE_INTROUVABLE: 404,
+    NOTE_INTROUVABLE: 404,
+    /** Un restaurateur ne note pas et ne commente pas son propre restaurant (il répond aux clients). */
+    PROPRE_RESTAURANT: 403,
+    /** Modifier ou supprimer le commentaire de quelqu'un d'autre. */
+    NON_AUTEUR: 403,
+    /** Le livreur ne se note qu'une fois la livraison terminée. */
+    COURSE_NON_TERMINEE: 409,
   },
   rapports: {
     PERIODE_INVALIDE: 400,
