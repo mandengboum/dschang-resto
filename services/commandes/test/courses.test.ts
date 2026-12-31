@@ -122,9 +122,10 @@ describe('livraison par course (sprint 2)', () => {
     const changements = ctx.publicateur.publies
       .filter((e) => e.sujet !== 'commandes.commande.creee')
       .map((e) => [e.sujet, (e.donnees as { nouveau: string }).nouveau]);
-    assert.deepEqual(changements.slice(-3), [
+    assert.deepEqual(changements.slice(-4), [
       ['commandes.commande.statut_change', 'en_route'],
       ['commandes.commande.statut_change', 'livree'],
+      ['commandes.livraison.mesuree', undefined],
       ['commandes.commande.paiement_change', 'reussi'],
     ]);
     const enRoute = ctx.publicateur.publies.find(

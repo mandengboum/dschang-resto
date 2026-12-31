@@ -195,7 +195,7 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'reservation_statut' || 'reservation_rappel' => '/client/reservations',
     'course_proposee' || 'plat_remis' || 'livreur_decide' => '/livreur/courses',
     'gain_verse' => '/livreur/historique',
-    'gain_bloque' => '/livreur/profil',
+    'gain_bloque' || 'prime_bloquee' => '/livreur/profil',
     'collaboration_demandee' => '/restaurateur/livreurs',
     'collaboration_decidee' => '/livreur/restaurants',
     'restaurant_decide' => '/restaurateur/mon-restaurant',
@@ -203,7 +203,7 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'livreur_a_valider' => '/admin/comptes',
     'reclamation_a_trancher' => '/admin/reclamations',
     'raison_a_examiner' => '/admin/avertissements',
-    'avertissement' || 'raison_tranchee' || 'prime_gagnee' => '/livreur/ponctualite',
+    'avertissement' || 'raison_tranchee' || 'prime_gagnee' || 'prime_versee' => '/livreur/ponctualite',
     'avis_reponse' => id == null ? null : '/client/restaurants/$id',
     _ => null,
   };

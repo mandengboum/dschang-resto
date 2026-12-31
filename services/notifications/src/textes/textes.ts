@@ -69,6 +69,8 @@ export type Gabarit =
   | { type: 'course_refusee' }
   | { type: 'gain_verse'; montant: number }
   | { type: 'gain_bloque'; montant: number }
+  | { type: 'prime_versee'; montant: number }
+  | { type: 'prime_bloquee'; montant: number }
   | { type: 'restaurant_a_valider'; restaurant: string }
   | {
       type: 'restaurant_decide';
@@ -419,24 +421,26 @@ export function composer(g: Gabarit, langue: Langue): Message {
               'the restaurant says it handed you the meal. Confirm that you have it.',
             ),
           };
+    case 'prime_versee':
     case 'gain_verse':
       return fr
         ? {
-            titre: 'Gain versé',
+            titre: g.type === 'prime_versee' ? 'Prime versée' : 'Gain versé',
             texte: `${xaf(g.montant, langue)} envoyés sur votre compte Mobile Money.`,
           }
         : {
-            titre: 'Earnings paid',
+            titre: g.type === 'prime_versee' ? 'Bonus paid' : 'Earnings paid',
             texte: `${xaf(g.montant, langue)} sent to your Mobile Money account.`,
           };
+    case 'prime_bloquee':
     case 'gain_bloque':
       return fr
         ? {
-            titre: 'Gain en attente',
+            titre: g.type === 'prime_bloquee' ? 'Prime en attente' : 'Gain en attente',
             texte: `Nous n’avons pas pu vous envoyer ${xaf(g.montant, langue)}. Vérifiez votre numéro Mobile Money dans votre profil.`,
           }
         : {
-            titre: 'Earnings on hold',
+            titre: g.type === 'prime_bloquee' ? 'Bonus on hold' : 'Earnings on hold',
             texte: `We could not send you ${xaf(g.montant, langue)}. Check your Mobile Money number in your profile.`,
           };
     case 'code_bloque':

@@ -24,6 +24,7 @@ export const SUJETS_VERSEMENTS = [
   'paiements.versement.reussi',
   'paiements.versement.echoue',
 ] as const;
+export const SUJETS_PRIMES = ['paiements.prime.reussi', 'paiements.prime.echoue'] as const;
 const REESSAI_MS = 5_000;
 
 /** Aiguille un événement de Commandes vers la règle qui le traite. */
@@ -51,7 +52,7 @@ export async function traiterEvenementCommande(
  * Branche Livraisons sur NATS : répond aux requêtes internes (`livraisons.restaurant.livreurs`,
  * `livraisons.course.lire`, `livraisons.livreur.compte`) et consomme
  * `commandes.commande.creee/statut_change/estimation_change`, `commandes.livraison.mesuree`, `comptes.utilisateur.supprime` et
- * `paiements.versement.reussi/echoue` par des consommateurs JetStream durables. Tout est retenté en
+ * `paiements.versement.reussi/echoue`, `paiements.prime.reussi/echoue` par des consommateurs JetStream durables. Tout est retenté en
  * arrière-plan tant que NATS ou les flux de ces services manquent.
  */
 @Injectable()
@@ -84,6 +85,11 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     void this.reessayer('consommateur des versements', () =>
       this.consommer(FLUX.PAIEMENTS, 'livraisons-versements', SUJETS_VERSEMENTS, (e) =>
         this.courses.surVersement(e as Evenement<'paiements.versement.reussi'>),
+      ),
+    );
+    void this.reessayer('consommateur des primes', () =>
+      this.consommer(FLUX.PAIEMENTS, 'livraisons-primes', SUJETS_PRIMES, (e) =>
+        this.ponctualite.surPrime(e as Evenement<'paiements.prime.reussi'>),
       ),
     );
   }

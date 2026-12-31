@@ -25,7 +25,7 @@ Future<void> lancer(WidgetTester t, String role) async {
     ..physicalSize = const Size(390, 1500)
     ..devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1));
+  api = ApiSimulee(achatsAvantEspeces: 0, latence: Duration.zero, pasSuivi: const Duration(hours: 1));
   await t.pumpWidget(
     ProviderScope(
       overrides: [

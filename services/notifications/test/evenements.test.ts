@@ -65,12 +65,15 @@ describe('routage des événements vers les destinataires', () => {
       livreurId: LIVREUR,
       montant: 500,
     };
+    const prime = { primeId: randomUUID(), livreurId: LIVREUR, montant: 500 };
     const contexte = {} as Parameters<typeof router>[1];
     const verse = evt('paiements.versement.reussi', { ...d, operateur: 'mtn' });
     const bloque = evt('paiements.versement.echoue', { ...d, raison: 'COMPTE_MANQUANT' });
     for (const [e, type] of [
       [verse, 'gain_verse'],
       [bloque, 'gain_bloque'],
+      [evt('paiements.prime.reussi', { ...prime, operateur: 'mtn' }), 'prime_versee'],
+      [evt('paiements.prime.echoue', { ...prime, raison: 'x' }), 'prime_bloquee'],
     ] as const) {
       const [i] = await router(e, contexte);
       assert.equal(i!.utilisateurId, LIVREUR);

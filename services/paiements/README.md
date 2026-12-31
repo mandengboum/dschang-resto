@@ -31,6 +31,7 @@ Port 3005, base `paiements`. Mobile Money (MTN, Orange) en mode test au sprint 1
 
 - Le service écoute `livraisons.gain.a_verser` et envoie le montant sur le compte Mobile Money du livreur, relu par `livraisons.livreur.compte`. Un seul document `versements` par course (`_id` = id de la course) : un événement rejoué ne paie jamais deux fois.
 - Mêmes garanties que les remboursements : même référence après une réponse perdue, nouvelle référence seulement après un échec confirmé, essais espacés de 30 s à 6 h, sans abandon. Numéro absent : revérifié toutes les 5 minutes.
+- Les primes de ponctualité (`livraisons.prime.a_verser`) suivent le même chemin, `_id` = id de la prime, et publient `paiements.prime.reussi` ou `.echoue`.
 - Résultat publié : `paiements.versement.reussi`, ou `.echoue` au premier blocage (le livreur est prévenu une fois).
 - **CamPay** : retrait `POST /api/withdraw/`, `external_reference` unique. **Notch Pay** : pas de versement, faute de garantie contre le double envoi dans sa documentation ; les gains restent en attente. **Simulateur** : un numéro finissant par 0 échoue.
 

@@ -50,11 +50,14 @@ export interface DocRemboursement {
   modifie_le: Date;
 }
 
-/** Gain d'une course à envoyer au livreur ; `_id` est l'id de la course : jamais deux pour la même. */
+/** Somme à envoyer au livreur ; `_id` est l'id de la course, ou de la prime : jamais deux pour la même. */
 export interface DocVersement {
   _id: string;
-  commande_id: string;
-  restaurant_id: string;
+  /** Absente sur les premiers versements : ce sont des gains. */
+  nature?: 'gain' | 'prime';
+  /** `null` pour une prime de ponctualité. */
+  commande_id: string | null;
+  restaurant_id: string | null;
   livreur_id: string;
   montant: number;
   statut: 'a_faire' | 'envoye' | 'fait';
@@ -139,8 +142,9 @@ export const COLLECTIONS: Collection[] = [
     nom: 'versements',
     champs: {
       _id: uuid,
-      commande_id: uuid,
-      restaurant_id: uuid,
+      nature: parmi('gain', 'prime'),
+      commande_id: ouNul(uuid),
+      restaurant_id: ouNul(uuid),
       livreur_id: uuid,
       montant: entier(1),
       statut: parmi('a_faire', 'envoye', 'fait'),

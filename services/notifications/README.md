@@ -28,6 +28,7 @@ Un consommateur JetStream durable par flux (`notifications-<flux>`), filtré sur
 | `livraisons.avertissement.donne/tranche`                               | livreur                                          | `avertissement`, `raison_tranchee`                 |
 | `livraisons.avertissement.conteste`                                    | admins connus                                    | `raison_a_examiner`                                |
 | `livraisons.prime.a_verser`                                            | livreur                                          | `prime_gagnee`                                     |
+| `paiements.prime.reussi/echoue`                                        | livreur                                          | `prime_versee`, `prime_bloquee`                    |
 | `reservations.reservation.creee`                                       | restaurateur                                     | `reservation_nouvelle`                             |
 | `reservations.reservation.statut_change` (confirmee, refusee, annulee) | client (annulation par le client : restaurateur) | `reservation_statut`, `reservation_annulee_client` |
 | `livraisons.course.statut_change` (proposee)                           | livreur                                          | `course_proposee`                                  |

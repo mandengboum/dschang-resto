@@ -91,6 +91,24 @@ describe('ponctualité du livreur', () => {
     );
   });
 
+  test('prime versée ou bloquée ; un échec en retard n’efface pas le versement', async () => {
+    for (let i = 0; i < 20; i++) await livrer();
+    const primeId = (await moi()).primes[0].id as string;
+    const suivre = async (sujet: 'reussi' | 'echoue') => {
+      await ctx.ponctualite.surPrime({
+        id: randomUUID(),
+        sujet: `paiements.prime.${sujet}`,
+        version: 1,
+        produitLe: new Date().toISOString(),
+        donnees: { primeId, livreurId: INDEPENDANT, montant: 500, raison: 'x', operateur: 'mtn' },
+      } as Evenement<'paiements.prime.reussi'>);
+      return (await moi()).primes[0].statut;
+    };
+    assert.equal(await suivre('echoue'), 'bloque');
+    assert.equal(await suivre('reussi'), 'verse');
+    assert.equal(await suivre('echoue'), 'verse');
+  });
+
   test('retards répétés : avertissement, courses limitées, puis suspension levée par l’admin', async () => {
     await livrer(40);
     assert.equal((await moi()).coursesParJour, undefined);

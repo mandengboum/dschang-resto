@@ -6,17 +6,26 @@ import type { DocVersement } from '../db/collections.js';
 
 const versements = (a: Acces) => a.col<DocVersement>('versements');
 
-/** Persistance des gains à envoyer aux livreurs. */
+/** Gain d'une course, ou prime (sans commande). `id` : la course ou la prime. */
+export interface NouveauVersement {
+  id: Uuid;
+  livreurId: Uuid;
+  montant: number;
+  course?: { commandeId: Uuid; restaurantId: Uuid };
+}
+
+/** Persistance des gains et des primes à envoyer aux livreurs. */
 export class DepotVersements {
   constructor(private readonly base: Base) {}
 
-  /** `false` si la course a déjà son versement : un événement reçu deux fois ne paie pas deux fois. */
-  creer(d: Evenement<'livraisons.gain.a_verser'>['donnees']): Promise<boolean> {
+  /** `false` si le versement existe déjà : un événement reçu deux fois ne paie pas deux fois. */
+  creer(d: NouveauVersement): Promise<boolean> {
     const maintenant = new Date();
     return versements(this.base.acces).insererSiAbsent({
-      _id: d.courseId,
-      commande_id: d.commandeId,
-      restaurant_id: d.restaurantId,
+      _id: d.id,
+      nature: d.course ? 'gain' : 'prime',
+      commande_id: d.course?.commandeId ?? null,
+      restaurant_id: d.course?.restaurantId ?? null,
       livreur_id: d.livreurId,
       montant: d.montant,
       statut: 'a_faire',
@@ -34,8 +43,8 @@ export class DepotVersements {
     });
   }
 
-  lire(courseId: Uuid) {
-    return versements(this.base.acces).un({ _id: courseId });
+  lire(id: Uuid) {
+    return versements(this.base.acces).un({ _id: id });
   }
 
   /** Réserve un versement dû : la date repoussée empêche une autre instance de prendre le même. */
@@ -49,11 +58,11 @@ export class DepotVersements {
 
   /** Écrit la destination avant l'appel, pour reprendre au même endroit si la réponse se perd. */
   async preparer(
-    courseId: Uuid,
+    id: Uuid,
     d: { fournisseur: string; operateur: Operateur; telephoneMasque: string },
   ) {
     await versements(this.base.acces).modifier(
-      { _id: courseId, statut: 'a_faire' },
+      { _id: id, statut: 'a_faire' },
       {
         $set: {
           fournisseur: d.fournisseur,
@@ -65,9 +74,9 @@ export class DepotVersements {
     );
   }
 
-  async envoye(courseId: Uuid, reference: string) {
+  async envoye(id: Uuid, reference: string) {
     await versements(this.base.acces).modifier(
-      { _id: courseId, statut: 'a_faire' },
+      { _id: id, statut: 'a_faire' },
       {
         $set: {
           statut: 'envoye',
@@ -84,15 +93,15 @@ export class DepotVersements {
    * demande repart sous une nouvelle référence. `prevenir` : publié une seule fois par versement.
    */
   async reporter(
-    courseId: Uuid,
+    id: Uuid,
     r: { prochainEssai: Date; raison?: string; refuse?: boolean; prevenir?: Evenement },
   ) {
     await this.base.transaction(async (tx) => {
-      const v = await versements(tx).verrouiller({ _id: courseId, statut: { $ne: 'fait' } });
+      const v = await versements(tx).verrouiller({ _id: id, statut: { $ne: 'fait' } });
       if (!v) return;
       const prevenir = r.prevenir && !v.signale;
       await versements(tx).modifier(
-        { _id: courseId },
+        { _id: id },
         {
           $set: {
             prochain_essai: r.prochainEssai,
@@ -115,10 +124,10 @@ export class DepotVersements {
   }
 
   /** Versement `fait`, avec son événement. `false` si c'était déjà le cas. */
-  terminer(courseId: Uuid, evenement: Evenement): Promise<boolean> {
+  terminer(id: Uuid, evenement: Evenement): Promise<boolean> {
     return this.base.transaction(async (tx) => {
       const n = await versements(tx).modifier(
-        { _id: courseId, statut: { $ne: 'fait' } },
+        { _id: id, statut: { $ne: 'fait' } },
         { $set: { statut: 'fait', raison: null, modifie_le: new Date() } },
       );
       if (n === 0) return false;

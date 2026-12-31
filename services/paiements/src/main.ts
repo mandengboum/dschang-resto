@@ -14,6 +14,7 @@ import {
   declarerFlux,
   ecouterCommandesCloses,
   ecouterGains,
+  ecouterPrimes,
   ecouterReclamations,
   publieur,
   SourceCommandesNats,
@@ -96,6 +97,7 @@ async function bootstrap() {
   void ecouter('Commandes closes', () => ecouterCommandesCloses(nc, rembourser));
   void ecouter('Réclamations', () => ecouterReclamations(nc, rembourser));
   void ecouter('Gains des livreurs', () => ecouterGains(nc, (d) => versements.surGain(d)));
+  void ecouter('Primes des livreurs', () => ecouterPrimes(nc, (d) => versements.surPrime(d)));
   void ecouter('Réservations à rembourser', () => ecouterReservationsARembourser(nc, rembourser));
   process.once('SIGTERM', async () => {
     arret = true;

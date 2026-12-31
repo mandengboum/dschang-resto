@@ -389,6 +389,9 @@ export interface ChargesUtiles {
    * fois par course ; Paiements continue d'essayer.
    */
   'paiements.versement.echoue': VersementLivreur & { raison: string };
+  /** Prime de ponctualité envoyée au livreur, ou livreur à prévenir (mêmes règles que ses gains). */
+  'paiements.prime.reussi': PrimeLivreur & { operateur: Operateur };
+  'paiements.prime.echoue': PrimeLivreur & { raison: string };
   /** Paiement d'une réservation : mêmes étapes que celui d'une commande, sur des sujets séparés. */
   'paiements.reservation.initie': PaiementReservation;
   'paiements.reservation.reussi': PaiementReservation & { referenceAgregateur: string };
@@ -399,6 +402,12 @@ export interface ChargesUtiles {
 export interface VersementLivreur {
   courseId: Uuid;
   commandeId: Uuid;
+  livreurId: Uuid;
+  montant: MontantXaf;
+}
+
+export interface PrimeLivreur {
+  primeId: Uuid;
   livreurId: Uuid;
   montant: MontantXaf;
 }
@@ -449,6 +458,8 @@ export const SUJETS: readonly SujetEvenement[] = [
   'paiements.paiement.rembourse',
   'paiements.versement.reussi',
   'paiements.versement.echoue',
+  'paiements.prime.reussi',
+  'paiements.prime.echoue',
   'paiements.reservation.initie',
   'paiements.reservation.reussi',
   'paiements.reservation.echoue',

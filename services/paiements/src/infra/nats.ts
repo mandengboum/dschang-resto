@@ -153,6 +153,21 @@ export async function ecouterGains(
   );
 }
 
+/** Écoute les primes de ponctualité à verser aux livreurs. */
+export async function ecouterPrimes(
+  nc: NatsConnection,
+  surPrime: (d: Evenement<'livraisons.prime.a_verser'>['donnees']) => Promise<void>,
+  durable = 'paiements-primes',
+) {
+  return ecouter<'livraisons.prime.a_verser'>(
+    nc,
+    FLUX.LIVRAISONS,
+    'livraisons.prime.a_verser',
+    durable,
+    (e) => surPrime(e.donnees),
+  );
+}
+
 export class SourceComptesLivreursNats implements SourceComptesLivreurs {
   constructor(private readonly nc: NatsConnection) {}
 

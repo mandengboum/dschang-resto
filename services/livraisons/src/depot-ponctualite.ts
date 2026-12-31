@@ -70,6 +70,11 @@ export class DepotPonctualite {
     await primes(c).inserer(prime);
   }
 
+  /** Une prime versée le reste, même si un ancien échec arrive après. */
+  async suivrePrime(c: Acces, primeId: string, statut: 'verse' | 'bloque') {
+    await primes(c).modifier({ _id: primeId, statut: { $ne: 'verse' } }, { $set: { statut } });
+  }
+
   async primesDuLivreur(livreurId: string): Promise<Prime[]> {
     const docs = await primes(this.base.acces).trouver(
       { livreur_id: livreurId },

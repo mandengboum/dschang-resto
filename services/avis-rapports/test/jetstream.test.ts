@@ -138,6 +138,8 @@ test('JetStream : flux AVIS aux sujets exacts ; consommateurs durables ; reconst
       mode_paiement: null,
       statut: 'servie',
       statut_paiement: null,
+      reduction: 0,
+      reduction_restaurant_id: null,
       sous_total: null,
       frais_livraison: null,
       total: null,

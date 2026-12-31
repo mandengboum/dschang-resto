@@ -61,6 +61,8 @@ export const SUJETS_ECOUTES = [
   'livraisons.reclamation.tranchee',
   'paiements.versement.reussi',
   'paiements.versement.echoue',
+  'paiements.prime.reussi',
+  'paiements.prime.echoue',
   'avis.avis.publie',
   'avis.reponse.publiee',
   'notifications.annonce.publiee',
@@ -428,6 +430,20 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
             montant: d.montant,
           },
           lien: `/commandes/${d.commandeId}/course`,
+        },
+      ];
+    }
+    case 'paiements.prime.reussi':
+    case 'paiements.prime.echoue': {
+      const d = (e as Evenement<'paiements.prime.reussi'>).donnees;
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: {
+            type: e.sujet === 'paiements.prime.reussi' ? 'prime_versee' : 'prime_bloquee',
+            montant: d.montant,
+          },
+          lien: '/livreurs/moi/ponctualite',
         },
       ];
     }

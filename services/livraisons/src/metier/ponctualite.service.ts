@@ -142,6 +142,18 @@ export class PonctualiteService {
     );
   }
 
+  /** Paiements a versé la prime, ou n'a pas pu : numéro manquant ou refusé. */
+  async surPrime(
+    e: Evenement<'paiements.prime.reussi'> | Evenement<'paiements.prime.echoue'>,
+  ): Promise<'applique' | 'doublon'> {
+    return this.depot.base.transaction(async (c) => {
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      const statut = e.sujet === 'paiements.prime.reussi' ? 'verse' : 'bloque';
+      await this.ponctualite.suivrePrime(c, e.donnees.primeId, statut);
+      return 'applique';
+    });
+  }
+
   /** Suspend le livreur validé qui a trop d'avertissements actifs. */
   private async sanctionner(c: Acces, l: Livreur, correlationId?: string) {
     const actifs = (await this.ponctualite.compterActifs([l.id], this.depuis(), c)).get(l.id) ?? 0;
