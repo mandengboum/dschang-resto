@@ -96,7 +96,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get erreurPaiementEnAttente => 'Le paiement n\'est pas encore confirmé.';
 
   @override
-  String get erreurPaiementEchoue => 'Le paiement a échoué. Réessayez ou payez en espèces.';
+  String get erreurPaiementEchoue => 'Le paiement a échoué. Réessayez.';
 
   @override
   String get erreurCreneauComplet => 'Ce créneau est complet. Choisissez une autre heure.';
@@ -246,6 +246,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get filtreQuartier => 'Quartier';
+
+  @override
+  String get quartierAutre => 'Autre';
+
+  @override
+  String get quartierAutreNom => 'Nom du quartier';
+
+  @override
+  String get quartierAutreErreur => 'Écrivez le nom du quartier (2 à 40 caractères).';
 
   @override
   String get filtrePrix => 'Prix';
@@ -1215,7 +1224,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String livreurEspecesEncaissees(String montant) {
-    return 'Espèces encaissées : $montant à reverser';
+    return 'Espèces reçues des clients : $montant';
   }
 
   @override
@@ -1676,7 +1685,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get authAtoutReserver => 'Réservez votre table en quelques secondes.';
 
   @override
-  String get authAtoutPayer => 'Payez par MTN MoMo, Orange Money ou en espèces.';
+  String get authAtoutPayer => 'Payez par MTN MoMo ou Orange Money.';
 
   @override
   String get champCodeSms => 'Code reçu par SMS (6 chiffres)';
@@ -1993,7 +2002,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get livreurErreurZones => 'Choisissez au moins un quartier.';
 
   @override
-  String get livreurMomoAide => 'Pour recevoir vos gains.';
+  String get livreurMomoAide => 'La plateforme y envoie vos gains.';
 
   @override
   String get livreurPaiementAide => 'Le numéro sur lequel vous voulez être payé.';
@@ -2086,7 +2095,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Facultatif, mais accélère la validation. Visible seulement par vous et l\'administrateur.';
 
   @override
-  String get restoChampNiu => 'NIU (numéro d\'identifiant unique)';
+  String get restoChampCni => 'N° de CNI (facultatif)';
+
+  @override
+  String get restoAideCni => 'Information sensible : écrivez NA si vous ne souhaitez pas la donner.';
+
+  @override
+  String get restoChampNiu => 'NIU, numéro d\'identifiant unique (facultatif)';
+
+  @override
+  String get restoAideNiu => 'Pas de NIU ? Écrivez NA ou laissez vide.';
+
+  @override
+  String adminNiu(String valeur) {
+    return 'NIU : $valeur';
+  }
+
+  @override
+  String get adminCniFournie => 'CNI : fournie';
+
+  @override
+  String get adminCniNa => 'CNI : NA';
 
   @override
   String get restoChampRccm => 'N° RCCM (registre du commerce)';
@@ -2493,7 +2522,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aidePayerR =>
-      'Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.';
+      'Par MTN Mobile Money ou Orange Money : confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne. Vous pouvez aussi payer en espèces, une fois tous les 2 achats payés en ligne et reçus.';
 
   @override
   String get aideSuivreQ => 'Où en est ma commande ?';
@@ -2907,7 +2936,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ventesNetAide =>
-      'Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.';
+      'Ventes terminées moins commissions : 7,5 % du prix des plats payés en ligne, rien sur les espèces. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule, vous ne payez rien.';
 
   @override
   String restoRefusPayee(String montant) {
@@ -3158,7 +3187,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bienvenuePaiementTitre => 'Payez comme vous voulez';
 
   @override
-  String get bienvenuePaiementTexte => 'Par MTN MoMo, Orange Money ou en espèces.';
+  String get bienvenuePaiementTexte =>
+      'Par MTN MoMo ou Orange Money. En espèces aussi, une fois tous les 2 achats en ligne.';
 
   @override
   String bienvenueEtape(int numero, int total) {
@@ -3374,13 +3404,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get paieTitre => 'Paie des livreurs';
+  String get paieTitre => 'Gains des livreurs';
 
   @override
-  String get paieAVerser => 'À verser aux livreurs';
+  String get paieAVerser => 'Gains de vos livreurs';
 
   @override
-  String get paieAide => 'Vous payez vos livreurs vous-même. L\'application fait seulement le calcul.';
+  String get paieAide => 'La plateforme les paie, vous n\'avez rien à verser.';
 
   @override
   String get paieSemaineEnCours => 'Semaine en cours';
@@ -3400,11 +3430,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String paieDontNonRemises(String nombre) {
     return 'dont $nombre non remise(s)';
-  }
-
-  @override
-  String paieEspeces(String montant) {
-    return 'Espèces reçues des clients pour vous : $montant';
   }
 
   @override
@@ -3477,7 +3502,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get adminReclamationEspeces => 'Commande en espèces : l\'application ne peut pas rembourser.';
 
   @override
-  String get adminReclamationRetirerGain => 'Ne pas payer cette course au livreur';
+  String get adminReclamationRetirerGain => 'Retirer le gain du livreur, s\'il n\'est pas encore versé';
 
   @override
   String get adminReclamationEnCours =>
@@ -3507,11 +3532,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Dans la course, touchez « Le client ne donne pas le code », près de son adresse, et prenez une photo. Après 10 minutes sans code, la course se ferme seule et votre gain est compté. Rapportez le repas au restaurant.';
 
   @override
-  String get aideRestoPaieQ => 'Comment payer mes livreurs ?';
+  String get aideRestoPaieQ => 'Qui paie mes livreurs ?';
 
   @override
   String get aideRestoPaieR =>
-      'Dans Livreurs, ouvrez « Paie des livreurs » : la somme due à chacun y est calculée semaine par semaine. Vous les payez vous-même, en espèces ou par Mobile Money.';
+      'La plateforme. Vous choisissez le montant de la livraison dans votre fiche, et le livreur le reçoit en entier. Si le client paie en espèces, le livreur garde ce montant et vous remet le reste. Dans Livreurs, « Gains des livreurs » montre les sommes semaine par semaine.';
 
   @override
   String get aideAdminReclamationQ => 'Comment trancher une réclamation ?';
@@ -3519,4 +3544,121 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get aideAdminReclamationR =>
       'Depuis le tableau de bord, ouvrez Réclamations. Comparez les deux versions, puis donnez raison au client ou refusez. Rien n\'est bloqué en attendant votre décision.';
+
+  @override
+  String get offreGain => 'Vous gagnez';
+
+  @override
+  String get offreGainMomo => 'Envoyé sur votre compte Mobile Money dès que la livraison est confirmée.';
+
+  @override
+  String offreGainEspeces(String total, String gain, String reste) {
+    return 'Le client paie $total en espèces. Vous gardez $gain et remettez $reste au restaurant.';
+  }
+
+  @override
+  String get offreContenu => 'La commande';
+
+  @override
+  String get offreItineraire => 'Voir l\'itinéraire';
+
+  @override
+  String offreDistance(String distance) {
+    return '$distance à vol d\'oiseau';
+  }
+
+  @override
+  String get offreSansPosition => 'Le client n\'a pas placé son adresse sur la carte.';
+
+  @override
+  String get offreItineraireErreur => 'Impossible d\'ouvrir l\'itinéraire.';
+
+  @override
+  String gainEspeces(String montant) {
+    return '$montant gardés sur les espèces';
+  }
+
+  @override
+  String gainVerse(String montant) {
+    return '$montant envoyés sur votre compte Mobile Money';
+  }
+
+  @override
+  String gainEnCours(String montant) {
+    return 'Envoi de $montant en cours vers votre compte Mobile Money';
+  }
+
+  @override
+  String gainBloque(String montant) {
+    return '$montant en attente : vérifiez votre numéro Mobile Money dans votre profil';
+  }
+
+  @override
+  String gainRetenu(String montant) {
+    return '$montant envoyés 7 jours après la course, si le client ne réclame pas';
+  }
+
+  @override
+  String get gainAnnule => 'Gain retiré par l\'administrateur';
+
+  @override
+  String get gainsVerse => 'Reçu par Mobile Money';
+
+  @override
+  String get gainsEnAttente => 'Encore à recevoir';
+
+  @override
+  String get gainsARemettre => 'Espèces à remettre aux restaurants';
+
+  @override
+  String get momoManquant => 'Ajoutez votre numéro Mobile Money pour recevoir vos gains.';
+
+  @override
+  String get momoAjouter => 'Ajouter mon numéro';
+
+  @override
+  String get momoTitre => 'Compte où recevoir vos gains';
+
+  @override
+  String get momoEnregistre => 'Numéro enregistré.';
+
+  @override
+  String paieARemettre(String montant) {
+    return 'Espèces à vous remettre : $montant';
+  }
+
+  @override
+  String get restoFraisAide =>
+      'Ce montant est payé en entier au livreur. Plus il est attractif, plus vite vous trouvez un livreur.';
+
+  @override
+  String restoCourseGain(String montant) {
+    return 'Le livreur gagne $montant, payé par la plateforme.';
+  }
+
+  @override
+  String get aideLivreurGainQ => 'Comment suis-je payé ?';
+
+  @override
+  String get aideLivreurGainR =>
+      'Vous voyez le montant avant d\'accepter. Si le client a payé par Mobile Money, la plateforme l\'envoie sur votre compte dès que vous saisissez son code. S\'il paie en espèces, vous gardez votre gain et remettez le reste au restaurant.';
+
+  @override
+  String especesManquants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Encore $n achats payés en ligne et reçus pour pouvoir payer en espèces.',
+      one: 'Encore 1 achat payé en ligne et reçu pour pouvoir payer en espèces.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String especesRegle(int n) {
+    return 'Possible une fois tous les $n achats en ligne.';
+  }
+
+  @override
+  String get especesUnRestaurant => 'En espèces, commandez dans un seul restaurant à la fois.';
 }

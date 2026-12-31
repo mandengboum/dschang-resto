@@ -370,6 +370,48 @@ class ReclamationAdmin {
   );
 }
 
+/// Où en est le gain d'une course que la plateforme envoie au livreur.
+enum StatutVersement with ValeurApi {
+  /// Rien à envoyer : gain gardé sur les espèces, ou nul.
+  aucun('aucun'),
+
+  /// Course non remise : attend la fin du délai de réclamation.
+  retenu('retenu'),
+  enCours('en_cours'),
+
+  /// Numéro Mobile Money manquant ou refusé.
+  bloque('bloque'),
+  verse('verse'),
+  annule('annule');
+
+  const StatutVersement(this.valeur);
+  @override
+  final String valeur;
+
+  static StatutVersement depuis(Object? v) => values.firstWhere((s) => s.valeur == v, orElse: () => enCours);
+}
+
+/// Gain d'une course finie : [especes] gardées sur l'argent du client, [aVerser] sur le compte du livreur.
+class GainCourse {
+  const GainCourse({this.especes = 0, this.aVerser = 0, this.versement = StatutVersement.aucun});
+  final int especes;
+  final int aVerser;
+  final StatutVersement versement;
+
+  factory GainCourse.fromJson(Json j) => GainCourse(
+    especes: j['especes'] as int? ?? 0,
+    aVerser: j['aVerser'] as int? ?? 0,
+    versement: StatutVersement.depuis(j['versement']),
+  );
+}
+
+class ArticleCourse {
+  const ArticleCourse({required this.nom, required this.quantite});
+  final String nom;
+  final int quantite;
+  factory ArticleCourse.fromJson(Json j) => ArticleCourse(nom: j['nom'] as String, quantite: j['quantite'] as int);
+}
+
 class Course {
   const Course({
     required this.id,
@@ -392,6 +434,8 @@ class Course {
     this.platRemisLe,
     this.aEncaisser,
     this.fraisLivraison,
+    this.articles = const [],
+    this.gain,
     this.codeRemise,
     this.essaisCodeRestants,
     this.probleme,
@@ -411,6 +455,8 @@ class Course {
   final String? adresse;
   final String? quartier;
   final String? indications;
+
+  /// Caché au livreur tant qu'il n'a pas accepté la course.
   final String? telephoneClient;
   final Position? position;
 
@@ -424,7 +470,13 @@ class Course {
   /// Le restaurant dit avoir remis le plat ; le livreur confirme en passant la course à `recuperee`.
   final DateTime? platRemisLe;
   final int? aEncaisser;
+
+  /// Fixés par le restaurant ; c'est aussi le gain du livreur, en entier.
   final int? fraisLivraison;
+  final List<ArticleCourse> articles;
+
+  /// Présent pour le livreur, une fois la course finie.
+  final GainCourse? gain;
 
   /// Présent uniquement pour le client de la commande.
   final String? codeRemise;
@@ -456,6 +508,8 @@ class Course {
     platRemisLe: j['platRemisLe'] == null ? null : DateTime.parse(j['platRemisLe'] as String),
     aEncaisser: j['aEncaisser'] as int?,
     fraisLivraison: j['fraisLivraison'] as int?,
+    articles: _liste(j['articles'], ArticleCourse.fromJson),
+    gain: j['gain'] == null ? null : GainCourse.fromJson(j['gain'] as Json),
     codeRemise: j['codeRemise'] as String?,
     essaisCodeRestants: j['essaisCodeRestants'] as int?,
     probleme: j['probleme'] == null ? null : Probleme.fromJson(j['probleme'] as Json),
@@ -472,6 +526,8 @@ class Course {
     DateTime? preteVers,
     bool? platPret,
     DateTime? platRemisLe,
+    bool sansTelephoneClient = false,
+    GainCourse? gain,
     int? essaisCodeRestants,
     Probleme? probleme,
     Reclamation? reclamation,
@@ -489,7 +545,7 @@ class Course {
     adresse: adresse,
     quartier: quartier,
     indications: indications,
-    telephoneClient: telephoneClient,
+    telephoneClient: sansTelephoneClient ? null : telephoneClient,
     position: position ?? this.position,
     positionLivreur: sansPositionLivreur ? null : positionLivreur ?? this.positionLivreur,
     preteVers: preteVers ?? this.preteVers,
@@ -497,6 +553,8 @@ class Course {
     platRemisLe: platRemisLe ?? this.platRemisLe,
     aEncaisser: aEncaisser,
     fraisLivraison: fraisLivraison,
+    articles: articles,
+    gain: gain ?? this.gain,
     codeRemise: codeRemise,
     essaisCodeRestants: essaisCodeRestants ?? this.essaisCodeRestants,
     probleme: probleme ?? this.probleme,
@@ -506,32 +564,57 @@ class Course {
 }
 
 class GainsRestaurant {
-  const GainsRestaurant({required this.restaurantId, this.restaurantNom, this.courses = 0, this.gains = 0});
+  const GainsRestaurant({
+    required this.restaurantId,
+    this.restaurantNom,
+    this.courses = 0,
+    this.gains = 0,
+    this.especesARemettre = 0,
+  });
   final String restaurantId;
   final String? restaurantNom;
   final int courses;
   final int gains;
+  final int especesARemettre;
   factory GainsRestaurant.fromJson(Json j) => GainsRestaurant(
     restaurantId: j['restaurantId'] as String,
     restaurantNom: j['restaurantNom'] as String?,
     courses: j['courses'] as int? ?? 0,
     gains: j['gains'] as int? ?? 0,
+    especesARemettre: j['especesARemettre'] as int? ?? 0,
   );
 }
 
 class Gains {
-  const Gains({this.total = 0, this.especesEncaissees = 0, this.parRestaurant = const []});
+  const Gains({
+    this.total = 0,
+    this.especesEncaissees = 0,
+    this.especesARemettre = 0,
+    this.verse = 0,
+    this.enAttente = 0,
+    this.parRestaurant = const [],
+  });
   final int total;
   final int especesEncaissees;
+
+  /// Part des espèces due aux restaurants, une fois le gain gardé.
+  final int especesARemettre;
+
+  /// Reçu sur le compte Mobile Money, et encore à recevoir.
+  final int verse;
+  final int enAttente;
   final List<GainsRestaurant> parRestaurant;
   factory Gains.fromJson(Json j) => Gains(
     total: j['total'] as int? ?? 0,
     especesEncaissees: j['especesEncaissees'] as int? ?? 0,
+    especesARemettre: j['especesARemettre'] as int? ?? 0,
+    verse: j['verse'] as int? ?? 0,
+    enAttente: j['enAttente'] as int? ?? 0,
     parRestaurant: _liste(j['parRestaurant'], GainsRestaurant.fromJson),
   );
 }
 
-/// Ce que le restaurant doit à un de ses livreurs sur une période.
+/// Gains d'un livreur du restaurant sur une période, payés par la plateforme.
 class GainsLivreur {
   const GainsLivreur({
     required this.livreurId,
@@ -541,6 +624,7 @@ class GainsLivreur {
     this.nonRemises = 0,
     this.gains = 0,
     this.especesEncaissees = 0,
+    this.especesARemettre = 0,
   });
   final String livreurId;
   final String? livreurNom;
@@ -551,8 +635,9 @@ class GainsLivreur {
   final int nonRemises;
   final int gains;
 
-  /// Espèces reçues des clients pour le restaurant.
+  /// Espèces reçues des clients, dont [especesARemettre] dues au restaurant.
   final int especesEncaissees;
+  final int especesARemettre;
   factory GainsLivreur.fromJson(Json j) => GainsLivreur(
     livreurId: j['livreurId'] as String,
     livreurNom: j['livreurNom'] as String?,
@@ -561,6 +646,7 @@ class GainsLivreur {
     nonRemises: j['nonRemises'] as int? ?? 0,
     gains: j['gains'] as int? ?? 0,
     especesEncaissees: j['especesEncaissees'] as int? ?? 0,
+    especesARemettre: j['especesARemettre'] as int? ?? 0,
   );
 }
 

@@ -595,15 +595,32 @@ describe('courses', () => {
       assert.deepEqual(g.body, {
         total: 1000,
         especesEncaissees: 5500,
+        // Le livreur garde ses 500 F sur chaque commande en espèces ; la plateforme n'a rien à verser.
+        especesARemettre: 4500,
+        verse: 0,
+        enAttente: 0,
         parRestaurant: [
-          { restaurantId: RESTAURANT, restaurantNom: 'Chez Mama Dschang', courses: 2, gains: 1000 },
+          {
+            restaurantId: RESTAURANT,
+            restaurantNom: 'Chez Mama Dschang',
+            courses: 2,
+            gains: 1000,
+            especesARemettre: 4500,
+          },
         ],
       });
       const vide = await ctx
         .http()
         .get('/livreurs/moi/gains?du=2020-01-01&au=2020-01-31')
         .set(en(INDEPENDANT, 'livreur'));
-      assert.deepEqual(vide.body, { total: 0, especesEncaissees: 0, parRestaurant: [] });
+      assert.deepEqual(vide.body, {
+        total: 0,
+        especesEncaissees: 0,
+        especesARemettre: 0,
+        verse: 0,
+        enAttente: 0,
+        parRestaurant: [],
+      });
       assert.equal(
         (
           await ctx

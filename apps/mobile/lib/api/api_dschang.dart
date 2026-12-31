@@ -112,6 +112,7 @@ abstract interface class ApiDschang {
 
   // Commandes
   Future<Commande> passerCommande(CommandeSaisie saisie, {required String cleIdempotence});
+  Future<EtatEspeces> lireEtatEspeces();
   Future<PageResultat<Commande>> listerMesCommandes({int page = 1, int taillePage = 20});
   Future<Commande> lireCommande(String commandeId);
 

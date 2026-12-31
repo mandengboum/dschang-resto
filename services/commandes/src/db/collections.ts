@@ -81,6 +81,12 @@ export interface DocCompteur {
   dernier: number;
 }
 
+/** Une ligne par client : deux commandes en espèces simultanées ne passent pas toutes les deux. */
+export interface DocVerrouEspeces {
+  _id: string;
+  le: Date;
+}
+
 export const COLLECTIONS: Collection[] = [
   {
     nom: 'commandes',
@@ -173,5 +179,6 @@ export const COLLECTIONS: Collection[] = [
       { key: { statut: 1, arrivee_vers: 1 }, name: 'commandes_retard' },
     ],
   },
+  { nom: 'verrous_especes', champs: { _id: uuid, le: instant } },
   { nom: 'compteurs_numeros', champs: { _id: uuid, dernier: entier(1) } },
 ];

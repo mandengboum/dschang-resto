@@ -1,6 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type Acces, ajouterEvenement, marquerTraite } from '@resto/base-mongo';
-import type { Evenement, StatutCourse, TypeProbleme } from '@resto/contracts';
+import {
+  JOURS_RECLAMATION,
+  type Evenement,
+  type StatutCourse,
+  type StatutVersement,
+  type TypeProbleme,
+} from '@resto/contracts';
 import { randomUUID } from 'node:crypto';
 import { DepotLitiges, type Probleme, type Reclamation } from '../depot-litiges.js';
 import { Depot, type Course } from '../depot.js';
@@ -12,6 +18,7 @@ import {
   ESSAIS_CODE_MAX,
   genererCode,
 } from '../domaine/code-remise.js';
+import { calculerGain } from '../domaine/gains.js';
 import { coursePermise, statutsPermisPour, type ActeurCourse } from '../domaine/statuts.js';
 import { SOURCES, type Sources } from '../externe/sources.js';
 import { ErreurMetier } from '../http/erreurs.js';
@@ -43,7 +50,11 @@ export interface CourseApi {
   /** Heure où le restaurant a dit avoir remis le plat au livreur. */
   platRemisLe?: string;
   aEncaisser: number;
+  /** Montant fixé par le restaurant : c'est aussi, en entier, le gain du livreur. */
   fraisLivraison: number;
+  articles?: { nom: string; quantite: number }[];
+  /** Livreur de la course seulement, une fois la course finie. */
+  gain?: { especes: number; aVerser: number; versement: StatutVersement };
   codeRemise?: string;
   essaisCodeRestants: number;
   /** Signalé par le livreur ; la photo n'est montrée qu'à lui et à l'admin. */
@@ -61,6 +72,8 @@ interface Vue {
   code?: boolean;
   preuve?: boolean;
   reclamation?: boolean;
+  /** Le livreur : voit son gain, et le téléphone du client seulement après avoir accepté. */
+  livreur?: boolean;
 }
 
 /** Écrit le changement de statut, son historique et l'événement `livraisons.course.statut_change`. */
@@ -96,6 +109,62 @@ export async function enregistrerStatut(
       nouveau: vers,
       ...(probleme ? { probleme, especesEncaissees: maj.especesEncaissees ?? 0 } : {}),
       ...(par ? { parUtilisateurId: par } : {}),
+    },
+    correlationId,
+  );
+  if (vers === 'livree' || vers === 'non_remise') {
+    await enregistrerGain(depot, c, course, vers, maj.especesEncaissees ?? 0, correlationId);
+  }
+}
+
+/**
+ * Fin de course : ce que le livreur garde en espèces et ce que la plateforme lui verse. Une livraison
+ * confirmée par le code est versée tout de suite. Sans code (`non_remise`), le versement attend la fin du
+ * délai de réclamation : l'argent envoyé ne se reprend pas.
+ */
+async function enregistrerGain(
+  depot: Depot,
+  c: Acces,
+  course: Course,
+  statut: 'livree' | 'non_remise',
+  especesEncaissees: number,
+  correlationId?: string,
+) {
+  const gain = calculerGain({ ...course, statut, especesEncaissees });
+  if (gain.aVerser === 0) {
+    await depot.majGain(c, course.id, { ...gain, versement: 'aucun' });
+    return;
+  }
+  const delaiMs = statut === 'livree' ? 0 : JOURS_RECLAMATION * 86_400_000;
+  await depot.majGain(c, course.id, {
+    ...gain,
+    versement: 'retenu',
+    versementLe: new Date(Date.now() + delaiMs),
+  });
+  if (statut === 'livree' && !(await depot.reclamationOuverte(c, course.id))) {
+    await demanderVersement(depot, c, { ...course, gain }, correlationId);
+  }
+}
+
+/** Demande à Paiements d'envoyer le gain, une seule fois par course. */
+export async function demanderVersement(
+  depot: Depot,
+  c: Acces,
+  course: Pick<Course, 'id' | 'commandeId' | 'restaurantId' | 'livreurId'> & {
+    gain: { aVerser: number };
+  },
+  correlationId?: string,
+) {
+  await depot.majGain(c, course.id, { versement: 'en_cours', versementLe: null });
+  await ajouterEvenement(
+    c,
+    'livraisons.gain.a_verser',
+    {
+      courseId: course.id,
+      commandeId: course.commandeId,
+      restaurantId: course.restaurantId,
+      livreurId: course.livreurId!,
+      montant: course.gain.aVerser,
     },
     correlationId,
   );
@@ -163,7 +232,9 @@ export class CoursesService {
             adresse: l.adresse,
             quartier: l.quartier,
             ...(l.indications ? { indications: l.indications } : {}),
-            telephoneClient: l.telephone,
+            ...(vue.livreur && (course.statut === 'proposee' || course.statut === 'a_attribuer')
+              ? {}
+              : { telephoneClient: l.telephone }),
             ...(l.position ? { position: l.position } : {}),
           }
         : {}),
@@ -173,6 +244,8 @@ export class CoursesService {
       ...(course.platRemisLe ? { platRemisLe: course.platRemisLe } : {}),
       aEncaisser: course.aEncaisser,
       fraisLivraison: course.fraisLivraison,
+      ...(course.articles ? { articles: course.articles } : {}),
+      ...(vue.livreur && course.gain ? { gain: course.gain } : {}),
       ...(vue.code && CODE_UTILE.includes(course.statut)
         ? { codeRemise: dechiffrerCode(course.codeChiffre, course.id, this.cle) }
         : {}),
@@ -226,6 +299,7 @@ export class CoursesService {
       code: role === 'client',
       reclamation: role === 'client',
       preuve: role === 'livreur',
+      livreur: role === 'livreur',
     });
   }
 
@@ -236,7 +310,7 @@ export class CoursesService {
   }
 
   async vueLivreur(courseId: string): Promise<CourseApi> {
-    return this.versApi((await this.depot.lireCourse(courseId))!, { preuve: true });
+    return this.versApi((await this.depot.lireCourse(courseId))!, { preuve: true, livreur: true });
   }
 
   /** Pour trancher une réclamation : avec la photo du livreur. */
@@ -247,7 +321,9 @@ export class CoursesService {
   async mesCourses(identite: Identite, filtres: { restaurantId?: string; enCours?: boolean }) {
     const courses = await this.depot.coursesDuLivreur(identite.utilisateurId, filtres);
     return Promise.all(
-      courses.map(async (c) => this.versApi(await this.completer(c), { preuve: true })),
+      courses.map(async (c) =>
+        this.versApi(await this.completer(c), { preuve: true, livreur: true }),
+      ),
     );
   }
 
@@ -280,6 +356,7 @@ export class CoursesService {
         aEncaisser: infos.ok ? infos.valeur.aEncaisser : d.modePaiement === 'especes' ? d.total : 0,
         ...(infos.ok ? { livraison: infos.valeur.livraison } : {}),
         codeChiffre: chiffrerCode(genererCode(), id, this.cle),
+        articles: (d.lignes ?? []).map((x) => ({ nom: x.nom, quantite: x.quantite })),
       });
       if (!inseree) return 'doublon';
       await ajouterEvenement(
@@ -341,6 +418,21 @@ export class CoursesService {
         e.correlationId,
       );
       return 'annulee';
+    });
+  }
+
+  /** Paiements a versé le gain, ou n'a pas pu : numéro manquant ou refusé. */
+  async surVersement(
+    e: Evenement<'paiements.versement.reussi'> | Evenement<'paiements.versement.echoue'>,
+  ): Promise<'applique' | 'doublon'> {
+    return this.depot.base.transaction(async (c) => {
+      if (!(await marquerTraite(c, e.id, e.sujet))) return 'doublon';
+      await this.depot.suivreVersement(
+        c,
+        e.donnees.courseId,
+        e.sujet === 'paiements.versement.reussi' ? 'verse' : 'bloque',
+      );
+      return 'applique';
     });
   }
 
@@ -526,7 +618,10 @@ export class CoursesService {
     if (typeof resultat === 'object') {
       throw new ErreurMetier('CODE_REMISE_INVALIDE', { essaisRestants: resultat.faux });
     }
-    return this.versApi((await this.depot.lireCourse(courseId))!, { preuve: role === 'livreur' });
+    return this.versApi((await this.depot.lireCourse(courseId))!, {
+      preuve: role === 'livreur',
+      livreur: role === 'livreur',
+    });
   }
 
   /** Plat prêt chez Commandes, sinon 409 ; 503 si Commandes ne répond pas. */

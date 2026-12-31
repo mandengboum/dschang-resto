@@ -21,12 +21,13 @@ test('chaque sujet respecte <domaine>.<entité>.<évènement> et a un flux', () 
   assert.equal(new Set(SUJETS).size, SUJETS.length);
 });
 
-test('commission : 5 % arrondie à l’unité inférieure, taux plafonné', () => {
-  assert.equal(calculerCommission(2500), 125);
-  assert.equal(calculerCommission(1999), 99);
+test('commission : 7,5 % arrondie à l’unité inférieure, taux plafonné', () => {
+  assert.equal(calculerCommission(2500), 187);
+  assert.equal(calculerCommission(4000), 300);
+  assert.equal(calculerCommission(1999), 149);
   assert.equal(calculerCommission(0), 0);
   assert.throws(() => calculerCommission(10.5));
-  assert.throws(() => calculerCommission(1000, 0.06));
+  assert.throws(() => calculerCommission(1000, 0.08));
 });
 
 test('commande : transitions selon le mode', () => {

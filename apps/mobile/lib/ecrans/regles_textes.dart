@@ -63,7 +63,7 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
     [
       'Le prix des plats, les frais de livraison et le total sont affichés en FCFA avant que vous validiez la commande.',
       "La vente est conclue quand le restaurant accepte la commande. Il peut la refuser, par exemple si un plat n'est plus disponible.",
-      'Le paiement se fait par Mobile Money ou en espèces, selon ce que propose le restaurant.',
+      'Le paiement se fait par Mobile Money. Vous pouvez payer en espèces une fois tous les 2 achats payés en ligne et reçus.',
       "Tant que le restaurant n'a pas accepté la commande, vous pouvez l'annuler gratuitement depuis son suivi.",
       "Les repas sont préparés à la demande et périssables : une fois acceptée par le restaurant, la commande ne peut être ni annulée ni retournée, sauf erreur, problème de qualité ou grand retard.",
       "Les heures affichées sont des estimations. Si le restaurant n'a pas commencé votre commande 20 minutes après l'heure de préparation annoncée, vous pouvez l'annuler gratuitement depuis son suivi.",
@@ -102,7 +102,7 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
     [
       "Le restaurant est autorisé à exercer, donne des informations exactes et respecte les règles d'hygiène, de prix et d'impôts qui s'appliquent à son activité.",
       "Chaque restaurant est vérifié par un administrateur avant d'apparaître. Il peut être refusé ou suspendu si les informations sont fausses ou si les règles ne sont pas respectées.",
-      "La plateforme prend une commission sur chaque commande. Quand il refuse ou annule une commande déjà payée, le client est remboursé en entier et cette commission reste à la charge du restaurant. Si le client annule, le restaurant ne paie rien.",
+      "La plateforme prend une commission de 7,5 % sur le prix des plats payés en ligne, hors livraison. Elle ne prend rien sur les commandes en espèces. Quand il refuse ou annule une commande déjà payée, le client est remboursé en entier et cette commission reste à la charge du restaurant. Si le client annule, le restaurant ne paie rien.",
       "Le restaurant choisit ses types de table, leurs prix et ses tranches horaires. La plateforme prend 200 FCFA sur chaque réservation payée, le reste revient au restaurant, même si le client annule. Quand le restaurant refuse, annule ou ne répond pas, le client est remboursé en entier et ces 200 FCFA restent à la charge du restaurant.",
       'Les coordonnées des clients servent uniquement à préparer, livrer ou accueillir. Il est interdit de les réutiliser pour de la publicité ou de les donner à quelqu\'un d\'autre.',
     ],
@@ -113,9 +113,10 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
       "Le livreur est majeur, possède les papiers exigés pour son véhicule et respecte le code de la route.",
       "Il partage sa position seulement pendant une livraison, prend soin de la commande et remet au restaurant l'argent encaissé pour lui.",
       "Il n'utilise l'adresse et le téléphone du client que pour la livraison en cours.",
-      "Une livraison est confirmée seulement par le code du client. Si le client est absent ou refuse le code, le livreur le signale sur place avec une photo, attend 10 minutes, puis rapporte le repas au restaurant. Sa course est alors payée.",
-      "Un faux signalement est interdit. Les signalements trop fréquents sont montrés au restaurant et aux administrateurs, qui peuvent retirer le gain de la course ou suspendre le livreur.",
-      "Le restaurant paie lui-même ses livreurs. L'application calcule la somme due, mais ne verse rien.",
+      "Une livraison est confirmée seulement par le code du client. Si le client est absent ou refuse le code, le livreur le signale sur place avec une photo, attend 10 minutes, puis rapporte le repas au restaurant. Sa course est alors payée après les 7 jours laissés au client pour réclamer.",
+      "Un faux signalement est interdit. Les signalements trop fréquents sont montrés au restaurant et aux administrateurs, qui peuvent retirer un gain pas encore versé ou suspendre le livreur.",
+      "Le restaurant fixe le montant de la livraison et la plateforme paie le livreur, qui reçoit ce montant en entier. Il le voit avant d'accepter, avec la commande et le trajet.",
+      "Commande payée par Mobile Money : le gain est envoyé sur le compte Mobile Money du livreur dès que le code du client est saisi. Commande payée en espèces : le livreur garde son gain sur l'argent reçu et remet le reste au restaurant.",
     ],
   ),
   (
@@ -252,7 +253,7 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
     [
       'The price of the dishes, the delivery fee and the total are shown in FCFA before you confirm the order.',
       'The sale is concluded when the restaurant accepts the order. It may decline it, for example if a dish is no longer available.',
-      'You pay by Mobile Money or in cash, depending on what the restaurant offers.',
+      'You pay by Mobile Money. You can pay in cash once for every 2 purchases paid online and received.',
       'Until the restaurant has accepted the order, you can cancel it free of charge from its tracking page.',
       'Meals are made to order and perishable: once the restaurant has accepted the order, it cannot be cancelled or returned, except in case of a mistake, a quality problem or a long delay.',
       'The times shown are estimates. If the restaurant has not started your order 20 minutes after the announced preparation time, you can cancel it free of charge from its tracking page.',
@@ -291,7 +292,7 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
     [
       'The restaurant is authorised to operate, gives accurate information and follows the hygiene, pricing and tax rules that apply to its business.',
       'Each restaurant is checked by an administrator before it appears. It may be declined or suspended if the information is false or the rules are not followed.',
-      'The platform takes a commission on each order. When it declines or cancels a paid order, the customer is refunded in full and this commission remains payable by the restaurant. If the customer cancels, the restaurant pays nothing.',
+      'The platform takes a 7.5% commission on the price of dishes paid online, excluding delivery. It takes nothing on cash orders. When it declines or cancels a paid order, the customer is refunded in full and this commission remains payable by the restaurant. If the customer cancels, the restaurant pays nothing.',
       'The restaurant chooses its table types, their prices and its time slots. The platform takes 200 FCFA on each paid booking and the rest goes to the restaurant, even if the customer cancels. When the restaurant declines, cancels or does not answer, the customer is refunded in full and these 200 FCFA remain payable by the restaurant.',
       "Customers' details are used only to prepare, deliver or welcome. They must not be reused for advertising or given to anyone else.",
     ],
@@ -302,9 +303,10 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
       'The courier is an adult, holds the documents required for their vehicle and follows the traffic rules.',
       'They share their location only during a delivery, take care of the order and hand over to the restaurant the money collected on its behalf.',
       "They use the customer's address and phone number only for the current delivery.",
-      'A delivery is confirmed only by the customer\'s code. If the customer is absent or refuses the code, the courier reports it on the spot with a photo, waits 10 minutes, then brings the meal back to the restaurant. The delivery is then paid.',
-      'False reports are forbidden. Overly frequent reports are shown to the restaurant and to administrators, who can withdraw the pay for the delivery or suspend the courier.',
-      'The restaurant pays its couriers itself. The app calculates the amount owed but does not pay anything.',
+      'A delivery is confirmed only by the customer\'s code. If the customer is absent or refuses the code, the courier reports it on the spot with a photo, waits 10 minutes, then brings the meal back to the restaurant. The delivery is then paid once the 7 days the customer has to complain are over.',
+      'False reports are forbidden. Overly frequent reports are shown to the restaurant and to administrators, who can withdraw pay that has not been sent yet or suspend the courier.',
+      'The restaurant sets the delivery amount and the platform pays the courier, who receives it in full. They see it before accepting, along with the order and the route.',
+      'Order paid by Mobile Money: the pay is sent to the courier\'s Mobile Money account as soon as the customer\'s code is entered. Order paid in cash: the courier keeps their pay from the money received and hands the rest to the restaurant.',
     ],
   ),
   (

@@ -32,7 +32,7 @@ describe('recalcul des prix', () => {
     assert.equal(m.sousTotal, 6500);
     assert.equal(m.fraisLivraison, 500);
     assert.equal(m.total, 7000);
-    assert.equal(m.commission, 325, '5 % de 6 500, frais de livraison exclus');
+    assert.equal(m.commission, 487, '7,5 % de 6 500, frais de livraison exclus');
   });
 
   test('pas de frais de livraison sur place ni à emporter', () => {
@@ -46,7 +46,12 @@ describe('recalcul des prix', () => {
   test('commission arrondie à l’unité inférieure', () => {
     const c = carte();
     c.plats[0]!.prix = 1999;
-    assert.equal(figerCommande(c, 'sur_place', [{ platId: NDOLE, quantite: 1 }]).commission, 99);
+    assert.equal(figerCommande(c, 'sur_place', [{ platId: NDOLE, quantite: 1 }]).commission, 149);
+  });
+
+  test('aucune commission sur une commande en espèces', () => {
+    const lignes = [{ platId: NDOLE, quantite: 1 }];
+    assert.equal(figerCommande(carte(), 'sur_place', lignes, undefined, 'especes').commission, 0);
   });
 
   test('restaurant fermé ou non validé : RESTAURANT_FERME', () => {

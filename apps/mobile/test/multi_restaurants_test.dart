@@ -28,7 +28,7 @@ const menoua = 'a1b2c3d4-0000-4000-8000-000000000002';
 
 /// API de démo qui note les commandes reçues et refuse celles des restaurants de [refuses].
 class ApiEspion extends ApiSimulee {
-  ApiEspion() : super(latence: Duration.zero, pasSuivi: const Duration(hours: 1));
+  ApiEspion() : super(latence: Duration.zero, pasSuivi: const Duration(hours: 1), achatsAvantEspeces: 0);
   final recues = <(CommandeSaisie, String)>[];
   final refuses = <String>{};
 

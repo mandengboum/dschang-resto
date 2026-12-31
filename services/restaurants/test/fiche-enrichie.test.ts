@@ -19,6 +19,55 @@ type Qui = Record<string, string>;
 const codes = async (qui: Qui = {}) =>
   (await http().get('/categories').set(qui)).body.cuisines.map((c: { code: string }) => c.code);
 
+describe('quartier écrit à la main (option « Autre »)', () => {
+  const quartiersVus = async (qui: Qui = {}) =>
+    (await http().get('/categories').set(qui)).body.quartiers.map((q: { code: string }) => q.code);
+  const inscrire = (quartier: string, services = {}) =>
+    http()
+      .post('/restaurants')
+      .set(AUTRE_RESTO)
+      .send({
+        nom: 'Chez Nkong',
+        adresse: 'Entrée du village',
+        quartier,
+        telephone: '+237690000777',
+        cuisines: ['grillades'],
+        position: { lat: 5.4521, lng: 10.0611 },
+        horaires: [{ jour: 1, ouverture: '08:00', fermeture: '22:00' }],
+        services,
+      });
+
+  test('gardé tel quel, public et filtrable une fois le restaurant validé', async () => {
+    const r = await inscrire('  nkong   bas ', { livraison: true, zoneLivraison: ['nkong bas'] });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.quartier, 'Nkong bas');
+    assert.deepEqual(r.body.services.zoneLivraison, ['Nkong bas']);
+    assert.ok((await quartiersVus(AUTRE_RESTO)).includes('Nkong bas'));
+    assert.ok(!(await quartiersVus()).includes('Nkong bas'), 'encore en attente');
+    await http()
+      .post(`/admin/restaurants/${r.body.id}/decision`)
+      .set(ADMIN)
+      .send({ decision: 'valide' })
+      .expect(200);
+    assert.equal((await quartiersVus()).filter((q: string) => q === 'Nkong bas').length, 1);
+    const liste = await http().get('/restaurants').query({ quartier: 'Nkong bas' });
+    assert.equal(liste.body.elements.length, 1);
+    // Même quartier, autre graphie : l'existant est repris.
+    assert.equal((await inscrire('NKONG BAS')).body.quartier, 'Nkong bas');
+  });
+
+  test('un quartier de la liste reprend son code ; un nom illisible est refusé', async () => {
+    assert.equal((await inscrire('marché a')).body.quartier, 'marche-a');
+    for (const q of ['!!', 'x', '<b>foto</b>', 'a'.repeat(41)]) {
+      const r = await inscrire(q);
+      assert.equal(r.status, 400);
+      assert.equal(r.body.details.champs.quartier, 'FORMAT_INVALIDE');
+    }
+    const z = await inscrire('foto', { livraison: true, zoneLivraison: ['Atlantide'] });
+    assert.equal(z.body.details.champs['services.zoneLivraison'], 'CODE_INCONNU');
+  });
+});
+
 describe('types de cuisine ajoutés par le restaurateur', () => {
   const ajouter = (libelle: unknown, qui: Qui = AUTRE_RESTO) =>
     http().post('/categories/cuisines').set(qui).send({ libelle });

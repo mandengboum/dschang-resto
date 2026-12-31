@@ -227,11 +227,140 @@ describe('livraisons qui se passent mal', () => {
           nonRemises: 1,
           gains: 1000,
           especesEncaissees: 3000,
+          especesARemettre: 2500,
         },
       ],
     });
     const autre = await ctx.http().get(url).set(en(AUTRE_PROPRIETAIRE, 'restaurateur'));
     assert.equal(autre.status, 403);
+  });
+
+  describe('gain versé par la plateforme', () => {
+    const MOMO = { modePaiement: 'mobile_money' as const };
+    const JOUR_MS = 86_400_000;
+    const aVerser = () => derniers('livraisons.gain.a_verser');
+    const maCourse = async (id: string) =>
+      (
+        await ctx.http().get('/livreurs/moi/courses').set(en(INDEPENDANT, 'livreur')).expect(200)
+      ).body.find((k: { id: string }) => k.id === id);
+    const livrer = (k: { id: string; codeRemise: string }) =>
+      statut(k.id, { statut: 'livree', codeRemise: k.codeRemise }).expect(200);
+    const reclamer = async (commandeId: string) =>
+      (
+        await ctx
+          .http()
+          .post(`/commandes/${commandeId}/reclamation`)
+          .set(en(CLIENT, 'client'))
+          .send({ motif: 'non_recue' })
+          .expect(201)
+      ).body.id as string;
+    const trancher = (id: string, corps: Record<string, unknown>) =>
+      ctx
+        .http()
+        .post(`/admin/reclamations/${id}/decision`)
+        .set(en(ADMIN, 'admin'))
+        .send(corps)
+        .expect(200);
+    const reponse = (courseId: string, sujet: 'reussi' | 'echoue') =>
+      ctx.courses.surVersement({
+        id: randomUUID(),
+        sujet: `paiements.versement.${sujet}`,
+        version: 1,
+        produitLe: new Date().toISOString(),
+        donnees: { courseId, commandeId: courseId, livreurId: INDEPENDANT, montant: 500 },
+      } as unknown as Evenement<'paiements.versement.reussi'>);
+
+    test('Mobile Money livrée : versement demandé tout de suite, une fois, puis suivi', async () => {
+      const k = await courseRecuperee(MOMO);
+      const r = await livrer(k);
+      assert.deepEqual(r.body.gain, { especes: 0, aVerser: 500, versement: 'en_cours' });
+      assert.deepEqual(await aVerser(), [
+        {
+          courseId: k.id,
+          commandeId: k.commandeId,
+          restaurantId: RESTAURANT,
+          livreurId: INDEPENDANT,
+          montant: 500,
+        },
+      ]);
+      assert.equal(await litiges.verserGainsEchus(new Date(Date.now() + 30 * JOUR_MS)), 0);
+      assert.equal((await gains()).enAttente, 500);
+      assert.equal(
+        (await vueClient(k.commandeId)).gain,
+        undefined,
+        'le client ne voit pas le gain',
+      );
+
+      await reponse(k.id, 'echoue');
+      assert.equal((await maCourse(k.id)).gain.versement, 'bloque');
+      await reponse(k.id, 'reussi');
+      await reponse(k.id, 'echoue');
+      assert.equal((await maCourse(k.id)).gain.versement, 'verse');
+      const g = await gains();
+      assert.deepEqual([g.verse, g.enAttente], [500, 0]);
+    });
+
+    test('espèces livrée : le livreur garde son gain, même s’il déclare moins', async () => {
+      const k = await courseRecuperee();
+      const r = await statut(k.id, {
+        statut: 'livree',
+        codeRemise: k.codeRemise,
+        especesEncaissees: 0,
+      }).expect(200);
+      assert.deepEqual(r.body.gain, { especes: 500, aVerser: 0, versement: 'aucun' });
+      assert.equal((await aVerser()).length, 0);
+    });
+
+    test('non remise : versé après 7 jours seulement', async () => {
+      const k = await courseRecuperee(MOMO);
+      await signaler(k.id, { type: 'repas_pris' }).expect(200);
+      assert.equal((await maCourse(k.id)).gain.versement, 'retenu');
+      assert.equal(await litiges.verserGainsEchus(new Date(Date.now() + 6 * JOUR_MS)), 0);
+      assert.equal(await litiges.verserGainsEchus(new Date(Date.now() + 8 * JOUR_MS)), 1);
+      assert.equal(await litiges.verserGainsEchus(new Date(Date.now() + 9 * JOUR_MS)), 0);
+      assert.equal((await aVerser()).length, 1);
+    });
+
+    test('réclamation ouverte : retenu ; gain retiré : jamais versé ; refusée : versé', async () => {
+      const retire = await courseRecuperee(MOMO);
+      await signaler(retire.id, { type: 'repas_pris' }).expect(200);
+      const r1 = await reclamer(retire.commandeId);
+      assert.equal(await litiges.verserGainsEchus(new Date(Date.now() + 8 * JOUR_MS)), 0);
+      await trancher(r1, { decision: 'acceptee', retirerGain: true });
+      assert.equal(await litiges.verserGainsEchus(new Date(Date.now() + 30 * JOUR_MS)), 0);
+      assert.equal((await maCourse(retire.id)).gain.versement, 'annule');
+
+      // Réclamée pendant la course, puis livrée : l'admin tranche avant que l'argent parte.
+      const due = await courseRecuperee(MOMO);
+      const r2 = await reclamer(due.commandeId);
+      await livrer(due);
+      assert.equal((await aVerser()).length, 0);
+      await trancher(r2, { decision: 'refusee' });
+      assert.deepEqual(
+        (await aVerser()).map((e) => e.courseId),
+        [due.id],
+      );
+    });
+
+    test('offre : commande et montant visibles avant d’accepter, téléphone du client après', async () => {
+      const k = await nouvelleCourse(ctx, {
+        ...MOMO,
+        lignes: [{ platId: randomUUID(), nom: 'Ndolé', quantite: 2, prixUnitaire: 1250 }],
+      });
+      await ctx
+        .http()
+        .post(`/courses/${k.id}/attribution`)
+        .set(en(PROPRIETAIRE, 'restaurateur'))
+        .send({ livreurId: INDEPENDANT })
+        .expect(200);
+      const offre = await maCourse(k.id);
+      assert.equal(offre.fraisLivraison, 500);
+      assert.equal(offre.adresse, ADRESSE.adresse);
+      assert.deepEqual(offre.articles, [{ nom: 'Ndolé', quantite: 2 }]);
+      assert.equal(offre.telephoneClient, undefined);
+      const r = await statut(k.id, { statut: 'acceptee' }).expect(200);
+      assert.equal(r.body.telephoneClient, ADRESSE.telephone);
+    });
   });
 
   describe('réclamations', () => {

@@ -12,6 +12,7 @@ import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/choix_position.dart';
+import '../../ui/champ_quartier.dart';
 import '../../ui/composants.dart';
 import 'commun_client.dart';
 import 'fiche_plat.dart';
@@ -41,9 +42,13 @@ const _refusCommande = {
   'HORS_ZONE_LIVRAISON',
   'PLAT_INDISPONIBLE',
   'ESPECES_REFUSEES',
+  'ESPECES_APRES_ACHATS',
   'CLIENT_BLOQUE',
   'VALIDATION',
 };
+
+/// Relu à chaque ouverture du panier : le droit aux espèces change après chaque achat.
+final etatEspecesProvider = FutureProvider.autoDispose<EtatEspeces>((ref) => ref.watch(apiProvider).lireEtatEspeces());
 
 enum ChoixPaiement { mtn, orange, especes }
 
@@ -79,7 +84,6 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
   }
 
   Future<void> _modifierAdresse() async {
-    final l = AppLocalizations.of(context);
     final cat = await ref.read(categoriesProvider.future);
     if (!mounted) return;
     final r = await showModalBottomSheet<AdresseLivraison>(
@@ -88,7 +92,6 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       showDragHandle: true,
       builder: (_) => _FeuilleAdresse(
         quartiers: cat.quartiers,
-        langue: l.localeName,
         initiale: _adresse,
         quartierParDefaut: ref.read(quartierLivraisonProvider),
         telephoneParDefaut: ref.read(sessionProvider).utilisateur?.telephone,
@@ -161,9 +164,24 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
     return c;
   }
 
+  /// `null` si le client peut payer ce panier en espèces, sinon la raison.
+  String? _refusEspeces(AppLocalizations l, Panier panier) {
+    final lu = ref.read(etatEspecesProvider);
+    final e = lu.value;
+    // Droit illisible : le serveur décide à l'envoi.
+    if (e == null) return lu.hasError ? null : '';
+    if (e.nonRemises) return l.erreurEspecesRefusees;
+    if (!e.disponible) return l.especesManquants(e.achatsManquants);
+    if (e.achatsRequis > 0 && panier.groupes.length > 1) return l.especesUnRestaurant;
+    return null;
+  }
+
+  bool _enEspeces(Panier panier) =>
+      _paiement == ChoixPaiement.especes && _refusEspeces(AppLocalizations.of(context), panier) == null;
+
   Future<void> _valider(Panier panier) async {
     final l = AppLocalizations.of(context);
-    final momo = _paiement != ChoixPaiement.especes;
+    final momo = !_enEspeces(panier);
     final controleur = ref.read(panierProvider.notifier);
 
     if (panier.avecLivraison && _adresse == null) {
@@ -206,6 +224,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       }
     });
     if (envoyees.isNotEmpty) ref.invalidate(mesCommandesProvider);
+    if (!momo) ref.invalidate(etatEspecesProvider);
 
     if (echecs.isNotEmpty) {
       _signaler(
@@ -255,7 +274,11 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       );
     }
 
-    final momo = _paiement != ChoixPaiement.especes;
+    final especes = ref.watch(etatEspecesProvider).value;
+    final refusEspeces = _refusEspeces(l, panier);
+    // Espèces devenues impossibles (deuxième restaurant ajouté…) : retour à Mobile Money.
+    final choix = _paiement == ChoixPaiement.especes && refusEspeces != null ? ChoixPaiement.mtn : _paiement;
+    final momo = choix != ChoixPaiement.especes;
     final groupes = panier.groupes;
     final modes = {for (final g in groupes) g.mode};
     final libelleEspeces = modes.length != 1
@@ -314,24 +337,31 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
                 _OptionPaiement(
                   logo: const _Logo('MTN', fond: Couleurs.mtn, couleur: Couleurs.encre),
                   libelle: l.paiementMtn,
-                  detail: _paiement == ChoixPaiement.mtn ? _detailMomo(l, paiementFige) : null,
-                  choisi: _paiement == ChoixPaiement.mtn,
+                  detail: choix == ChoixPaiement.mtn ? _detailMomo(l, paiementFige) : null,
+                  choisi: choix == ChoixPaiement.mtn,
                   onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.mtn) : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 _OptionPaiement(
                   logo: const _Logo('OM', fond: Couleurs.encre, couleur: Couleurs.orange),
                   libelle: l.paiementOrange,
-                  detail: _paiement == ChoixPaiement.orange ? _detailMomo(l, paiementFige) : null,
-                  choisi: _paiement == ChoixPaiement.orange,
+                  detail: choix == ChoixPaiement.orange ? _detailMomo(l, paiementFige) : null,
+                  choisi: choix == ChoixPaiement.orange,
                   onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.orange) : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 _OptionPaiement(
                   logo: const _Logo('FCFA', fond: Couleurs.brume, couleur: Couleurs.encre),
                   libelle: libelleEspeces,
-                  choisi: _paiement == ChoixPaiement.especes,
-                  onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.especes) : null,
+                  detail: switch (refusEspeces ??
+                      ((especes?.achatsRequis ?? 0) > 0 ? l.especesRegle(especes!.achatsRequis) : '')) {
+                    '' => null,
+                    final t => Text(t, style: texte(13, couleur: Couleurs.gris)),
+                  },
+                  choisi: choix == ChoixPaiement.especes,
+                  onTap: !paiementFige && refusEspeces == null
+                      ? () => setState(() => _paiement = ChoixPaiement.especes)
+                      : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 Container(
@@ -570,14 +600,12 @@ class _CarteAdresse extends ConsumerWidget {
 class _FeuilleAdresse extends StatefulWidget {
   const _FeuilleAdresse({
     required this.quartiers,
-    required this.langue,
     required this.quartierParDefaut,
     this.initiale,
     this.telephoneParDefaut,
   });
 
   final List<Categorie> quartiers;
-  final String langue;
   final AdresseLivraison? initiale;
   final String quartierParDefaut;
   final String? telephoneParDefaut;
@@ -587,7 +615,15 @@ class _FeuilleAdresse extends StatefulWidget {
 }
 
 class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
-  late String _quartier = widget.initiale?.quartier ?? widget.quartierParDefaut;
+  late String? _quartier = widget.initiale?.quartier ?? _parDefaut;
+  bool _tente = false;
+
+  /// Le quartier affiché avant tout choix peut manquer dans la liste : il faut alors choisir.
+  String? get _parDefaut {
+    final q = widget.quartierParDefaut;
+    return q == quartierInitial && !widget.quartiers.any((x) => x.code == q) ? null : q;
+  }
+
   late final _adresse = TextEditingController(text: widget.initiale?.adresse);
   late final _indications = TextEditingController(text: widget.initiale?.indications);
   late final _tel = TextEditingController(
@@ -609,13 +645,14 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
     final l = AppLocalizations.of(context);
     final tel = normaliserTelephone(_tel.text);
     setState(() {
+      _tente = true;
       _erreurAdresse = _adresse.text.trim().isEmpty ? l.adresseRequise : null;
       _erreurTel = tel == null ? l.erreurTelephone : null;
     });
-    if (_erreurAdresse != null || tel == null) return;
+    if (_erreurAdresse != null || tel == null || !quartierValide(_quartier)) return;
     Navigator.of(context).pop(
       AdresseLivraison(
-        quartier: _quartier,
+        quartier: _quartier!,
         adresse: _adresse.text.trim(),
         indications: _indications.text.trim().isEmpty ? null : _indications.text.trim(),
         telephone: tel,
@@ -636,13 +673,12 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
         children: [
           Text(l.adresseTitre, style: titre(Typo.section)),
           const SizedBox(height: Espace.e16),
-          DropdownButtonFormField<String>(
-            initialValue: widget.quartiers.any((q) => q.code == _quartier) ? _quartier : null,
-            decoration: InputDecoration(labelText: l.filtreQuartier),
-            items: [
-              for (final q in widget.quartiers) DropdownMenuItem(value: q.code, child: Text(q.libelle(widget.langue))),
-            ],
-            onChanged: (v) => setState(() => _quartier = v ?? _quartier),
+          ChampQuartier(
+            quartiers: widget.quartiers,
+            valeur: _quartier,
+            libelle: l.filtreQuartier,
+            tente: _tente,
+            onChanged: (v) => setState(() => _quartier = v),
           ),
           const SizedBox(height: Espace.e12),
           TextField(

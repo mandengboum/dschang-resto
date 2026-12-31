@@ -14,6 +14,7 @@ import '../../ui/adaptatif.dart';
 import '../../ui/notifications.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
+import 'gain_course.dart';
 
 final monProfilLivreurProvider = FutureProvider.autoDispose<Livreur>(
   (ref) => ref.watch(apiProvider).lireMonProfilLivreur(),
@@ -105,6 +106,7 @@ class EcranCoursesLivreur extends ConsumerWidget {
                         ],
                       ),
                     ),
+                  if (profil.hasValue) BandeauMobileMoney(profil: profil.value!),
                   if (enCours.isNotEmpty) ...[
                     titreSection(l.livreurCourseEnCours),
                     for (final k in enCours)
@@ -140,6 +142,12 @@ class EcranCoursesLivreur extends ConsumerWidget {
                           children: [
                             _ResumeCourse(course: k),
                             const SizedBox(height: Espace.e12),
+                            GainPropose(course: k),
+                            const SizedBox(height: Espace.e12),
+                            ContenuCommande(articles: k.articles),
+                            const SizedBox(height: Espace.e12),
+                            TrajetCourse(course: k),
+                            const SizedBox(height: Espace.e8),
                             PaireBoutons(
                               secondaire: l.actionRefuser,
                               onSecondaire: () => _repondre(context, ref, k, false),
@@ -178,13 +186,7 @@ class _ResumeCourse extends ConsumerWidget {
             Expanded(
               child: Text('${k.restaurantNom ?? ''} · ${k.numeroCommande ?? ''}', style: texte(16, graisse: 700)),
             ),
-            if (fin != null)
-              Text(fin!, style: texte(14, graisse: 700, couleur: Couleurs.indigo))
-            else if ((k.fraisLivraison ?? 0) > 0)
-              Text(
-                '+ ${formaterXaf(context, k.fraisLivraison!)}',
-                style: texte(15, graisse: 700, couleur: Couleurs.feuilleTexte),
-              ),
+            if (fin != null) Text(fin!, style: texte(14, graisse: 700, couleur: Couleurs.indigo)),
           ],
         ),
         const SizedBox(height: Espace.e8),
@@ -211,7 +213,7 @@ class _ResumeCourse extends ConsumerWidget {
           const SizedBox(height: Espace.e8),
           Text(libelleStatutCourse(l, k.statut), style: texte(13, graisse: 600, couleur: Couleurs.indigo)),
         ],
-        if ((k.aEncaisser ?? 0) > 0) ...[
+        if (fin != null && (k.aEncaisser ?? 0) > 0) ...[
           const SizedBox(height: Espace.e8),
           Text(l.livreurAEncaisser(formaterXaf(context, k.aEncaisser!)), style: texte(13, graisse: 700)),
         ],

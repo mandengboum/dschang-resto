@@ -260,7 +260,7 @@ abstract class AppLocalizations {
   /// No description provided for @erreurPaiementEchoue.
   ///
   /// In fr, this message translates to:
-  /// **'Le paiement a échoué. Réessayez ou payez en espèces.'**
+  /// **'Le paiement a échoué. Réessayez.'**
   String get erreurPaiementEchoue;
 
   /// No description provided for @erreurCreneauComplet.
@@ -526,6 +526,24 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Quartier'**
   String get filtreQuartier;
+
+  /// No description provided for @quartierAutre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autre'**
+  String get quartierAutre;
+
+  /// No description provided for @quartierAutreNom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du quartier'**
+  String get quartierAutreNom;
+
+  /// No description provided for @quartierAutreErreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écrivez le nom du quartier (2 à 40 caractères).'**
+  String get quartierAutreErreur;
 
   /// No description provided for @filtrePrix.
   ///
@@ -2198,7 +2216,7 @@ abstract class AppLocalizations {
   /// No description provided for @livreurEspecesEncaissees.
   ///
   /// In fr, this message translates to:
-  /// **'Espèces encaissées : {montant} à reverser'**
+  /// **'Espèces reçues des clients : {montant}'**
   String livreurEspecesEncaissees(String montant);
 
   /// No description provided for @livreurParRestaurant.
@@ -3026,7 +3044,7 @@ abstract class AppLocalizations {
   /// No description provided for @authAtoutPayer.
   ///
   /// In fr, this message translates to:
-  /// **'Payez par MTN MoMo, Orange Money ou en espèces.'**
+  /// **'Payez par MTN MoMo ou Orange Money.'**
   String get authAtoutPayer;
 
   /// No description provided for @champCodeSms.
@@ -3608,7 +3626,7 @@ abstract class AppLocalizations {
   /// No description provided for @livreurMomoAide.
   ///
   /// In fr, this message translates to:
-  /// **'Pour recevoir vos gains.'**
+  /// **'La plateforme y envoie vos gains.'**
   String get livreurMomoAide;
 
   /// No description provided for @livreurPaiementAide.
@@ -3785,11 +3803,47 @@ abstract class AppLocalizations {
   /// **'Facultatif, mais accélère la validation. Visible seulement par vous et l\'administrateur.'**
   String get restoPapiersAide;
 
+  /// No description provided for @restoChampCni.
+  ///
+  /// In fr, this message translates to:
+  /// **'N° de CNI (facultatif)'**
+  String get restoChampCni;
+
+  /// No description provided for @restoAideCni.
+  ///
+  /// In fr, this message translates to:
+  /// **'Information sensible : écrivez NA si vous ne souhaitez pas la donner.'**
+  String get restoAideCni;
+
   /// No description provided for @restoChampNiu.
   ///
   /// In fr, this message translates to:
-  /// **'NIU (numéro d\'identifiant unique)'**
+  /// **'NIU, numéro d\'identifiant unique (facultatif)'**
   String get restoChampNiu;
+
+  /// No description provided for @restoAideNiu.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas de NIU ? Écrivez NA ou laissez vide.'**
+  String get restoAideNiu;
+
+  /// No description provided for @adminNiu.
+  ///
+  /// In fr, this message translates to:
+  /// **'NIU : {valeur}'**
+  String adminNiu(String valeur);
+
+  /// No description provided for @adminCniFournie.
+  ///
+  /// In fr, this message translates to:
+  /// **'CNI : fournie'**
+  String get adminCniFournie;
+
+  /// No description provided for @adminCniNa.
+  ///
+  /// In fr, this message translates to:
+  /// **'CNI : NA'**
+  String get adminCniNa;
 
   /// No description provided for @restoChampRccm.
   ///
@@ -4508,7 +4562,7 @@ abstract class AppLocalizations {
   /// No description provided for @aidePayerR.
   ///
   /// In fr, this message translates to:
-  /// **'Par MTN Mobile Money, Orange Money ou en espèces. Avec Mobile Money, confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne.'**
+  /// **'Par MTN Mobile Money ou Orange Money : confirmez le paiement sur votre téléphone avec votre code secret. Ne donnez jamais ce code secret à personne. Vous pouvez aussi payer en espèces, une fois tous les 2 achats payés en ligne et reçus.'**
   String get aidePayerR;
 
   /// No description provided for @aideSuivreQ.
@@ -5204,7 +5258,7 @@ abstract class AppLocalizations {
   /// No description provided for @ventesNetAide.
   ///
   /// In fr, this message translates to:
-  /// **'Ventes terminées moins commissions. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule avant votre acceptation, vous ne payez rien.'**
+  /// **'Ventes terminées moins commissions : 7,5 % du prix des plats payés en ligne, rien sur les espèces. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S\'il annule, vous ne payez rien.'**
   String get ventesNetAide;
 
   /// No description provided for @restoRefusPayee.
@@ -5606,7 +5660,7 @@ abstract class AppLocalizations {
   /// No description provided for @bienvenuePaiementTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Par MTN MoMo, Orange Money ou en espèces.'**
+  /// **'Par MTN MoMo ou Orange Money. En espèces aussi, une fois tous les 2 achats en ligne.'**
   String get bienvenuePaiementTexte;
 
   /// No description provided for @bienvenueEtape.
@@ -5990,19 +6044,19 @@ abstract class AppLocalizations {
   /// No description provided for @paieTitre.
   ///
   /// In fr, this message translates to:
-  /// **'Paie des livreurs'**
+  /// **'Gains des livreurs'**
   String get paieTitre;
 
   /// No description provided for @paieAVerser.
   ///
   /// In fr, this message translates to:
-  /// **'À verser aux livreurs'**
+  /// **'Gains de vos livreurs'**
   String get paieAVerser;
 
   /// No description provided for @paieAide.
   ///
   /// In fr, this message translates to:
-  /// **'Vous payez vos livreurs vous-même. L\'application fait seulement le calcul.'**
+  /// **'La plateforme les paie, vous n\'avez rien à verser.'**
   String get paieAide;
 
   /// No description provided for @paieSemaineEnCours.
@@ -6040,12 +6094,6 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'dont {nombre} non remise(s)'**
   String paieDontNonRemises(String nombre);
-
-  /// No description provided for @paieEspeces.
-  ///
-  /// In fr, this message translates to:
-  /// **'Espèces reçues des clients pour vous : {montant}'**
-  String paieEspeces(String montant);
 
   /// No description provided for @livreurASurveiller.
   ///
@@ -6152,7 +6200,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminReclamationRetirerGain.
   ///
   /// In fr, this message translates to:
-  /// **'Ne pas payer cette course au livreur'**
+  /// **'Retirer le gain du livreur, s\'il n\'est pas encore versé'**
   String get adminReclamationRetirerGain;
 
   /// No description provided for @adminReclamationEnCours.
@@ -6206,13 +6254,13 @@ abstract class AppLocalizations {
   /// No description provided for @aideRestoPaieQ.
   ///
   /// In fr, this message translates to:
-  /// **'Comment payer mes livreurs ?'**
+  /// **'Qui paie mes livreurs ?'**
   String get aideRestoPaieQ;
 
   /// No description provided for @aideRestoPaieR.
   ///
   /// In fr, this message translates to:
-  /// **'Dans Livreurs, ouvrez « Paie des livreurs » : la somme due à chacun y est calculée semaine par semaine. Vous les payez vous-même, en espèces ou par Mobile Money.'**
+  /// **'La plateforme. Vous choisissez le montant de la livraison dans votre fiche, et le livreur le reçoit en entier. Si le client paie en espèces, le livreur garde ce montant et vous remet le reste. Dans Livreurs, « Gains des livreurs » montre les sommes semaine par semaine.'**
   String get aideRestoPaieR;
 
   /// No description provided for @aideAdminReclamationQ.
@@ -6226,6 +6274,180 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Depuis le tableau de bord, ouvrez Réclamations. Comparez les deux versions, puis donnez raison au client ou refusez. Rien n\'est bloqué en attendant votre décision.'**
   String get aideAdminReclamationR;
+
+  /// No description provided for @offreGain.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous gagnez'**
+  String get offreGain;
+
+  /// No description provided for @offreGainMomo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyé sur votre compte Mobile Money dès que la livraison est confirmée.'**
+  String get offreGainMomo;
+
+  /// No description provided for @offreGainEspeces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client paie {total} en espèces. Vous gardez {gain} et remettez {reste} au restaurant.'**
+  String offreGainEspeces(String total, String gain, String reste);
+
+  /// No description provided for @offreContenu.
+  ///
+  /// In fr, this message translates to:
+  /// **'La commande'**
+  String get offreContenu;
+
+  /// No description provided for @offreItineraire.
+  ///
+  /// In fr, this message translates to:
+  /// **'Voir l\'itinéraire'**
+  String get offreItineraire;
+
+  /// No description provided for @offreDistance.
+  ///
+  /// In fr, this message translates to:
+  /// **'{distance} à vol d\'oiseau'**
+  String offreDistance(String distance);
+
+  /// No description provided for @offreSansPosition.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client n\'a pas placé son adresse sur la carte.'**
+  String get offreSansPosition;
+
+  /// No description provided for @offreItineraireErreur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible d\'ouvrir l\'itinéraire.'**
+  String get offreItineraireErreur;
+
+  /// No description provided for @gainEspeces.
+  ///
+  /// In fr, this message translates to:
+  /// **'{montant} gardés sur les espèces'**
+  String gainEspeces(String montant);
+
+  /// No description provided for @gainVerse.
+  ///
+  /// In fr, this message translates to:
+  /// **'{montant} envoyés sur votre compte Mobile Money'**
+  String gainVerse(String montant);
+
+  /// No description provided for @gainEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoi de {montant} en cours vers votre compte Mobile Money'**
+  String gainEnCours(String montant);
+
+  /// No description provided for @gainBloque.
+  ///
+  /// In fr, this message translates to:
+  /// **'{montant} en attente : vérifiez votre numéro Mobile Money dans votre profil'**
+  String gainBloque(String montant);
+
+  /// No description provided for @gainRetenu.
+  ///
+  /// In fr, this message translates to:
+  /// **'{montant} envoyés 7 jours après la course, si le client ne réclame pas'**
+  String gainRetenu(String montant);
+
+  /// No description provided for @gainAnnule.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gain retiré par l\'administrateur'**
+  String get gainAnnule;
+
+  /// No description provided for @gainsVerse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Reçu par Mobile Money'**
+  String get gainsVerse;
+
+  /// No description provided for @gainsEnAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Encore à recevoir'**
+  String get gainsEnAttente;
+
+  /// No description provided for @gainsARemettre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espèces à remettre aux restaurants'**
+  String get gainsARemettre;
+
+  /// No description provided for @momoManquant.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajoutez votre numéro Mobile Money pour recevoir vos gains.'**
+  String get momoManquant;
+
+  /// No description provided for @momoAjouter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter mon numéro'**
+  String get momoAjouter;
+
+  /// No description provided for @momoTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte où recevoir vos gains'**
+  String get momoTitre;
+
+  /// No description provided for @momoEnregistre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Numéro enregistré.'**
+  String get momoEnregistre;
+
+  /// No description provided for @paieARemettre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Espèces à vous remettre : {montant}'**
+  String paieARemettre(String montant);
+
+  /// No description provided for @restoFraisAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce montant est payé en entier au livreur. Plus il est attractif, plus vite vous trouvez un livreur.'**
+  String get restoFraisAide;
+
+  /// No description provided for @restoCourseGain.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le livreur gagne {montant}, payé par la plateforme.'**
+  String restoCourseGain(String montant);
+
+  /// No description provided for @aideLivreurGainQ.
+  ///
+  /// In fr, this message translates to:
+  /// **'Comment suis-je payé ?'**
+  String get aideLivreurGainQ;
+
+  /// No description provided for @aideLivreurGainR.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous voyez le montant avant d\'accepter. Si le client a payé par Mobile Money, la plateforme l\'envoie sur votre compte dès que vous saisissez son code. S\'il paie en espèces, vous gardez votre gain et remettez le reste au restaurant.'**
+  String get aideLivreurGainR;
+
+  /// No description provided for @especesManquants.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Encore 1 achat payé en ligne et reçu pour pouvoir payer en espèces.} other{Encore {n} achats payés en ligne et reçus pour pouvoir payer en espèces.}}'**
+  String especesManquants(int n);
+
+  /// No description provided for @especesRegle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Possible une fois tous les {n} achats en ligne.'**
+  String especesRegle(int n);
+
+  /// No description provided for @especesUnRestaurant.
+  ///
+  /// In fr, this message translates to:
+  /// **'En espèces, commandez dans un seul restaurant à la fois.'**
+  String get especesUnRestaurant;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

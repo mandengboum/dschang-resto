@@ -65,21 +65,29 @@ Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIV
 - **Position du livreur** : l'app du livreur l'envoie pendant la course ; `Course.positionLivreur` la montre au client et
   au restaurateur, qui relisent la course (pas d'événement NATS). Seule la dernière est gardée, sans trace, et elle est
   effacée dès que la course est livrée, annulée ou rendue.
+- **Paie des livreurs** : le gain d'une course est le montant de livraison fixé par le restaurant, en entier
+  (`src/domaine/gains.ts`). Commande en Mobile Money livrée : la plateforme le verse tout de suite (`livraisons.gain.a_verser`,
+  traité par Paiements, qui répond par `paiements.versement.reussi/echoue`). Commande en espèces livrée : le livreur le
+  garde sur l'argent reçu et remet le reste au restaurant. Course `non_remise` : la plateforme verse ce qui manque, mais
+  7 jours après, et jamais pendant qu'une réclamation est ouverte. L'admin peut annuler un gain encore `retenu` ; un gain
+  versé ne se reprend pas. Les courses finies avant cette règle n'ont pas de `versement` et ne sont pas payées.
+- **Avant d'accepter**, le livreur voit le montant, les plats, l'adresse et la position du client, pas son téléphone.
+- **Limite connue** : un livreur qui supprime son compte n'a plus de numéro ; un gain encore retenu reste alors en attente.
 - **Gains** : somme des frais de livraison des courses `livree` et `non_remise` (sauf gain retiré par l'admin), par restaurant, sur des dates locales
   (Africa/Douala) ; `especesEncaissees` vaut le montant déclaré à la remise, sinon `aEncaisser` pour les espèces.
 - **Événements** : `livraisons.livreur.*`, `livraisons.collaboration.*`, `livraisons.course.statut_change`,
-  `livraisons.course.code_bloque`, `livraisons.probleme.signale`, `livraisons.reclamation.*`, écrits dans
+  `livraisons.gain.a_verser`, `livraisons.course.code_bloque`, `livraisons.probleme.signale`, `livraisons.reclamation.*`, écrits dans
   `outbox` dans la même transaction, publiés sur le flux `LIVRAISONS` (créé au démarrage avec `sujetsDuFlux`).
-  Consommateur durable `livraisons-commandes` sur le flux `COMMANDES` ; un `id` déjà traité est ignoré.
+  Consommateurs durables `livraisons-commandes` (flux `COMMANDES`) et `livraisons-versements` (flux `PAIEMENTS`) ; un `id` déjà traité est ignoré.
 - **Requêtes internes servies** : `livraisons.restaurant.livreurs` (livreurs validés et rattachés),
-  `livraisons.course.lire` (objet `Course` sans code, erreur `COURSE_INTROUVABLE`).
+  `livraisons.livreur.compte` (compte Mobile Money où verser), `livraisons.course.lire` (objet `Course` sans code, erreur `COURSE_INTROUVABLE`).
 - Pas d'`Idempotency-Key` : les créations de Livraisons sont naturellement uniques (409 en cas de doublon).
 
 ## Variables
 
 `PORT` (3006), `MONGODB_URL`, `NATS_URL`, `LIVRAISONS_CLE_CODE` (clé des codes de remise ; obligatoire en production, le
 service refuse de démarrer sans elle ; ailleurs, clé de développement et avertissement), `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais),
-`PROBLEMES_INTERVALLE_MS` (15000 : fermeture des courses dont le client n'a pas donné le code ; 0 la désactive).
+`PROBLEMES_INTERVALLE_MS` (15000 : fermeture des courses dont le client n'a pas donné le code, et versement des gains retenus échus ; 0 la désactive).
 
 ## Tests
 

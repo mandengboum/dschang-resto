@@ -54,6 +54,8 @@ export const SUJETS_ECOUTES = [
   'livraisons.probleme.signale',
   'livraisons.reclamation.ouverte',
   'livraisons.reclamation.tranchee',
+  'paiements.versement.reussi',
+  'paiements.versement.echoue',
   'avis.avis.publie',
   'avis.reponse.publiee',
   'notifications.annonce.publiee',
@@ -344,6 +346,20 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
             ...(d.reponse ? { reponse: d.reponse } : {}),
           },
           lien: `/commandes/${d.commandeId}`,
+        },
+      ];
+    }
+    case 'paiements.versement.reussi':
+    case 'paiements.versement.echoue': {
+      const d = (e as Evenement<'paiements.versement.reussi'>).donnees;
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: {
+            type: e.sujet === 'paiements.versement.reussi' ? 'gain_verse' : 'gain_bloque',
+            montant: d.montant,
+          },
+          lien: `/commandes/${d.commandeId}/course`,
         },
       ];
     }

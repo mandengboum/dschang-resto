@@ -367,6 +367,10 @@ class ApiHttp implements ApiDschang {
   );
 
   @override
+  Future<EtatEspeces> lireEtatEspeces() =>
+      _appel(() => _dio.get('commandes/especes'), (d) => EtatEspeces.fromJson(d as Json));
+
+  @override
   Future<PageResultat<Commande>> listerMesCommandes({int page = 1, int taillePage = 20}) => _appel(
     () => _dio.get('commandes', queryParameters: {'page': page, 'taillePage': taillePage}),
     (d) => PageResultat.fromJson(d as Json, Commande.fromJson),

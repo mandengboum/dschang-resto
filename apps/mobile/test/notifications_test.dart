@@ -49,6 +49,8 @@ void main() {
       expect(d('reclamation_a_trancher', '/commandes/42', [Role.admin]), '/admin/reclamations');
       expect(d('commande_nouvelle', '/commandes/42', [Role.client, Role.restaurateur]), '/restaurateur/commandes');
       expect(d('course_proposee', '/commandes/42/course', [Role.livreur]), '/livreur/courses');
+      expect(d('gain_verse', '/commandes/42/course', [Role.livreur]), '/livreur/historique');
+      expect(d('gain_bloque', '/commandes/42/course', [Role.livreur]), '/livreur/profil');
       expect(d('avis_reponse', '/restaurants/7/avis', [Role.client]), '/client/restaurants/7');
       expect(d('paiement_rembourse', '/commandes/42', [Role.client]), '/client/commandes/42/suivi');
       expect(d('commande_remboursee', '/commandes/42', [Role.restaurateur]), '/restaurateur/commandes');
@@ -69,7 +71,7 @@ void main() {
     t.view.physicalSize = taille;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1));
+    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1), achatsAvantEspeces: 0);
     alertes = _Alertes();
     await t.pumpWidget(
       ProviderScope(

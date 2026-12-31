@@ -50,7 +50,8 @@ function idOuIntrouvable(id: string, code: CodeErreur): string {
 }
 
 const IMAGE_PLATEFORME = /^\/api\/v1\/images\/[0-9a-f-]{36}$/i;
-const QUARTIER = /^[a-z0-9-]{2,40}$/;
+/** Code de la liste, ou nom écrit à la main (option « Autre »). */
+const QUARTIER = /^[\p{L}\p{N}][\p{L}\p{N} .'’()-]{1,39}$/u;
 const CNI = /^[A-Z0-9 -]{5,20}$/i;
 const PLAQUE = /^[A-Z0-9 -]{4,15}$/i;
 
@@ -127,7 +128,7 @@ function lireProfil(v: Verificateur, corps: Corps) {
       c.zones.length > 20 ||
       !c.zones.every((z) => typeof z === 'string' && QUARTIER.test(z))
     )
-      v.invalide('zones', 'liste de codes de quartiers attendue');
+      v.invalide('zones', 'liste de quartiers attendue');
     else r.zones = [...new Set(c.zones as string[])];
   }
   const d: Record<string, unknown> = {};

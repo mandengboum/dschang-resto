@@ -30,7 +30,7 @@ void main() {
     t.view.physicalSize = taille;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1));
+    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1), achatsAvantEspeces: 0);
     await t.pumpWidget(
       ProviderScope(
         overrides: [

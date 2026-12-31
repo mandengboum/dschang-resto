@@ -28,6 +28,23 @@ export interface FournisseurPaiement {
 
   /** Statut d'un remboursement chez l'agrégateur. */
   lireStatutRemboursement(referenceAgregateur: string): Promise<StatutFournisseur>;
+
+  /**
+   * Envoie un gain sur le compte Mobile Money d'un livreur. Rappelée avec la même `referenceId` (réponse
+   * perdue), elle ne doit pas payer deux fois. Absente : l'agrégateur ne le garantit pas, rien n'est envoyé.
+   */
+  verser?(demande: DemandeVersement): Promise<{ referenceAgregateur: string }>;
+
+  /** Statut d'un versement chez l'agrégateur. */
+  lireStatutVersement?(referenceAgregateur: string): Promise<StatutFournisseur>;
+}
+
+export interface DemandeVersement {
+  /** Notre référence, clé d'idempotence chez l'agrégateur. */
+  referenceId: Uuid;
+  montant: MontantXaf;
+  operateur: Operateur;
+  telephone: TelephoneE164;
 }
 
 export interface DemandeRemboursement {

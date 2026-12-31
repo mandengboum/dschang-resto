@@ -50,6 +50,10 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Vous ne pouvez plus payer en espèces : plusieurs livraisons n’ont pas pu vous être remises. Payez par Mobile Money.',
     en: 'You can no longer pay in cash: several deliveries could not be handed to you. Please pay with Mobile Money.',
   },
+  ESPECES_APRES_ACHATS: {
+    fr: 'Pas encore assez d’achats en ligne pour payer en espèces. Payez par Mobile Money.',
+    en: 'Not enough online purchases yet to pay in cash. Please pay with Mobile Money.',
+  },
   CLIENT_BLOQUE: {
     fr: 'Vous ne pouvez plus commander : trop de livraisons n’ont pas pu vous être remises. Vous pouvez contester depuis vos commandes.',
     en: 'You can no longer order: too many deliveries could not be handed to you. You can dispute this from your orders.',

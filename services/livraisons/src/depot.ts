@@ -5,6 +5,7 @@ import type {
   StatutCollaboration,
   StatutCourse,
   StatutLivreur,
+  StatutVersement,
   TypeLivreur,
 } from '@resto/contracts';
 import { Base } from './db/base.js';
@@ -12,6 +13,7 @@ import type {
   DocCollaboration,
   DocCourse,
   DocLivreur,
+  DocReclamation,
   DocRestaurantNom,
 } from './db/collections.js';
 import type { InfosLivraison } from './externe/sources.js';
@@ -84,6 +86,9 @@ export interface Course {
   essaisCode: number;
   livreeLe?: string;
   nonRemiseLe?: string;
+  articles?: { nom: string; quantite: number }[];
+  /** Connu à la fin de la course. */
+  gain?: { especes: number; aVerser: number; versement: StatutVersement };
   historique: { statut: StatutCourse; le: string }[];
   creeLe: string;
 }
@@ -163,6 +168,16 @@ function courseDepuis(
     essaisCode: r.essais_code,
     ...(r.livree_le ? { livreeLe: iso(r.livree_le)! } : {}),
     ...(r.non_remise_le ? { nonRemiseLe: iso(r.non_remise_le)! } : {}),
+    ...(r.articles?.length ? { articles: r.articles } : {}),
+    ...(r.versement
+      ? {
+          gain: {
+            especes: r.gain_especes ?? 0,
+            aVerser: r.gain_a_verser ?? 0,
+            versement: r.versement,
+          },
+        }
+      : {}),
     historique: r.historique.map((h) => ({ statut: h.nouveau, le: iso(h.le)! })),
     creeLe: iso(r.cree_le)!,
   };
@@ -195,6 +210,23 @@ const parNom = (a: { _id: string; nom: string }, b: { _id: string; nom: string }
 /** Gain compté : frais de livraison, sauf si l'admin les a retirés. */
 const GAIN = { $sum: { $cond: ['$gain_retire', 0, '$frais_livraison'] } };
 const ESPECES = { $sum: { $ifNull: ['$especes_encaissees', 0] } };
+/** Espèces à remettre au restaurant : tout ce qui est encaissé, moins le gain que le livreur garde. */
+const A_REMETTRE = {
+  $sum: {
+    $max: [
+      0,
+      {
+        $subtract: [
+          { $ifNull: ['$especes_encaissees', 0] },
+          { $cond: ['$gain_retire', 0, { $ifNull: ['$gain_especes', 0] }] },
+        ],
+      },
+    ],
+  },
+};
+const verseSi = (...statuts: StatutVersement[]) => ({
+  $sum: { $cond: [{ $in: ['$versement', statuts] }, '$gain_a_verser', 0] },
+});
 
 @Injectable()
 export class Depot {
@@ -488,6 +520,7 @@ export class Depot {
       | 'fraisLivraison'
       | 'aEncaisser'
       | 'codeChiffre'
+      | 'articles'
     > & { livraison?: AdresseLivraison },
   ): Promise<boolean> {
     const maintenant = new Date();
@@ -515,6 +548,11 @@ export class Depot {
         livree_le: null,
         non_remise_le: null,
         gain_retire: false,
+        articles: d.articles ?? [],
+        gain_especes: null,
+        gain_a_verser: null,
+        versement: null,
+        versement_le: null,
         historique: [
           {
             ancien: null,
@@ -556,6 +594,58 @@ export class Depot {
           modifie_le: maintenant,
         },
       },
+    );
+  }
+
+  // ---- Gains versés par la plateforme ----
+
+  async majGain(
+    c: Acces,
+    id: string,
+    g: {
+      versement: StatutVersement;
+      versementLe?: Date | null;
+      especes?: number;
+      aVerser?: number;
+    },
+  ) {
+    await courses(c).modifier(
+      { _id: id },
+      {
+        $set: {
+          versement: g.versement,
+          ...(g.versementLe !== undefined ? { versement_le: g.versementLe } : {}),
+          ...(g.especes !== undefined ? { gain_especes: g.especes } : {}),
+          ...(g.aVerser !== undefined ? { gain_a_verser: g.aVerser } : {}),
+          modifie_le: new Date(),
+        },
+      },
+    );
+  }
+
+  /** Une réclamation du client attend encore la décision de l'admin. */
+  async reclamationOuverte(c: Acces, courseId: string): Promise<boolean> {
+    return (
+      (await c
+        .col<DocReclamation>('reclamations')
+        .un({ course_id: courseId, statut: 'ouverte' })) !== null
+    );
+  }
+
+  /** Courses dont le gain retenu est arrivé à échéance. */
+  async gainsEchus(maintenant: Date, limite = 50): Promise<string[]> {
+    const docs = await courses(this.base.acces).trouver(
+      { versement: 'retenu', versement_le: { $lte: maintenant } },
+      { sort: { versement_le: 1 }, limit: limite, projection: { _id: 1 } },
+    );
+    return docs.map((d) => d._id);
+  }
+
+  /** Réponse de Paiements ; sans effet sur un gain déjà versé. */
+  async suivreVersement(c: Acces, courseId: string, versement: 'verse' | 'bloque') {
+    await courses(c).modifier(
+      { _id: courseId, versement: { $in: ['en_cours', 'bloque'] } },
+      { $set: { versement, modifie_le: new Date() } },
     );
   }
 
@@ -673,9 +763,22 @@ export class Depot {
       courses: number;
       gains: number;
       especes: number;
+      a_remettre: number;
+      verse: number;
+      en_attente: number;
     }>([
       { $match: { livreur_id: livreurId, ...finiesEntre(debut, fin) } },
-      { $group: { _id: '$restaurant_id', courses: { $sum: 1 }, gains: GAIN, especes: ESPECES } },
+      {
+        $group: {
+          _id: '$restaurant_id',
+          courses: { $sum: 1 },
+          gains: GAIN,
+          especes: ESPECES,
+          a_remettre: A_REMETTRE,
+          verse: verseSi('verse'),
+          en_attente: verseSi('retenu', 'en_cours', 'bloque'),
+        },
+      },
       { $sort: { gains: -1, _id: 1 } },
     ]);
     const noms = await this.noms(
@@ -688,6 +791,9 @@ export class Depot {
       courses: l.courses,
       gains: l.gains,
       especes: l.especes,
+      especesARemettre: l.a_remettre,
+      verse: l.verse,
+      enAttente: l.en_attente,
     }));
   }
 
@@ -699,6 +805,7 @@ export class Depot {
       non_remises: number;
       gains: number;
       especes: number;
+      a_remettre: number;
     }>([
       {
         $match: {
@@ -714,6 +821,7 @@ export class Depot {
           non_remises: { $sum: { $cond: [{ $eq: ['$statut', 'non_remise'] }, 1, 0] } },
           gains: GAIN,
           especes: ESPECES,
+          a_remettre: A_REMETTRE,
         },
       },
     ]);
@@ -732,6 +840,7 @@ export class Depot {
         nonRemises: l.non_remises,
         gains: l.gains,
         especesEncaissees: l.especes,
+        especesARemettre: l.a_remettre,
       }));
   }
 

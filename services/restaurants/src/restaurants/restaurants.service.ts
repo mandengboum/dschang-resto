@@ -21,7 +21,12 @@ import {
   type DocVideo,
 } from '../db/collections.js';
 import { estOuvert, jourPrecedent, momentLocal, type Plage } from '../domaine/horaires.js';
-import { normaliser, ressemblance, SEUIL_RESSEMBLANCE } from '../domaine/recherche.js';
+import {
+  normaliser,
+  quartierLibre,
+  ressemblance,
+  SEUIL_RESSEMBLANCE,
+} from '../domaine/recherche.js';
 import {
   validerPlat,
   validerRestaurant,
@@ -340,6 +345,7 @@ export class RestaurantsService {
   /**
    * Un type de cuisine ajouté par un restaurateur n'est public qu'une fois porté par un restaurant
    * validé ; avant, seuls son auteur, les restaurants qui l'utilisent et l'admin le voient.
+   * Même règle pour un quartier écrit à la main : son nom lui sert de code.
    */
   async categories(moi: Identite) {
     const a = this.base.acces;
@@ -368,7 +374,17 @@ export class RestaurantsService {
       code: r._id,
       libelle: { fr: r.libelle_fr, en: r.libelle_en },
     });
-    return { quartiers: q.map(map), cuisines: c.map(map) };
+    const libres = await this.quartiersLibres(
+      a,
+      q,
+      estAdmin(moi)
+        ? {}
+        : { $or: [{ statut: 'valide' }, ...(qui ? [{ proprietaire_id: qui }] : [])] },
+    );
+    return {
+      quartiers: [...q.map(map), ...libres.map((x) => ({ code: x, libelle: { fr: x, en: x } }))],
+      cuisines: c.map(map),
+    };
   }
 
   /** Restaurants validés, filtrés et paginés. */
@@ -467,18 +483,56 @@ export class RestaurantsService {
     return rows.map((r) => complet(r, maintenant, true));
   }
 
+  /** Quartiers écrits à la main (option « Autre ») que portent les restaurants du filtre. */
+  private async quartiersLibres(a: Acces, connus: DocQuartier[], filtre: Filter<DocRestaurant>) {
+    const portes = await restaurants(a).agreger<{ _id: string }>([
+      { $match: filtre },
+      { $group: { _id: '$quartier' } },
+      { $sort: { _id: 1 } },
+    ]);
+    const codes = new Set(connus.map((q) => q._id));
+    return portes.map((q) => q._id).filter((q) => q && !codes.has(q));
+  }
+
+  /**
+   * Remplace le quartier et la zone par leur code. Un quartier absent de la liste est gardé tel
+   * qu'il est écrit ; s'il existe déjà sous une autre graphie, c'est l'existant qui est pris.
+   */
   private async verifierCategories(tx: Acces, s: SaisieRestaurant) {
     const erreurs: Record<string, string> = {};
-    if (s.quartier && !(await quartiers(tx).un({ _id: s.quartier })))
-      erreurs.quartier = 'QUARTIER_INCONNU';
+    const zone = s.services?.zoneLivraison;
+    if (s.quartier || zone?.length) {
+      const connus = await quartiers(tx).trouver({});
+      const libres = await this.quartiersLibres(tx, connus, {});
+      const existant = (texte: string) => {
+        const n = normaliser(texte.trim().replace(/\s+/g, ' '));
+        return (
+          connus.find((q) => [q._id, q.libelle_fr, q.libelle_en].some((x) => normaliser(x) === n))
+            ?._id ?? libres.find((q) => normaliser(q) === n)
+        );
+      };
+      if (s.quartier) {
+        const quartier = existant(s.quartier) ?? quartierLibre(s.quartier);
+        if (quartier) s.quartier = quartier;
+        else erreurs.quartier = 'FORMAT_INVALIDE';
+      }
+      if (zone?.length) {
+        const codes = zone.map(
+          (z) =>
+            existant(z) ??
+            (s.quartier && normaliser(quartierLibre(z) ?? '') === normaliser(s.quartier)
+              ? s.quartier
+              : undefined),
+        );
+        if (codes.includes(undefined)) erreurs['services.zoneLivraison'] = 'CODE_INCONNU';
+        else s.services!.zoneLivraison = [...new Set(codes as string[])];
+      }
+    }
     if (
       s.cuisines?.length &&
       (await cuisines(tx).compter({ _id: { $in: s.cuisines } })) !== s.cuisines.length
     )
       erreurs.cuisines = 'CODE_INCONNU';
-    const zone = s.services?.zoneLivraison;
-    if (zone?.length && (await quartiers(tx).compter({ _id: { $in: zone } })) !== zone.length)
-      erreurs['services.zoneLivraison'] = 'CODE_INCONNU';
     if (Object.keys(erreurs).length) throw validation(erreurs);
   }
 

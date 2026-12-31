@@ -116,6 +116,12 @@ class _EtatRestaurantsAdmin extends ConsumerState<EcranRestaurantsAdmin> {
                                   ]),
                                   if (r.adresse != null) Text(r.adresse!, style: texte(13, couleur: Couleurs.gris)),
                                   if (r.telephone != null) Text(r.telephone!, style: texte(13, couleur: Couleurs.gris)),
+                                  Text(l.adminNiu(r.niu ?? 'NA'), style: texte(13, couleur: Couleurs.gris)),
+                                  // Information sensible : l'admin voit si elle est fournie, pas le numéro.
+                                  Text(switch (r.responsable.numeroCni) {
+                                    null || 'NA' => l.adminCniNa,
+                                    _ => l.adminCniFournie,
+                                  }, style: texte(13, couleur: Couleurs.gris)),
                                   Text(
                                     switch (r.rccm) {
                                       null => l.adminRccmVide,

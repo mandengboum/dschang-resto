@@ -449,7 +449,7 @@ paths:
     get:
       operationId: listerCategories
       tags: [restaurants]
-      summary: Quartiers de Dschang et types de cuisine, pour les filtres
+      summary: Quartiers de Dschang et types de cuisine, pour les filtres (avec les quartiers écrits à la main par les restaurants validés)
       security: []
       responses:
         '200':
@@ -672,7 +672,9 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Commande' }
         '403':
-          description: ESPECES_REFUSEES après 2 livraisons non remises, CLIENT_BLOQUE après 3
+          description: |
+            ESPECES_APRES_ACHATS : pas encore assez d'achats en ligne (`details.achatsManquants`) ;
+            ESPECES_REFUSEES après 2 livraisons non remises, CLIENT_BLOQUE après 3
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Erreur' }
@@ -695,6 +697,20 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - properties:
                       elements: { type: array, items: { $ref: '#/components/schemas/Commande' } }
+  /commandes/especes:
+    get:
+      operationId: lireEtatEspeces
+      tags: [commandes]
+      summary: Le client peut-il payer sa prochaine commande en espèces ?
+      description: |
+        Une commande en espèces pour 2 achats payés en ligne et reçus. Le compteur repart après chaque
+        commande en espèces, sauf si elle est refusée ou annulée.
+      responses:
+        '200':
+          description: Droit aux espèces
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatEspeces' }
   /commandes/{commandeId}:
     parameters: [{ $ref: '#/components/parameters/CommandeId' }]
     get:
@@ -1254,7 +1270,12 @@ paths:
                   description: Photo de la CNI (image privée) ; l'admin la regarde avant validation
                 moyen: { type: string, enum: [moto, velo, pied, voiture] }
                 photoUrl: { $ref: '#/components/schemas/Photo' }
-                zones: { type: array, items: { type: string }, description: Quartiers desservis }
+                zones:
+                  {
+                    type: array,
+                    items: { type: string },
+                    description: 'Quartiers desservis : codes de la liste, ou noms écrits à la main',
+                  }
                 numeroCni: { type: string }
                 numeroPermis: { type: string }
                 immatriculation: { type: string }
@@ -1377,7 +1398,7 @@ paths:
     get:
       tags: [livraisons]
       operationId: lireMesGains
-      summary: Gains du livreur par restaurant sur une période (frais de livraison des courses livrées)
+      summary: Gains du livreur par restaurant sur une période (montant de livraison des courses livrées et non remises)
       parameters:
         - { name: du, in: query, required: true, schema: { type: string, format: date } }
         - { name: au, in: query, required: true, schema: { type: string, format: date } }
@@ -1391,6 +1412,15 @@ paths:
                 properties:
                   total: { $ref: '#/components/schemas/Montant' }
                   especesEncaissees: { $ref: '#/components/schemas/Montant' }
+                  especesARemettre:
+                    description: Espèces à remettre aux restaurants, une fois le gain du livreur gardé
+                    allOf: [{ $ref: '#/components/schemas/Montant' }]
+                  verse:
+                    description: Gains reçus sur le compte Mobile Money
+                    allOf: [{ $ref: '#/components/schemas/Montant' }]
+                  enAttente:
+                    description: Gains que la plateforme doit encore envoyer
+                    allOf: [{ $ref: '#/components/schemas/Montant' }]
                   parRestaurant:
                     type: array
                     items:
@@ -1400,6 +1430,7 @@ paths:
                         restaurantNom: { type: string }
                         courses: { type: integer }
                         gains: { $ref: '#/components/schemas/Montant' }
+                        especesARemettre: { $ref: '#/components/schemas/Montant' }
   /restaurants/{restaurantId}/livreurs:
     parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
     get:
@@ -1437,13 +1468,13 @@ paths:
     get:
       tags: [livraisons]
       operationId: lireGainsLivreursRestaurant
-      summary: Ce que le restaurant doit à chacun de ses livreurs sur une période (courses livrées et non remises). Il les paie lui-même.
+      summary: Gains des livreurs du restaurant sur une période (courses livrées et non remises), payés par la plateforme, et espèces à remettre au restaurant
       parameters:
         - { name: du, in: query, required: true, schema: { type: string, format: date } }
         - { name: au, in: query, required: true, schema: { type: string, format: date } }
       responses:
         '200':
-          description: Sommes dues
+          description: Gains et espèces par livreur
           content:
             application/json:
               schema:
@@ -1465,7 +1496,10 @@ paths:
                         nonRemises: { type: integer }
                         gains: { $ref: '#/components/schemas/Montant' }
                         especesEncaissees:
-                          description: Espèces reçues des clients pour le restaurant
+                          description: Espèces reçues des clients
+                          allOf: [{ $ref: '#/components/schemas/Montant' }]
+                        especesARemettre:
+                          description: Part de ces espèces due au restaurant, une fois le gain du livreur gardé
                           allOf: [{ $ref: '#/components/schemas/Montant' }]
         '403': { $ref: '#/components/responses/Erreur' }
   /restaurants/{restaurantId}/collaborations:
@@ -2090,7 +2124,11 @@ components:
           items: { $ref: '#/components/schemas/Role' }
         langue: { $ref: '#/components/schemas/Langue' }
         photoUrl: { $ref: '#/components/schemas/Photo' }
-        quartier: { type: string, description: Quartier habituel (code) }
+        quartier:
+          {
+            type: string,
+            description: 'Quartier habituel : code de la liste, ou nom écrit à la main',
+          }
         adresse: { type: string, description: Adresse ou point de repère habituel }
         conditionsVersion:
           type: string
@@ -2245,12 +2283,12 @@ components:
           properties:
             nom: { type: string }
             fonction: { type: string, enum: [proprietaire, gerant] }
-            numeroCni: { type: string }
+            numeroCni: { type: string, description: Facultatif et sensible (NA si non fourni) }
         infosLegales:
           type: object
           description: Réservé au propriétaire et à l'admin ; facultatif
           properties:
-            niu: { type: string, description: Numéro d'identifiant unique (carte de contribuable) }
+            niu: { type: string, description: Numéro d'identifiant unique (NA si aucun) }
             rccm: { type: string, description: Registre du commerce (NA si aucun) }
         encaissement:
           allOf:
@@ -2541,7 +2579,9 @@ components:
         adresse: { type: string }
         quartier: { type: string }
         indications: { type: string }
-        telephoneClient: { $ref: '#/components/schemas/Telephone' }
+        telephoneClient:
+          description: Le livreur ne le voit qu'après avoir accepté la course
+          allOf: [{ $ref: '#/components/schemas/Telephone' }]
         position: { $ref: '#/components/schemas/Position' }
         positionLivreur:
           description: Dernière position envoyée par le livreur ; absente hors course acceptee ou recuperee
@@ -2556,7 +2596,19 @@ components:
         platRemisLe:
           { type: string, format: date-time, description: Le restaurant dit avoir remis le plat }
         aEncaisser: { $ref: '#/components/schemas/Montant' }
-        fraisLivraison: { $ref: '#/components/schemas/Montant' }
+        fraisLivraison:
+          description: Montant fixé par le restaurant ; c'est aussi, en entier, le gain du livreur
+          allOf: [{ $ref: '#/components/schemas/Montant' }]
+        articles:
+          description: Contenu de la commande ; absent des anciennes courses
+          type: array
+          items:
+            type: object
+            required: [nom, quantite]
+            properties:
+              nom: { type: string }
+              quantite: { type: integer, minimum: 1 }
+        gain: { $ref: '#/components/schemas/GainCourse' }
         codeRemise: { type: string, description: Présent uniquement pour le client de la commande }
         essaisCodeRestants:
           {
@@ -2576,6 +2628,35 @@ components:
             properties:
               statut: { $ref: '#/components/schemas/StatutCourse' }
               le: { type: string, format: date-time }
+    EtatEspeces:
+      type: object
+      required: [disponible, achatsRequis, achatsManquants]
+      properties:
+        disponible: { type: boolean }
+        achatsRequis: { type: integer, description: 0 si les espèces sont toujours permises }
+        achatsManquants: { type: integer }
+        raison:
+          type: string
+          enum: [achats, non_remises]
+          description: Absente quand les espèces sont permises
+    GainCourse:
+      description: Présent pour le livreur, une fois la course finie
+      type: object
+      required: [especes, aVerser, versement]
+      properties:
+        especes:
+          description: Part gardée sur les espèces du client
+          allOf: [{ $ref: '#/components/schemas/Montant' }]
+        aVerser:
+          description: Part envoyée par la plateforme sur le compte Mobile Money
+          allOf: [{ $ref: '#/components/schemas/Montant' }]
+        versement: { $ref: '#/components/schemas/StatutVersement' }
+    StatutVersement:
+      description: |
+        retenu : attend la fin du délai de réclamation de 7 jours ou la décision de l'admin ;
+        bloque : numéro Mobile Money manquant ou refusé ; annule : gain retiré par l'admin.
+      type: string
+      enum: [aucun, retenu, en_cours, bloque, verse, annule]
     TypeProbleme:
       type: string
       enum: [client_absent, code_refuse, repas_pris]

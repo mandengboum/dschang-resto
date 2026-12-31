@@ -196,6 +196,9 @@ void main() {
     await t.tap(find.text('Livreur'));
     await t.pumpAndSettle();
     await capturer(t, '20-livreur-courses');
+    await t.ensureVisible(find.text('Accepter'));
+    await t.pumpAndSettle();
+    await capturer(t, '20-livreur-courses-bas');
     await t.tap(find.text('Accepter'));
     await t.pumpAndSettle();
     await t.tap(find.text("J'ai récupéré le plat"));

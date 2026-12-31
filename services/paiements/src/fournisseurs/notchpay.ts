@@ -27,6 +27,9 @@ export const URL_NOTCHPAY = 'https://api.notchpay.co';
  * puis `POST /payments/{reference}` avec le canal `cm.mtn` ou `cm.orange` : le client valide
  * sur son téléphone. Résultat par webhook signé (`payment.complete`, `payment.failed`…)
  * ou par `GET /payments/{reference}`. Le mode test dépend de la clé (`pk_test_…`).
+ *
+ * Pas de `verser` : la documentation des transferts ne prévoit pas de référence à nous, une réponse perdue
+ * pourrait donc payer un livreur deux fois. Avec Notch Pay, les gains des livreurs restent en attente.
  */
 export class NotchPay implements FournisseurPaiement {
   readonly nom = 'notchpay';

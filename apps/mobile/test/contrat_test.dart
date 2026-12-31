@@ -37,6 +37,7 @@ void main() {
     expect(StatutReservation.values.map((v) => v.valeur), e('StatutReservation'));
     expect(StatutRestaurant.values.map((v) => v.valeur), e('StatutRestaurant'));
     expect(StatutCourse.values.map((v) => v.valeur), e('StatutCourse'));
+    expect(StatutVersement.values.map((v) => v.valeur), e('StatutVersement'));
     expect(TypeProbleme.values.map((v) => v.valeur), e('TypeProbleme'));
     expect(MotifReclamation.values.map((v) => v.valeur), e('MotifReclamation'));
     expect(StatutReclamation.values.map((v) => v.valeur), e('StatutReclamation'));

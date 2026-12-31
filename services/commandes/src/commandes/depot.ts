@@ -10,7 +10,7 @@ import type {
   StatutPaiementCommande,
 } from '@resto/contracts';
 import { Base } from '../db/base.js';
-import type { DocCommande, DocCompteur } from '../db/collections.js';
+import type { DocCommande, DocCompteur, DocVerrouEspeces } from '../db/collections.js';
 import { annulableLe, type Retard, type Temps } from '../domaine/estimation.js';
 import { formaterNumero } from '../domaine/numero.js';
 import type { LigneFigee } from '../domaine/prix.js';
@@ -297,6 +297,38 @@ export class DepotCommandes {
       client_id: clientId,
       statut: 'non_remise',
       signalement_annule: false,
+    });
+  }
+
+  /** Fait attendre les autres commandes en espèces du client jusqu'à la fin de la transaction. */
+  async verrouillerEspeces(c: Acces, clientId: string) {
+    await c
+      .col<DocVerrouEspeces>('verrous_especes')
+      .modifierEtLire({ _id: clientId }, { $set: { le: new Date() } }, { upsert: true });
+  }
+
+  /**
+   * Achats payés en ligne et reçus depuis la dernière commande en espèces du client. Une commande en
+   * espèces refusée ou annulée ne compte pas ; un achat remboursé non plus.
+   */
+  async compterAchatsEnLigne(clientId: string, c: Acces = this.base.acces): Promise<number> {
+    const derniere = await commandes(c).un(
+      {
+        client_id: clientId,
+        mode_paiement: 'especes',
+        statut: { $nin: ['refusee', 'annulee'] },
+      },
+      { sort: { cree_le: -1 } },
+    );
+    const recu = {
+      nouveau: { $in: ['livree', 'servie'] as StatutCommande[] },
+      ...(derniere ? { le: { $gt: derniere.cree_le } } : {}),
+    };
+    return commandes(c).compter({
+      client_id: clientId,
+      mode_paiement: 'mobile_money',
+      statut_paiement: 'reussi',
+      historique: { $elemMatch: recu },
     });
   }
 
