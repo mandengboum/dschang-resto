@@ -7,6 +7,7 @@ import '../../etat/donnees_client.dart';
 import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/champ_quartier.dart';
 import '../../ui/composants.dart';
 import '../../ui/mouvement.dart';
 
@@ -55,7 +56,8 @@ Future<void> choisirQuartier(BuildContext context, WidgetRef ref) async {
   final quartiers = await ref.read(categoriesProvider.future);
   if (!context.mounted) return;
   final actuel = ref.read(quartierLivraisonProvider);
-  final choix = await showModalBottomSheet<String>(
+  const autre = '__autre__';
+  var choix = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
@@ -72,10 +74,19 @@ Future<void> choisirQuartier(BuildContext context, WidgetRef ref) async {
               trailing: q.code == actuel ? const Icon(Icons.check_rounded, color: Couleurs.indigo) : null,
               onTap: () => Navigator.of(c).pop(q.code),
             ),
+          ListTile(
+            title: Text(l.quartierAutre, style: texte(15, graisse: 600)),
+            trailing: const Icon(Icons.edit_outlined, color: Couleurs.indigo),
+            onTap: () => Navigator.of(c).pop(autre),
+          ),
         ],
       ),
     ),
   );
+  if (choix == autre) {
+    if (!context.mounted) return;
+    choix = await demanderAutreQuartier(context, quartiers.quartiers);
+  }
   if (choix != null) ref.read(quartierLivraisonProvider.notifier).choisir(choix);
 }
 

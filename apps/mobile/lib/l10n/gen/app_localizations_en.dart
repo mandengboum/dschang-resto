@@ -248,6 +248,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filtreQuartier => 'Neighbourhood';
 
   @override
+  String get quartierAutre => 'Other';
+
+  @override
+  String get quartierAutreNom => 'Neighbourhood name';
+
+  @override
+  String get quartierAutreErreur => 'Enter the neighbourhood name (2 to 40 characters).';
+
+  @override
   String get filtrePrix => 'Price';
 
   @override
@@ -1977,7 +1986,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoPapiersAide => 'Optional, but speeds up approval. Only visible to you and the administrator.';
 
   @override
-  String get restoChampNiu => 'NIU (tax ID number)';
+  String get restoChampCni => 'National ID card number (optional)';
+
+  @override
+  String get restoAideCni => 'Sensitive information: type NA if you prefer not to share it.';
+
+  @override
+  String get restoChampNiu => 'NIU, tax ID number (optional)';
+
+  @override
+  String get restoAideNiu => 'No NIU? Type NA or leave it empty.';
+
+  @override
+  String adminNiu(String valeur) {
+    return 'NIU: $valeur';
+  }
+
+  @override
+  String get adminCniFournie => 'ID card: provided';
+
+  @override
+  String get adminCniNa => 'ID card: NA';
 
   @override
   String get restoChampRccm => 'RCCM number (trade register)';

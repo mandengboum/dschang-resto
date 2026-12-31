@@ -12,6 +12,7 @@ import '../../etat/panier.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/choix_position.dart';
+import '../../ui/champ_quartier.dart';
 import '../../ui/composants.dart';
 import 'commun_client.dart';
 import 'fiche_plat.dart';
@@ -79,7 +80,6 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
   }
 
   Future<void> _modifierAdresse() async {
-    final l = AppLocalizations.of(context);
     final cat = await ref.read(categoriesProvider.future);
     if (!mounted) return;
     final r = await showModalBottomSheet<AdresseLivraison>(
@@ -88,7 +88,6 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       showDragHandle: true,
       builder: (_) => _FeuilleAdresse(
         quartiers: cat.quartiers,
-        langue: l.localeName,
         initiale: _adresse,
         quartierParDefaut: ref.read(quartierLivraisonProvider),
         telephoneParDefaut: ref.read(sessionProvider).utilisateur?.telephone,
@@ -570,14 +569,12 @@ class _CarteAdresse extends ConsumerWidget {
 class _FeuilleAdresse extends StatefulWidget {
   const _FeuilleAdresse({
     required this.quartiers,
-    required this.langue,
     required this.quartierParDefaut,
     this.initiale,
     this.telephoneParDefaut,
   });
 
   final List<Categorie> quartiers;
-  final String langue;
   final AdresseLivraison? initiale;
   final String quartierParDefaut;
   final String? telephoneParDefaut;
@@ -587,7 +584,15 @@ class _FeuilleAdresse extends StatefulWidget {
 }
 
 class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
-  late String _quartier = widget.initiale?.quartier ?? widget.quartierParDefaut;
+  late String? _quartier = widget.initiale?.quartier ?? _parDefaut;
+  bool _tente = false;
+
+  /// Le quartier affiché avant tout choix peut manquer dans la liste : il faut alors choisir.
+  String? get _parDefaut {
+    final q = widget.quartierParDefaut;
+    return q == quartierInitial && !widget.quartiers.any((x) => x.code == q) ? null : q;
+  }
+
   late final _adresse = TextEditingController(text: widget.initiale?.adresse);
   late final _indications = TextEditingController(text: widget.initiale?.indications);
   late final _tel = TextEditingController(
@@ -609,13 +614,14 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
     final l = AppLocalizations.of(context);
     final tel = normaliserTelephone(_tel.text);
     setState(() {
+      _tente = true;
       _erreurAdresse = _adresse.text.trim().isEmpty ? l.adresseRequise : null;
       _erreurTel = tel == null ? l.erreurTelephone : null;
     });
-    if (_erreurAdresse != null || tel == null) return;
+    if (_erreurAdresse != null || tel == null || !quartierValide(_quartier)) return;
     Navigator.of(context).pop(
       AdresseLivraison(
-        quartier: _quartier,
+        quartier: _quartier!,
         adresse: _adresse.text.trim(),
         indications: _indications.text.trim().isEmpty ? null : _indications.text.trim(),
         telephone: tel,
@@ -636,13 +642,12 @@ class _EtatFeuilleAdresse extends State<_FeuilleAdresse> {
         children: [
           Text(l.adresseTitre, style: titre(Typo.section)),
           const SizedBox(height: Espace.e16),
-          DropdownButtonFormField<String>(
-            initialValue: widget.quartiers.any((q) => q.code == _quartier) ? _quartier : null,
-            decoration: InputDecoration(labelText: l.filtreQuartier),
-            items: [
-              for (final q in widget.quartiers) DropdownMenuItem(value: q.code, child: Text(q.libelle(widget.langue))),
-            ],
-            onChanged: (v) => setState(() => _quartier = v ?? _quartier),
+          ChampQuartier(
+            quartiers: widget.quartiers,
+            valeur: _quartier,
+            libelle: l.filtreQuartier,
+            tente: _tente,
+            onChanged: (v) => setState(() => _quartier = v),
           ),
           const SizedBox(height: Espace.e12),
           TextField(

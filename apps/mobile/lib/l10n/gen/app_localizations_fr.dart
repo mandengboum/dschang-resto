@@ -248,6 +248,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get filtreQuartier => 'Quartier';
 
   @override
+  String get quartierAutre => 'Autre';
+
+  @override
+  String get quartierAutreNom => 'Nom du quartier';
+
+  @override
+  String get quartierAutreErreur => 'Écrivez le nom du quartier (2 à 40 caractères).';
+
+  @override
   String get filtrePrix => 'Prix';
 
   @override
@@ -1992,7 +2001,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Facultatif, mais accélère la validation. Visible seulement par vous et l\'administrateur.';
 
   @override
-  String get restoChampNiu => 'NIU (numéro d\'identifiant unique)';
+  String get restoChampCni => 'N° de CNI (facultatif)';
+
+  @override
+  String get restoAideCni => 'Information sensible : écrivez NA si vous ne souhaitez pas la donner.';
+
+  @override
+  String get restoChampNiu => 'NIU, numéro d\'identifiant unique (facultatif)';
+
+  @override
+  String get restoAideNiu => 'Pas de NIU ? Écrivez NA ou laissez vide.';
+
+  @override
+  String adminNiu(String valeur) {
+    return 'NIU : $valeur';
+  }
+
+  @override
+  String get adminCniFournie => 'CNI : fournie';
+
+  @override
+  String get adminCniNa => 'CNI : NA';
 
   @override
   String get restoChampRccm => 'N° RCCM (registre du commerce)';

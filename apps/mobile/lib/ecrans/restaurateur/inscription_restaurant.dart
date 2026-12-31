@@ -9,6 +9,7 @@ import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/choix_position.dart';
+import '../../ui/champ_quartier.dart';
 import '../../ui/composants.dart';
 import '../../ui/photos.dart';
 import '../../ui/videos.dart';
@@ -233,7 +234,7 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
       if (_nom.text.trim().isEmpty) l.restoChampNom,
       if (_adresse.text.trim().isEmpty) l.restoChampAdresse,
       if (_position == null) l.positionResto,
-      if (_quartier == null) l.restoChampQuartier,
+      if (!quartierValide(_quartier)) l.restoChampQuartier,
       if (_cuisines.isEmpty) l.restoChampCuisines,
       if (tel == null) l.profilTelephone,
       if (_horaires.isEmpty) l.restoChampHoraires,
@@ -374,7 +375,6 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cat = ref.watch(categoriesProvider);
-    final langue = l.localeName;
     String? requis(bool ok) => _tente && !ok ? l.champRequis : null;
     void maj(String _) => _tente ? setState(() {}) : null;
 
@@ -412,10 +412,11 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
           data: (c) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: _quartier,
-                decoration: InputDecoration(labelText: l.restoChampQuartier, errorText: requis(_quartier != null)),
-                items: [for (final q in c.quartiers) DropdownMenuItem(value: q.code, child: Text(q.libelle(langue)))],
+              ChampQuartier(
+                quartiers: c.quartiers,
+                valeur: _quartier,
+                libelle: l.restoChampQuartier,
+                tente: _tente,
                 onChanged: (v) => setState(() => _quartier = v),
               ),
               const SizedBox(height: Espace.e16),
@@ -554,13 +555,18 @@ class _EtatFormulaireRestaurant extends ConsumerState<FormulaireRestaurant> {
         TextField(
           controller: _respCni,
           textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(labelText: l.livreurChampCni),
+          decoration: InputDecoration(labelText: l.restoChampCni, helperText: l.restoAideCni, helperMaxLines: 2),
         ),
         _section(l.restoSectionPapiers, aide: l.restoPapiersAide),
         TextField(
           controller: _niu,
           textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(labelText: l.restoChampNiu, hintText: 'M012345678901A'),
+          decoration: InputDecoration(
+            labelText: l.restoChampNiu,
+            hintText: 'M012345678901A',
+            helperText: l.restoAideNiu,
+            helperMaxLines: 2,
+          ),
         ),
         const SizedBox(height: Espace.e12),
         TextField(
