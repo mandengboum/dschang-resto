@@ -3808,10 +3808,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get adminAvertissementMaintenir => 'Keep the warning';
+  String get adminAvertissementMaintenir => 'Decline';
 
   @override
-  String get adminAvertissementAnnuler => 'Accept the reason';
+  String get adminAvertissementAnnuler => 'Accept';
 
   @override
   String get ventesBons => 'Late-delivery vouchers you pay';

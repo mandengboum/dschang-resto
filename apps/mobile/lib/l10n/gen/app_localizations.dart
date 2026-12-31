@@ -6704,13 +6704,13 @@ abstract class AppLocalizations {
   /// No description provided for @adminAvertissementMaintenir.
   ///
   /// In fr, this message translates to:
-  /// **'Garder l\'avertissement'**
+  /// **'Refuser'**
   String get adminAvertissementMaintenir;
 
   /// No description provided for @adminAvertissementAnnuler.
   ///
   /// In fr, this message translates to:
-  /// **'Accepter la raison'**
+  /// **'Accepter'**
   String get adminAvertissementAnnuler;
 
   /// No description provided for @ventesBons.

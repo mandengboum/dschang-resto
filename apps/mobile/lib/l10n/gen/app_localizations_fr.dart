@@ -3846,10 +3846,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get adminAvertissementMaintenir => 'Garder l\'avertissement';
+  String get adminAvertissementMaintenir => 'Refuser';
 
   @override
-  String get adminAvertissementAnnuler => 'Accepter la raison';
+  String get adminAvertissementAnnuler => 'Accepter';
 
   @override
   String get ventesBons => 'Bons de retard à votre charge';

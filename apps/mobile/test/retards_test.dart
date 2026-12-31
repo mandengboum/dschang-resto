@@ -130,7 +130,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Junior K.'), findsOneWidget);
     expect(find.text('Pluie'), findsOneWidget);
-    await t.tap(find.text('Accepter la raison'));
+    await t.tap(find.text('Accepter'));
     await t.pumpAndSettle();
     expect(find.text('Rien à examiner'), findsOneWidget);
     await t.tap(find.text('Tous'));
