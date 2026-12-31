@@ -1,4 +1,5 @@
 import 'package:dschang_saveurs/api/api_simulee.dart';
+import 'package:dschang_saveurs/api/erreur_api.dart';
 import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/app.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
@@ -27,11 +28,15 @@ void main() {
 
   late ApiSimulee api;
 
-  Future<void> lancer(WidgetTester t) async {
+  Future<void> lancer(WidgetTester t, {int achatsAvantEspeces = 0}) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(seconds: 2));
+    api = ApiSimulee(
+      latence: Duration.zero,
+      pasSuivi: const Duration(seconds: 2),
+      achatsAvantEspeces: achatsAvantEspeces,
+    );
     await t.pumpWidget(
       ProviderScope(
         overrides: [
@@ -101,6 +106,70 @@ void main() {
     await t.pump();
     expect(find.text('En préparation'), findsOneWidget);
 
+    await fermer(t);
+  });
+
+  testWidgets('espèces proposées une fois tous les 2 achats en ligne', (t) async {
+    await lancer(t, achatsAvantEspeces: 2);
+    final r = (await t.runAsync(() => api.listerRestaurants()))!.elements.firstWhere((r) => r.nom == 'Chez Mama Ngo');
+    final plat = (await t.runAsync(() => api.lireRestaurant(r.id)))!.carte.firstWhere((p) => p.disponible);
+    Future<Commande> commander(ModePaiement m) => api.passerCommande(
+      CommandeSaisie(
+        restaurantId: r.id,
+        mode: ModeCommande.emporter,
+        modePaiement: m,
+        lignes: [LigneSaisie(platId: plat.id, quantite: 1)],
+      ),
+      cleIdempotence: UniqueKey().toString(),
+    );
+    Future<void> ouvrirPanier() async {
+      await t.tap(find.text('Voir le panier'));
+      await t.pumpAndSettle();
+      await t.dragUntilVisible(find.text('Espèces à la livraison'), find.byType(ListView), const Offset(0, -200));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Espèces à la livraison'));
+      await t.pumpAndSettle();
+    }
+
+    await t.tap(find.text('Chez Mama Ngo').first);
+    await t.pumpAndSettle();
+    await t.tap(ajouter('Ndolé crevettes'));
+    await t.pumpAndSettle();
+    await ouvrirPanier();
+    expect(find.text('Encore 2 achats payés en ligne et reçus pour pouvoir payer en espèces.'), findsOneWidget);
+    expect(find.text('Commander'), findsNothing, reason: 'le choix reste sur Mobile Money');
+    await t.tap(find.bySemanticsLabel('Retour'));
+    await t.pumpAndSettle();
+
+    // Deux achats en ligne, payés puis retirés.
+    await t.runAsync(() async {
+      final achats = [for (var i = 0; i < 2; i++) await commander(ModePaiement.mobileMoney)];
+      for (final a in achats) {
+        await api.initierPaiement(
+          commandeId: a.id,
+          operateur: Operateur.mtn,
+          telephone: '+237690123441',
+          cleIdempotence: UniqueKey().toString(),
+        );
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 3200));
+      for (final a in achats) {
+        await api.changerStatutCommande(a.id, StatutCommande.servie);
+      }
+    });
+    await t.pumpAndSettle();
+    await ouvrirPanier();
+    expect(find.text('Possible une fois tous les 2 achats en ligne.'), findsOneWidget);
+    expect(find.text('Commander'), findsOneWidget);
+
+    await t.runAsync(() async {
+      await commander(ModePaiement.especes);
+      await expectLater(
+        commander(ModePaiement.especes),
+        throwsA(isA<ErreurApi>().having((e) => e.code, 'code', 'ESPECES_APRES_ACHATS')),
+      );
+    });
+    await t.pump(const Duration(seconds: 4));
     await fermer(t);
   });
 

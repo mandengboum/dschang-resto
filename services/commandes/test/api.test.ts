@@ -166,7 +166,7 @@ describe('API Commandes', () => {
         sousTotal: 5500,
         fraisLivraison: 500,
         total: 6000,
-        commission: 275,
+        commission: 0,
         // Lignes aux prix figés, sans les notes du client (vue de lecture d'Avis et rapports).
         lignes: [
           { platId: NDOLE, nom: 'Ndolé crevettes', quantite: 2, prixUnitaire: 2500 },

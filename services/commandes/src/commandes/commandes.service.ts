@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ajouterEvenement, type Acces } from '@resto/base-mongo';
 import {
+  ACHATS_EN_LIGNE_AVANT_ESPECES,
   SIGNALEMENTS_BLOCAGE,
   SIGNALEMENTS_SANS_ESPECES,
   type ModeCommande,
@@ -38,6 +39,19 @@ export interface DemandeCommande {
   table?: string;
 }
 
+export interface EtatEspeces {
+  disponible: boolean;
+  achatsRequis: number;
+  achatsManquants: number;
+  raison?: 'achats' | 'non_remises';
+}
+
+/** Achats en ligne demandés avant chaque paiement en espèces ; 0 : espèces toujours permises. */
+function achatsRequis(): number {
+  const n = Number(process.env.ACHATS_EN_LIGNE_AVANT_ESPECES || ACHATS_EN_LIGNE_AVANT_ESPECES);
+  return Number.isInteger(n) && n >= 0 ? n : ACHATS_EN_LIGNE_AVANT_ESPECES;
+}
+
 @Injectable()
 export class CommandesService {
   constructor(
@@ -50,6 +64,33 @@ export class CommandesService {
     if (estAdmin(identite)) return true;
     if (!identite.roles.includes('restaurateur')) return false;
     return this.restaurants.estProprietaire(restaurantId, identite.utilisateurId);
+  }
+
+  /** GET /commandes/especes : le client peut-il payer sa prochaine commande en espèces ? */
+  async etatEspeces(identite: Identite): Promise<EtatEspeces> {
+    exigerRole(identite, 'client');
+    const requis = achatsRequis();
+    const signalements = await this.depot.compterSignalements(identite.utilisateurId);
+    if (signalements >= SIGNALEMENTS_SANS_ESPECES) {
+      return {
+        disponible: false,
+        achatsRequis: requis,
+        achatsManquants: 0,
+        raison: 'non_remises',
+      };
+    }
+    const achatsManquants = await this.achatsManquants(identite.utilisateurId, requis);
+    return {
+      disponible: achatsManquants === 0,
+      achatsRequis: requis,
+      achatsManquants,
+      ...(achatsManquants > 0 ? { raison: 'achats' as const } : {}),
+    };
+  }
+
+  private async achatsManquants(clientId: string, requis: number, c?: Acces): Promise<number> {
+    if (requis === 0) return 0;
+    return Math.max(0, requis - (await this.depot.compterAchatsEnLigne(clientId, c)));
   }
 
   async passer(
@@ -71,9 +112,18 @@ export class CommandesService {
       demande.mode,
       demande.lignes,
       demande.livraison?.quartier,
+      demande.modePaiement,
     );
 
+    const requis = achatsRequis();
     const commande = await this.depot.base.transaction(async (c) => {
+      if (demande.modePaiement === 'especes' && requis > 0) {
+        await this.depot.verrouillerEspeces(c, identite.utilisateurId);
+        const achatsManquants = await this.achatsManquants(identite.utilisateurId, requis, c);
+        if (achatsManquants > 0) {
+          throw new ErreurMetier('ESPECES_APRES_ACHATS', { achatsManquants });
+        }
+      }
       const creee = await this.depot.inserer(
         c,
         {

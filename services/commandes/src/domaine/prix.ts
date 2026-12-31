@@ -1,5 +1,6 @@
 import {
   calculerCommission,
+  type ModePaiement,
   type ModeCommande,
   type MontantXaf,
   type RequetesInternes,
@@ -40,6 +41,7 @@ export function figerCommande(
   mode: ModeCommande,
   lignes: LigneSaisie[],
   quartier?: string,
+  modePaiement: ModePaiement = 'mobile_money',
 ): Montants {
   if (carte.statut !== 'valide' || !carte.restaurantOuvert) {
     throw new ErreurMetier('RESTAURANT_FERME');
@@ -85,6 +87,7 @@ export function figerCommande(
     fraisLivraison,
     total: sousTotal + fraisLivraison,
     // Commission sur le sous-total, hors frais de livraison (décision de contrat du 15/12).
-    commission: calculerCommission(sousTotal),
+    // Rien sur les espèces : l'argent ne passe pas par la plateforme.
+    commission: modePaiement === 'especes' ? 0 : calculerCommission(sousTotal),
   };
 }

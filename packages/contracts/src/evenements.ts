@@ -195,6 +195,18 @@ export interface ChargesUtiles {
     reponse?: string;
   };
 
+  /**
+   * Gain d'une course à envoyer par la plateforme sur le compte Mobile Money du livreur (Paiements).
+   * Un seul par course. Rien pour la part que le livreur a déjà gardée en espèces.
+   */
+  'livraisons.gain.a_verser': {
+    courseId: Uuid;
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    livreurId: Uuid;
+    montant: MontantXaf;
+  };
+
   'avis.avis.publie': {
     avisId: Uuid;
     restaurantId: Uuid;
@@ -279,11 +291,25 @@ export interface ChargesUtiles {
     montant: MontantXaf;
     operateur: Operateur;
   };
+  /** Gain envoyé au livreur. */
+  'paiements.versement.reussi': VersementLivreur & { operateur: Operateur };
+  /**
+   * Le livreur doit agir : aucun numéro Mobile Money (`COMPTE_MANQUANT`) ou numéro refusé. Publié une
+   * fois par course ; Paiements continue d'essayer.
+   */
+  'paiements.versement.echoue': VersementLivreur & { raison: string };
   /** Paiement d'une réservation : mêmes étapes que celui d'une commande, sur des sujets séparés. */
   'paiements.reservation.initie': PaiementReservation;
   'paiements.reservation.reussi': PaiementReservation & { referenceAgregateur: string };
   'paiements.reservation.echoue': PaiementReservation & { raison: string };
   'paiements.reservation.rembourse': PaiementReservation;
+}
+
+export interface VersementLivreur {
+  courseId: Uuid;
+  commandeId: Uuid;
+  livreurId: Uuid;
+  montant: MontantXaf;
 }
 
 export interface PaiementReservation {
@@ -327,6 +353,8 @@ export const SUJETS: readonly SujetEvenement[] = [
   'paiements.paiement.reussi',
   'paiements.paiement.echoue',
   'paiements.paiement.rembourse',
+  'paiements.versement.reussi',
+  'paiements.versement.echoue',
   'paiements.reservation.initie',
   'paiements.reservation.reussi',
   'paiements.reservation.echoue',
@@ -342,6 +370,7 @@ export const SUJETS: readonly SujetEvenement[] = [
   'livraisons.probleme.signale',
   'livraisons.reclamation.ouverte',
   'livraisons.reclamation.tranchee',
+  'livraisons.gain.a_verser',
   'avis.avis.publie',
   'avis.avis.masque',
   'avis.reponse.publiee',
@@ -472,6 +501,12 @@ export interface RequetesInternesSprint2 {
     reponse: {
       livreurs: { livreurId: Uuid; nom: string; type: TypeLivreur; disponible: boolean }[];
     };
+  };
+  /** Paiements → Livraisons : compte Mobile Money où verser les gains ; absent s'il n'est pas renseigné.
+   * Erreur : `LIVREUR_INTROUVABLE`. */
+  'livraisons.livreur.compte': {
+    requete: { livreurId: Uuid };
+    reponse: { mobileMoney?: { operateur: Operateur; numero: string } };
   };
   /** Livraisons → Comptes : ajoute un rôle (`livreur`) à un compte, désigné par son id ou son téléphone.
    * Par téléphone, le compte est créé s'il n'existe pas (livreur ajouté par un restaurant).

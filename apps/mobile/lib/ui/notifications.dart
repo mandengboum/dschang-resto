@@ -23,12 +23,14 @@ import 'composants.dart';
   'paiement_rembourse' ||
   'commande_remboursee' ||
   'restaurant_decide' ||
-  'livreur_decide' => (Icons.verified_outlined, Couleurs.feuilleClair, Couleurs.feuilleTexte),
+  'livreur_decide' ||
+  'gain_verse' => (Icons.verified_outlined, Couleurs.feuilleClair, Couleurs.feuilleTexte),
   'commande_annulee_client' ||
   'reservation_annulee_client' ||
   'paiement_echoue' ||
   'course_refusee' ||
   'code_bloque' ||
+  'gain_bloque' ||
   'livraison_probleme' ||
   'livraison_non_remise' ||
   'course_non_remise' => (Icons.error_outline_rounded, Couleurs.pimentClair, Couleurs.pimentTexte),

@@ -5,6 +5,7 @@ import 'package:dschang_saveurs/api/erreur_api.dart';
 import 'package:dschang_saveurs/api/modeles.dart';
 import 'package:dschang_saveurs/api/modeles_sprint2.dart';
 import 'package:dschang_saveurs/app.dart';
+import 'package:dschang_saveurs/ecrans/livreur/gain_course.dart' show adresseItineraire;
 import 'package:dschang_saveurs/etat/fichiers.dart';
 import 'package:dschang_saveurs/etat/fournisseurs.dart';
 import 'package:dschang_saveurs/etat/preferences.dart';
@@ -242,8 +243,10 @@ void main() {
       expect(find.text('Bonjour Paul'), findsOneWidget);
       expect(find.text('Courses proposées'), findsOneWidget);
 
+      await voir(t, find.text('Accepter'));
       await t.tap(find.text('Accepter'));
       await t.pumpAndSettle();
+      await voir(t, find.text("J'ai récupéré la commande"));
       expect(find.text("J'ai récupéré la commande"), findsOneWidget);
       await t.tap(find.text("J'ai récupéré la commande"));
       await t.pumpAndSettle();
@@ -266,6 +269,53 @@ void main() {
       await fermer(t);
     });
 
+    testWidgets("voit le montant, la commande et le trajet avant d'accepter", (t) async {
+      await lancer(t, 'Livreur');
+      final proposee = (await appel(t, () => api.listerMesCourses(enCours: true))).single;
+      expect(proposee.telephoneClient, isNull, reason: "caché tant que la course n'est pas acceptée");
+      expect(find.text('Vous gagnez'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'Vous gardez \d+\sFCFA et remettez')), findsOneWidget);
+      await voir(t, find.text('La commande'));
+      expect(find.textContaining('3 × '), findsOneWidget);
+      await voir(t, find.text("Voir l'itinéraire"));
+      expect(find.byType(CarteOsm), findsOneWidget);
+      expect(find.textContaining("à vol d'oiseau"), findsOneWidget);
+      final acceptee = await appel(t, () => api.changerStatutCourse(proposee.id, StatutCourse.acceptee));
+      expect(acceptee.telephoneClient, isNotNull);
+      await fermer(t);
+    });
+
+    test("l'itinéraire part du restaurant avant d'accepter, puis de la position du livreur", () {
+      Course k(StatutCourse s) =>
+          Course(id: 'k', commandeId: 'c', restaurantId: 'r', statut: s, position: const Position(5.43, 10.05));
+      const resto = Position(5.44, 10.06);
+      Map<String, String>? q(StatutCourse s) => adresseItineraire(k(s), resto)?.queryParameters;
+      expect(q(StatutCourse.proposee), {'api': '1', 'origin': '5.44,10.06', 'destination': '5.43,10.05'});
+      expect(q(StatutCourse.acceptee), {'api': '1', 'destination': '5.44,10.06'});
+      expect(q(StatutCourse.recuperee), {'api': '1', 'destination': '5.43,10.05'});
+      expect(q(StatutCourse.livree), isNull);
+    });
+
+    testWidgets('change le compte Mobile Money qui reçoit ses gains', (t) async {
+      await lancer(t, 'Livreur');
+      await onglet(t, 'Profil');
+      await voir(t, find.text('Compte où recevoir vos gains'));
+      await t.tap(find.text('Modifier').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Orange Money'));
+      await t.enterText(find.widgetWithText(TextField, 'Numéro Mobile Money'), '699');
+      await t.tap(find.text('Enregistrer'));
+      await t.pumpAndSettle();
+      expect(find.text('Compte où recevoir vos gains'), findsNWidgets(2), reason: 'numéro refusé, la feuille reste');
+      await t.enterText(find.widgetWithText(TextField, 'Numéro Mobile Money'), '699 00 11 22');
+      await t.tap(find.text('Enregistrer'));
+      await t.pumpAndSettle();
+      final m = (await appel(t, () => api.lireMonProfilLivreur())).dossier.mobileMoney!;
+      expect((m.operateur, m.numero), (OperateurMobileMoney.orange, '+237699001122'));
+      expect(find.textContaining('+237699001122'), findsOneWidget);
+      await fermer(t);
+    });
+
     testWidgets('passe hors ligne ; consulte ses gains', (t) async {
       await lancer(t, 'Livreur');
       await t.tap(find.byType(Switch));
@@ -274,6 +324,8 @@ void main() {
 
       await onglet(t, 'Historique');
       expect(find.text('Gains'), findsOneWidget);
+      expect(find.text('Reçu par Mobile Money'), findsOneWidget);
+      expect(find.text('Espèces à remettre aux restaurants'), findsOneWidget);
       expect(find.text('Courses terminées'), findsOneWidget);
       await voir(t, find.text('Livrée').first);
       expect(find.text('Livrée'), findsWidgets);
@@ -285,8 +337,7 @@ void main() {
     testWidgets('demande à travailler avec un restaurant depuis son profil', (t) async {
       await lancer(t, 'Livreur');
       await onglet(t, 'Profil');
-      await t.ensureVisible(find.text('Demander à travailler avec un restaurant'));
-      await t.pumpAndSettle();
+      await voir(t, find.text('Demander à travailler avec un restaurant'));
       await t.tap(find.text('Demander à travailler avec un restaurant'));
       await t.pumpAndSettle();
       expect(find.textContaining('le restaurateur reçoit votre demande'), findsOneWidget);
@@ -511,7 +562,7 @@ void main() {
       final semaine = await api.lireStatistiquesGlobales(du: il7, au: auj);
       expect(semaine.commandes, greaterThan(jour.commandes));
       expect(semaine.parJour, hasLength(7));
-      expect(semaine.commissions, inInclusiveRange(1, semaine.chiffreAffaires * 5 ~/ 100));
+      expect(semaine.commissions, inInclusiveRange(1, semaine.chiffreAffaires * 75 ~/ 1000));
       expect(semaine.net, semaine.chiffreAffaires - semaine.commissions);
       await expectLater(
         api.lireStatistiquesGlobales(du: auj, au: il7),

@@ -37,7 +37,12 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(hours: 1), delaiProbleme: delai);
+    api = ApiSimulee(
+      latence: Duration.zero,
+      pasSuivi: const Duration(hours: 1),
+      delaiProbleme: delai,
+      achatsAvantEspeces: 0,
+    );
     await t.pumpWidget(
       ProviderScope(
         overrides: [
@@ -108,7 +113,9 @@ void main() {
       await t.pump();
       await toucher(t, 'Confirmer la livraison');
       expect(find.textContaining('Course terminée'), findsOneWidget);
+      expect(find.textContaining('gardés sur les espèces'), findsOneWidget);
       final fin = await appel(t, () => api.lireCourseCommande(k.commandeId));
+      expect((fin.gain!.especes, fin.gain!.aVerser), (k.fraisLivraison, 0));
       expect(fin.probleme!.statut, StatutProbleme.resolu);
       await fermer(t);
     });
@@ -126,6 +133,8 @@ void main() {
       final apres = await appel(t, () => api.lireMesGains(du: jour.$1, au: jour.$2));
       expect(apres.total, avant.total + k.fraisLivraison!);
       expect(apres.especesEncaissees, avant.especesEncaissees);
+      expect(apres.enAttente, avant.enAttente + k.fraisLivraison!, reason: 'versé après le délai de réclamation');
+      expect(find.textContaining('envoyés 7 jours après la course'), findsOneWidget);
       expect((await appel(t, () => api.lireCommande(k.commandeId))).statut, StatutCommande.nonRemise);
       await fermer(t);
     });
@@ -179,7 +188,8 @@ void main() {
     await lancer(t, 'Restaurateur');
     ouvrir(t, '/restaurateur/paie-livreurs');
     await t.pumpAndSettle();
-    expect(find.text('Paie des livreurs'), findsOneWidget);
+    expect(find.text('Gains des livreurs'), findsOneWidget);
+    expect(find.textContaining("vous n'avez rien à verser"), findsOneWidget);
     expect(find.text('Semaine en cours'), findsOneWidget);
     await t.tap(find.byTooltip('Semaine précédente'));
     await t.pumpAndSettle();

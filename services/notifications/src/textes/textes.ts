@@ -58,6 +58,8 @@ export type Gabarit =
   | { type: 'reclamation_a_trancher'; motif: MotifReclamation }
   | { type: 'reclamation_tranchee'; acceptee: boolean; remboursee: boolean; reponse?: string }
   | { type: 'course_refusee' }
+  | { type: 'gain_verse'; montant: number }
+  | { type: 'gain_bloque'; montant: number }
   | { type: 'restaurant_a_valider'; restaurant: string }
   | {
       type: 'restaurant_decide';
@@ -280,6 +282,26 @@ export function composer(g: Gabarit, langue: Langue): Message {
             texte: resto(g.restaurant, 'une livraison vous est proposée.'),
           }
         : { titre: 'New delivery', texte: resto(g.restaurant, 'a delivery is offered to you.') };
+    case 'gain_verse':
+      return fr
+        ? {
+            titre: 'Gain versé',
+            texte: `${xaf(g.montant, langue)} envoyés sur votre compte Mobile Money.`,
+          }
+        : {
+            titre: 'Earnings paid',
+            texte: `${xaf(g.montant, langue)} sent to your Mobile Money account.`,
+          };
+    case 'gain_bloque':
+      return fr
+        ? {
+            titre: 'Gain en attente',
+            texte: `Nous n’avons pas pu vous envoyer ${xaf(g.montant, langue)}. Vérifiez votre numéro Mobile Money dans votre profil.`,
+          }
+        : {
+            titre: 'Earnings on hold',
+            texte: `We could not send you ${xaf(g.montant, langue)}. Check your Mobile Money number in your profile.`,
+          };
     case 'code_bloque':
       return fr
         ? {

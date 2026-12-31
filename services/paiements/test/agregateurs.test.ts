@@ -179,6 +179,27 @@ test('CamPay : remboursement = retrait vers le numéro relu, référence externe
   assert.equal((await c.lireStatutRemboursement('CW-1')).statut, 'reussi');
 });
 
+test('CamPay : gain d’un livreur = retrait vers son numéro, avec notre référence', async () => {
+  const referenceId = randomUUID();
+  const { c, appels } = campay({
+    'POST /api/withdraw/': () => ({ corps: { reference: 'CW-2', status: 'PENDING' } }),
+    'GET /api/transaction/CW-2/': () => ({ corps: { status: 'FAILED', reason: 'Solde' } }),
+  });
+  const r = await c.verser({
+    referenceId,
+    montant: 500,
+    operateur: 'mtn',
+    telephone: '+237670000001',
+  });
+  assert.equal(r.referenceAgregateur, 'CW-2');
+  const corps = appels.at(-1)!.body as Record<string, string>;
+  assert.deepEqual(
+    [corps.amount, corps.to, corps.external_reference],
+    ['500', '237670000001', referenceId],
+  );
+  assert.deepEqual(await c.lireStatutVersement('CW-2'), { statut: 'echoue', raison: 'Solde' });
+});
+
 test('CamPay : numéro du payeur illisible → aucun retrait', async () => {
   const { c, appels } = campay({
     'GET /api/transaction/CP-1/': () => ({ corps: { status: 'SUCCESSFUL' } }),

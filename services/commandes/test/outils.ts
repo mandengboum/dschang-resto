@@ -86,6 +86,8 @@ export interface Contexte {
 
 export async function demarrer(): Promise<Contexte> {
   process.env.OUTBOX_INTERVALLE_MS = '0';
+  // Les autres tests paient librement en espèces ; `especes.test.ts` vérifie la règle.
+  process.env.ACHATS_EN_LIGNE_AVANT_ESPECES ??= '0';
   const base = new Base(BASE_TEST);
   await base.migrer();
   await base.vider();

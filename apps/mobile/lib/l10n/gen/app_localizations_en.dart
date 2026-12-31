@@ -96,7 +96,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get erreurPaiementEnAttente => 'The payment isn\'t confirmed yet.';
 
   @override
-  String get erreurPaiementEchoue => 'The payment failed. Try again or pay cash.';
+  String get erreurPaiementEchoue => 'The payment failed. Please try again.';
 
   @override
   String get erreurCreneauComplet => 'This time slot is full. Pick another time.';
@@ -1119,7 +1119,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String livreurEspecesEncaissees(String montant) {
-    return 'Cash collected: $montant to hand over';
+    return 'Cash received from customers: $montant';
   }
 
   @override
@@ -1579,7 +1579,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authAtoutReserver => 'Book your table in seconds.';
 
   @override
-  String get authAtoutPayer => 'Pay with MTN MoMo, Orange Money or cash.';
+  String get authAtoutPayer => 'Pay with MTN MoMo or Orange Money.';
 
   @override
   String get champCodeSms => 'Code received by SMS (6 digits)';
@@ -1894,7 +1894,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get livreurErreurZones => 'Choose at least one neighbourhood.';
 
   @override
-  String get livreurMomoAide => 'To receive your earnings.';
+  String get livreurMomoAide => 'The platform sends your earnings here.';
 
   @override
   String get livreurPaiementAide => 'The number you want to be paid on.';
@@ -2409,7 +2409,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aidePayerR =>
-      'With MTN Mobile Money, Orange Money or cash. With Mobile Money, confirm the payment on your phone with your PIN. Never share your PIN with anyone.';
+      'With MTN Mobile Money or Orange Money: confirm the payment on your phone with your PIN. Never share your PIN with anyone. You can also pay in cash, once for every 2 purchases paid online and received.';
 
   @override
   String get aideSuivreQ => 'Where is my order?';
@@ -2811,7 +2811,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ventesNetAide =>
-      'Completed sales minus commissions. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.';
+      'Completed sales minus commissions: 7.5% of the price of dishes paid online, nothing on cash. If you decline or cancel a paid order, the customer is refunded in full and you still owe the commission. If they cancel before you accept, you pay nothing.';
 
   @override
   String restoRefusPayee(String montant) {
@@ -3062,7 +3062,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bienvenuePaiementTitre => 'Pay the way you like';
 
   @override
-  String get bienvenuePaiementTexte => 'With MTN MoMo, Orange Money or cash.';
+  String get bienvenuePaiementTexte => 'With MTN MoMo or Orange Money. Cash too, once every 2 online purchases.';
 
   @override
   String bienvenueEtape(int numero, int total) {
@@ -3276,13 +3276,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get paieTitre => 'Courier pay';
+  String get paieTitre => 'Courier earnings';
 
   @override
-  String get paieAVerser => 'To pay your couriers';
+  String get paieAVerser => 'Your couriers\' earnings';
 
   @override
-  String get paieAide => 'You pay your couriers yourself. The app only does the calculation.';
+  String get paieAide => 'The platform pays them, you have nothing to pay.';
 
   @override
   String get paieSemaineEnCours => 'Current week';
@@ -3302,11 +3302,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String paieDontNonRemises(String nombre) {
     return 'including $nombre not handed over';
-  }
-
-  @override
-  String paieEspeces(String montant) {
-    return 'Cash collected from customers for you: $montant';
   }
 
   @override
@@ -3379,7 +3374,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminReclamationEspeces => 'Cash order: the app cannot refund it.';
 
   @override
-  String get adminReclamationRetirerGain => 'Do not pay the courier for this delivery';
+  String get adminReclamationRetirerGain => 'Withdraw the courier\'s pay, if not sent yet';
 
   @override
   String get adminReclamationEnCours => 'The delivery is still in progress. You can settle this once it ends.';
@@ -3408,11 +3403,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'In the delivery, tap “The customer is not giving the code” near their address and take a photo. After 10 minutes without the code, the delivery closes by itself and your pay is counted. Bring the meal back to the restaurant.';
 
   @override
-  String get aideRestoPaieQ => 'How do I pay my couriers?';
+  String get aideRestoPaieQ => 'Who pays my couriers?';
 
   @override
   String get aideRestoPaieR =>
-      'In Couriers, open “Courier pay”: the amount owed to each one is calculated week by week. You pay them yourself, in cash or by Mobile Money.';
+      'The platform. You choose the delivery amount in your restaurant details, and the courier receives it in full. If the customer pays in cash, the courier keeps that amount and hands you the rest. In Couriers, “Courier earnings” shows the amounts week by week.';
 
   @override
   String get aideAdminReclamationQ => 'How do I settle a complaint?';
@@ -3420,4 +3415,121 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aideAdminReclamationR =>
       'From the dashboard, open Complaints. Compare both accounts, then side with the customer or decline. Nothing is blocked while waiting for your decision.';
+
+  @override
+  String get offreGain => 'You earn';
+
+  @override
+  String get offreGainMomo => 'Sent to your Mobile Money account as soon as the delivery is confirmed.';
+
+  @override
+  String offreGainEspeces(String total, String gain, String reste) {
+    return 'The customer pays $total in cash. You keep $gain and hand $reste to the restaurant.';
+  }
+
+  @override
+  String get offreContenu => 'The order';
+
+  @override
+  String get offreItineraire => 'See the route';
+
+  @override
+  String offreDistance(String distance) {
+    return '$distance as the crow flies';
+  }
+
+  @override
+  String get offreSansPosition => 'The customer has not placed their address on the map.';
+
+  @override
+  String get offreItineraireErreur => 'Could not open the route.';
+
+  @override
+  String gainEspeces(String montant) {
+    return '$montant kept from the cash';
+  }
+
+  @override
+  String gainVerse(String montant) {
+    return '$montant sent to your Mobile Money account';
+  }
+
+  @override
+  String gainEnCours(String montant) {
+    return 'Sending $montant to your Mobile Money account';
+  }
+
+  @override
+  String gainBloque(String montant) {
+    return '$montant on hold: check your Mobile Money number in your profile';
+  }
+
+  @override
+  String gainRetenu(String montant) {
+    return '$montant sent 7 days after the delivery, unless the customer complains';
+  }
+
+  @override
+  String get gainAnnule => 'Pay withdrawn by the administrator';
+
+  @override
+  String get gainsVerse => 'Received by Mobile Money';
+
+  @override
+  String get gainsEnAttente => 'Still to receive';
+
+  @override
+  String get gainsARemettre => 'Cash to hand to restaurants';
+
+  @override
+  String get momoManquant => 'Add your Mobile Money number to receive your earnings.';
+
+  @override
+  String get momoAjouter => 'Add my number';
+
+  @override
+  String get momoTitre => 'Account for your earnings';
+
+  @override
+  String get momoEnregistre => 'Number saved.';
+
+  @override
+  String paieARemettre(String montant) {
+    return 'Cash to hand to you: $montant';
+  }
+
+  @override
+  String get restoFraisAide =>
+      'This amount goes in full to the courier. The more attractive it is, the faster you find one.';
+
+  @override
+  String restoCourseGain(String montant) {
+    return 'The courier earns $montant, paid by the platform.';
+  }
+
+  @override
+  String get aideLivreurGainQ => 'How am I paid?';
+
+  @override
+  String get aideLivreurGainR =>
+      'You see the amount before accepting. If the customer paid by Mobile Money, the platform sends it to your account as soon as you enter their code. If they pay in cash, you keep your pay and hand the rest to the restaurant.';
+
+  @override
+  String especesManquants(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n more purchases paid online and received before you can pay in cash.',
+      one: '1 more purchase paid online and received before you can pay in cash.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String especesRegle(int n) {
+    return 'Available once every $n online purchases.';
+  }
+
+  @override
+  String get especesUnRestaurant => 'To pay in cash, order from one restaurant at a time.';
 }

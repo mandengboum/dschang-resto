@@ -41,7 +41,7 @@ enum Langue with ValeurApi {
 
 /// Version en vigueur des conditions et de la politique de confidentialité (textes dans `ecrans/regles.dart`).
 /// Même valeur que `VERSION_CONDITIONS` côté serveur : la changer redemande l'accord de tout le monde.
-const versionConditions = '2026-12-30';
+const versionConditions = '2026-12-31';
 
 class Utilisateur {
   const Utilisateur({
@@ -689,6 +689,31 @@ class LigneSaisie {
   final int quantite;
   final String? note;
   Json toJson() => _sansNuls({'platId': platId, 'quantite': quantite, 'note': note});
+}
+
+/// Droit de payer en espèces : une fois tous les [achatsRequis] achats payés en ligne et reçus.
+class EtatEspeces {
+  const EtatEspeces({
+    required this.disponible,
+    this.achatsRequis = 0,
+    this.achatsManquants = 0,
+    this.nonRemises = false,
+  });
+  final bool disponible;
+
+  /// 0 : espèces toujours permises.
+  final int achatsRequis;
+  final int achatsManquants;
+
+  /// Refusées à cause de livraisons non remises.
+  final bool nonRemises;
+
+  factory EtatEspeces.fromJson(Json j) => EtatEspeces(
+    disponible: j['disponible'] as bool,
+    achatsRequis: j['achatsRequis'] as int? ?? 0,
+    achatsManquants: j['achatsManquants'] as int? ?? 0,
+    nonRemises: j['raison'] == 'non_remises',
+  );
 }
 
 class CommandeSaisie {

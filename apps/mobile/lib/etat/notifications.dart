@@ -191,6 +191,8 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'reservation_nouvelle' || 'reservation_annulee_client' => '/restaurateur/reservations',
     'reservation_statut' || 'reservation_rappel' => '/client/reservations',
     'course_proposee' || 'livreur_decide' => '/livreur/courses',
+    'gain_verse' => '/livreur/historique',
+    'gain_bloque' => '/livreur/profil',
     'collaboration_demandee' => '/restaurateur/livreurs',
     'collaboration_decidee' => '/livreur/restaurants',
     'restaurant_decide' => '/restaurateur/mon-restaurant',

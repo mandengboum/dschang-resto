@@ -18,14 +18,18 @@ export type MontantXaf = number;
 export type TelephoneE164 = string;
 
 export const FUSEAU_HORAIRE = 'Africa/Douala';
-export const TAUX_COMMISSION_MAX = 0.05;
+/**
+ * Part de la plateforme sur le prix des plats payés en ligne ; elle couvre aussi les frais de l'agrégateur de
+ * paiement. Chaque commande garde la commission calculée à sa création.
+ */
+export const TAUX_COMMISSION_MAX = 0.075;
 
 /**
  * Version (date) des conditions d'utilisation et de la politique de confidentialité en vigueur.
  * La même valeur est affichée par l'app (`versionConditions`). La changer redemande l'accord de
  * chaque compte à sa prochaine ouverture de l'app.
  */
-export const VERSION_CONDITIONS = '2026-12-30';
+export const VERSION_CONDITIONS = '2026-12-31';
 
 export type Langue = 'fr' | 'en';
 
@@ -63,7 +67,8 @@ export function calculerCommission(montant: MontantXaf, taux = TAUX_COMMISSION_M
       `Le taux de commission doit être compris entre 0 et ${TAUX_COMMISSION_MAX}`,
     );
   }
-  return Math.floor(montant * taux);
+  // Taux en millièmes : le calcul reste en entiers, sans erreur d'arrondi.
+  return Math.floor((montant * Math.round(taux * 1000)) / 1000);
 }
 
 /** Prix minimum d'une réservation, fixé par le restaurant pour chaque type de table (nombre de places indifférent). */
@@ -133,6 +138,8 @@ export const CODES_ERREUR_METIER = {
     MODE_NON_LIVRAISON: 422,
     /** Trop de livraisons non remises : paiement en espèces refusé, Mobile Money accepté. */
     ESPECES_REFUSEES: 403,
+    /** Pas encore assez d'achats en ligne pour payer en espèces (`details.achatsManquants`). */
+    ESPECES_APRES_ACHATS: 403,
     /** Trop de livraisons non remises : le client ne peut plus commander. */
     CLIENT_BLOQUE: 403,
   },

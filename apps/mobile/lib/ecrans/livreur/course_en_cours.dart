@@ -18,6 +18,7 @@ import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
 import '../pro/deblocage_code.dart' show codeBloque;
 import 'courses.dart';
+import 'gain_course.dart';
 import 'probleme_course.dart';
 
 /// Une course du livreur, lue dans sa liste de courses.
@@ -172,6 +173,7 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
         final cat = ref.watch(categoriesProvider).value;
         final quartier = libelleDe(cat?.quartiers, k.quartier ?? '', l.localeName);
         final versClient = k.statut == StatutCourse.recuperee;
+        final itineraire = adresseItineraire(k, ref.watch(restaurantProvider(k.restaurantId)).value?.position);
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -261,16 +263,36 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
                             ],
                           ),
                         ),
-                        BoutonIcone(
-                          icone: Icons.call_outlined,
-                          libelle: l.livreurAppelerClient,
-                          fond: Couleurs.feuilleClair,
-                          couleur: Couleurs.feuilleTexte,
-                          onPressed: () => _appeler(k),
-                        ),
+                        if (itineraire != null && k.statut != StatutCourse.proposee) ...[
+                          BoutonIcone(
+                            icone: Icons.directions_outlined,
+                            libelle: l.offreItineraire,
+                            fond: Couleurs.indigoClair,
+                            couleur: Couleurs.indigo,
+                            onPressed: () => unawaited(ouvrirItineraire(context, itineraire)),
+                          ),
+                          const SizedBox(width: Espace.e8),
+                        ],
+                        // Le numéro n'est donné qu'au livreur qui a accepté la course.
+                        if (k.telephoneClient != null)
+                          BoutonIcone(
+                            icone: Icons.call_outlined,
+                            libelle: l.livreurAppelerClient,
+                            fond: Couleurs.feuilleClair,
+                            couleur: Couleurs.feuilleTexte,
+                            onPressed: () => _appeler(k),
+                          ),
                       ],
                     ),
+                    if (k.statut == StatutCourse.proposee) ...[
+                      const SizedBox(height: Espace.e12),
+                      GainPropose(course: k),
+                      const SizedBox(height: Espace.e12),
+                      ContenuCommande(articles: k.articles),
+                      TrajetCourse(course: k, avecCarte: false),
+                    ],
                     if ((k.aEncaisser ?? 0) > 0 &&
+                        k.statut != StatutCourse.proposee &&
                         k.statut != StatutCourse.livree &&
                         k.statut != StatutCourse.nonRemise) ...[
                       const SizedBox(height: Espace.e12),
@@ -319,6 +341,9 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
             onPressed: _enCours ? null : () => _changer(StatutCourse.recuperee),
             child: Text(l.livreurJaiRecupere),
           ),
+          const SizedBox(height: Espace.e16),
+          // Pour vérifier le sac au restaurant.
+          ContenuCommande(articles: k.articles),
         ];
       case StatutCourse.recuperee:
         final attente = k.probleme?.statut == StatutProbleme.attente;
@@ -359,9 +384,15 @@ class _EtatCourseEnCours extends ConsumerState<EcranCourseEnCours> {
                 const Icon(Icons.check_circle_rounded, color: Couleurs.feuille),
                 const SizedBox(width: Espace.e12),
                 Expanded(
-                  child: Text(
-                    l.livreurCourseTerminee(formaterXaf(context, k.fraisLivraison ?? 0)),
-                    style: texte(15, graisse: 700, couleur: Couleurs.feuilleTexte),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.livreurCourseTerminee(formaterXaf(context, k.fraisLivraison ?? 0)),
+                        style: texte(15, graisse: 700, couleur: Couleurs.feuilleTexte),
+                      ),
+                      if (etatGain(context, k.gain) case final etat?) Text(etat, style: texte(14)),
+                    ],
                   ),
                 ),
               ],

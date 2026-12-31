@@ -12,6 +12,7 @@ import {
   type Uuid,
 } from '@resto/contracts';
 import { STATUTS_COMMANDE_NON_PAYABLES } from '../domaine/modele.js';
+import type { CompteLivreur, SourceComptesLivreurs } from '../versements.service.js';
 import { CommandesIndisponible, type ReponseMontant, type SourceCommandes } from '../ports.js';
 
 const logger = new Logger('NATS');
@@ -135,6 +136,36 @@ export async function ecouterReclamations(
       if (e.donnees.rembourser) await surRemboursement(e.donnees.commandeId);
     },
   );
+}
+
+/** Écoute les gains à verser aux livreurs. Même principe que `ecouterCommandesCloses`. */
+export async function ecouterGains(
+  nc: NatsConnection,
+  surGain: (d: Evenement<'livraisons.gain.a_verser'>['donnees']) => Promise<void>,
+  durable = 'paiements-gains',
+) {
+  return ecouter<'livraisons.gain.a_verser'>(
+    nc,
+    FLUX.LIVRAISONS,
+    'livraisons.gain.a_verser',
+    durable,
+    (e) => surGain(e.donnees),
+  );
+}
+
+export class SourceComptesLivreursNats implements SourceComptesLivreurs {
+  constructor(private readonly nc: NatsConnection) {}
+
+  async compte(livreurId: Uuid): Promise<CompteLivreur | null> {
+    const sujet = 'livraisons.livreur.compte';
+    const msg = await this.nc.request(sujet, JSON.stringify({ livreurId }), {
+      timeout: DELAI_REQUETE_MS,
+    });
+    const r: ReponseInterne<typeof sujet> = msg.json();
+    if (!estErreurInterne(r)) return r.mobileMoney ?? null;
+    if (r.erreur.code === 'LIVREUR_INTROUVABLE') return null;
+    throw new Error(`${sujet} : ${r.erreur.code}`);
+  }
 }
 
 export class SourceCommandesNats implements SourceCommandes {

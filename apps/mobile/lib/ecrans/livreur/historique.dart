@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/modeles.dart' show OperateurMobileMoney;
 import '../../api/modeles_sprint2.dart';
 import '../../etat/donnees_client.dart' show categoriesProvider;
 import '../../etat/fournisseurs.dart';
@@ -12,6 +13,7 @@ import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
 import '../restaurateur/livreurs.dart' show libelleMoyen;
 import 'courses.dart';
+import 'gain_course.dart';
 
 final gainsProvider = FutureProvider.autoDispose.family<Gains, Periode>((ref, p) {
   final b = p.bornes();
@@ -87,6 +89,22 @@ class _EtatHistorique extends ConsumerState<EcranHistoriqueLivreur> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: Espace.e12),
+                      for (final (libelle, montant) in [
+                        (l.gainsVerse, g.verse),
+                        (l.gainsEnAttente, g.enAttente),
+                        (l.gainsARemettre, g.especesARemettre),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: Espace.e4),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(libelle, style: texte(14))),
+                              const SizedBox(width: Espace.e12),
+                              Text(formaterXaf(context, montant), style: texte(15, graisse: 700)),
+                            ],
+                          ),
+                        ),
                       if (g.parRestaurant.isNotEmpty) ...[
                         titreSection(l.livreurParRestaurant),
                         for (final r in g.parRestaurant)
@@ -135,6 +153,7 @@ class _EtatHistorique extends ConsumerState<EcranHistoriqueLivreur> {
                                     ),
                                     if (k.historique.isNotEmpty)
                                       Text(ilYA(l, k.historique.last.le), style: texte(12, couleur: Couleurs.gris)),
+                                    if (etatGain(context, k.gain) case final etat?) Text(etat, style: texte(12)),
                                   ],
                                 ),
                               ),
@@ -187,6 +206,23 @@ class EcranProfilLivreur extends ConsumerWidget {
             Text(libelleMoyen(l, p.moyen!), style: texte(15, graisse: 600)),
             const SizedBox(height: Espace.e16),
           ],
+          Text(l.momoTitre, style: texte(13, couleur: Couleurs.gris)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(switch (p.dossier.mobileMoney) {
+                  null => l.momoManquant,
+                  final m =>
+                    '${m.operateur == OperateurMobileMoney.mtn ? l.operateurMtn : l.operateurOrange} · ${m.numero}',
+                }, style: texte(15, graisse: 600)),
+              ),
+              TextButton(
+                onPressed: () => modifierMobileMoney(context, ref, p),
+                child: Text(p.dossier.mobileMoney == null ? l.momoAjouter : l.actionModifier),
+              ),
+            ],
+          ),
+          const SizedBox(height: Espace.e16),
           Text(l.livreurRestaurantsPartenaires, style: texte(13, couleur: Couleurs.gris)),
           const SizedBox(height: Espace.e4),
           if (p.restaurants.isEmpty)

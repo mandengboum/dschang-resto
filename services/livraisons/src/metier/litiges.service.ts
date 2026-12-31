@@ -3,6 +3,7 @@ import { ajouterEvenement } from '@resto/base-mongo';
 import {
   DELAI_PROBLEME_MINUTES,
   DISTANCE_PROBLEME_METRES,
+  JOURS_RECLAMATION,
   type MotifReclamation,
   type StatutReclamation,
   type TypeProbleme,
@@ -13,10 +14,10 @@ import { Depot, type Course } from '../depot.js';
 import { distanceMetres, type Position } from '../domaine/distance.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { exigerRole, type Identite } from '../http/identite.js';
-import { CoursesService, enregistrerStatut } from './courses.service.js';
+import { CoursesService, demanderVersement, enregistrerStatut } from './courses.service.js';
 
-/** Au-delà de ce délai après la fin de la course, le client ne peut plus réclamer. */
-const JOURS_RECLAMATION = 7;
+/** Un gain retenu par une réclamation est revu à cet intervalle. */
+const REVOIR_GAIN_MS = 3_600_000;
 
 export interface SaisieProbleme {
   type: TypeProbleme;
@@ -52,13 +53,14 @@ export class LitigesService implements OnApplicationBootstrap, OnApplicationShut
   onApplicationBootstrap() {
     const intervalle = Number(process.env.PROBLEMES_INTERVALLE_MS ?? 15_000);
     if (intervalle > 0) {
-      this.minuterie = setInterval(
-        () =>
-          void this.cloreEcheances().catch((e: Error) =>
-            this.logger.warn(`Clôture des courses : ${e.message}`),
-          ),
-        intervalle,
-      );
+      this.minuterie = setInterval(() => {
+        void this.cloreEcheances().catch((e: Error) =>
+          this.logger.warn(`Clôture des courses : ${e.message}`),
+        );
+        void this.verserGainsEchus().catch((e: Error) =>
+          this.logger.warn(`Gains retenus : ${e.message}`),
+        );
+      }, intervalle);
       this.minuterie.unref();
     }
   }
@@ -160,6 +162,32 @@ export class LitigesService implements OnApplicationBootstrap, OnApplicationShut
       if (close) closes++;
     }
     return closes;
+  }
+
+  /**
+   * Demande le versement des gains retenus dont le délai est passé. Une réclamation encore ouverte les
+   * retient jusqu'à la décision de l'admin. Renvoie le nombre de versements demandés.
+   */
+  async verserGainsEchus(maintenant = new Date()): Promise<number> {
+    let demandes = 0;
+    for (const id of await this.depot.gainsEchus(maintenant)) {
+      const demande = await this.depot.base.transaction(async (c) => {
+        const k = await this.depot.lireCourse(id, c, true);
+        // Relu sous verrou : une autre instance a pu passer entre-temps.
+        if (k?.gain?.versement !== 'retenu') return false;
+        if (await this.depot.reclamationOuverte(c, id)) {
+          await this.depot.majGain(c, id, {
+            versement: 'retenu',
+            versementLe: new Date(maintenant.getTime() + REVOIR_GAIN_MS),
+          });
+          return false;
+        }
+        await demanderVersement(this.depot, c, { ...k, gain: k.gain });
+        return true;
+      });
+      if (demande) demandes++;
+    }
+    return demandes;
   }
 
   // ---- Client ----
@@ -267,6 +295,14 @@ export class LitigesService implements OnApplicationBootstrap, OnApplicationShut
         adminId: identite.utilisateurId,
       });
       if (d.retirerGain) await this.litiges.retirerGain(c, k.id);
+      if (k.gain?.versement === 'retenu') {
+        // Un gain déjà versé ne se reprend pas ; un gain retenu est annulé, ou libéré s'il est dû.
+        if (d.retirerGain) {
+          await this.depot.majGain(c, k.id, { versement: 'annule', versementLe: null });
+        } else if (k.statut === 'livree') {
+          await demanderVersement(this.depot, c, { ...k, gain: k.gain }, correlationId);
+        }
+      }
       const annulerSignalement = acceptee && k.statut === 'non_remise';
       if (annulerSignalement) {
         await this.litiges.changerStatutProbleme(c, k.id, 'clos', 'annule');

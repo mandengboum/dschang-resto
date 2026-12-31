@@ -14,6 +14,8 @@ import {
   RESTAURANT,
   type Contexte,
 } from './outils.js';
+import { router } from '../src/evenements/routage.js';
+import { composer } from '../src/textes/textes.js';
 
 describe('routage des événements vers les destinataires', () => {
   let ctx: Contexte;
@@ -55,6 +57,28 @@ describe('routage des événements vers les destinataires', () => {
       parUtilisateurId: par,
       ...(motif ? { motif } : {}),
     });
+
+  test('gain versé ou bloqué : le livreur est prévenu, avec le montant', async () => {
+    const d = {
+      courseId: randomUUID(),
+      commandeId: randomUUID(),
+      livreurId: LIVREUR,
+      montant: 500,
+    };
+    const contexte = {} as Parameters<typeof router>[1];
+    const verse = evt('paiements.versement.reussi', { ...d, operateur: 'mtn' });
+    const bloque = evt('paiements.versement.echoue', { ...d, raison: 'COMPTE_MANQUANT' });
+    for (const [e, type] of [
+      [verse, 'gain_verse'],
+      [bloque, 'gain_bloque'],
+    ] as const) {
+      const [i] = await router(e, contexte);
+      assert.equal(i!.utilisateurId, LIVREUR);
+      assert.deepEqual(i!.gabarit, { type, montant: 500 });
+      assert.match(composer(i!.gabarit, 'fr').texte, /500 FCFA/);
+      assert.match(composer(i!.gabarit, 'en').texte, /500 FCFA/);
+    }
+  });
 
   test('commande créée : le restaurateur du restaurant est prévenu, en français par défaut', async () => {
     const e = commandeCreee();

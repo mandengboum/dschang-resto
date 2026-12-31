@@ -17,6 +17,10 @@ export const SUJETS_COMMANDES = [
   'commandes.commande.statut_change',
 ] as const;
 export const SUJETS_COMPTE = ['comptes.utilisateur.supprime'] as const;
+export const SUJETS_VERSEMENTS = [
+  'paiements.versement.reussi',
+  'paiements.versement.echoue',
+] as const;
 const REESSAI_MS = 5_000;
 
 /** Aiguille un événement de Commandes vers la règle qui le traite. */
@@ -35,8 +39,8 @@ export async function traiterEvenementCommande(
 
 /**
  * Branche Livraisons sur NATS : répond aux requêtes internes (`livraisons.restaurant.livreurs`,
- * `livraisons.course.lire`) et consomme `commandes.commande.creee/statut_change` et
- * `comptes.utilisateur.supprime` par des consommateurs JetStream durables. Tout est retenté en
+ * `livraisons.course.lire`, `livraisons.livreur.compte`) et consomme `commandes.commande.creee/statut_change`,
+ * `comptes.utilisateur.supprime` et `paiements.versement.reussi/echoue` par des consommateurs JetStream durables. Tout est retenté en
  * arrière-plan tant que NATS ou les flux de ces services manquent.
  */
 @Injectable()
@@ -63,6 +67,11 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     void this.reessayer('consommateur des comptes supprimés', () =>
       this.consommer(FLUX.COMPTES, 'livraisons-comptes', SUJETS_COMPTE, (e) =>
         this.courses.surCompteSupprime(e as Evenement<'comptes.utilisateur.supprime'>),
+      ),
+    );
+    void this.reessayer('consommateur des versements', () =>
+      this.consommer(FLUX.PAIEMENTS, 'livraisons-versements', SUJETS_VERSEMENTS, (e) =>
+        this.courses.surVersement(e as Evenement<'paiements.versement.reussi'>),
       ),
     );
   }
@@ -113,6 +122,7 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     };
     servir('livraisons.restaurant.livreurs', (d) => this.repondeur.livreursDuRestaurant(d));
     servir('livraisons.course.lire', (d) => this.repondeur.lireCourse(d));
+    servir('livraisons.livreur.compte', (d) => this.repondeur.compteLivreur(d));
     await nc.flush();
   }
 

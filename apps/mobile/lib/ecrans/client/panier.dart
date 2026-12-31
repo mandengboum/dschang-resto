@@ -42,9 +42,13 @@ const _refusCommande = {
   'HORS_ZONE_LIVRAISON',
   'PLAT_INDISPONIBLE',
   'ESPECES_REFUSEES',
+  'ESPECES_APRES_ACHATS',
   'CLIENT_BLOQUE',
   'VALIDATION',
 };
+
+/// Relu à chaque ouverture du panier : le droit aux espèces change après chaque achat.
+final etatEspecesProvider = FutureProvider.autoDispose<EtatEspeces>((ref) => ref.watch(apiProvider).lireEtatEspeces());
 
 enum ChoixPaiement { mtn, orange, especes }
 
@@ -160,9 +164,24 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
     return c;
   }
 
+  /// `null` si le client peut payer ce panier en espèces, sinon la raison.
+  String? _refusEspeces(AppLocalizations l, Panier panier) {
+    final lu = ref.read(etatEspecesProvider);
+    final e = lu.value;
+    // Droit illisible : le serveur décide à l'envoi.
+    if (e == null) return lu.hasError ? null : '';
+    if (e.nonRemises) return l.erreurEspecesRefusees;
+    if (!e.disponible) return l.especesManquants(e.achatsManquants);
+    if (e.achatsRequis > 0 && panier.groupes.length > 1) return l.especesUnRestaurant;
+    return null;
+  }
+
+  bool _enEspeces(Panier panier) =>
+      _paiement == ChoixPaiement.especes && _refusEspeces(AppLocalizations.of(context), panier) == null;
+
   Future<void> _valider(Panier panier) async {
     final l = AppLocalizations.of(context);
-    final momo = _paiement != ChoixPaiement.especes;
+    final momo = !_enEspeces(panier);
     final controleur = ref.read(panierProvider.notifier);
 
     if (panier.avecLivraison && _adresse == null) {
@@ -205,6 +224,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       }
     });
     if (envoyees.isNotEmpty) ref.invalidate(mesCommandesProvider);
+    if (!momo) ref.invalidate(etatEspecesProvider);
 
     if (echecs.isNotEmpty) {
       _signaler(
@@ -254,7 +274,11 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       );
     }
 
-    final momo = _paiement != ChoixPaiement.especes;
+    final especes = ref.watch(etatEspecesProvider).value;
+    final refusEspeces = _refusEspeces(l, panier);
+    // Espèces devenues impossibles (deuxième restaurant ajouté…) : retour à Mobile Money.
+    final choix = _paiement == ChoixPaiement.especes && refusEspeces != null ? ChoixPaiement.mtn : _paiement;
+    final momo = choix != ChoixPaiement.especes;
     final groupes = panier.groupes;
     final modes = {for (final g in groupes) g.mode};
     final libelleEspeces = modes.length != 1
@@ -313,24 +337,31 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
                 _OptionPaiement(
                   logo: const _Logo('MTN', fond: Couleurs.mtn, couleur: Couleurs.encre),
                   libelle: l.paiementMtn,
-                  detail: _paiement == ChoixPaiement.mtn ? _detailMomo(l, paiementFige) : null,
-                  choisi: _paiement == ChoixPaiement.mtn,
+                  detail: choix == ChoixPaiement.mtn ? _detailMomo(l, paiementFige) : null,
+                  choisi: choix == ChoixPaiement.mtn,
                   onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.mtn) : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 _OptionPaiement(
                   logo: const _Logo('OM', fond: Couleurs.encre, couleur: Couleurs.orange),
                   libelle: l.paiementOrange,
-                  detail: _paiement == ChoixPaiement.orange ? _detailMomo(l, paiementFige) : null,
-                  choisi: _paiement == ChoixPaiement.orange,
+                  detail: choix == ChoixPaiement.orange ? _detailMomo(l, paiementFige) : null,
+                  choisi: choix == ChoixPaiement.orange,
                   onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.orange) : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 _OptionPaiement(
                   logo: const _Logo('FCFA', fond: Couleurs.brume, couleur: Couleurs.encre),
                   libelle: libelleEspeces,
-                  choisi: _paiement == ChoixPaiement.especes,
-                  onTap: !paiementFige ? () => setState(() => _paiement = ChoixPaiement.especes) : null,
+                  detail: switch (refusEspeces ??
+                      ((especes?.achatsRequis ?? 0) > 0 ? l.especesRegle(especes!.achatsRequis) : '')) {
+                    '' => null,
+                    final t => Text(t, style: texte(13, couleur: Couleurs.gris)),
+                  },
+                  choisi: choix == ChoixPaiement.especes,
+                  onTap: !paiementFige && refusEspeces == null
+                      ? () => setState(() => _paiement = ChoixPaiement.especes)
+                      : null,
                 ),
                 const SizedBox(height: Espace.e14),
                 Container(

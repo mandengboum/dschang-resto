@@ -55,7 +55,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(seconds: 2));
+    api = ApiSimulee(latence: Duration.zero, pasSuivi: const Duration(seconds: 2), achatsAvantEspeces: 0);
     gps = avec ?? GpsFactice();
     await t.pumpWidget(
       ProviderScope(
@@ -208,6 +208,8 @@ void main() {
 
   testWidgets('livreur : partage pendant la course, arrêté à la livraison', (t) async {
     await lancer(t, 'Livreur');
+    await t.ensureVisible(find.text('Accepter'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Accepter'));
     await t.pumpAndSettle();
     expect(find.text("Votre position n'est pas partagée avec le client."), findsOneWidget);

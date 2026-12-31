@@ -19,7 +19,7 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
 
 - **Prix côté serveur** : `restaurants.carte.verifier` donne nom, état, services, frais, zone et prix. Les prix sont
   figés dans `lignes_commande` ; ceux envoyés par l'app sont ignorés. Frais de livraison seulement en mode livraison.
-  Commission `calculerCommission(sousTotal)`, hors frais de livraison, gardée en base mais absente de l'API.
+  Commission `calculerCommission(sousTotal)` (7,5 %, 0 en espèces), figée à la création, hors frais de livraison, gardée en base mais absente de l'API.
 - **Refus à la création** (422) : `RESTAURANT_FERME` (non validé ou fermé), `MODE_NON_PROPOSE` (`sur_place` toujours
   permis), `HORS_ZONE_LIVRAISON` (zone non vide sans le quartier, sans tenir compte de la casse),
   `PLAT_INDISPONIBLE` (`details.platIds`). Restaurant inconnu : 404 `RESTAURANT_INTROUVABLE`.
@@ -46,6 +46,11 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
   `statutPaiement` passe à `reussi` (+ `paiement_change`) si l'argent est encaissé. Personne ne demande `en_route`,
   `livree` ou `non_remise` par `POST /commandes/{id}/statut` pour une livraison (409, `raison: passer_par_la_course`) :
   un restaurateur qui livre lui-même s'ajoute comme livreur et saisit le code du client.
+- **Espèces après achats en ligne** : la plateforme ne prend rien sur les espèces, elle gagne sur Mobile Money. Un client
+  paie donc en espèces une seule fois pour 2 achats payés en ligne et reçus (`livree` ou `servie`), tous modes confondus ;
+  sinon 403 `ESPECES_APRES_ACHATS` (`details.achatsManquants`). Le compteur repart à chaque commande en espèces, sauf si
+  elle est refusée ou annulée ; les achats en trop ne se cumulent pas, un achat remboursé ne compte pas.
+  `GET /commandes/especes` dit à l'app si le client y a droit.
 - **Livraisons non remises** : après 2 retenues contre un client, 403 `ESPECES_REFUSEES` pour les espèces ; après 3,
   403 `CLIENT_BLOQUE`. Une réclamation acceptée (`livraisons.reclamation.tranchee`) retire le signalement.
 - **Remboursement** : une commande Mobile Money payée puis refusée ou annulée est remboursée par Paiements ;
@@ -55,7 +60,8 @@ la commande par `commandes.commande.lire` à chaque événement du flux `COMMAND
 
 ## Variables
 
-`PORT` (3003), `MONGODB_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais).
+`PORT` (3003), `MONGODB_URL`, `NATS_URL`, `REDIS_URL`, `OUTBOX_INTERVALLE_MS` (2000 ; 0 désactive le relais),
+`ACHATS_EN_LIGNE_AVANT_ESPECES` (2 ; 0 permet toujours les espèces).
 Collections, règles et index (`src/db/collections.ts`) sont créés au démarrage.
 
 ## Tests
