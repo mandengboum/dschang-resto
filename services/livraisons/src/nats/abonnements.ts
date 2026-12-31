@@ -9,6 +9,7 @@ import {
 import type { Subscription } from '@nats-io/nats-core';
 import { FLUX, type Evenement } from '@resto/contracts';
 import { CoursesService } from '../metier/courses.service.js';
+import { PonctualiteService } from '../metier/ponctualite.service.js';
 import { ConnexionNats } from './connexion.js';
 import { RepondeurRequetes } from './repondeur.js';
 
@@ -16,6 +17,7 @@ export const SUJETS_COMMANDES = [
   'commandes.commande.creee',
   'commandes.commande.statut_change',
   'commandes.commande.estimation_change',
+  'commandes.livraison.mesuree',
 ] as const;
 export const SUJETS_COMPTE = ['comptes.utilisateur.supprime'] as const;
 export const SUJETS_VERSEMENTS = [
@@ -28,6 +30,7 @@ const REESSAI_MS = 5_000;
 export async function traiterEvenementCommande(
   courses: CoursesService,
   e: Evenement,
+  ponctualite: PonctualiteService,
 ): Promise<string> {
   if (e.sujet === 'commandes.commande.creee') {
     return courses.surCommandeCreee(e as Evenement<'commandes.commande.creee'>);
@@ -38,13 +41,16 @@ export async function traiterEvenementCommande(
   if (e.sujet === 'commandes.commande.estimation_change') {
     return courses.surEstimation(e as Evenement<'commandes.commande.estimation_change'>);
   }
+  if (e.sujet === 'commandes.livraison.mesuree') {
+    return ponctualite.surLivraisonMesuree(e as Evenement<'commandes.livraison.mesuree'>);
+  }
   return 'ignore';
 }
 
 /**
  * Branche Livraisons sur NATS : répond aux requêtes internes (`livraisons.restaurant.livreurs`,
  * `livraisons.course.lire`, `livraisons.livreur.compte`) et consomme
- * `commandes.commande.creee/statut_change/estimation_change`, `comptes.utilisateur.supprime` et
+ * `commandes.commande.creee/statut_change/estimation_change`, `commandes.livraison.mesuree`, `comptes.utilisateur.supprime` et
  * `paiements.versement.reussi/echoue` par des consommateurs JetStream durables. Tout est retenté en
  * arrière-plan tant que NATS ou les flux de ces services manquent.
  */
@@ -60,13 +66,14 @@ export class AbonnementsNats implements OnApplicationBootstrap, OnApplicationShu
     private readonly nats: ConnexionNats,
     private readonly repondeur: RepondeurRequetes,
     private readonly courses: CoursesService,
+    private readonly ponctualite: PonctualiteService,
   ) {}
 
   onApplicationBootstrap() {
     void this.reessayer('requêtes internes', () => this.repondre());
     void this.reessayer('consommateur des commandes', () =>
       this.consommer(FLUX.COMMANDES, 'livraisons-commandes', SUJETS_COMMANDES, (e) =>
-        traiterEvenementCommande(this.courses, e),
+        traiterEvenementCommande(this.courses, e, this.ponctualite),
       ),
     );
     void this.reessayer('consommateur des comptes supprimés', () =>

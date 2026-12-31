@@ -16,6 +16,11 @@ function decalageMinutes(instant: Date): number {
   return Math.round((local - instant.getTime()) / 60_000);
 }
 
+/** Date du jour à Dschang (`AAAA-MM-JJ`). */
+export function jourLocal(instant: Date): string {
+  return new Date(instant.getTime() + decalageMinutes(instant) * 60_000).toISOString().slice(0, 10);
+}
+
 /** Période du `du` 00:00 au lendemain du `au` 00:00, heure de Dschang, en instants UTC. */
 export function bornesPeriodeLocale(du: string, au: string): { debut: Date; fin: Date } {
   const minuit = (jour: string) => {

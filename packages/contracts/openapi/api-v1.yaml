@@ -711,6 +711,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/EtatEspeces' }
+  /bons:
+    get:
+      tags: [commandes]
+      operationId: listerMesBons
+      summary: Bons du client, offerts après une livraison en grand retard. Le premier à finir vient en tête.
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Bon' } }
   /commandes/{commandeId}:
     parameters: [{ $ref: '#/components/parameters/CommandeId' }]
     get:
@@ -1328,6 +1339,42 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Livreur' }
         '400': { $ref: '#/components/responses/Erreur' }
+  /livreurs/moi/ponctualite:
+    get:
+      tags: [livraisons]
+      operationId: lirePonctualite
+      summary: Livreur - ses livraisons à l'heure, ses primes et ses avertissements pour retard
+      responses:
+        '200':
+          description: Ponctualité
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ponctualite' }
+  /avertissements/{avertissementId}/raison:
+    parameters:
+      - { name: avertissementId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [livraisons]
+      operationId: expliquerRetard
+      summary: Livreur - donner la raison d'un grand retard, une seule fois. L'avertissement ne compte plus jusqu'à la réponse de l'admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif: { $ref: '#/components/schemas/MotifExcuse' }
+                description: { type: string, maxLength: 500, description: Requise si motif = autre }
+      responses:
+        '200':
+          description: Avertissement contesté
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Avertissement' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
   /livreurs/moi/disponibilite:
     put:
       tags: [livraisons]
@@ -1705,6 +1752,46 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReclamationAdmin' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /admin/avertissements:
+    get:
+      tags: [admin]
+      operationId: listerAvertissementsAdmin
+      summary: Avertissements des livreurs pour grand retard (admin)
+      parameters:
+        - name: contestes
+          in: query
+          schema: { type: boolean }
+          description: Seulement ceux dont la raison attend une réponse, les plus anciens d'abord
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Avertissement' } }
+  /admin/avertissements/{avertissementId}/decision:
+    parameters:
+      - { name: avertissementId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [admin]
+      operationId: trancherAvertissement
+      summary: Annuler un avertissement (raison acceptée) ou le maintenir. Maintenu, il compte de nouveau et peut suspendre le livreur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [annule, maintenu] }
+      responses:
+        '200':
+          description: Avertissement tranché
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Avertissement' }
+        '404': { $ref: '#/components/responses/Erreur' }
         '409': { $ref: '#/components/responses/Erreur' }
   /courses/{courseId}/position:
     parameters: [{ $ref: '#/components/parameters/CourseId' }]
@@ -2367,6 +2454,21 @@ components:
             telephone: { $ref: '#/components/schemas/Telephone' }
             position: { $ref: '#/components/schemas/Position' }
         table: { type: string, description: 'Numéro de table (mode sur_place)' }
+        bonId:
+          type: string
+          format: uuid
+          description: Bon à utiliser (Mobile Money seulement) ; 422 BON_INVALIDE s'il est utilisé ou expiré
+    Bon:
+      type: object
+      required: [id, montant, statut, commandeId, restaurantNom, creeLe, expireLe]
+      properties:
+        id: { type: string, format: uuid }
+        montant: { $ref: '#/components/schemas/Montant' }
+        statut: { type: string, enum: [disponible, utilise, expire] }
+        commandeId: { type: string, format: uuid, description: Commande livrée en retard }
+        restaurantNom: { type: string }
+        creeLe: { type: string, format: date-time }
+        expireLe: { type: string, format: date-time }
     Commande:
       type: object
       required:
@@ -2409,6 +2511,9 @@ components:
               note: { type: string }
         sousTotal: { $ref: '#/components/schemas/Montant' }
         fraisLivraison: { $ref: '#/components/schemas/Montant' }
+        reduction:
+          $ref: '#/components/schemas/Montant'
+          description: Bon de retard déjà déduit du total
         total: { $ref: '#/components/schemas/Montant' }
         livraison: { $ref: '#/components/schemas/CommandeSaisie/properties/livraison' }
         historique:
@@ -2530,6 +2635,12 @@ components:
         aSurveiller:
           type: boolean
           description: Au moins 3 courses non remises en 30 jours et plus d'une sur cinq
+        avertissements:
+          type: integer
+          description: Grands retards qui comptent encore (restaurateur et admin seulement)
+        coursesParJour:
+          type: integer
+          description: Courses permises par jour, si des retards répétés les limitent (restaurateur et admin seulement)
         photoUrl: { $ref: '#/components/schemas/Photo' }
         zones: { type: array, items: { type: string } }
         pieceIdentiteUrl:
@@ -2551,6 +2662,63 @@ components:
             properties:
               restaurantId: { type: string, format: uuid }
               restaurantNom: { type: string }
+    MotifExcuse:
+      type: string
+      enum: [pluie, panne, accident, client, autre]
+    Avertissement:
+      type: object
+      required: [id, commandeId, minutes, statut, contestable, creeLe]
+      properties:
+        id: { type: string, format: uuid }
+        commandeId: { type: string, format: uuid }
+        minutes:
+          { type: integer, description: 'Retard dû au livreur, sans l attente au restaurant' }
+        statut:
+          type: string
+          enum: [actif, conteste, annule, solde]
+          description: '`solde` - a déjà mené à une suspension, ne compte plus'
+        contestable: { type: boolean, description: Le livreur peut encore donner une raison }
+        motif: { $ref: '#/components/schemas/MotifExcuse' }
+        description: { type: string }
+        creeLe: { type: string, format: date-time }
+        livreurId: { type: string, format: uuid, description: Admin seulement }
+        livreurNom: { type: string, description: Admin seulement }
+    Prime:
+      type: object
+      required: [id, montant, livraisons, statut, creeLe]
+      properties:
+        id: { type: string, format: uuid }
+        montant: { $ref: '#/components/schemas/Montant' }
+        livraisons: { type: integer }
+        statut:
+          type: string
+          enum: [en_cours, bloque, verse]
+          description: '`bloque` - numéro Mobile Money manquant ou refusé, l envoi est réessayé'
+        creeLe: { type: string, format: date-time }
+    Ponctualite:
+      type: object
+      required:
+        [
+          aLHeure,
+          objectif,
+          montantPrime,
+          primes,
+          avertissements,
+          avertissementsActifs,
+          seuilSuspension,
+        ]
+      properties:
+        aLHeure: { type: integer, description: Livraisons à l'heure depuis la dernière prime }
+        objectif:
+          { type: integer, description: 'Livraisons à l heure pour une prime ; 0 : pas de prime' }
+        montantPrime: { $ref: '#/components/schemas/Montant' }
+        primes: { type: array, items: { $ref: '#/components/schemas/Prime' } }
+        avertissements: { type: array, items: { $ref: '#/components/schemas/Avertissement' } }
+        avertissementsActifs: { type: integer }
+        seuilSuspension:
+          { type: integer, description: 'Avertissements qui suspendent ; 0 : jamais' }
+        coursesParJour:
+          { type: integer, description: 'Présent si les courses du livreur sont limitées' }
     Collaboration:
       type: object
       required: [id, livreurId, restaurantId, statut]
@@ -2796,7 +2964,13 @@ components:
         remboursements:
           type: integer
           description: Sommes rendues ou à rendre aux clients, livraison comprise
+        bonsRestaurants:
+          type: integer
+          description: Bons de retard utilisés, à la charge du restaurant en faute (admin - de tous les restaurants)
+        bonsPlateforme:
+          type: integer
+          description: Admin - bons de retard utilisés, payés par la plateforme
         net:
           type: integer
-          description: Chiffre d'affaires moins `commissions` ; peut être négatif
+          description: Chiffre d'affaires moins `commissions` et `bonsRestaurants` ; peut être négatif
         noteMoyenne: { type: number }

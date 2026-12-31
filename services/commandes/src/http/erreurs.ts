@@ -54,6 +54,10 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Pas encore assez d’achats en ligne pour payer en espèces. Payez par Mobile Money.',
     en: 'Not enough online purchases yet to pay in cash. Please pay with Mobile Money.',
   },
+  BON_INVALIDE: {
+    fr: 'Ce bon ne peut pas être utilisé. Il sert une seule fois, avant sa date de fin, pour un paiement Mobile Money.',
+    en: 'This voucher cannot be used. It works once, before its end date, for a Mobile Money payment.',
+  },
   CLIENT_BLOQUE: {
     fr: 'Vous ne pouvez plus commander : trop de livraisons n’ont pas pu vous être remises. Vous pouvez contester depuis vos commandes.',
     en: 'You can no longer order: too many deliveries could not be handed to you. You can dispute this from your orders.',

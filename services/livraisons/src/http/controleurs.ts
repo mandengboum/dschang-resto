@@ -11,6 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import type {
+  MotifExcuse,
   MotifReclamation,
   StatutCollaboration,
   StatutCourse,
@@ -24,6 +25,7 @@ import { joursInclus } from '../domaine/temps.js';
 import { CoursesService } from '../metier/courses.service.js';
 import { LitigesService } from '../metier/litiges.service.js';
 import { LivreursService } from '../metier/livreurs.service.js';
+import { PonctualiteService } from '../metier/ponctualite.service.js';
 import type { DossierLivreur } from '../depot.js';
 import { ErreurMetier, type CodeErreur } from './erreurs.js';
 import { exigerIdentite } from './identite.js';
@@ -39,6 +41,7 @@ const MOTIFS_RECLAMATION: readonly MotifReclamation[] = [
   'signalement_injuste',
   'autre',
 ];
+const MOTIFS_EXCUSE: readonly MotifExcuse[] = ['pluie', 'panne', 'accident', 'client', 'autre'];
 const STATUTS_RECLAMATION: readonly StatutReclamation[] = ['ouverte', 'acceptee', 'refusee'];
 type Corps = Record<string, unknown> | undefined;
 
@@ -452,6 +455,58 @@ export class CoursesController {
     return this.courses.reinitialiserCode(
       identite,
       idOuIntrouvable(courseId, 'COURSE_INTROUVABLE'),
+      correlation(req),
+    );
+  }
+}
+
+/** Avertissements et primes du livreur ; l'admin examine les raisons de ses retards. */
+@Controller()
+export class PonctualiteController {
+  constructor(private readonly ponctualite: PonctualiteService) {}
+
+  @Get('livreurs/moi/ponctualite')
+  moi(@Req() req: Request) {
+    return this.ponctualite.pourLivreur(exigerIdentite(req));
+  }
+
+  @Post('avertissements/:avertissementId/raison')
+  @HttpCode(200)
+  contester(@Req() req: Request, @Param('avertissementId') id: string, @Body() corps: Corps) {
+    const identite = exigerIdentite(req);
+    const v = new Verificateur();
+    const motif = v.parmi('motif', corps?.motif, MOTIFS_EXCUSE);
+    const description = v.texteOptionnel('description', corps?.description, 500);
+    if (motif === 'autre' && !description) v.invalide('description', 'requise pour autre');
+    v.verifier();
+    return this.ponctualite.contester(
+      identite,
+      idOuIntrouvable(id, 'AVERTISSEMENT_INTROUVABLE'),
+      { motif, ...(description ? { description } : {}) },
+      correlation(req),
+    );
+  }
+
+  @Get('admin/avertissements')
+  lister(@Req() req: Request, @Query('contestes') contestes: unknown) {
+    const identite = exigerIdentite(req);
+    const v = new Verificateur();
+    const c = booleen(v, 'contestes', contestes) ?? false;
+    v.verifier();
+    return this.ponctualite.lister(identite, c);
+  }
+
+  @Post('admin/avertissements/:avertissementId/decision')
+  @HttpCode(200)
+  trancher(@Req() req: Request, @Param('avertissementId') id: string, @Body() corps: Corps) {
+    const identite = exigerIdentite(req);
+    const v = new Verificateur();
+    const decision = v.parmi('decision', corps?.decision, ['annule', 'maintenu'] as const);
+    v.verifier();
+    return this.ponctualite.trancher(
+      identite,
+      idOuIntrouvable(id, 'AVERTISSEMENT_INTROUVABLE'),
+      decision === 'annule',
       correlation(req),
     );
   }

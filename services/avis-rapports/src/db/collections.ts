@@ -46,6 +46,9 @@ export interface DocVente {
   frais_livraison: number | null;
   total: number | null;
   commission: number | null;
+  /** Bon de retard déduit du total, et le restaurant qui le paie (`null` : la plateforme). */
+  reduction?: number;
+  reduction_restaurant_id?: string | null;
   /** Annulée par le client avant acceptation : aucune commission pour le restaurant. */
   annulee_par_client: boolean;
   lignes: { plat_id: string; nom: string; prix_unitaire: number; quantite: number }[];
@@ -106,6 +109,8 @@ export const COLLECTIONS: Collection[] = [
       frais_livraison: ouNul(entier()),
       total: ouNul(entier()),
       commission: ouNul(entier()),
+      reduction: entier(0),
+      reduction_restaurant_id: ouNul(uuid),
       annulee_par_client: booleen,
       lignes: liste(
         sousDocument({ plat_id: uuid, nom: texte, prix_unitaire: entier(), quantite: entier() }),
@@ -117,6 +122,11 @@ export const COLLECTIONS: Collection[] = [
     index: [
       { key: { restaurant_id: 1, cree_le: 1 }, name: 'ventes_restaurant' },
       { key: { cree_le: 1 }, name: 'ventes_date' },
+      {
+        key: { reduction_restaurant_id: 1, cree_le: 1 },
+        name: 'ventes_bons',
+        partialFilterExpression: { reduction_restaurant_id: { $type: 'string' } },
+      },
       {
         key: { cree_le: 1, essais_lignes: 1 },
         name: 'ventes_lignes_a_charger',

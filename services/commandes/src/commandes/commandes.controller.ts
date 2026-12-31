@@ -67,6 +67,8 @@ export function lireCommandeSaisie(corps: Record<string, unknown>): DemandeComma
     }
   }
   const table = v.texteOptionnel('table', corps.table, 20);
+  const bonId =
+    corps.bonId === undefined || corps.bonId === null ? undefined : v.uuid('bonId', corps.bonId);
   v.verifier();
   return {
     restaurantId,
@@ -75,6 +77,7 @@ export function lireCommandeSaisie(corps: Record<string, unknown>): DemandeComma
     lignes,
     ...(livraison ? { livraison } : {}),
     ...(table ? { table } : {}),
+    ...(bonId ? { bonId } : {}),
   };
 }
 
@@ -134,6 +137,11 @@ export class CommandesController {
   @Get('commandes/especes')
   especes(@Req() req: Request) {
     return this.service.etatEspeces(exigerIdentite(req));
+  }
+
+  @Get('bons')
+  mesBons(@Req() req: Request) {
+    return this.service.mesBons(exigerIdentite(req));
   }
 
   @Get('commandes/:commandeId')

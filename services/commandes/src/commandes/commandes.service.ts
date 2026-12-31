@@ -10,6 +10,7 @@ import {
   type ModePaiement,
   type StatutCommande,
 } from '@resto/contracts';
+import { listerBons, utiliserBon, type Bon } from '../bons/bons.js';
 import { randomUUID } from 'node:crypto';
 import { tempsAjoute } from '../domaine/estimation.js';
 import { figerCommande, type LigneSaisie } from '../domaine/prix.js';
@@ -41,6 +42,8 @@ export interface DemandeCommande {
   lignes: LigneSaisie[];
   livraison?: Livraison;
   table?: string;
+  /** Bon de retard à déduire (Mobile Money seulement). */
+  bonId?: string;
 }
 
 export interface EtatEspeces {
@@ -119,6 +122,11 @@ export class CommandesService {
       demande.modePaiement,
     );
 
+    // Les espèces ne passent pas par la plateforme : elle ne pourrait pas rendre la réduction au restaurant.
+    if (demande.bonId && demande.modePaiement !== 'mobile_money') {
+      throw new ErreurMetier('BON_INVALIDE', { modePaiement: demande.modePaiement });
+    }
+    const id = randomUUID();
     const requis = achatsRequis();
     const commande = await this.depot.base.transaction(async (c) => {
       if (demande.modePaiement === 'especes' && requis > 0) {
@@ -128,10 +136,18 @@ export class CommandesService {
           throw new ErreurMetier('ESPECES_APRES_ACHATS', { achatsManquants });
         }
       }
+      const reduction = demande.bonId
+        ? await utiliserBon(c, {
+            bonId: demande.bonId,
+            clientId: identite.utilisateurId,
+            parCommandeId: id,
+            total: montants.total,
+          })
+        : undefined;
       const creee = await this.depot.inserer(
         c,
         {
-          id: randomUUID(),
+          id,
           restaurantId: demande.restaurantId,
           restaurantNom: carte.nom,
           clientId: identite.utilisateurId,
@@ -139,6 +155,7 @@ export class CommandesService {
           modePaiement: demande.modePaiement,
           statutPaiement: statutPaiementInitial(demande.modePaiement),
           ...montants,
+          ...(reduction ? { reduction, total: montants.total - reduction.montant } : {}),
           ...(demande.mode === 'livraison' && demande.livraison
             ? { livraison: demande.livraison }
             : {}),
@@ -170,6 +187,7 @@ export class CommandesService {
             quantite: l.quantite,
             prixUnitaire: l.prixUnitaire,
           })),
+          ...(reduction ? { reduction } : {}),
         },
         correlationId,
       );
@@ -189,6 +207,11 @@ export class CommandesService {
       throw new ErreurMetier('COMMANDE_INTROUVABLE');
     }
     return versApi(commande);
+  }
+
+  /** Bons de retard du client, le plus proche de sa fin d'abord. */
+  mesBons(identite: Identite): Promise<Bon[]> {
+    return listerBons(this.depot.base.acces, identite.utilisateurId);
   }
 
   async listerMesCommandes(identite: Identite, page: number, taillePage: number) {

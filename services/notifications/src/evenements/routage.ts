@@ -41,10 +41,15 @@ export const SUJETS_ECOUTES = [
   'commandes.commande.statut_change',
   'commandes.commande.paiement_change',
   'commandes.commande.estimation_change',
+  'commandes.bon.offert',
   'reservations.reservation.creee',
   'reservations.reservation.statut_change',
   'livraisons.livreur.inscrit',
   'livraisons.livreur.statut_change',
+  'livraisons.avertissement.donne',
+  'livraisons.avertissement.conteste',
+  'livraisons.avertissement.tranche',
+  'livraisons.prime.a_verser',
   'livraisons.collaboration.demandee',
   'livraisons.collaboration.acceptee',
   'livraisons.collaboration.refusee',
@@ -203,6 +208,69 @@ export async function router(e: Evenement, ctx: ContexteRoutage): Promise<Intent
             ...(restaurant ? { restaurant } : {}),
           },
           lien: `/commandes/${d.commandeId}`,
+        },
+      ];
+    }
+    case 'commandes.bon.offert': {
+      const d = (e as Evenement<'commandes.bon.offert'>).donnees;
+      const lien = `/commandes/${d.commandeId}`;
+      const restaurant = await nomDe(ctx, d.restaurantId);
+      return [
+        {
+          utilisateurId: d.clientId,
+          gabarit: {
+            type: 'bon_offert',
+            montant: d.montant,
+            expireLe: d.expireLe,
+            ...(restaurant ? { restaurant } : {}),
+          },
+          lien,
+        },
+        ...(d.aCharge === 'restaurant'
+          ? await pourProprietaire(
+              d.restaurantId,
+              { type: 'bon_a_charge', montant: d.montant, minutes: d.minutes },
+              lien,
+            )
+          : []),
+      ];
+    }
+    case 'livraisons.avertissement.donne': {
+      const d = (e as Evenement<'livraisons.avertissement.donne'>).donnees;
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: {
+            type: 'avertissement',
+            minutes: d.minutes,
+            ...(d.restants !== undefined ? { restants: d.restants } : {}),
+            ...(d.coursesParJour !== undefined ? { coursesParJour: d.coursesParJour } : {}),
+          },
+          lien: '/livreurs/moi/ponctualite',
+        },
+      ];
+    }
+    case 'livraisons.avertissement.conteste': {
+      const d = (e as Evenement<'livraisons.avertissement.conteste'>).donnees;
+      return pourAdmins({ type: 'raison_a_examiner', motif: d.motif }, '/avertissements');
+    }
+    case 'livraisons.avertissement.tranche': {
+      const d = (e as Evenement<'livraisons.avertissement.tranche'>).donnees;
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: { type: 'raison_tranchee', annule: d.annule },
+          lien: '/livreurs/moi/ponctualite',
+        },
+      ];
+    }
+    case 'livraisons.prime.a_verser': {
+      const d = (e as Evenement<'livraisons.prime.a_verser'>).donnees;
+      return [
+        {
+          utilisateurId: d.livreurId,
+          gabarit: { type: 'prime_gagnee', montant: d.montant, livraisons: d.livraisons },
+          lien: '/livreurs/moi/ponctualite',
         },
       ];
     }

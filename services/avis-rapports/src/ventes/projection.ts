@@ -133,6 +133,8 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
           frais_livraison: d.fraisLivraison,
           total: d.total,
           commission: d.commission,
+          reduction: d.reduction?.montant ?? 0,
+          reduction_restaurant_id: d.reduction?.aChargeRestaurantId ?? null,
           cree_le: connue && connue.cree_le < le ? connue.cree_le : le,
           // Depuis le sprint 2, les lignes figées sont dans l'événement : pas besoin de relire la commande.
           ...(d.lignes ? { lignes: versLignes(d.lignes), lignes_chargees: true } : {}),
@@ -171,6 +173,8 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
             frais_livraison: null,
             total: null,
             commission: null,
+            reduction: 0,
+            reduction_restaurant_id: null,
             annulee_par_client: parClient,
             lignes: [],
             lignes_chargees: false,

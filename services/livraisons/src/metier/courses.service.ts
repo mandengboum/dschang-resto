@@ -24,6 +24,7 @@ import { SOURCES, type Sources } from '../externe/sources.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import type { Identite } from '../http/identite.js';
 import { Droits } from './droits.js';
+import { PonctualiteService } from './ponctualite.service.js';
 
 /** Statuts où le code de remise sert encore : affiché au client, vérifié à la remise. */
 const CODE_UTILE: readonly StatutCourse[] = ['a_attribuer', 'proposee', 'acceptee', 'recuperee'];
@@ -199,6 +200,7 @@ export class CoursesService {
     private readonly depot: Depot,
     private readonly litiges: DepotLitiges,
     private readonly droits: Droits,
+    private readonly ponctualite: PonctualiteService,
     @Inject(SOURCES) private readonly sources: Sources,
   ) {
     const { cle, dev } = cleDepuisEnv();
@@ -473,9 +475,10 @@ export class CoursesService {
         throw new ErreurMetier('LIVREUR_NON_RATTACHE');
       }
       if (!l.disponible) throw new ErreurMetier('LIVREUR_INDISPONIBLE');
+      if (cr.statut === 'proposee' && cr.livreurId === l.id) return;
+      await this.ponctualite.exigerSousLimite(c, l.id);
       let actuelle = cr;
       if (cr.statut === 'proposee') {
-        if (cr.livreurId === l.id) return;
         await remettreAAttribuer(
           this.depot,
           c,

@@ -24,6 +24,10 @@ Un consommateur JetStream durable par flux (`notifications-<flux>`), filtré sur
 | `commandes.commande.paiement_change` (reussi/echoue, hors espèces)     | client                                           | `paiement_reussi`, `paiement_echoue`               |
 | `commandes.commande.estimation_change` (ajout, retard)                 | client                                           | `commande_retard`                                  |
 | `livraisons.course.plat_remis` (livreur pas encore confirmé)           | livreur                                          | `plat_remis`                                       |
+| `commandes.bon.offert`                                                 | client ; restaurateur s'il paie le bon           | `bon_offert`, `bon_a_charge`                       |
+| `livraisons.avertissement.donne/tranche`                               | livreur                                          | `avertissement`, `raison_tranchee`                 |
+| `livraisons.avertissement.conteste`                                    | admins connus                                    | `raison_a_examiner`                                |
+| `livraisons.prime.a_verser`                                            | livreur                                          | `prime_gagnee`                                     |
 | `reservations.reservation.creee`                                       | restaurateur                                     | `reservation_nouvelle`                             |
 | `reservations.reservation.statut_change` (confirmee, refusee, annulee) | client (annulation par le client : restaurateur) | `reservation_statut`, `reservation_annulee_client` |
 | `livraisons.course.statut_change` (proposee)                           | livreur                                          | `course_proposee`                                  |

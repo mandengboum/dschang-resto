@@ -87,7 +87,7 @@ describe('courses', () => {
       const commandeId = randomUUID();
       ctx.sources.commande(commandeId);
       const e = { ...evenementCommandeCreee(commandeId), correlationId: 'req-1' };
-      assert.equal(await traiterEvenementCommande(ctx.courses, e), 'creee');
+      assert.equal(await traiterEvenementCommande(ctx.courses, e, ctx.ponctualite), 'creee');
       assert.equal(await ctx.courses.surCommandeCreee(e), 'doublon', 'même id ignoré');
       const res = await ctx
         .http()
@@ -287,8 +287,14 @@ describe('courses', () => {
           arriveeVers: '2026-12-29T13:05:00.000Z',
         },
       };
-      assert.equal(await traiterEvenementCommande(ctx.courses, estimation), 'applique');
-      assert.equal(await traiterEvenementCommande(ctx.courses, estimation), 'doublon');
+      assert.equal(
+        await traiterEvenementCommande(ctx.courses, estimation, ctx.ponctualite),
+        'applique',
+      );
+      assert.equal(
+        await traiterEvenementCommande(ctx.courses, estimation, ctx.ponctualite),
+        'doublon',
+      );
       assert.equal((await lire()).preteVers, preteVers);
       await ctx.courses.surStatutCommande(
         evenementStatutCommande(c.commandeId, 'prete', 'en_preparation'),

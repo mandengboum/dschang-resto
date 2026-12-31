@@ -317,3 +317,19 @@ réseau local (`http://192.168.1.20:3000/api/v1`) ; sur l'émulateur Android, `h
 | `PROBLEMES_INTERVALLE_MS`       | livraisons    | 15000                   | fermeture des livraisons sans code (0 désactive)                             |
 | `RETARDS_INTERVALLE_MS`         | commandes     | 60000                   | relève des livraisons en retard (0 désactive)                                |
 | `RAPPELS_INTERVALLE_MS`         | notifications | 60000                   | relecture des rappels de réservation (0 désactive)                           |
+
+### Grands retards : bon, avertissements et prime
+
+Un nombre entier par clé. Le changement compte au redémarrage du service, sans modifier le code.
+
+| Clé                         | Service    | Défaut | Rôle                                                                                 |
+| --------------------------- | ---------- | ------ | ------------------------------------------------------------------------------------ |
+| `RETARD_BON_MINUTES`        | commandes  | 30     | minutes de retard qui donnent un bon au client et un avertissement au livreur fautif |
+| `RETARD_BON_MONTANT`        | commandes  | 200    | montant du bon en FCFA (0 : pas de bon)                                              |
+| `RETARD_BON_VALIDITE_JOURS` | commandes  | 90     | durée de vie du bon                                                                  |
+| `PRIME_LIVRAISONS`          | livraisons | 20     | livraisons à l'heure pour une prime (0 : pas de prime)                               |
+| `PRIME_MONTANT`             | livraisons | 500    | montant de la prime en FCFA (0 : pas de prime)                                       |
+| `AVERTISSEMENT_JOURS`       | livraisons | 30     | durée pendant laquelle un avertissement compte                                       |
+| `AVERTISSEMENTS_LIMITE`     | livraisons | 2      | avertissements à partir desquels les courses par jour sont limitées (0 : jamais)     |
+| `AVERTI_COURSES_PAR_JOUR`   | livraisons | 3      | courses par jour d'un livreur limité                                                 |
+| `AVERTISSEMENTS_SUSPENSION` | livraisons | 3      | avertissements qui suspendent le livreur (0 : jamais)                                |

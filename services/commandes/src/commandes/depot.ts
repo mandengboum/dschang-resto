@@ -38,6 +38,8 @@ export interface Commande {
   sousTotal: MontantXaf;
   fraisLivraison: MontantXaf;
   total: MontantXaf;
+  /** Bon de retard déduit de `total`. */
+  reduction?: MontantXaf;
   livraison?: Livraison;
   table?: string;
   historique: { statut: StatutCommande; le: IsoDateTime; motif?: string }[];
@@ -66,6 +68,8 @@ export interface CourseSuivie {
 export interface CommandeStockee extends Commande {
   commission: MontantXaf;
   course?: CourseSuivie;
+  /** Bon utilisé pour payer cette commande. */
+  bonId?: string;
   temps: Temps;
 }
 
@@ -82,6 +86,7 @@ export interface NouvelleCommande {
   fraisLivraison: MontantXaf;
   total: MontantXaf;
   commission: MontantXaf;
+  reduction?: { bonId: string; montant: MontantXaf; aChargeRestaurantId?: string };
   livraison?: Livraison;
   table?: string;
   delaiPreparation: number;
@@ -106,7 +111,7 @@ export function versApi(c: CommandeStockee): Commande {
 
 /** Pour le restaurateur et l'admin : avec le retard et sa répartition. */
 export function versApiPro(c: CommandeStockee): Commande {
-  const { commission: _commission, course: _course, temps: _temps, ...commande } = c;
+  const { commission: _commission, course: _course, bonId: _bonId, temps: _temps, ...commande } = c;
   return commande;
 }
 
@@ -169,6 +174,13 @@ export class DepotCommandes {
       course_acceptee_le: null,
       recuperee_le: null,
       retard: null,
+      reduction: n.reduction
+        ? {
+            bon_id: n.reduction.bonId,
+            montant: n.reduction.montant,
+            a_charge_restaurant_id: n.reduction.aChargeRestaurantId ?? null,
+          }
+        : null,
       signalement_annule: false,
       lignes: n.lignes.map((l) => ({
         plat_id: l.platId,
@@ -472,6 +484,7 @@ function versCommande(d: DocCommande): CommandeStockee {
     fraisLivraison: d.frais_livraison,
     total: d.total,
     commission: d.commission,
+    ...(d.reduction ? { reduction: d.reduction.montant, bonId: d.reduction.bon_id } : {}),
     ...(d.livraison ? { livraison: d.livraison } : {}),
     ...(d.table_numero ? { table: d.table_numero } : {}),
     ...(d.course_id && d.statut_course

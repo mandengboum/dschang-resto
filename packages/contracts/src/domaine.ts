@@ -174,3 +174,45 @@ export type MotifReclamation =
 export type StatutReclamation = 'ouverte' | 'acceptee' | 'refusee';
 
 export type StatutAvis = 'publie' | 'masque';
+
+/**
+ * Retards de livraison : valeurs par défaut, modifiables sans toucher au code (`docs/configuration.md`).
+ * Le montant du bon et de la prime est en FCFA.
+ */
+export const REGLES_RETARD = {
+  /** Retard, après l'heure promise, à partir duquel le client reçoit un bon. */
+  minutes: 30,
+  bonMontant: 200,
+  bonValiditeJours: 90,
+  /** Une prime après ce nombre de livraisons où le livreur n'est pas en faute. */
+  primeLivraisons: 20,
+  primeMontant: 500,
+  /** Un avertissement compte pendant ce délai. */
+  avertissementJours: 30,
+  /** À partir de ce nombre d'avertissements, au plus `coursesParJour` courses par jour. */
+  avertissementsLimite: 2,
+  coursesParJour: 3,
+  /** À partir de ce nombre d'avertissements, le livreur est suspendu ; l'admin le réactive. */
+  avertissementsSuspension: 3,
+} as const;
+
+/** Une commande payée avec un bon coûte au moins ce montant : l'agrégateur refuse un paiement nul. */
+export const TOTAL_MINIMUM_AVEC_BON = 100;
+
+export type StatutBon = 'disponible' | 'utilise' | 'expire';
+
+/** À qui revient un retard d'au moins `REGLES_RETARD.minutes`. */
+export type ResponsableRetard = 'restaurant' | 'livreur';
+
+/**
+ * `actif` : compte ; `conteste` : le livreur a donné une raison, l'admin n'a pas encore répondu, il ne compte
+ * pas ; `annule` : raison acceptée ; `solde` : a déjà mené à une suspension, ne compte plus.
+ */
+export type StatutAvertissement = 'actif' | 'conteste' | 'annule' | 'solde';
+export type MotifExcuse = 'pluie' | 'panne' | 'accident' | 'client' | 'autre';
+
+/** Entier positif lu dans l'environnement ; la valeur par défaut si la clé manque ou est invalide. */
+export function reglage(brut: string | undefined, defaut: number): number {
+  const n = Number(brut?.trim() || Number.NaN);
+  return Number.isInteger(n) && n >= 0 ? n : defaut;
+}

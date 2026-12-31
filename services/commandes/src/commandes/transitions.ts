@@ -1,5 +1,6 @@
 import type { StatutCommande, StatutPaiementCommande } from '@resto/contracts';
 import { ajouterEvenement, type Acces } from '@resto/base-mongo';
+import { rendreBon } from '../bons/bons.js';
 import { tempsApres } from '../domaine/estimation.js';
 import type { CommandeStockee, DepotCommandes } from './depot.js';
 
@@ -37,6 +38,9 @@ export async function appliquerStatut(
     },
     correlationId,
   );
+  if (cmd.bonId && (vers === 'refusee' || vers === 'annulee')) {
+    await rendreBon(c, cmd.bonId, cmd.id);
+  }
   const apres = { ...cmd, statut: vers, temps: { ...cmd.temps, ...champs } };
   if (vers === 'acceptee') await annoncerEstimation(c, apres, 'acceptation', correlationId);
   else if (retard) await annoncerEstimation(c, apres, 'retard', correlationId);

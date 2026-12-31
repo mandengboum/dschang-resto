@@ -8,7 +8,9 @@
  */
 import type { IsoDate, IsoDateTime, HeureLocale, MontantXaf, Role, Uuid } from './common.js';
 import type {
+  MotifExcuse,
   MotifReclamation,
+  ResponsableRetard,
   StatutCourse,
   StatutLivreur,
   TypeLivreur,
@@ -87,6 +89,11 @@ export interface ChargesUtiles {
      * Facultatif : absent des événements publiés avant le sprint 2. Les notes du client n'y sont pas.
      */
     lignes?: { platId: Uuid; nom: string; quantite: number; prixUnitaire: MontantXaf }[];
+    /**
+     * Bon de retard déjà déduit de `total`. `aChargeRestaurantId` : le restaurant en faute le paie ;
+     * absent : la plateforme.
+     */
+    reduction?: { bonId: Uuid; montant: MontantXaf; aChargeRestaurantId?: Uuid };
   };
   'commandes.commande.statut_change': {
     commandeId: Uuid;
@@ -123,6 +130,33 @@ export interface ChargesUtiles {
     /** Nouvelle heure annoncée au client : livraison, ou plat prêt sans livraison. */
     arriveeVers: IsoDateTime;
   };
+  /**
+   * Livraison remise au client, avec son retard (0 : à l'heure). `responsable` seulement à partir du retard
+   * qui donne un bon (`REGLES_RETARD.minutes`).
+   */
+  'commandes.livraison.mesuree': {
+    commandeId: Uuid;
+    courseId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    livreurId: Uuid;
+    minutes: number;
+    restaurantMinutes: number;
+    livreurMinutes: number;
+    responsable?: ResponsableRetard;
+  };
+  /** Bon offert au client après un grand retard ; `aCharge` : qui le paiera quand il servira. */
+  'commandes.bon.offert': {
+    bonId: Uuid;
+    /** Commande livrée en retard. */
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    montant: MontantXaf;
+    aCharge: 'restaurant' | 'plateforme';
+    minutes: number;
+    expireLe: IsoDateTime;
+  };
 
   // ---- Sprint 2 ----
 
@@ -131,7 +165,38 @@ export interface ChargesUtiles {
     livreurId: Uuid;
     ancien: StatutLivreur;
     nouveau: StatutLivreur;
-    parUtilisateurId: Uuid;
+    /** Absent : suspension automatique après plusieurs grands retards. */
+    parUtilisateurId?: Uuid;
+  };
+  /** Grand retard dû au livreur. `restants` : avertissements avant la suspension (0 : suspendu ; absent : jamais suspendu). */
+  'livraisons.avertissement.donne': {
+    avertissementId: Uuid;
+    commandeId: Uuid;
+    livreurId: Uuid;
+    minutes: number;
+    restants?: number;
+    /** Courses par jour désormais permises, si le nombre est limité. */
+    coursesParJour?: number;
+  };
+  /** Le livreur a donné une raison (pluie, panne…) : l'admin décide. */
+  'livraisons.avertissement.conteste': {
+    avertissementId: Uuid;
+    commandeId: Uuid;
+    livreurId: Uuid;
+    motif: MotifExcuse;
+  };
+  'livraisons.avertissement.tranche': {
+    avertissementId: Uuid;
+    commandeId: Uuid;
+    livreurId: Uuid;
+    annule: boolean;
+  };
+  /** Prime de ponctualité à envoyer par la plateforme sur le compte Mobile Money du livreur (Paiements). */
+  'livraisons.prime.a_verser': {
+    primeId: Uuid;
+    livreurId: Uuid;
+    montant: MontantXaf;
+    livraisons: number;
   };
   'livraisons.collaboration.demandee': {
     collaborationId: Uuid;
@@ -373,6 +438,8 @@ export const SUJETS: readonly SujetEvenement[] = [
   'commandes.commande.statut_change',
   'commandes.commande.paiement_change',
   'commandes.commande.estimation_change',
+  'commandes.livraison.mesuree',
+  'commandes.bon.offert',
   'reservations.reservation.creee',
   'reservations.reservation.statut_change',
   'reservations.reservation.a_rembourser',
@@ -388,6 +455,10 @@ export const SUJETS: readonly SujetEvenement[] = [
   'paiements.reservation.rembourse',
   'livraisons.livreur.inscrit',
   'livraisons.livreur.statut_change',
+  'livraisons.avertissement.donne',
+  'livraisons.avertissement.conteste',
+  'livraisons.avertissement.tranche',
+  'livraisons.prime.a_verser',
   'livraisons.collaboration.demandee',
   'livraisons.collaboration.acceptee',
   'livraisons.collaboration.refusee',
