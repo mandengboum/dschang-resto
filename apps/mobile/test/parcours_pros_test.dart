@@ -488,6 +488,8 @@ void main() {
 
     testWidgets('ouvre toutes les commandes depuis le tableau, filtre et lit le détail', (t) async {
       await lancer(t, 'Administrateur');
+      await t.ensureVisible(find.text('Voir tout'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Voir tout'));
       await t.pumpAndSettle();
       expect(find.text('Toutes les commandes'), findsOneWidget);

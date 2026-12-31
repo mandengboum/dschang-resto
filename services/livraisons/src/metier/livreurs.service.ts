@@ -10,6 +10,7 @@ import { SOURCES, type Sources } from '../externe/sources.js';
 import { ErreurMetier } from '../http/erreurs.js';
 import { exigerRole, type Identite } from '../http/identite.js';
 import { Droits } from './droits.js';
+import { PonctualiteService } from './ponctualite.service.js';
 import { remettreAAttribuer } from './courses.service.js';
 
 export interface InscriptionIndependant {
@@ -39,6 +40,9 @@ export type LivreurApi = Omit<
   /** Courses non remises sur 30 jours, et signal d'un taux anormal : restaurateur et admin seulement. */
   nonRemises?: number;
   aSurveiller?: boolean;
+  /** Grands retards qui comptent encore, et courses par jour permises si elles sont limitées. */
+  avertissements?: number;
+  coursesParJour?: number;
 };
 
 function versApi(l: Livreur, options: { admin?: boolean; prive?: boolean } = {}): LivreurApi {
@@ -66,6 +70,7 @@ export class LivreursService {
     private readonly depot: Depot,
     private readonly litiges: DepotLitiges,
     private readonly droits: Droits,
+    private readonly ponctualite: PonctualiteService,
     @Inject(SOURCES) private readonly sources: Sources,
   ) {}
 
@@ -196,7 +201,8 @@ export class LivreursService {
 
   private async avecSurveillance(livreurs: LivreurApi[]): Promise<LivreurApi[]> {
     const suivi = await this.litiges.surveillance(livreurs.map((l) => l.id));
-    return livreurs.map((l) => ({ ...l, ...suivi.get(l.id) }));
+    const retards = await this.ponctualite.suivi(livreurs.map((l) => l.id));
+    return livreurs.map((l) => ({ ...l, ...suivi.get(l.id), ...retards.get(l.id) }));
   }
 
   /**

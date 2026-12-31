@@ -3612,6 +3612,216 @@ class AppLocalizationsEn extends AppLocalizations {
   String get especesUnRestaurant => 'To pay in cash, order from one restaurant at a time.';
 
   @override
+  String bonTitre(String montant) {
+    return '$montant voucher';
+  }
+
+  @override
+  String bonAide(String restaurant, String date) {
+    return 'Offered after the $restaurant delay. It will be taken off your next order paid with Mobile Money, until $date.';
+  }
+
+  @override
+  String get panierBon => 'Late-delivery voucher';
+
+  @override
+  String panierBonMomo(String montant) {
+    return 'Pay with Mobile Money to use your $montant voucher.';
+  }
+
+  @override
+  String get ponctualiteTitre => 'My punctuality';
+
+  @override
+  String ponctualiteAvancement(int fait, int objectif) {
+    return '$fait of $objectif deliveries on time';
+  }
+
+  @override
+  String ponctualitePrime(String montant) {
+    return '$montant bonus at the end, sent to your Mobile Money.';
+  }
+
+  @override
+  String get ponctualiteRegle =>
+      'Waiting at the restaurant never counts against you. A delay takes nothing from your earnings. A very late delivery on your side gives a warning.';
+
+  @override
+  String get avertissementsTitre => 'Warnings';
+
+  @override
+  String get avertissementsVide => 'No warnings. Keep it up!';
+
+  @override
+  String avertissementsEnCours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n active warnings.',
+      one: '1 active warning.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String avertissementLimite(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'You are limited to $n deliveries a day.',
+      one: 'You are limited to 1 delivery a day.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String avertissementSeuil(int n) {
+    return 'At $n, your profile is suspended.';
+  }
+
+  @override
+  String avertissementRetard(int minutes) {
+    return '$minutes min late';
+  }
+
+  @override
+  String get avertissementActif => 'Active';
+
+  @override
+  String get avertissementConteste => 'Reason sent';
+
+  @override
+  String get avertissementAnnule => 'Cancelled';
+
+  @override
+  String get avertissementSolde => 'Closed';
+
+  @override
+  String get avertissementExpliquer => 'Give a reason';
+
+  @override
+  String get excuseTitre => 'What happened?';
+
+  @override
+  String get excuseAide => 'The warning stops counting until the administrator replies. You can answer only once.';
+
+  @override
+  String get excusePluie => 'Rain';
+
+  @override
+  String get excusePanne => 'Breakdown';
+
+  @override
+  String get excuseAccident => 'Accident';
+
+  @override
+  String get excuseClient => 'Customer hard to reach';
+
+  @override
+  String get excuseAutre => 'Other reason';
+
+  @override
+  String get excuseDescription => 'Details';
+
+  @override
+  String get excuseDescriptionRequise => 'Explain the reason in a few words.';
+
+  @override
+  String get excuseEnvoyer => 'Send the reason';
+
+  @override
+  String get excuseEnvoyee => 'Reason sent to the administrator.';
+
+  @override
+  String get primesTitre => 'My bonuses';
+
+  @override
+  String get primeEnCours => 'Being sent';
+
+  @override
+  String get primeBloquee => 'Check your Mobile Money number';
+
+  @override
+  String get primeVersee => 'Paid';
+
+  @override
+  String livreurAvertissements(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n recent long delays',
+      one: '1 recent long delay',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String livreurCoursesLimitees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n deliveries a day at most',
+      one: '1 delivery a day at most',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminAvertissements => 'Courier delays';
+
+  @override
+  String get adminAvertissementsAExaminer => 'To review';
+
+  @override
+  String get adminAvertissementsTous => 'All';
+
+  @override
+  String get adminAvertissementsVide => 'Nothing to review';
+
+  @override
+  String get adminAvertissementsVideAide => 'Reasons given by couriers after a long delay will appear here.';
+
+  @override
+  String adminAvertissementsATraiter(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n delays to review',
+      one: '1 delay to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminAvertissementMaintenir => 'Decline';
+
+  @override
+  String get adminAvertissementAnnuler => 'Accept';
+
+  @override
+  String get ventesBons => 'Late-delivery vouchers you pay';
+
+  @override
+  String get ventesBonsAide =>
+      'A customer gets a voucher after a long delay caused mostly by the preparation. It is deducted here when they use it.';
+
+  @override
+  String get adminBonsPlateforme => 'Late-delivery vouchers paid by the platform';
+
+  @override
+  String get adminBonsRestaurants => 'Late-delivery vouchers paid by restaurants';
+
+  @override
+  String get erreurBonInvalide => 'This voucher can no longer be used. Please confirm the order again.';
+
+  @override
+  String get erreurAvertissementFerme => 'This warning has already been handled.';
+
+  @override
+  String get erreurLivreurLimite =>
+      'This courier has reached today\'s delivery limit because of repeated delays. Please choose another one.';
+
+  @override
   String get erreurPropreRestaurant => 'You can\'t rate or comment on your own restaurant.';
 
   @override

@@ -65,12 +65,15 @@ describe('routage des événements vers les destinataires', () => {
       livreurId: LIVREUR,
       montant: 500,
     };
+    const prime = { primeId: randomUUID(), livreurId: LIVREUR, montant: 500 };
     const contexte = {} as Parameters<typeof router>[1];
     const verse = evt('paiements.versement.reussi', { ...d, operateur: 'mtn' });
     const bloque = evt('paiements.versement.echoue', { ...d, raison: 'COMPTE_MANQUANT' });
     for (const [e, type] of [
       [verse, 'gain_verse'],
       [bloque, 'gain_bloque'],
+      [evt('paiements.prime.reussi', { ...prime, operateur: 'mtn' }), 'prime_versee'],
+      [evt('paiements.prime.echoue', { ...prime, raison: 'x' }), 'prime_bloquee'],
     ] as const) {
       const [i] = await router(e, contexte);
       assert.equal(i!.utilisateurId, LIVREUR);
@@ -288,6 +291,46 @@ describe('routage des événements vers les destinataires', () => {
       (await boite(ctx.base, LIVREUR)).map((n) => n.type),
       ['plat_remis'],
     );
+  });
+
+  test('grand retard : bon du client, restaurant en faute, avertissement, raison et prime du livreur', async () => {
+    const commandeId = '0c000000-0000-4000-8000-000000000005';
+    const bon = (aCharge: 'restaurant' | 'plateforme') =>
+      evt('commandes.bon.offert', {
+        bonId: commandeId,
+        commandeId,
+        restaurantId: RESTAURANT,
+        clientId: CLIENT,
+        montant: 200,
+        aCharge,
+        minutes: 35,
+        expireLe: '2027-03-31T12:00:00.000Z',
+      });
+    await ctx.traitement.traiter(bon('plateforme'));
+    assert.equal((await boite(ctx.base, PROPRIETAIRE)).length, 0);
+    await ctx.traitement.traiter(bon('restaurant'));
+    assert.equal((await boite(ctx.base, PROPRIETAIRE))[0]!.type, 'bon_a_charge');
+    const recu = (await boite(ctx.base, CLIENT))[0]!;
+    assert.match(recu.titre, /^200.FCFA offerts$/);
+    assert.match(recu.texte, /jusqu’au 31 mars\.$/);
+
+    const a = { avertissementId: randomUUID(), commandeId, livreurId: LIVREUR };
+    for (const e of [
+      evt('livraisons.avertissement.donne', { ...a, minutes: 40, restants: 1, coursesParJour: 3 }),
+      evt('livraisons.avertissement.tranche', { ...a, annule: true }),
+      evt('livraisons.prime.a_verser', {
+        primeId: randomUUID(),
+        livreurId: LIVREUR,
+        montant: 500,
+        livraisons: 20,
+      }),
+    ])
+      await ctx.traitement.traiter(e);
+    const textes = (await boite(ctx.base, LIVREUR)).map((n) => n.texte);
+    assert.equal(textes.length, 3);
+    assert.ok(textes.some((t) => /40 min.*limité à 3 courses par jour\. Au prochain/.test(t)));
+    assert.ok(textes.some((t) => /avertissement est annulé/.test(t)));
+    assert.ok(textes.some((t) => /20 livraisons à l’heure/.test(t)));
   });
 
   test('livraison qui se passe mal : client, restaurateur, et réponse de l’admin', async () => {

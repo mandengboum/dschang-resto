@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'modeles.dart';
+import 'modeles_retard.dart';
 import 'modeles_sprint2.dart';
 
 /// Contrat de la passerelle `/api/v1` vu par l'app.
@@ -113,6 +114,7 @@ abstract interface class ApiDschang {
   // Commandes
   Future<Commande> passerCommande(CommandeSaisie saisie, {required String cleIdempotence});
   Future<EtatEspeces> lireEtatEspeces();
+  Future<List<Bon>> listerMesBons();
   Future<PageResultat<Commande>> listerMesCommandes({int page = 1, int taillePage = 20});
   Future<Commande> lireCommande(String commandeId);
 
@@ -257,6 +259,14 @@ abstract interface class ApiDschang {
     bool rembourser = false,
     bool retirerGain = false,
   });
+
+  /// Livreur : livraisons à l'heure, primes et avertissements pour grand retard.
+  Future<Ponctualite> lirePonctualite();
+
+  /// Livreur : une seule fois par avertissement. [description] requise pour [MotifExcuse.autre].
+  Future<Avertissement> expliquerRetard(String avertissementId, {required MotifExcuse motif, String? description});
+  Future<List<Avertissement>> listerAvertissementsAdmin({bool contestes = false});
+  Future<Avertissement> trancherAvertissement(String avertissementId, {required bool annuler});
 
   /// Ce que le restaurant doit à ses livreurs, du et au inclus (AAAA-MM-JJ).
   Future<GainsLivreurs> lireGainsLivreursRestaurant(String restaurantId, {required String du, required String au});

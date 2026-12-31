@@ -47,6 +47,8 @@ const TEXTES = {
     actifs: 'Restaurants actifs',
     commissions: 'Commissions de la plateforme',
     commissionsRemboursements: '  dont commandes remboursées',
+    bonsRestaurants: 'Bons de retard à la charge du restaurant',
+    bonsPlateforme: 'Bons de retard payés par la plateforme',
     remboursements: 'Remboursé aux clients',
     net: 'Net du restaurant (hors livraison)',
     parMode: 'Par mode',
@@ -84,6 +86,8 @@ const TEXTES = {
     actifs: 'Active restaurants',
     commissions: 'Platform commissions',
     commissionsRemboursements: '  of which refunded orders',
+    bonsRestaurants: 'Late-delivery vouchers paid by the restaurant',
+    bonsPlateforme: 'Late-delivery vouchers paid by the platform',
     remboursements: 'Refunded to customers',
     net: 'Restaurant net (excluding delivery)',
     parMode: 'By order type',
@@ -335,6 +339,8 @@ export function genererRapportPdf(
       [t.commissionsRemboursements, m(stats.commissionsRemboursements)],
       [t.remboursements, m(stats.remboursements)],
     );
+  if (stats.bonsRestaurants > 0) totaux.push([t.bonsRestaurants, m(stats.bonsRestaurants)]);
+  if (stats.bonsPlateforme) totaux.push([t.bonsPlateforme, m(stats.bonsPlateforme)]);
   if (enTete.restaurant) totaux.push([t.net, m(stats.net)]);
   titreSection(t.totaux);
   tableau(['', ''], totaux, [

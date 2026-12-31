@@ -81,7 +81,8 @@ void main() {
     await t.tap(find.text('Voir le panier'));
     await t.pumpAndSettle();
     expect(find.text('Votre commande'), findsOneWidget);
-    expect(texte('Payer 5 500 FCFA'), findsOneWidget);
+    // Bon de retard de la démo, déduit seulement en Mobile Money.
+    expect(texte('Payer 5 300 FCFA'), findsOneWidget);
 
     await t.dragUntilVisible(find.text('Espèces à la livraison'), find.byType(ListView), const Offset(0, -200));
     await t.pumpAndSettle();
@@ -186,7 +187,7 @@ void main() {
     await t.tap(find.text('Voir le panier'));
     await t.pumpAndSettle();
     expect(texte('Débit sur +237 6•• •• •• 41 · Modifier'), findsOneWidget);
-    await t.tap(texte('Payer 2 000 FCFA'));
+    await t.tap(texte('Payer 1 800 FCFA'));
     await t.pumpAndSettle();
     expect(find.text('Paiement en attente : validez la demande sur votre téléphone.'), findsOneWidget);
     await t.pump(const Duration(seconds: 3));
@@ -207,7 +208,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Voir le panier'));
     await t.pumpAndSettle();
-    await t.tap(texte('Payer 2 000 FCFA'));
+    await t.tap(texte('Payer 1 800 FCFA'));
     await t.pumpAndSettle();
     final annuler = find.text('Annuler la commande');
     await t.ensureVisible(annuler);

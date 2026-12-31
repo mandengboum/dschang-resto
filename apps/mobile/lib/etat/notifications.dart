@@ -179,6 +179,7 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'commande_remboursee' ||
     'course_refusee' ||
     'code_bloque' ||
+    'bon_a_charge' ||
     'course_non_remise' ||
     'reclamation_ouverte' => '/restaurateur/commandes',
     'commande_statut' ||
@@ -187,19 +188,22 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'paiement_rembourse' ||
     'livraison_probleme' ||
     'commande_retard' ||
+    'bon_offert' ||
     'livraison_non_remise' ||
     'reclamation_tranchee' => id == null ? '/client/commandes' : '/client/commandes/$id/suivi',
     'reservation_nouvelle' || 'reservation_annulee_client' => '/restaurateur/reservations',
     'reservation_statut' || 'reservation_rappel' => '/client/reservations',
     'course_proposee' || 'plat_remis' || 'livreur_decide' => '/livreur/courses',
     'gain_verse' => '/livreur/historique',
-    'gain_bloque' => '/livreur/profil',
+    'gain_bloque' || 'prime_bloquee' => '/livreur/profil',
     'collaboration_demandee' => '/restaurateur/livreurs',
     'collaboration_decidee' => '/livreur/restaurants',
     'restaurant_decide' => '/restaurateur/mon-restaurant',
     'restaurant_a_valider' => '/admin/restaurants',
     'livreur_a_valider' => '/admin/comptes',
     'reclamation_a_trancher' => '/admin/reclamations',
+    'raison_a_examiner' => '/admin/avertissements',
+    'avertissement' || 'raison_tranchee' || 'prime_gagnee' || 'prime_versee' => '/livreur/ponctualite',
     'avis_publie' || 'commentaire_nouveau' => '/restaurateur/avis',
     'avis_reponse' || 'commentaire_reponse' || 'contenu_retire' => id == null ? null : '/client/restaurants/$id/avis',
     'livreur_note' => '/livreur/notes',

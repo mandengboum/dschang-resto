@@ -14,7 +14,9 @@ import {
 } from '@resto/base-mongo';
 import type {
   ModePaiement,
+  MotifExcuse,
   MotifReclamation,
+  StatutAvertissement,
   StatutCollaboration,
   StatutCourse,
   StatutLivreur,
@@ -150,6 +152,46 @@ export interface DocReclamation {
   cree_le: Date;
   tranchee_le: Date | null;
   tranchee_par: string | null;
+}
+
+/** Livraison faite, mesurée par Commandes ; `_id` est l'id de la course. */
+export interface DocMesure {
+  _id: string;
+  commande_id: string;
+  livreur_id: string;
+  minutes: number;
+  livreur_minutes: number;
+  a_l_heure: boolean;
+  /** Prime où cette livraison a compté. */
+  prime_id: string | null;
+  le: Date;
+}
+
+/** Grand retard dû au livreur, un par course ; `_id` est l'id de la course. */
+export interface DocAvertissement {
+  _id: string;
+  commande_id: string;
+  livreur_id: string;
+  minutes: number;
+  statut: Exclude<StatutAvertissement, 'solde'>;
+  /** A déjà mené à une suspension : ne compte plus. */
+  solde: boolean;
+  motif: MotifExcuse | null;
+  description: string | null;
+  conteste_le: Date | null;
+  tranche_le: Date | null;
+  tranche_par: string | null;
+  cree_le: Date;
+}
+
+export interface DocPrime {
+  _id: string;
+  livreur_id: string;
+  montant: number;
+  livraisons: number;
+  /** `bloque` : le numéro Mobile Money manque ou est refusé ; Paiements continue d'essayer. */
+  statut: 'en_cours' | 'bloque' | 'verse';
+  cree_le: Date;
 }
 
 export const COLLECTIONS: Collection[] = [
@@ -314,5 +356,52 @@ export const COLLECTIONS: Collection[] = [
       { key: { statut: 1, cree_le: 1 }, name: 'reclamations_statut' },
       { key: { client_id: 1 }, name: 'reclamations_client' },
     ],
+  },
+  {
+    nom: 'mesures',
+    champs: {
+      _id: uuid,
+      commande_id: uuid,
+      livreur_id: uuid,
+      minutes: entier(0),
+      livreur_minutes: entier(0),
+      a_l_heure: booleen,
+      prime_id: ouNul(uuid),
+      le: instant,
+    },
+    index: [{ key: { livreur_id: 1, a_l_heure: 1, prime_id: 1, le: 1 }, name: 'mesures_livreur' }],
+  },
+  {
+    nom: 'avertissements',
+    champs: {
+      _id: uuid,
+      commande_id: uuid,
+      livreur_id: uuid,
+      minutes: entier(0),
+      statut: parmi('actif', 'conteste', 'annule'),
+      solde: booleen,
+      motif: ouNul(parmi('pluie', 'panne', 'accident', 'client', 'autre')),
+      description: ouNul(texte),
+      conteste_le: ouNul(instant),
+      tranche_le: ouNul(instant),
+      tranche_par: ouNul(uuid),
+      cree_le: instant,
+    },
+    index: [
+      { key: { livreur_id: 1, cree_le: -1 }, name: 'avertissements_livreur' },
+      { key: { statut: 1, cree_le: 1 }, name: 'avertissements_statut' },
+    ],
+  },
+  {
+    nom: 'primes',
+    champs: {
+      _id: uuid,
+      livreur_id: uuid,
+      montant: entier(1),
+      livraisons: entier(1),
+      statut: parmi('en_cours', 'bloque', 'verse'),
+      cree_le: instant,
+    },
+    index: [{ key: { livreur_id: 1, cree_le: -1 }, name: 'primes_livreur' }],
   },
 ];

@@ -1,5 +1,12 @@
 import { Logger } from '@nestjs/common';
-import type { Evenement, Operateur, TelephoneE164, Uuid, VersementLivreur } from '@resto/contracts';
+import type {
+  Evenement,
+  Operateur,
+  TelephoneE164,
+  Uuid,
+  PrimeLivreur,
+  VersementLivreur,
+} from '@resto/contracts';
 import type { DocVersement } from './db/collections.js';
 import { evenement } from './domaine/evenements.js';
 import { FORMAT_TELEPHONE, masquerTelephone } from './domaine/telephone.js';
@@ -25,7 +32,7 @@ const REPORT_MAX_MS = 6 * 60 * 60_000;
 const REPORT_COMPTE_MS = 5 * 60_000;
 
 /**
- * Envoie aux livreurs le gain de leurs courses. Comme un remboursement, un versement n'est jamais
+ * Envoie aux livreurs le gain de leurs courses et leurs primes. Comme un remboursement, un versement n'est jamais
  * abandonné : après une panne ou un refus il est retenté, de plus en plus tard (6 h au plus).
  */
 export class VersementsService {
@@ -40,7 +47,18 @@ export class VersementsService {
 
   /** `livraisons.gain.a_verser` : enregistré une fois par course, puis envoyé tout de suite. */
   async surGain(d: Evenement<'livraisons.gain.a_verser'>['donnees']) {
-    await this.depot.creer(d);
+    await this.depot.creer({
+      id: d.courseId,
+      livreurId: d.livreurId,
+      montant: d.montant,
+      course: { commandeId: d.commandeId, restaurantId: d.restaurantId },
+    });
+    await this.traiter();
+  }
+
+  /** `livraisons.prime.a_verser` : même chemin que les gains, une fois par prime. */
+  async surPrime(d: Evenement<'livraisons.prime.a_verser'>['donnees']) {
+    await this.depot.creer({ id: d.primeId, livreurId: d.livreurId, montant: d.montant });
     await this.traiter();
   }
 
@@ -76,10 +94,7 @@ export class VersementsService {
         await this.depot.reporter(v._id, {
           prochainEssai: reportCompte,
           raison: 'COMPTE_MANQUANT',
-          prevenir: evenement('paiements.versement.echoue', {
-            ...charge(v),
-            raison: 'COMPTE_MANQUANT',
-          }),
+          prevenir: echec(v, 'COMPTE_MANQUANT'),
         });
         return;
       }
@@ -102,10 +117,7 @@ export class VersementsService {
 
     const s = await f.lireStatutVersement(reference);
     if (s.statut === 'reussi') {
-      await this.depot.terminer(
-        v._id,
-        evenement('paiements.versement.reussi', { ...charge(v), operateur: operateur! }),
-      );
+      await this.depot.terminer(v._id, succes(v, operateur!));
     } else if (s.statut === 'echoue') {
       const raison = s.raison ?? 'ECHEC';
       this.logger.error(`Versement ${v._id} refusé : ${raison}, à retenter`);
@@ -113,7 +125,7 @@ export class VersementsService {
         prochainEssai: report,
         raison,
         refuse: true,
-        prevenir: evenement('paiements.versement.echoue', { ...charge(v), raison }),
+        prevenir: echec(v, raison),
       });
     } else {
       await this.depot.reporter(v._id, { prochainEssai: report });
@@ -123,7 +135,21 @@ export class VersementsService {
 
 const charge = (v: DocVersement): VersementLivreur => ({
   courseId: v._id,
-  commandeId: v.commande_id,
+  commandeId: v.commande_id!,
   livreurId: v.livreur_id,
   montant: v.montant,
 });
+const chargePrime = (v: DocVersement): PrimeLivreur => ({
+  primeId: v._id,
+  livreurId: v.livreur_id,
+  montant: v.montant,
+});
+
+const succes = (v: DocVersement, operateur: Operateur): Evenement =>
+  v.nature === 'prime'
+    ? evenement('paiements.prime.reussi', { ...chargePrime(v), operateur })
+    : evenement('paiements.versement.reussi', { ...charge(v), operateur });
+const echec = (v: DocVersement, raison: string): Evenement =>
+  v.nature === 'prime'
+    ? evenement('paiements.prime.echoue', { ...chargePrime(v), raison })
+    : evenement('paiements.versement.echoue', { ...charge(v), raison });

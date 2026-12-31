@@ -13,6 +13,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
 import '../../ui/squelettes.dart';
 import '../connexion.dart';
+import 'bons.dart';
 import 'paiement_reservation.dart';
 
 /// Commandes du client, les plus récentes d'abord. Rechargées à chaque ouverture de l'onglet.
@@ -148,10 +149,14 @@ class OngletCommandes extends ConsumerWidget {
           final enCours = liste.where((c) => !c.statut.estFinal).toList();
           final terminees = liste.where((c) => c.statut.estFinal).toList();
           return RefreshIndicator(
-            onRefresh: () => ref.refresh(mesCommandesProvider.future),
+            onRefresh: () {
+              ref.invalidate(bonsProvider);
+              return ref.refresh(mesCommandesProvider.future);
+            },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e24),
               children: [
+                const EncartBon(),
                 if (enCours.isNotEmpty) ...[
                   _titreSection(l.commandesEnCours),
                   for (final c in enCours) _CarteCommande(commande: c),

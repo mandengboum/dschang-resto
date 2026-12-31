@@ -53,6 +53,13 @@ import 'composants.dart';
   'reclamation_ouverte' ||
   'reclamation_a_trancher' ||
   'reclamation_tranchee' => (Icons.flag_outlined, Couleurs.indigoClair, Couleurs.indigo),
+  'bon_offert' ||
+  'prime_gagnee' ||
+  'prime_versee' => (Icons.card_giftcard_rounded, Couleurs.feuilleClair, Couleurs.feuilleTexte),
+  'avertissement' ||
+  'bon_a_charge' ||
+  'prime_bloquee' => (Icons.timer_outlined, Couleurs.pimentClair, Couleurs.pimentTexte),
+  'raison_a_examiner' || 'raison_tranchee' => (Icons.timer_outlined, Couleurs.indigoClair, Couleurs.indigo),
   'annonce' => (Icons.campaign_outlined, Couleurs.safranClair, CouleursStatut.preparationTexte),
   _ => (Icons.notifications_none_rounded, Couleurs.brume, Couleurs.gris),
 };
@@ -120,7 +127,7 @@ void ouvrirNotification(WidgetRef ref, {required String type, String? lien, Stri
   relireOnglet(ref, chemin);
   // Une page de détail garde le retour vers l'écran courant ; un onglet le remplace.
   final detail = RegExp(
-    r'^/(client/(commandes|restaurants)/|admin/(reclamations|avis)$|restaurateur/avis$|livreur/notes$)',
+    r'^/(client/(commandes|restaurants)/|admin/(reclamations|avertissements|avis)$|restaurateur/avis$|livreur/(notes|ponctualite)$)',
   ).hasMatch(chemin);
   if (routeur.state.uri.path == chemin) return;
   detail ? unawaited(routeur.push(chemin)) : routeur.go(chemin);

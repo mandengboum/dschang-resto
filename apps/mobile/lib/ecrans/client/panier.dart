@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
+import '../../api/modeles_retard.dart';
 import '../../etat/donnees_client.dart';
 import '../../etat/fournisseurs.dart';
 import '../../etat/panier.dart';
@@ -14,6 +15,7 @@ import '../../theme/tokens.g.dart';
 import '../../ui/choix_position.dart';
 import '../../ui/champ_quartier.dart';
 import '../../ui/composants.dart';
+import 'bons.dart';
 import 'commun_client.dart';
 import 'fiche_plat.dart';
 import 'fiche_restaurant.dart';
@@ -44,6 +46,7 @@ const _refusCommande = {
   'ESPECES_REFUSEES',
   'ESPECES_APRES_ACHATS',
   'CLIENT_BLOQUE',
+  'BON_INVALIDE',
   'VALIDATION',
 };
 
@@ -72,6 +75,22 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
 
   /// Clé d'idempotence du paiement, une par commande.
   final _clesPaiement = <String, String>{};
+
+  /// Bon joint à chaque part déjà envoyée au moins une fois : un renvoi doit être identique.
+  final _bonsEnvoyes = <String, Bon?>{};
+
+  /// Un bon par commande, le premier à finir d'abord. Mobile Money seulement.
+  Map<String, Bon?> _repartirBons(List<PanierRestaurant> groupes, List<Bon> disponibles) {
+    final libres = disponibles.where((b) => _bonsEnvoyes.values.every((x) => x?.id != b.id)).toList();
+    return {
+      for (final g in groupes)
+        g.cleIdempotence: _bonsEnvoyes.containsKey(g.cleIdempotence)
+            ? _bonsEnvoyes[g.cleIdempotence]
+            : libres.isNotEmpty && libres.first.reductionSur(g.total) > 0
+            ? libres.removeAt(0)
+            : null,
+    };
+  }
 
   /// Ce qui a empêché l'envoi à un restaurant, par clé d'idempotence du groupe.
   final _erreurs = <String, String>{};
@@ -138,7 +157,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
   void _signaler(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
   /// Envoie la part d'un restaurant : sa commande, puis sa demande de paiement Mobile Money.
-  Future<Commande> _envoyer(PanierRestaurant g, {required bool momo}) async {
+  Future<Commande> _envoyer(PanierRestaurant g, {required bool momo, Bon? bon}) async {
     final api = ref.read(apiProvider);
     final cle = g.cleIdempotence;
     // Même clé à chaque essai tant que cette part du panier ne change pas : un renvoi après
@@ -150,6 +169,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
         modePaiement: momo ? ModePaiement.mobileMoney : ModePaiement.especes,
         lignes: [for (final li in g.lignes) LigneSaisie(platId: li.plat.id, quantite: li.quantite)],
         livraison: g.mode == ModeCommande.livraison ? _adresse : null,
+        bonId: bon?.id,
       ),
       cleIdempotence: cle,
     );
@@ -193,25 +213,33 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
       if (_telephoneMomo == null) return;
     }
 
+    final bons = momo
+        ? _repartirBons(panier.groupes, ref.read(bonsProvider).value ?? const [])
+        : const <String, Bon?>{};
     setState(() {
       _enCours = true;
       _erreurs.clear();
+      _bonsEnvoyes.addAll(bons);
     });
     // Une commande par restaurant : l'échec de l'une ne bloque pas les autres, et reste au panier.
     final envoyees = <Commande>[];
     final echecs = <(PanierRestaurant, Object)>[];
     await Future.wait([
       for (final g in panier.groupes)
-        _envoyer(g, momo: momo).then<void>(
+        _envoyer(g, momo: momo, bon: bons[g.cleIdempotence]).then<void>(
           (c) {
             envoyees.add(c);
             _commandes.remove(g.cleIdempotence);
+            _bonsEnvoyes.remove(g.cleIdempotence);
             controleur.retirerEnvoyee(g.cleIdempotence);
           },
           onError: (Object e) {
             echecs.add((g, e));
             final creee = _commandes.containsKey(g.cleIdempotence);
-            if (!creee && e is ErreurApi && _refusCommande.contains(e.code)) controleur.renouvelerCle(g.cleIdempotence);
+            if (!creee && e is ErreurApi && _refusCommande.contains(e.code)) {
+              _bonsEnvoyes.remove(g.cleIdempotence);
+              controleur.renouvelerCle(g.cleIdempotence);
+            }
           },
         ),
     ]);
@@ -225,6 +253,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
     });
     if (envoyees.isNotEmpty) ref.invalidate(mesCommandesProvider);
     if (!momo) ref.invalidate(etatEspecesProvider);
+    ref.invalidate(bonsProvider);
 
     if (echecs.isNotEmpty) {
       _signaler(
@@ -280,6 +309,9 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
     final choix = _paiement == ChoixPaiement.especes && refusEspeces != null ? ChoixPaiement.mtn : _paiement;
     final momo = choix != ChoixPaiement.especes;
     final groupes = panier.groupes;
+    final reparties = _repartirBons(groupes, ref.watch(bonsProvider).value ?? const []);
+    final reduction = groupes.fold(0, (s, g) => s + (reparties[g.cleIdempotence]?.reductionSur(g.total) ?? 0));
+    final total = panier.total - (momo ? reduction : 0);
     final modes = {for (final g in groupes) g.mode};
     final libelleEspeces = modes.length != 1
         ? l.paiementEspecesRemise
@@ -374,11 +406,26 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
                         const SizedBox(height: Espace.e8),
                         _LigneMontant(l.panierLivraison, formaterXaf(context, panier.fraisLivraison)),
                       ],
+                      if (momo && reduction > 0) ...[
+                        const SizedBox(height: Espace.e8),
+                        _LigneMontant(
+                          l.panierBon,
+                          '− ${formaterXaf(context, reduction)}',
+                          couleur: Couleurs.feuilleTexte,
+                        ),
+                      ],
                       const SizedBox(height: Espace.e8),
-                      _LigneMontant(l.panierTotal, formaterXaf(context, panier.total), gras: true),
+                      _LigneMontant(l.panierTotal, formaterXaf(context, total), gras: true),
                     ],
                   ),
                 ),
+                if (!momo && reduction > 0) ...[
+                  const SizedBox(height: Espace.e8),
+                  Text(
+                    l.panierBonMomo(formaterXaf(context, reduction)),
+                    style: texte(13, graisse: 600, couleur: Couleurs.feuilleTexte),
+                  ),
+                ],
               ],
             ),
           ),
@@ -405,7 +452,7 @@ class _EtatPanier extends ConsumerState<EcranPanier> {
                           dimension: 22,
                           child: CircularProgressIndicator(strokeWidth: 2.5, color: Couleurs.encre),
                         )
-                      : Text(momo ? l.actionPayer(formaterXaf(context, panier.total)) : l.actionCommander),
+                      : Text(momo ? l.actionPayer(formaterXaf(context, total)) : l.actionCommander),
                 ),
                 if (momo) ...[
                   const SizedBox(height: Espace.e8),
@@ -791,18 +838,25 @@ class _OptionPaiement extends StatelessWidget {
 }
 
 class _LigneMontant extends StatelessWidget {
-  const _LigneMontant(this.libelle, this.montant, {this.gras = false});
+  const _LigneMontant(this.libelle, this.montant, {this.gras = false, this.couleur = Couleurs.encre});
   final String libelle;
   final String montant;
   final bool gras;
+  final Color couleur;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Text(libelle, style: texte(gras ? 16 : 14, graisse: gras ? 700 : 400)),
+        child: Text(
+          libelle,
+          style: texte(gras ? 16 : 14, graisse: gras ? 700 : 400, couleur: couleur),
+        ),
       ),
-      Text(montant, style: texte(gras ? 16 : 14, graisse: gras ? 700 : 500)),
+      Text(
+        montant,
+        style: texte(gras ? 16 : 14, graisse: gras ? 700 : 500, couleur: couleur),
+      ),
     ],
   );
 }

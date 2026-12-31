@@ -98,6 +98,24 @@ describe('versements', { skip: process.env.MONGODB_URL ? false : 'MONGODB_URL ab
     });
   });
 
+  test('prime : versée une seule fois, avec ses propres événements', async () => {
+    compte = null;
+    const p = { primeId: randomUUID(), livreurId: randomUUID(), montant: 500, livraisons: 20 };
+    await service.surPrime(p);
+    compte = { operateur: 'mtn', numero: '+237670000001' };
+    await service.surPrime(p);
+    await service.traiter(plusTard(6));
+    assert.equal(agregateur.demandes.length, 1);
+    const charge = { primeId: p.primeId, livreurId: p.livreurId, montant: 500 };
+    assert.deepEqual(
+      (await publies()).map((e) => [e.sujet, e.donnees]),
+      [
+        ['paiements.prime.echoue', { ...charge, raison: 'COMPTE_MANQUANT' }],
+        ['paiements.prime.reussi', { ...charge, operateur: 'mtn' }],
+      ],
+    );
+  });
+
   test('sans numéro : livreur prévenu une fois, payé peu après l’avoir ajouté', async () => {
     compte = null;
     const g = gain();

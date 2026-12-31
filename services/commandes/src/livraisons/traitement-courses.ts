@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { marquerTraite } from '@resto/base-mongo';
+import { ajouterEvenement, marquerTraite, type Acces } from '@resto/base-mongo';
 import type { Evenement, StatutCommande } from '@resto/contracts';
 import { CommandesService } from '../commandes/commandes.service.js';
-import { mesurerRetard } from '../domaine/estimation.js';
+import { offrirBon, responsableDe } from '../bons/bons.js';
+import { mesurerRetard, type Retard } from '../domaine/estimation.js';
 import { DepotCommandes, type CommandeStockee } from '../commandes/depot.js';
 import { appliquerStatut } from '../commandes/transitions.js';
 
@@ -105,6 +106,8 @@ export class TraitementCourses {
         const prete = cmd.historique.find((h) => h.statut === 'prete')?.le;
         const retard = mesurerRetard(cmd.temps, prete ? new Date(prete) : undefined, le);
         if (retard) await this.depot.enregistrerRetard(c, cmd.id, retard);
+        // Sans heure promise (commande d'avant les estimations), il n'y a rien à mesurer.
+        if (cmd.temps.promiseLe) await this.tirerConsequences(c, cmd, e, livreurId, retard);
       }
       const encaisse =
         cible === 'livree' ||
@@ -114,6 +117,52 @@ export class TraitementCourses {
       }
       return 'applique';
     });
+  }
+
+  /** Mesure publiée pour Livraisons (avertissement, prime) et, après un grand retard, bon pour le client. */
+  private async tirerConsequences(
+    c: Acces,
+    cmd: CommandeStockee,
+    e: EvenementCourse,
+    livreurId: string,
+    retard: Retard | null,
+  ) {
+    const responsable = retard ? responsableDe(retard) : undefined;
+    const commun = {
+      commandeId: cmd.id,
+      restaurantId: cmd.restaurantId,
+      clientId: cmd.clientId,
+    };
+    await ajouterEvenement(
+      c,
+      'commandes.livraison.mesuree',
+      {
+        ...commun,
+        courseId: e.donnees.courseId,
+        livreurId,
+        minutes: retard?.minutes ?? 0,
+        restaurantMinutes: retard?.restaurantMinutes ?? 0,
+        livreurMinutes: retard?.livreurMinutes ?? 0,
+        ...(responsable ? { responsable } : {}),
+      },
+      e.correlationId,
+    );
+    if (!retard || !responsable) return;
+    const bon = await offrirBon(c, { ...commun, restaurantNom: cmd.restaurantNom, responsable });
+    if (!bon) return;
+    await ajouterEvenement(
+      c,
+      'commandes.bon.offert',
+      {
+        ...commun,
+        bonId: bon._id,
+        montant: bon.montant,
+        aCharge: bon.a_charge,
+        minutes: retard.minutes,
+        expireLe: bon.expire_le.toISOString(),
+      },
+      e.correlationId,
+    );
   }
 
   /** L'admin donne raison au client : la livraison non remise ne compte plus contre lui. */

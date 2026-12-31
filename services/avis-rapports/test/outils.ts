@@ -186,6 +186,8 @@ export const venteTerminee = (
     lignes: [{ plat_id: plat.id, nom: plat.nom, prix_unitaire: 2000, quantite: 1 }],
     lignes_chargees: true,
     essais_lignes: 0,
+    reduction: 0,
+    reduction_restaurant_id: null,
     cree_le: new Date(),
   });
 

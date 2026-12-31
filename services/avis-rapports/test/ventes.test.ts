@@ -67,6 +67,7 @@ describe('vue de lecture des ventes et statistiques', () => {
       fraisLivraison?: number;
       modePaiement?: 'especes' | 'mobile_money';
       par?: string;
+      reduction?: { bonId: string; montant: number; aChargeRestaurantId?: string };
     } = {},
   ): Promise<string> {
     const commandeId = randomUUID();
@@ -100,6 +101,7 @@ describe('vue de lecture des ventes et statistiques', () => {
           fraisLivraison: frais,
           total: sousTotal + frais,
           commission: Math.floor(sousTotal * 0.05),
+          ...(options.reduction ? { reduction: options.reduction } : {}),
         },
         le,
       ),
@@ -289,6 +291,34 @@ describe('vue de lecture des ventes et statistiques', () => {
       .get('/admin/statistiques?du=2026-12-15&au=2026-12-16')
       .set(en(PROPRIETAIRE, 'restaurateur'));
     assert.equal(refuse.status, 403);
+  });
+
+  test('bons de retard : déduits du net du restaurant en faute, même utilisés ailleurs', async () => {
+    const plat = [{ platId: NDOLE, nom: 'Ndolé', prixUnitaire: 2000, quantite: 1 }];
+    const bon = (aChargeRestaurantId?: string) => ({
+      reduction: {
+        bonId: randomUUID(),
+        montant: 200,
+        ...(aChargeRestaurantId ? { aChargeRestaurantId } : {}),
+      },
+    });
+    const le = '2026-12-15T10:00:00Z';
+    await commande(le, 'servie', plat);
+    await commande(le, 'servie', plat, bon()); // payé par la plateforme
+    await commande(le, 'servie', plat, { restaurantId: AUTRE_RESTAURANT, ...bon(RESTAURANT) });
+    await commande(le, 'annulee', plat, bon(RESTAURANT)); // bon rendu au client
+    const { chiffreAffaires, bonsRestaurants, bonsPlateforme, net } = (
+      await stats('2026-12-15', '2026-12-15')
+    ).body;
+    assert.deepEqual(
+      { chiffreAffaires, bonsRestaurants, bonsPlateforme, net },
+      { chiffreAffaires: 4000, bonsRestaurants: 200, bonsPlateforme: undefined, net: 3600 },
+    );
+    const admin = await http()
+      .get('/admin/statistiques?du=2026-12-15&au=2026-12-15')
+      .set(en(ADMIN, 'admin'))
+      .expect(200);
+    assert.deepEqual([admin.body.bonsRestaurants, admin.body.bonsPlateforme], [200, 200]);
   });
 
   test('commande payée puis annulée par le restaurant : commission gardée, à la charge du restaurant', async () => {

@@ -54,6 +54,8 @@ export interface DocCommande {
   retards_prevenus?: number | null;
   course_acceptee_le?: Date | null;
   recuperee_le?: Date | null;
+  /** Bon de retard déduit de `total` ; `a_charge_restaurant_id` : le restaurant qui le paie, sinon la plateforme. */
+  reduction?: { bon_id: string; montant: number; a_charge_restaurant_id: string | null } | null;
   retard?: { minutes: number; restaurant_minutes: number; livreur_minutes: number } | null;
   /** L'admin a donné raison au client : la commande ne compte plus dans ses signalements. */
   signalement_annule: boolean;
@@ -73,6 +75,21 @@ export interface DocCommande {
   }[];
   cree_le: Date;
   modifie_le: Date;
+}
+
+/** Bon offert après un grand retard ; `_id` est l'id de la commande livrée en retard. */
+export interface DocBon {
+  _id: string;
+  client_id: string;
+  /** Restaurant de la commande en retard. */
+  restaurant_id: string;
+  restaurant_nom: string;
+  montant: number;
+  a_charge: 'restaurant' | 'plateforme';
+  /** Commande payée avec ce bon. */
+  utilise_par: string | null;
+  cree_le: Date;
+  expire_le: Date;
 }
 
 /** Dernier numéro attribué par restaurant (DR-0001, DR-0002…) ; `_id` est l'id du restaurant. */
@@ -148,6 +165,9 @@ export const COLLECTIONS: Collection[] = [
           livreur_minutes: entier(0),
         }),
       ),
+      reduction: ouNul(
+        sousDocument({ bon_id: uuid, montant: entier(1), a_charge_restaurant_id: ouNul(uuid) }),
+      ),
       signalement_annule: booleen,
       lignes: liste(
         sousDocument({
@@ -180,5 +200,20 @@ export const COLLECTIONS: Collection[] = [
     ],
   },
   { nom: 'verrous_especes', champs: { _id: uuid, le: instant } },
+  {
+    nom: 'bons',
+    champs: {
+      _id: uuid,
+      client_id: uuid,
+      restaurant_id: uuid,
+      restaurant_nom: texte,
+      montant: entier(1),
+      a_charge: parmi('restaurant', 'plateforme'),
+      utilise_par: ouNul(uuid),
+      cree_le: instant,
+      expire_le: instant,
+    },
+    index: [{ key: { client_id: 1, expire_le: 1 }, name: 'bons_client' }],
+  },
   { nom: 'compteurs_numeros', champs: { _id: uuid, dernier: entier(1) } },
 ];

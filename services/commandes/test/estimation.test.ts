@@ -231,4 +231,103 @@ describe('estimation : API', () => {
     assert.equal(client.body.statut, 'livree');
     assert.equal(client.body.retard, undefined);
   });
+
+  /** Livraison acceptée avec 20 minutes de cuisine (promise à 42), livrée `retard` minutes après. */
+  const livrer = async (retard: number, aLaCuisine = 0) => {
+    const c = await commander();
+    await statut(c.id, { statut: 'acceptee', preparationMinutes: 20 }).expect(200);
+    await statut(c.id, { statut: 'en_preparation' }).expect(200);
+    await statut(c.id, { statut: 'prete' }).expect(200);
+    const debut = Date.now();
+    if (aLaCuisine)
+      await commandes(ctx).modifier(
+        { _id: c.id, 'historique.nouveau': 'prete' },
+        { $set: { 'historique.$.le': new Date(debut + aLaCuisine * 60_000) } },
+      );
+    const courseId = randomUUID();
+    for (const [ancien, nouveau, minutes] of [
+      ['proposee', 'acceptee', 0],
+      ['acceptee', 'recuperee', aLaCuisine],
+      ['recuperee', 'livree', 42 + retard],
+    ] as const)
+      await ctx.app.get(TraitementCourses).traiter({
+        id: randomUUID(),
+        sujet: 'livraisons.course.statut_change',
+        version: 1,
+        produitLe: new Date(debut + minutes * 60_000).toISOString(),
+        donnees: {
+          courseId,
+          commandeId: c.id,
+          restaurantId: RESTAURANT,
+          clientId: CLIENT,
+          livreurId: LIVREUR,
+          ancien,
+          nouveau,
+        },
+      });
+    return c.id as string;
+  };
+  const publies = async (sujet: string) => {
+    await ctx.outbox.vider();
+    return ctx.publicateur.publies
+      .filter((e) => e.sujet === sujet)
+      .map((e) => e.donnees as unknown as Record<string, unknown>);
+  };
+  const mesBons = async () =>
+    (await http().get('/bons').set(en(CLIENT, 'client')).expect(200)).body;
+
+  test('grand retard : un bon pour le client, à la charge du responsable', async () => {
+    await livrer(-5);
+    await livrer(20);
+    assert.deepEqual(await mesBons(), []);
+    const parLivreur = await livrer(35);
+    const parRestaurant = await livrer(35, 65);
+    assert.deepEqual(
+      (await publies('commandes.bon.offert')).map((b) => [b.bonId, b.montant, b.aCharge]),
+      [
+        [parLivreur, 200, 'plateforme'],
+        [parRestaurant, 200, 'restaurant'],
+      ],
+    );
+    assert.deepEqual(
+      (await publies('commandes.livraison.mesuree')).map((m) => [m.minutes, m.responsable]),
+      [
+        [0, undefined],
+        [20, undefined],
+        [35, 'livreur'],
+        [35, 'restaurant'],
+      ],
+    );
+    assert.deepEqual(
+      (await mesBons()).map((b: { statut: string }) => b.statut),
+      ['disponible', 'disponible'],
+    );
+  });
+
+  test('bon : une seule fois, Mobile Money seulement, rendu si la commande est annulée', async () => {
+    const bonId = await livrer(35);
+    const avecBon = (autres: object = {}, qui = CLIENT) =>
+      http()
+        .post('/commandes')
+        .set(en(qui, 'client'))
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          restaurantId: RESTAURANT,
+          mode: 'emporter',
+          modePaiement: 'mobile_money',
+          lignes: [{ platId: NDOLE, quantite: 1 }],
+          bonId,
+          ...autres,
+        });
+    assert.equal((await avecBon({ modePaiement: 'especes' })).status, 422);
+    assert.equal((await avecBon({}, AUTRE_PROPRIETAIRE)).body.code, 'BON_INVALIDE');
+    const c = (await avecBon().expect(201)).body;
+    assert.equal(c.reduction, 200);
+    assert.equal(c.total, c.sousTotal - 200);
+    assert.equal((await avecBon()).body.code, 'BON_INVALIDE');
+    assert.equal((await mesBons())[0].statut, 'utilise');
+    await statut(c.id, { statut: 'annulee', motif: 'Erreur' }, CLIENT, 'client').expect(200);
+    assert.equal((await mesBons())[0].statut, 'disponible');
+    await avecBon().expect(201);
+  });
 });

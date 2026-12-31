@@ -158,7 +158,18 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 4. **Client prévenu** : `commandes.commande.estimation_change` (`ajout`, `retard`). Une heure dépassée est relevée chaque minute (`RETARDS_INTERVALLE_MS`), 3 annonces au plus par commande.
 5. **Annulation** : une commande `acceptee` mais pas commencée s'annule 20 minutes après l'heure où le plat devait être prêt (`annulableLe`). Du temps ajouté ne repousse pas ce droit. Le remboursement Mobile Money suit le chemin habituel d'une commande annulée.
 6. **Double confirmation** : `POST /courses/{id}/remise` (restaurant : plat remis) et `recuperee` (livreur : plat récupéré). L'ordre est libre et aucun ne bloque l'autre ; la commande passe `en_route` avec la confirmation du livreur.
-7. **Retard** : à la livraison, `retard` répartit les minutes entre restaurant et livreur. Le livreur ne répond que de sa venue au restaurant une fois le plat prêt (15 minutes laissées) et de son trajet ; l'attente en cuisine ne lui est pas comptée. Aucune conséquence financière n'est appliquée.
+7. **Retard** : à la livraison, `retard` répartit les minutes entre restaurant et livreur. Le livreur ne répond que de sa venue au restaurant une fois le plat prêt (15 minutes laissées) et de son trajet ; l'attente en cuisine ne lui est pas comptée. Rien n'est jamais retiré du gain du livreur.
+
+### Grands retards : bon, avertissement et prime
+
+Les montants et seuils ci-dessous sont des réglages (`docs/configuration.md`).
+
+1. **Mesure** : à chaque livraison, Commandes publie `commandes.livraison.mesuree`. À partir de 30 minutes de retard, le responsable est celui qui en a causé la plus grande part.
+2. **Bon du client** : 200 FCFA, 90 jours, une seule commande (`bonId` dans `POST /commandes`). Mobile Money seulement : la plateforme n'encaisse pas les espèces et ne pourrait pas rendre la réduction au restaurant. Le bon revient au client si la commande est refusée ou annulée.
+3. **Qui paie le bon** : le restaurant en faute, déduit de son `net` quand le bon sert (`bonsRestaurants`), même chez un autre restaurant ; sinon la plateforme (`bonsPlateforme`). La commission et le montant dû au restaurant de la nouvelle commande ne changent pas.
+4. **Livreur en faute** : un avertissement, compté 30 jours. À 2, 3 courses par jour au plus (409 `LIVREUR_LIMITE`) ; à 3, suspension automatique, levée par l'admin, et le compte repart à zéro.
+5. **Raison du livreur** (pluie, panne, accident, client, autre) : l'avertissement ne compte plus jusqu'à la réponse de l'admin, qui l'annule ou le maintient.
+6. **Prime** : 500 FCFA toutes les 20 livraisons où le livreur n'a causé aucun retard, payée par la plateforme (`livraisons.prime.a_verser`).
 
 ### Localisation et carte
 

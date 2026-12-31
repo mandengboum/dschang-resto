@@ -103,6 +103,9 @@ class _EtatRapportsAdmin extends ConsumerState<EcranRapportsAdmin> {
                         _ligne(l.ventesDontRemboursees, formaterXaf(context, s.commissionsRemboursements)),
                         _ligne(l.ventesRembourse, formaterXaf(context, s.remboursements)),
                       ],
+                      if (s.bonsPlateforme > 0) _ligne(l.adminBonsPlateforme, formaterXaf(context, s.bonsPlateforme)),
+                      if (s.bonsRestaurants > 0)
+                        _ligne(l.adminBonsRestaurants, formaterXaf(context, s.bonsRestaurants)),
                       _ligne(l.adminReservations, '${s.reservations}'),
                       _ligne(l.adminPartReservations, formaterXaf(context, s.reservationsCommissions)),
                     ],

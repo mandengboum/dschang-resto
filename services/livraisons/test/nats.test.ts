@@ -67,7 +67,12 @@ test('NATS : consommation de commandes.commande.creee et requêtes internes serv
   const jsm = await jetstreamManager(nc);
   await jsm.streams.delete(FLUX.COMMANDES).catch(() => undefined);
   await jsm.streams.add({ name: FLUX.COMMANDES, subjects: sujetsDuFlux(FLUX.COMMANDES) });
-  const abonnements = new AbonnementsNats(connexion, ctx.app.get(RepondeurRequetes), ctx.courses);
+  const abonnements = new AbonnementsNats(
+    connexion,
+    ctx.app.get(RepondeurRequetes),
+    ctx.courses,
+    ctx.ponctualite,
+  );
   try {
     abonnements.onApplicationBootstrap();
     const commandeId = randomUUID();

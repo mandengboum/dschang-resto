@@ -41,7 +41,7 @@ enum Langue with ValeurApi {
 
 /// Version en vigueur des conditions et de la politique de confidentialité (textes dans `ecrans/regles.dart`).
 /// Même valeur que `VERSION_CONDITIONS` côté serveur : la changer redemande l'accord de tout le monde.
-const versionConditions = '2026-12-31';
+const versionConditions = '2027-01-01';
 
 class Utilisateur {
   const Utilisateur({
@@ -724,6 +724,7 @@ class CommandeSaisie {
     required this.lignes,
     this.livraison,
     this.table,
+    this.bonId,
   });
 
   final String restaurantId;
@@ -733,6 +734,9 @@ class CommandeSaisie {
   final AdresseLivraison? livraison;
   final String? table;
 
+  /// Bon de retard à déduire (Mobile Money seulement).
+  final String? bonId;
+
   Json toJson() => _sansNuls({
     'restaurantId': restaurantId,
     'mode': mode.valeur,
@@ -740,6 +744,7 @@ class CommandeSaisie {
     'lignes': lignes.map((l) => l.toJson()).toList(),
     'livraison': livraison?.toJson(),
     'table': table,
+    'bonId': bonId,
   });
 }
 
@@ -820,6 +825,7 @@ class Commande {
     this.arriveeVers,
     this.annulableLe,
     this.retard,
+    this.reduction = 0,
   });
 
   final String id;
@@ -833,6 +839,9 @@ class Commande {
   final int sousTotal;
   final int fraisLivraison;
   final int total;
+
+  /// Bon de retard du client, déjà déduit de [total] ; le restaurant touche quand même le prix entier.
+  final int reduction;
   final DateTime creeLe;
   final String? restaurantNom;
   final StatutPaiementCommande? statutPaiement;
@@ -880,6 +889,7 @@ class Commande {
     arriveeVers: _opt(j['arriveeVers'], (v) => DateTime.parse(v as String)),
     annulableLe: _opt(j['annulableLe'], (v) => DateTime.parse(v as String)),
     retard: _opt(j['retard'], (v) => RetardCommande.fromJson(v as Json)),
+    reduction: j['reduction'] as int? ?? 0,
   );
 }
 

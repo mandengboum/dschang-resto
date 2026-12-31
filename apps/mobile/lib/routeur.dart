@@ -22,6 +22,7 @@ import 'ecrans/admin/commandes.dart';
 import 'ecrans/admin/gestion.dart';
 import 'ecrans/admin/moderation.dart';
 import 'ecrans/admin/rapports.dart';
+import 'ecrans/admin/avertissements.dart';
 import 'ecrans/admin/reclamations.dart';
 import 'ecrans/admin/tableau.dart';
 import 'ecrans/connexion.dart';
@@ -29,6 +30,7 @@ import 'ecrans/livreur/course_en_cours.dart';
 import 'ecrans/livreur/courses.dart';
 import 'ecrans/livreur/historique.dart';
 import 'ecrans/livreur/inscription_livreur.dart';
+import 'ecrans/livreur/ponctualite.dart';
 import 'ecrans/livreur/toutes_courses.dart';
 import 'ecrans/livreur/travailler_restaurant.dart';
 import 'ecrans/notifications.dart';
@@ -258,6 +260,14 @@ final routeurProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/restaurateur/paie-livreurs',
             builder: (_, _) => const ContenuCentre(child: EcranPaieLivreurs()),
+          ),
+          GoRoute(
+            path: '/admin/avertissements',
+            builder: (_, _) => const ContenuCentre(child: EcranAvertissementsAdmin()),
+          ),
+          GoRoute(
+            path: '/livreur/ponctualite',
+            builder: (_, _) => const ContenuCentre(child: EcranPonctualite()),
           ),
           GoRoute(path: '/livreur/toutes', builder: (_, _) => const EcranToutesCourses()),
           GoRoute(path: '/livreur/restaurants', builder: (_, _) => const EcranTravaillerRestaurant()),

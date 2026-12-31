@@ -15,6 +15,7 @@ import '../../ui/carte.dart';
 import '../../ui/composants.dart';
 import '../../ui/squelettes.dart';
 import '../avis/avis_restaurant.dart';
+import 'bons.dart';
 import 'reclamation.dart';
 
 /// Commande suivie en temps réel : état initial lu par `lireCommande`, puis chaque
@@ -279,6 +280,7 @@ class _Feuille extends ConsumerWidget {
               style: texte(13, graisse: 600, couleur: const Color(0xFF6B4E00)),
             ),
           ),
+        if (c.statut == StatutCommande.livree) EncartBon(commandeId: c.id),
         if (c.statut == StatutCommande.enRoute) AlerteLivreurAttend(commandeId: c.id),
         if (suitLivreur(c)) ...[_CodeRemise(commande: c), _LigneLivreur(commande: c)],
         // Non remise et rien d'encaissé : il n'y a plus rien à payer.

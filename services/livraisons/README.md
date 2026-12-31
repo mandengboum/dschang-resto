@@ -23,6 +23,10 @@ Livreurs du restaurant et indépendants, collaborations, courses avec code de re
 | POST    | `/courses/{id}/remise`                       | restaurateur propriétaire ou admin (plat remis au livreur)            |
 | PUT     | `/courses/{id}/position`                     | livreur de la course (`acceptee` ou `recuperee`)                      |
 | POST    | `/courses/{id}/code/reinitialisation`        | restaurateur propriétaire ou admin                                    |
+| GET     | `/livreurs/moi/ponctualite`                  | livreur (primes et avertissements)                                    |
+| POST    | `/avertissements/{id}/raison`                | livreur averti, une fois                                              |
+| GET     | `/admin/avertissements?contestes`            | admin                                                                 |
+| POST    | `/admin/avertissements/{id}/decision`        | admin (`annule` ou `maintenu`)                                        |
 | POST    | `/courses/{id}/probleme`                     | livreur de la course (`recuperee`)                                    |
 | POST    | `/commandes/{id}/reclamation`                | client de la commande                                                 |
 | GET     | `/restaurants/{id}/livreurs/gains?du&au`     | restaurateur propriétaire ou admin                                    |
@@ -76,7 +80,7 @@ Le flux SSE `/courses/{id}/flux` est servi par la passerelle depuis le flux `LIV
 - **Gains** : somme des frais de livraison des courses `livree` et `non_remise` (sauf gain retiré par l'admin), par restaurant, sur des dates locales
   (Africa/Douala) ; `especesEncaissees` vaut le montant déclaré à la remise, sinon `aEncaisser` pour les espèces.
 - **Événements** : `livraisons.livreur.*`, `livraisons.collaboration.*`, `livraisons.course.statut_change`,
-  `livraisons.gain.a_verser`, `livraisons.course.code_bloque`, `livraisons.probleme.signale`, `livraisons.reclamation.*`, écrits dans
+  `livraisons.gain.a_verser`, `livraisons.course.code_bloque`, `livraisons.probleme.signale`, `livraisons.reclamation.*`, `livraisons.avertissement.*`, `livraisons.prime.a_verser`, écrits dans
   `outbox` dans la même transaction, publiés sur le flux `LIVRAISONS` (créé au démarrage avec `sujetsDuFlux`).
   Consommateurs durables `livraisons-commandes` (flux `COMMANDES`) et `livraisons-versements` (flux `PAIEMENTS`) ; un `id` déjà traité est ignoré.
 - **Requêtes internes servies** : `livraisons.restaurant.livreurs` (livreurs validés et rattachés),

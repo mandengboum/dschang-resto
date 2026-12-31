@@ -76,7 +76,11 @@ export interface Statistiques {
   commissionsRemboursements: number;
   /** Sommes rendues ou à rendre aux clients (total payé, livraison comprise). */
   remboursements: number;
-  /** Chiffre d'affaires moins commissions. */
+  /** Bons de retard utilisés, à la charge du restaurant (admin : de tous les restaurants). */
+  bonsRestaurants: number;
+  /** Admin : bons de retard utilisés, payés par la plateforme. */
+  bonsPlateforme?: number;
+  /** Chiffre d'affaires moins commissions et `bonsRestaurants`. */
   net: number;
   restaurantsActifs?: number;
 }
@@ -98,6 +102,8 @@ export interface Statistiques {
  *   Mobile Money puis refusées ou annulées par le restaurant. Le client est alors remboursé en entier et
  *   le restaurant supporte cette commission (`commissionsRemboursements`, déduite de son `net`). Annulée
  *   par le client avant acceptation, une commande est remboursée sans commission.
+ * - `bonsRestaurants` : bons offerts après un grand retard du restaurant, comptés quand un client s'en sert
+ *   dans une commande vendue, même chez un autre restaurant ; déduits de son `net`.
  * - Admin : `restaurantsActifs` = restaurants ayant reçu au moins une commande.
  */
 @Injectable()
@@ -112,7 +118,7 @@ export class CalculStatistiques {
     const lesReservations = this.base.acces.col<DocVenteReservation>('ventes_reservations');
     const avis = this.base.acces.col<DocAvis>('avis');
 
-    const [parStatutMode, parJour, plats, reservations, note] = await Promise.all([
+    const [parStatutMode, parJour, plats, reservations, note, bons] = await Promise.all([
       ventes.agreger<{
         _id: { statut: string; mode: ModeCommande };
         n: number;
@@ -187,6 +193,23 @@ export class CalculStatistiques {
         { $match: { statut: 'publie', ...creees } },
         { $group: { _id: null, moyenne: { $avg: '$note' } } },
       ]),
+      ventes.agreger<{ restaurants: number; plateforme: number }>([
+        {
+          $match: {
+            cree_le: creees.cree_le,
+            reduction: { $gt: 0 },
+            ...(restaurantId === null ? {} : { reduction_restaurant_id: restaurantId }),
+            $expr: VENTE,
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            restaurants: sommeSi({ $ne: ['$reduction_restaurant_id', null] }, '$reduction'),
+            plateforme: sommeSi({ $eq: ['$reduction_restaurant_id', null] }, '$reduction'),
+          },
+        },
+      ]),
     ]);
 
     let commandes = 0;
@@ -220,6 +243,7 @@ export class CalculStatistiques {
     const resa = reservations[0] ?? { n: 0, montant: 0, commissions: 0, rembourse: 0 };
     const reservationsMontant = resa.montant;
     const reservationsCommissions = resa.commissions;
+    const bonsRestaurants = bons[0]?.restaurants ?? 0;
     const stats: Statistiques = {
       du: periode.du,
       au: periode.au,
@@ -247,7 +271,9 @@ export class CalculStatistiques {
       commissions,
       commissionsRemboursements,
       remboursements,
-      net: chiffreAffaires - commissions,
+      bonsRestaurants,
+      ...(restaurantId === null ? { bonsPlateforme: bons[0]?.plateforme ?? 0 } : {}),
+      net: chiffreAffaires - commissions - bonsRestaurants,
     };
     const moyenne = note[0]?.moyenne;
     if (typeof moyenne === 'number') stats.noteMoyenne = arrondirMoyenne(moyenne);

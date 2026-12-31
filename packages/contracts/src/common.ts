@@ -29,7 +29,7 @@ export const TAUX_COMMISSION_MAX = 0.075;
  * La même valeur est affichée par l'app (`versionConditions`). La changer redemande l'accord de
  * chaque compte à sa prochaine ouverture de l'app.
  */
-export const VERSION_CONDITIONS = '2026-12-31';
+export const VERSION_CONDITIONS = '2027-01-01';
 
 export type Langue = 'fr' | 'en';
 
@@ -142,6 +142,8 @@ export const CODES_ERREUR_METIER = {
     ESPECES_APRES_ACHATS: 403,
     /** Trop de livraisons non remises : le client ne peut plus commander. */
     CLIENT_BLOQUE: 403,
+    /** Bon inconnu, expiré, déjà utilisé, ou commande en espèces. */
+    BON_INVALIDE: 422,
   },
   reservations: {
     RESERVATION_INTROUVABLE: 404,
@@ -173,6 +175,11 @@ export const CODES_ERREUR_METIER = {
     RECLAMATION_EXISTANTE: 409,
     /** Course pas encore récupérée, ou terminée depuis trop longtemps. */
     RECLAMATION_IMPOSSIBLE: 409,
+    AVERTISSEMENT_INTROUVABLE: 404,
+    /** Avertissement déjà contesté ou plus en cours. */
+    AVERTISSEMENT_FERME: 409,
+    /** Trop de grands retards : le livreur a déjà eu toutes ses courses du jour. */
+    LIVREUR_LIMITE: 409,
   },
   avis: {
     AVIS_INTROUVABLE: 404,

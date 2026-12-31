@@ -3,6 +3,7 @@ import {
   SIGNALEMENTS_BLOCAGE,
   SIGNALEMENTS_SANS_ESPECES,
   type Langue,
+  type MotifExcuse,
   type MotifReclamation,
   type StatutCommande,
   type StatutReservation,
@@ -28,6 +29,12 @@ export type Gabarit =
     }
   | { type: 'commande_annulee_client' }
   | { type: 'commande_retard'; restaurant?: string; cause: 'ajout' | 'retard'; arriveeVers: string }
+  | { type: 'bon_offert'; restaurant?: string; montant: number; expireLe: string }
+  | { type: 'bon_a_charge'; montant: number; minutes: number }
+  | { type: 'avertissement'; minutes: number; restants?: number; coursesParJour?: number }
+  | { type: 'raison_a_examiner'; motif: MotifExcuse }
+  | { type: 'raison_tranchee'; annule: boolean }
+  | { type: 'prime_gagnee'; montant: number; livraisons: number }
   | { type: 'paiement_reussi'; restaurant?: string }
   | { type: 'paiement_echoue'; restaurant?: string }
   | { type: 'paiement_rembourse'; restaurant?: string }
@@ -62,6 +69,8 @@ export type Gabarit =
   | { type: 'course_refusee' }
   | { type: 'gain_verse'; montant: number }
   | { type: 'gain_bloque'; montant: number }
+  | { type: 'prime_versee'; montant: number }
+  | { type: 'prime_bloquee'; montant: number }
   | { type: 'restaurant_a_valider'; restaurant: string }
   | {
       type: 'restaurant_decide';
@@ -138,6 +147,21 @@ const MOTIFS_RECLAMATION: Record<MotifReclamation, { fr: string; en: string }> =
   autre: { fr: 'autre problème', en: 'other problem' },
 };
 
+const EXCUSES: Record<MotifExcuse, { fr: string; en: string }> = {
+  pluie: { fr: 'pluie', en: 'rain' },
+  panne: { fr: 'panne', en: 'breakdown' },
+  accident: { fr: 'accident', en: 'accident' },
+  client: { fr: 'client difficile à joindre', en: 'customer hard to reach' },
+  autre: { fr: 'autre raison', en: 'other reason' },
+};
+
+const dateLocale = (instant: string, langue: Langue) =>
+  new Intl.DateTimeFormat(langue === 'fr' ? 'fr-FR' : 'en-GB', {
+    timeZone: FUSEAU_HORAIRE,
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(instant));
+
 /** Heure locale de Dschang, « 14:32 ». */
 const heureLocale = (instant: string) =>
   new Intl.DateTimeFormat('fr-FR', {
@@ -195,6 +219,90 @@ export function composer(g: Gabarit, langue: Langue): Message {
         : {
             titre: 'New expected time',
             texte: `${resto(g.restaurant, en!)} Expect it by ${heure}.`,
+          };
+    }
+    case 'bon_offert': {
+      const montant = xaf(g.montant, langue);
+      const fin = dateLocale(g.expireLe, langue);
+      return fr
+        ? {
+            titre: `${montant} offerts`,
+            texte: resto(
+              g.restaurant,
+              `désolé pour le retard. Vous avez un bon de ${montant} sur votre prochaine commande payée par Mobile Money, jusqu’au ${fin}.`,
+            ),
+          }
+        : {
+            titre: `${montant} off`,
+            texte: resto(
+              g.restaurant,
+              `sorry for the delay. You have a ${montant} voucher for your next order paid with Mobile Money, until ${fin}.`,
+            ),
+          };
+    }
+    case 'bon_a_charge': {
+      const montant = xaf(g.montant, langue);
+      return fr
+        ? {
+            titre: 'Livraison en grand retard',
+            texte: `Commande livrée avec ${g.minutes} min de retard, surtout à cause de la préparation. Le client reçoit un bon de ${montant}, déduit de vos ventes s’il s’en sert.`,
+          }
+        : {
+            titre: 'Very late delivery',
+            texte: `Order delivered ${g.minutes} min late, mostly because of the preparation. The customer gets a ${montant} voucher, deducted from your sales if they use it.`,
+          };
+    }
+    case 'avertissement': {
+      const n = g.restants;
+      const suite =
+        n === 0
+          ? fr
+            ? ' Votre profil est suspendu : contactez l’administrateur.'
+            : ' Your profile is suspended: contact the administrator.'
+          : (g.coursesParJour !== undefined
+              ? fr
+                ? ` Vous êtes limité à ${g.coursesParJour} courses par jour.`
+                : ` You are limited to ${g.coursesParJour} deliveries a day.`
+              : '') +
+            (n === 1
+              ? fr
+                ? ' Au prochain, votre profil sera suspendu.'
+                : ' With the next one, your profile will be suspended.'
+              : '');
+      return {
+        titre: fr ? 'Avertissement pour retard' : 'Warning for a delay',
+        texte: fr
+          ? `${g.minutes} min de retard sur une livraison. Pluie ou panne ? Donnez la raison dans l’app.${suite}`
+          : `A delivery was ${g.minutes} min late. Rain or a breakdown? Give the reason in the app.${suite}`,
+      };
+    }
+    case 'raison_a_examiner':
+      return {
+        titre: fr ? 'Retard à examiner' : 'Delay to review',
+        texte: fr
+          ? `Un livreur explique son retard : ${EXCUSES[g.motif].fr}.`
+          : `A courier explained a delay: ${EXCUSES[g.motif].en}.`,
+      };
+    case 'raison_tranchee': {
+      const base = g.annule
+        ? fr
+          ? 'Votre raison est acceptée : l’avertissement est annulé.'
+          : 'Your reason was accepted: the warning is cancelled.'
+        : fr
+          ? 'Votre raison n’a pas été acceptée : l’avertissement reste.'
+          : 'Your reason was not accepted: the warning stays.';
+      return { titre: fr ? 'Réponse sur votre retard' : 'Reply about your delay', texte: base };
+    }
+    case 'prime_gagnee': {
+      const montant = xaf(g.montant, langue);
+      return fr
+        ? {
+            titre: `Prime de ${montant}`,
+            texte: `Bravo, ${g.livraisons} livraisons à l’heure ! La prime arrive sur votre Mobile Money.`,
+          }
+        : {
+            titre: `${montant} bonus`,
+            texte: `Well done, ${g.livraisons} deliveries on time! The bonus is on its way to your Mobile Money.`,
           };
     }
     case 'paiement_reussi':
@@ -319,24 +427,26 @@ export function composer(g: Gabarit, langue: Langue): Message {
               'the restaurant says it handed you the meal. Confirm that you have it.',
             ),
           };
+    case 'prime_versee':
     case 'gain_verse':
       return fr
         ? {
-            titre: 'Gain versé',
+            titre: g.type === 'prime_versee' ? 'Prime versée' : 'Gain versé',
             texte: `${xaf(g.montant, langue)} envoyés sur votre compte Mobile Money.`,
           }
         : {
-            titre: 'Earnings paid',
+            titre: g.type === 'prime_versee' ? 'Bonus paid' : 'Earnings paid',
             texte: `${xaf(g.montant, langue)} sent to your Mobile Money account.`,
           };
+    case 'prime_bloquee':
     case 'gain_bloque':
       return fr
         ? {
-            titre: 'Gain en attente',
+            titre: g.type === 'prime_bloquee' ? 'Prime en attente' : 'Gain en attente',
             texte: `Nous n’avons pas pu vous envoyer ${xaf(g.montant, langue)}. Vérifiez votre numéro Mobile Money dans votre profil.`,
           }
         : {
-            titre: 'Earnings on hold',
+            titre: g.type === 'prime_bloquee' ? 'Bonus on hold' : 'Earnings on hold',
             texte: `We could not send you ${xaf(g.montant, langue)}. Check your Mobile Money number in your profile.`,
           };
     case 'code_bloque':

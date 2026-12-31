@@ -10,6 +10,7 @@ Passer une commande (sur place, à emporter, livraison) et suivre ses statuts. P
 | GET     | `/commandes?page&taillePage`                  | utilisateur connecté (les siennes)                       |
 | GET     | `/commandes/{id}`                             | client de la commande, restaurateur du restaurant, admin |
 | POST    | `/commandes/{id}/statut`                      | client (annuler) ; restaurateur propriétaire ou admin    |
+| GET     | `/bons`                                       | client (bons offerts après un grand retard)              |
 | POST    | `/commandes/{id}/preparation`                 | restaurateur propriétaire ou admin (ajouter du temps)    |
 | GET     | `/restaurants/{id}/commandes?statut=a,b&date` | restaurateur propriétaire ou admin                       |
 

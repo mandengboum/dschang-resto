@@ -87,6 +87,15 @@ const MESSAGES: Partial<Record<CodeErreur, TexteBilingue>> = {
     fr: 'Vous ne pouvez pas signaler de problème sur cette commande.',
     en: 'You cannot report a problem with this order.',
   },
+  AVERTISSEMENT_INTROUVABLE: { fr: 'Avertissement introuvable.', en: 'Warning not found.' },
+  AVERTISSEMENT_FERME: {
+    fr: 'Cet avertissement a déjà été traité.',
+    en: 'This warning has already been handled.',
+  },
+  LIVREUR_LIMITE: {
+    fr: 'Ce livreur a déjà eu toutes ses courses du jour, à cause de retards répétés. Choisissez-en un autre.',
+    en: 'This courier has reached today’s delivery limit because of repeated delays. Please choose another one.',
+  },
   ROUTE_INCONNUE: { fr: 'Route inconnue.', en: 'Unknown route.' },
   ERREUR_INTERNE: { fr: 'Erreur interne.', en: 'Internal error.' },
 };

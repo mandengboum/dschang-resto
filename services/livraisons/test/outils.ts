@@ -16,6 +16,7 @@ import {
   type Sources,
 } from '../src/externe/sources.js';
 import { CoursesService } from '../src/metier/courses.service.js';
+import { PonctualiteService } from '../src/metier/ponctualite.service.js';
 import { AbonnementsNats } from '../src/nats/abonnements.js';
 
 /** Base de test, vidée à chaque lancement, sur le MongoDB de Docker Compose ou de `MONGODB_URL`. */
@@ -99,6 +100,7 @@ export interface Contexte {
   publicateur: FauxPublicateur;
   outbox: RelaisOutbox;
   courses: CoursesService;
+  ponctualite: PonctualiteService;
   http(): ReturnType<typeof request>;
   /** Vide la base et les événements publiés. */
   vider(): Promise<void>;
@@ -137,6 +139,7 @@ export async function demarrer(): Promise<Contexte> {
     publicateur,
     outbox,
     courses: app.get(CoursesService),
+    ponctualite: app.get(PonctualiteService),
     http: () => request(app.getHttpServer()),
     async vider() {
       await base.vider();
