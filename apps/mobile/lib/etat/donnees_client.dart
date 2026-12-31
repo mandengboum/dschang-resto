@@ -27,10 +27,13 @@ final platDuJourProvider = FutureProvider<(Plat, RestaurantResume)?>((ref) async
   return null;
 });
 
+/// Quartier affiché tant que le client n'en a pas choisi.
+const quartierInitial = 'foreke';
+
 /// Quartier de livraison choisi par le client (en-tête de l'accueil, adresse du panier).
 class ControleurQuartier extends Notifier<String> {
   @override
-  String build() => 'foreke';
+  String build() => quartierInitial;
   void choisir(String code) => state = code;
 }
 

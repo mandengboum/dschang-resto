@@ -182,6 +182,8 @@ void main() {
 
     await saisir(t, 'Téléphone', '6 90 11 22 33');
     await remplirDossierLivreur(t);
+    await toucher(t, find.widgetWithText(FilterChip, 'Autre'));
+    await saisir(t, 'Nom du quartier', 'Nkong');
     await toucher(t, find.text('Vélo'));
     await ajouterPhoto(t, 'Photo de vous');
     await ajouterPhoto(t, 'Photo de la CNI');
@@ -195,7 +197,7 @@ void main() {
     expect(profil!.statut, StatutLivreur.enAttente);
     expect(profil.telephone, '+237690112233');
     expect(profil.moyen, 'velo');
-    expect(profil.zones, ['foreke']);
+    expect(profil.zones, ['foreke', 'Nkong']);
     expect(profil.photoUrl, startsWith('data:image/png'));
     expect(profil.pieceIdentiteUrl, startsWith('data:image/png'));
     expect(profil.dossier.numeroCni, '123456789');
@@ -219,8 +221,11 @@ void main() {
     await saisir(t, 'Nom du restaurant', 'Chez Awa');
     await saisir(t, 'Adresse', 'Marché A');
     await toucher(t, find.text('Quartier'));
-    await t.tap(find.text('Foréké').last);
+    await t.tap(find.text('Autre').last);
     await t.pumpAndSettle();
+    await toucher(t, find.text('Envoyer pour validation'));
+    expect(find.text('Écrivez le nom du quartier (2 à 40 caractères).'), findsOneWidget);
+    await saisir(t, 'Nom du quartier', 'nkong  bas');
     await toucher(t, find.text('Grillades'));
     await saisir(t, 'Téléphone', '677001122');
     await ajouterPhoto(t, 'Logo');
@@ -259,7 +264,8 @@ void main() {
 
     await saisir(t, 'E-mail du restaurant (facultatif)', 'contact@chezawa.cm');
     await saisir(t, 'Nom du responsable', 'Awa Tchoumi');
-    await saisir(t, "NIU (numéro d'identifiant unique)", 'M012345678901A');
+    await saisir(t, 'N° de CNI (facultatif)', 'NA');
+    await saisir(t, "NIU, numéro d'identifiant unique (facultatif)", 'NA');
     await saisir(t, 'Numéro Mobile Money', '677001122');
     await toucher(t, find.text('Envoyer pour validation'));
 
@@ -267,6 +273,7 @@ void main() {
     final mes = await t.runAsync(() => api.listerMesRestaurants());
     final r = mes!.single;
     expect(r.nom, 'Chez Awa');
+    expect(r.quartier, 'Nkong bas');
     expect(r.statut, StatutRestaurant.enAttente);
     expect(r.position, isNotNull);
     expect(r.position, isNot(centreDschang));
@@ -281,7 +288,8 @@ void main() {
     expect(r.whatsapp, '+237699887766');
     expect(r.email, 'contact@chezawa.cm');
     expect(r.responsable.nom, 'Awa Tchoumi');
-    expect(r.niu, 'M012345678901A');
+    expect(r.niu, 'NA');
+    expect(r.responsable.numeroCni, 'NA');
     expect(r.encaissement?.numero, '+237677001122');
     await fermer(t);
   });

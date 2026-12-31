@@ -215,6 +215,11 @@ describe('profil enrichi (PATCH /moi)', () => {
     const e = await http().patch('/moi').set('x-utilisateur-id', id).send({ photoUrl: null });
     assert.equal(e.body.photoUrl, undefined);
     assert.equal(e.body.quartier, 'foto');
+    const q = await http()
+      .patch('/moi')
+      .set('x-utilisateur-id', id)
+      .send({ quartier: 'Nkong bas' });
+    assert.equal(q.body.quartier, 'Nkong bas', 'quartier écrit à la main');
     const k = await http()
       .patch('/moi')
       .set('x-utilisateur-id', id)

@@ -10,6 +10,15 @@ export function normaliser(texte: string): string {
     .replace(/[’‘]/g, "'");
 }
 
+/** Quartier écrit à la main (option « Autre ») : 2 à 40 caractères, commençant par une lettre ou un chiffre. */
+const QUARTIER_LIBRE = /^[\p{L}\p{N}][\p{L}\p{N} .'’()-]{1,39}$/u;
+
+/** Nom de quartier propre (espaces réduits, majuscule au début), ou `undefined` s'il est refusé. */
+export function quartierLibre(texte: string): string | undefined {
+  const t = texte.trim().replace(/\s+/g, ' ');
+  return QUARTIER_LIBRE.test(t) ? t[0]!.toUpperCase() + t.slice(1) : undefined;
+}
+
 /** À partir de cette ressemblance, un nom mal orthographié est quand même trouvé. */
 export const SEUIL_RESSEMBLANCE = 0.6;
 

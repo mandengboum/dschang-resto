@@ -8,6 +8,7 @@ import '../../api/modeles_sprint2.dart';
 import '../../etat/donnees_client.dart' show categoriesProvider;
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
+import '../../ui/champ_quartier.dart';
 import '../../ui/composants.dart';
 import '../../ui/photos.dart';
 import '../auth/cadre_auth.dart' show normaliserTelephone;
@@ -26,20 +27,26 @@ class DonneesLivreur {
   MoyenLivreur moyen = MoyenLivreur.moto;
   OperateurMobileMoney operateur = OperateurMobileMoney.mtn;
   final Set<String> zones = {};
+
+  /// « Autre » coché : quartier écrit à la main.
+  bool autreZone = false;
+  final nomAutreZone = TextEditingController();
   PhotoChoisie? photo;
   PhotoChoisie? piece;
 
   bool get motorise => moyen == MoyenLivreur.moto || moyen == MoyenLivreur.voiture;
 
   void dispose() {
-    for (final c in [cni, permis, immatriculation, numeroMomo, urgenceNom, urgenceTel]) {
+    for (final c in [cni, permis, immatriculation, numeroMomo, urgenceNom, urgenceTel, nomAutreZone]) {
       c.dispose();
     }
   }
 
   String? erreurCni(AppLocalizations l) =>
       RegExp(r'^[A-Za-z0-9 -]{5,20}$').hasMatch(cni.text.trim()) ? null : l.livreurErreurCni;
-  String? erreurZones(AppLocalizations l) => zones.isEmpty ? l.livreurErreurZones : null;
+  String? erreurZones(AppLocalizations l) => zones.isEmpty && !autreZone ? l.livreurErreurZones : null;
+  String? erreurAutreZone(AppLocalizations l) =>
+      !autreZone || quartierValide(nomAutreZone.text.trim()) ? null : l.quartierAutreErreur;
   String? erreurMomo(AppLocalizations l) =>
       numeroMomo.text.trim().isEmpty || normaliserTelephone(numeroMomo.text) != null ? null : l.erreurTelephoneFormat;
   String? erreurUrgence(AppLocalizations l) =>
@@ -47,7 +54,7 @@ class DonneesLivreur {
 
   /// Vrai si le dossier peut être envoyé.
   bool valide(AppLocalizations l) =>
-      [erreurCni(l), erreurZones(l), erreurMomo(l), erreurUrgence(l)].every((e) => e == null);
+      [erreurCni(l), erreurZones(l), erreurAutreZone(l), erreurMomo(l), erreurUrgence(l)].every((e) => e == null);
 
   /// Envoie les photos (le compte doit être connecté) puis construit l'inscription.
   /// Sans numéro Mobile Money saisi, le téléphone du livreur est utilisé.
@@ -63,7 +70,7 @@ class DonneesLivreur {
       moyen: moyen,
       photoUrl: photoUrl,
       pieceIdentiteUrl: pieceUrl,
-      zones: zones.toList(),
+      zones: {...zones, if (autreZone) resoudreQuartier(const [], nomAutreZone.text)}.toList(),
       dossier: DossierLivreur(
         numeroCni: t(cni),
         numeroPermis: motorise ? t(permis) : null,
@@ -177,9 +184,29 @@ class _EtatChampsLivreur extends ConsumerState<ChampsLivreur> {
                   selected: d.zones.contains(q.code),
                   onSelected: (v) => setState(() => v ? d.zones.add(q.code) : d.zones.remove(q.code)),
                 ),
+              FilterChip(
+                label: Text(l.quartierAutre),
+                selected: d.autreZone,
+                onSelected: (v) => setState(() => d.autreZone = v),
+              ),
             ],
           ),
         ),
+        if (d.autreZone) ...[
+          const SizedBox(height: Espace.e12),
+          TextField(
+            controller: d.nomAutreZone,
+            maxLength: 40,
+            textCapitalization: TextCapitalization.words,
+            onChanged: _maj,
+            decoration: InputDecoration(
+              labelText: l.quartierAutreNom,
+              counterText: '',
+              errorText: si(d.erreurAutreZone),
+              errorMaxLines: 2,
+            ),
+          ),
+        ],
         _Titre(l.livreurSectionPaiement),
         Text(l.livreurPaiementAide, style: texte(12, couleur: Couleurs.gris)),
         const SizedBox(height: Espace.e8),

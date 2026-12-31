@@ -85,8 +85,8 @@ const VIDEO_PLATEFORME =
 /** NIU : une lettre suivie de 12 chiffres et d'une lettre (format DGI), tolérant aux espaces saisis. */
 const NIU = /^[A-Z0-9]{10,20}$/;
 const RCCM = /^[A-Z0-9/ -]{6,40}$/i;
-/** Pas de registre du commerce : le restaurateur écrit « NA » (ou N, non, néant, aucun, N/A) ; l’admin examine le dossier. */
-const SANS_RCCM = /^(n|non|n\/a|na|n[ée]ant|aucun)$/i;
+/** Pas de NIU, de RCCM ou de CNI à donner : le restaurateur écrit « NA » (ou N, non, néant, aucun, N/A) ; l’admin examine le dossier. */
+const SANS_NUMERO = /^(n|non|n\/a|na|n[ée]ant|aucun)$/i;
 const CNI = /^[A-Z0-9 -]{5,20}$/i;
 const HEURE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const DUREES = [30, 60, 90, 120];
@@ -276,6 +276,19 @@ function texteEffacable(
   return t;
 }
 
+/** Numéro officiel facultatif : comme `texteEffacable`, mais « NA » (et ses variantes) est accepté. */
+function numeroOuNA(
+  v: Verificateur,
+  champ: string,
+  valeur: unknown,
+  motif: RegExp,
+  max: number,
+): string | null | undefined {
+  if (typeof valeur === 'string' && SANS_NUMERO.test(valeur.trim())) return 'NA';
+  const t = texteEffacable(v, champ, valeur, motif, max);
+  return t ? t.toUpperCase() : t;
+}
+
 function validerResponsable(v: Verificateur, r: Record<string, unknown>): SaisieResponsable {
   const s: SaisieResponsable = {};
   const nom = texteEffacable(v, 'responsable.nom', r.nom, /./, 120);
@@ -286,22 +299,18 @@ function validerResponsable(v: Verificateur, r: Record<string, unknown>): Saisie
       v.ko('responsable.fonction', 'VALEUR_NON_PERMISE');
     else s.fonction = r.fonction;
   }
-  const cni = texteEffacable(v, 'responsable.numeroCni', r.numeroCni, CNI, 20);
-  if (cni !== undefined) s.numeroCni = cni?.toUpperCase() ?? null;
+  const cni = numeroOuNA(v, 'responsable.numeroCni', r.numeroCni, CNI, 20);
+  if (cni !== undefined) s.numeroCni = cni;
   return s;
 }
 
 function validerInfosLegales(v: Verificateur, r: Record<string, unknown>): SaisieInfosLegales {
   const s: SaisieInfosLegales = {};
   const brutNiu = typeof r.niu === 'string' ? r.niu.replace(/\s/g, '').toUpperCase() : r.niu;
-  const niu = texteEffacable(v, 'infosLegales.niu', brutNiu, NIU, 20);
+  const niu = numeroOuNA(v, 'infosLegales.niu', brutNiu, NIU, 20);
   if (niu !== undefined) s.niu = niu;
-  if (typeof r.rccm === 'string' && SANS_RCCM.test(r.rccm.trim())) {
-    s.rccm = 'NA';
-    return s;
-  }
-  const rccm = texteEffacable(v, 'infosLegales.rccm', r.rccm, RCCM, 40);
-  if (rccm !== undefined) s.rccm = rccm?.toUpperCase() ?? null;
+  const rccm = numeroOuNA(v, 'infosLegales.rccm', r.rccm, RCCM, 40);
+  if (rccm !== undefined) s.rccm = rccm;
   return s;
 }
 

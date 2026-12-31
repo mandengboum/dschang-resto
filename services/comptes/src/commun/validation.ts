@@ -85,7 +85,8 @@ export function langueFacultative(corps: Corps): Langue | undefined {
   return v;
 }
 
-const QUARTIER = /^[a-z0-9-]{2,40}$/;
+/** Code de la liste, ou nom écrit à la main (option « Autre »). */
+const QUARTIER = /^[\p{L}\p{N}][\p{L}\p{N} .'’()-]{1,39}$/u;
 const IMAGE_PLATEFORME = /^\/api\/v1\/images\/[0-9a-f-]{36}$/i;
 
 /**

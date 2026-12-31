@@ -179,6 +179,25 @@ describe('informations du restaurant (responsable, papiers, encaissement)', () =
     assert.equal(k.body.details.champs['infosLegales.rccm'], 'FORMAT_INVALIDE');
   });
 
+  test('« NA » accepté aussi pour le NIU et la CNI', async () => {
+    for (const saisi of ['NA', ' na ', 'N/A', 'Aucun']) {
+      const r = await http()
+        .patch(`/restaurants/${DEMO.mamaNdole}`)
+        .set(PROPRIO_DEMO)
+        .send({ responsable: { numeroCni: saisi }, infosLegales: { niu: saisi } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.responsable.numeroCni, 'NA');
+      assert.equal(r.body.infosLegales.niu, 'NA');
+    }
+    const k = await http()
+      .patch(`/restaurants/${DEMO.mamaNdole}`)
+      .set(PROPRIO_DEMO)
+      .send({ responsable: { numeroCni: '12' }, infosLegales: { niu: '12' } });
+    assert.equal(k.status, 400);
+    assert.equal(k.body.details.champs['responsable.numeroCni'], 'FORMAT_INVALIDE');
+    assert.equal(k.body.details.champs['infosLegales.niu'], 'FORMAT_INVALIDE');
+  });
+
   test('à l’inscription d’un nouveau restaurant', async () => {
     const r = await http()
       .post('/restaurants')

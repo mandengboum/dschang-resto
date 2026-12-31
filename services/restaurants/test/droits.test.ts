@@ -63,10 +63,10 @@ describe('inscription d’un restaurant', () => {
     const q = await http()
       .post('/restaurants')
       .set(AUTRE_RESTO)
-      .send({ ...saisie, quartier: 'atlantide', cuisines: ['martienne'] });
+      .send({ ...saisie, quartier: '!!', cuisines: ['martienne'] });
     assert.equal(q.status, 400);
     assert.deepEqual(q.body.details.champs, {
-      quartier: 'QUARTIER_INCONNU',
+      quartier: 'FORMAT_INVALIDE',
       cuisines: 'CODE_INCONNU',
     });
   });
