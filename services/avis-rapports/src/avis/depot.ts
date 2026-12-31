@@ -59,6 +59,10 @@ export class DepotAvis {
     return avis(a).un({ _id: id });
   }
 
+  duClient(restaurantId: string, clientId: string): Promise<DocAvis | null> {
+    return avis(this.base.acces).un({ restaurant_id: restaurantId, client_id: clientId });
+  }
+
   /** Crée l'avis du client, ou le modifie s'il existe (statut de modération inchangé). */
   async enregistrer(
     c: Acces,
@@ -161,12 +165,13 @@ export class DepotAvis {
   }
 
   listerAdmin(
-    filtre: { statut?: StatutAvis; restaurantId?: string },
+    filtre: { statut?: StatutAvis; restaurantId?: string; ids?: string[] | undefined },
     limite: number,
   ): Promise<DocAvis[]> {
     return avis(this.base.acces).trouver(
       {
         ...(filtre.statut ? { statut: filtre.statut } : {}),
+        ...(filtre.ids ? { _id: { $in: filtre.ids } } : {}),
         ...(filtre.restaurantId ? { restaurant_id: filtre.restaurantId } : {}),
       },
       { sort: TRI, limit: limite },

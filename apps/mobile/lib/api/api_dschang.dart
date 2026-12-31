@@ -281,8 +281,41 @@ abstract interface class ApiDschang {
   Future<PageAvis> listerAvis(String restaurantId, {int page = 1, int taillePage = 20});
   Future<Avis> publierAvis(String restaurantId, {required int note, String? commentaire});
   Future<Avis> repondreAvis(String avisId, String texte);
-  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId});
+  Future<List<Avis>> listerAvisAdmin({StatutAvis? statut, String? restaurantId, bool signales = false});
   Future<Avis> modererAvis(String avisId, StatutAvis statut, {String? motif});
+
+  // Commentaires des plats et de la livraison, signalements
+  Future<PageCommentaires> listerCommentaires(
+    String restaurantId, {
+    CibleCommentaire? cible,
+    String? platId,
+    int page = 1,
+    int taillePage = 20,
+  });
+
+  /// Nouveau commentaire ([cible], et [platId] pour un plat), ou réponse à [parentId].
+  Future<Commentaire> publierCommentaire(
+    String restaurantId, {
+    required String texte,
+    CibleCommentaire? cible,
+    String? platId,
+    String? parentId,
+  });
+  Future<Commentaire> corrigerCommentaire(String commentaireId, String texte);
+  Future<void> supprimerCommentaire(String commentaireId);
+  Future<void> aimerCommentaire(String commentaireId);
+  Future<void> nePlusAimerCommentaire(String commentaireId);
+  Future<void> signalerContenu(TypeContenuAvis type, String contenuId, MotifSignalement motif);
+  Future<List<Commentaire>> listerCommentairesAdmin({StatutAvis? statut, bool signales = false});
+  Future<Commentaire> modererCommentaire(String commentaireId, StatutAvis statut, {String? motif});
+
+  // Étoiles données aux livreurs par les restaurants ; [commentaire] requis en dessous de 3
+  Future<NoteLivreur> noterLivreur(String courseId, {required int note, String? commentaire});
+  Future<MesNotes> lireMesNotes();
+  Future<List<MoyenneLivreur>> lireMoyennesLivreurs(List<String> ids);
+  Future<List<NoteLivreur>> listerNotesLivreursRestaurant(String restaurantId);
+  Future<List<NoteLivreur>> listerNotesLivreursAdmin({StatutAvis? statut, bool signales = false});
+  Future<NoteLivreur> modererNoteLivreur(String noteId, StatutAvis statut, {String? motif});
 
   // Statistiques et rapports (sprint 2) ; dates AAAA-MM-JJ, heure de Dschang
   Future<Statistiques> lireStatistiquesRestaurant(String restaurantId, {required String du, required String au});

@@ -12,6 +12,8 @@ import {
   en,
   PROPRIETAIRE,
   RESTAURANT,
+  NDOLE,
+  venteTerminee,
   type Contexte,
 } from './outils.js';
 
@@ -193,6 +195,25 @@ describe('avis', () => {
       assert.equal(introuvable.status, 404);
       assert.equal(introuvable.body.code, 'AVIS_INTROUVABLE');
     });
+  });
+
+  test('lecteur connecté : son avis et le droit de noter ; pas d’avis sur son propre restaurant', async () => {
+    await venteTerminee(ctx, CLIENT, { id: NDOLE, nom: 'Ndolé' });
+    await noter(4);
+    const url = `/restaurants/${RESTAURANT}/avis`;
+    const lu = await http().get(url).set(en(CLIENT, 'client'));
+    assert.equal(lu.body.monAvis.note, 4);
+    assert.equal(lu.body.peutNoter, true);
+    const anonyme = await http().get(url);
+    assert.equal(anonyme.body.monAvis, undefined);
+    assert.equal(anonyme.body.peutNoter, false);
+
+    ctx.sources.commandesTerminees.add(`${PROPRIETAIRE}:${RESTAURANT}`);
+    const res = await http()
+      .post(url)
+      .set(en(PROPRIETAIRE, 'client', 'restaurateur'))
+      .send({ note: 5 });
+    assert.equal(res.body.code, 'PROPRE_RESTAURANT');
   });
 
   describe('réponse du restaurateur', () => {

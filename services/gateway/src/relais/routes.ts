@@ -26,7 +26,12 @@ export const REGLES: readonly Regle[] = [
   { service: 'commandes', motif: sousRestaurant('commandes') },
   { service: 'reservations', motif: sousRestaurant('creneaux|reservations') },
   { service: 'livraisons', motif: sousRestaurant('livreurs|collaborations') },
-  { service: 'avis-rapports', motif: sousRestaurant('avis|statistiques|rapport\\.pdf') },
+  {
+    service: 'avis-rapports',
+    motif: sousRestaurant('avis|commentaires|notes-livreurs|statistiques|rapport\\.pdf'),
+  },
+  // Notes données aux livreurs : tenues par Avis, avant la règle générale de Livraisons.
+  { service: 'avis-rapports', motif: new RegExp(`^/(courses/${SEG}/note|livreurs/moi/notes)$`) },
   { service: 'livraisons', motif: new RegExp(`^/commandes/${SEG}/(course|reclamation)$`) },
   { service: 'commandes', motif: /^\/(commandes|admin\/commandes)(\/|$)/ },
   { service: 'reservations', motif: /^\/reservations(\/|$)/ },
@@ -38,7 +43,8 @@ export const REGLES: readonly Regle[] = [
   { service: 'notifications', motif: /^\/(appareils|notifications|admin\/annonces)(\/|$)/ },
   {
     service: 'avis-rapports',
-    motif: /^\/(avis|admin\/avis|admin\/statistiques|admin\/rapport\.pdf)(\/|$)/,
+    motif:
+      /^\/(avis|commentaires|signalements|notes-livreurs|admin\/(avis|commentaires|notes-livreurs|statistiques|rapport\.pdf))(\/|$)/,
   },
   {
     service: 'restaurants',
@@ -60,11 +66,19 @@ const PUBLIQUES: ReadonlyArray<[string, RegExp]> = [
   ['GET', new RegExp(`^/images/${SEG}$`)],
   ['GET', new RegExp(`^/videos/${SEG}$`)],
   ['GET', new RegExp(`^/restaurants/${SEG}/creneaux$`)],
-  ['GET', new RegExp(`^/restaurants/${SEG}/avis$`)],
+  ['GET', new RegExp(`^/restaurants/${SEG}/(avis|commentaires)$`)],
   ['POST', new RegExp(`^/paiements/notifications/${SEG}$`)],
   // CamPay envoie son rappel en GET (paramètres d'URL signés) : même route, sans jeton.
   ['GET', new RegExp(`^/paiements/notifications/${SEG}$`)],
 ];
+
+// Lectures publiques dont la réponse dépend du lecteur (son avis, ses « J'aime », le droit d'écrire).
+const PERSONNELLES = new RegExp(`^/restaurants/${SEG}/(avis|commentaires)$`);
+
+/** Un jeton expiré y répond 401, pour que l'app le renouvelle au lieu de passer pour un inconnu. */
+export function refuseJetonPerime(methode: string, chemin: string): boolean {
+  return methode === 'GET' && PERSONNELLES.test(chemin);
+}
 
 // Envois de fichiers : le délai du relais compte aussi le temps d'envoi, long sur un réseau mobile.
 const ENVOI_FICHIER = /^\/(images|videos)$/;

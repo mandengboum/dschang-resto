@@ -15,6 +15,7 @@ import '../connexion.dart';
 import '../pro/commun_pro.dart';
 import '../restaurateur/ventes.dart' show BarresJours;
 import 'gestion.dart' show SegmentComptes, segmentComptesProvider;
+import 'moderation.dart';
 import 'reclamations.dart';
 
 final statsGlobalesProvider = FutureProvider.autoDispose.family<Statistiques, Periode>((ref, p) {
@@ -28,10 +29,6 @@ final restaurantsAdminProvider = FutureProvider.autoDispose.family<List<Restaura
 
 final livreursAdminProvider = FutureProvider.autoDispose.family<List<Livreur>, StatutLivreur?>(
   (ref, s) => ref.watch(apiProvider).listerLivreursAdmin(statut: s),
-);
-
-final avisAdminProvider = FutureProvider.autoDispose.family<List<Avis>, StatutAvis?>(
-  (ref, s) => ref.watch(apiProvider).listerAvisAdmin(statut: s),
 );
 
 String libelleStatutCommandeCourt(AppLocalizations l, StatutCommande s) => switch (s) {
@@ -67,6 +64,8 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
 
     final reclamations = ref.watch(reclamationsAdminProvider(StatutReclamation.ouverte)).value?.length ?? 0;
 
+    final signales = ref.watch(contenusAModererProvider(VueModeration.signales)).value?.length ?? 0;
+
     return Column(
       children: [
         EnTetePro(
@@ -95,6 +94,7 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
           child: RefreshIndicator(
             onRefresh: () {
               ref.invalidate(reclamationsAdminProvider);
+              ref.invalidate(contenusAModererProvider);
               return ref.refresh(statsGlobalesProvider(_periode).future);
             },
             child: ListView(
@@ -141,8 +141,14 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
                           style: texte(13, couleur: Couleurs.gris),
                         ),
                       ],
-                      if (restosAttente > 0 || livreursAttente > 0 || reclamations > 0) ...[
+                      if (restosAttente > 0 || livreursAttente > 0 || reclamations > 0 || signales > 0) ...[
                         titreSection(l.adminATraiter),
+                        if (signales > 0)
+                          _Raccourci(
+                            icone: Icons.outlined_flag_rounded,
+                            libelle: l.moderationASupprimer(signales),
+                            onTap: () => context.push('/admin/avis'),
+                          ),
                         if (reclamations > 0)
                           _Raccourci(
                             icone: Icons.flag_outlined,

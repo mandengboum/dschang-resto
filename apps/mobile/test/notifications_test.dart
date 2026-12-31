@@ -51,7 +51,11 @@ void main() {
       expect(d('course_proposee', '/commandes/42/course', [Role.livreur]), '/livreur/courses');
       expect(d('gain_verse', '/commandes/42/course', [Role.livreur]), '/livreur/historique');
       expect(d('gain_bloque', '/commandes/42/course', [Role.livreur]), '/livreur/profil');
-      expect(d('avis_reponse', '/restaurants/7/avis', [Role.client]), '/client/restaurants/7');
+      expect(d('avis_reponse', '/restaurants/7/avis', [Role.client]), '/client/restaurants/7/avis');
+      expect(d('commentaire_reponse', '/restaurants/7/avis', [Role.client]), '/client/restaurants/7/avis');
+      expect(d('avis_publie', '/restaurants/7/avis', [Role.client, Role.restaurateur]), '/restaurateur/avis');
+      expect(d('livreur_note', '/livreurs/3', [Role.livreur]), '/livreur/notes');
+      expect(d('contenu_signale', '/admin/avis', [Role.admin]), '/admin/avis');
       expect(d('paiement_rembourse', '/commandes/42', [Role.client]), '/client/commandes/42/suivi');
       expect(d('commande_remboursee', '/commandes/42', [Role.restaurateur]), '/restaurateur/commandes');
       expect(d('annonce', '/notifications', [Role.client]), isNull);

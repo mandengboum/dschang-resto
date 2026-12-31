@@ -1897,6 +1897,10 @@ paths:
                       noteMoyenne: { type: number }
                       repartition:
                         { type: object, description: 'Nombre d avis par note, clés 1 à 5' }
+                      monAvis: { $ref: '#/components/schemas/Avis' }
+                      peutNoter:
+                        type: boolean
+                        description: Vrai si le lecteur connecté a une commande terminée ici
     post:
       tags: [avis]
       operationId: publierAvis
@@ -1945,7 +1949,8 @@ paths:
       operationId: listerAvisAdmin
       summary: Avis à modérer (tous statuts), filtrables
       parameters:
-        - { name: statut, in: query, schema: { type: string, enum: [publie, masque] } }
+        - $ref: '#/components/parameters/StatutModeration'
+        - $ref: '#/components/parameters/Signales'
         - { name: restaurantId, in: query, schema: { type: string, format: uuid } }
       responses:
         '200':
@@ -1975,6 +1980,270 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Avis' }
+  /restaurants/{restaurantId}/commentaires:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [avis]
+      operationId: listerCommentaires
+      summary: Commentaires publiés avec leurs réponses, plus récents d'abord ; filtrables par plat ou livraison
+      security: []
+      parameters:
+        - { name: cible, in: query, schema: { $ref: '#/components/schemas/CibleCommentaire' } }
+        - { name: platId, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/TaillePage'
+      responses:
+        '200':
+          description: Page de commentaires
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      elements: { type: array, items: { $ref: '#/components/schemas/Commentaire' } }
+                      peutCommenter:
+                        type: boolean
+                        description: Vrai si le lecteur connecté a commandé ce plat, ou reçu une livraison
+    post:
+      tags: [avis]
+      operationId: publierCommentaire
+      summary: Commenter un plat commandé ou une livraison reçue, ou répondre (parentId, tout compte connecté)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texte]
+              properties:
+                texte: { type: string, maxLength: 1000 }
+                cible: { $ref: '#/components/schemas/CibleCommentaire' }
+                platId: { type: string, format: uuid, description: Requis pour cible plat }
+                parentId:
+                  { type: string, format: uuid, description: Réponse ; remplace cible et platId }
+      responses:
+        '201':
+          description: Commentaire publié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commentaire' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '429': { $ref: '#/components/responses/Erreur' }
+  /commentaires/{commentaireId}:
+    parameters: [{ $ref: '#/components/parameters/CommentaireId' }]
+    put:
+      tags: [avis]
+      operationId: corrigerCommentaire
+      summary: Corriger son commentaire
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texte]
+              properties:
+                texte: { type: string, maxLength: 1000 }
+      responses:
+        '200':
+          description: Commentaire corrigé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commentaire' }
+        '403': { $ref: '#/components/responses/Erreur' }
+    delete:
+      tags: [avis]
+      operationId: supprimerCommentaire
+      summary: Supprimer son commentaire, avec ses réponses
+      responses:
+        '204': { description: Fait }
+        '403': { $ref: '#/components/responses/Erreur' }
+  /commentaires/{commentaireId}/jaime:
+    parameters: [{ $ref: '#/components/parameters/CommentaireId' }]
+    put:
+      tags: [avis]
+      operationId: aimerCommentaire
+      summary: Aimer un commentaire (une fois par personne)
+      responses:
+        '204': { description: Fait }
+    delete:
+      tags: [avis]
+      operationId: nePlusAimerCommentaire
+      summary: Retirer son « J'aime »
+      responses:
+        '204': { description: Fait }
+  /signalements:
+    post:
+      tags: [avis]
+      operationId: signalerContenu
+      summary: Signaler un avis ou un commentaire, ou contester sa note (livreur) ; un admin décide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, contenuId, motif]
+              properties:
+                type: { type: string, enum: [avis, commentaire, note_livreur] }
+                contenuId: { type: string, format: uuid }
+                motif: { $ref: '#/components/schemas/MotifSignalement' }
+      responses:
+        '204': { description: Fait }
+        '404': { $ref: '#/components/responses/Erreur' }
+  /courses/{courseId}/note:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    put:
+      tags: [avis]
+      operationId: noterLivreur
+      summary: Noter le livreur d'une course terminée (restaurateur) ; une note par course, modifiable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: integer, minimum: 1, maximum: 5 }
+                commentaire: { type: string, maxLength: 500, description: Requis en dessous de 3 }
+      responses:
+        '200':
+          description: Note enregistrée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteLivreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
+  /livreurs/moi/notes:
+    get:
+      tags: [avis]
+      operationId: lireMesNotes
+      summary: Moyenne et notes reçues par le livreur connecté
+      responses:
+        '200':
+          description: Notes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nombreNotes, elements]
+                properties:
+                  noteMoyenne: { type: number }
+                  nombreNotes: { type: integer }
+                  elements: { type: array, items: { $ref: '#/components/schemas/NoteLivreur' } }
+  /notes-livreurs:
+    get:
+      tags: [avis]
+      operationId: lireMoyennesLivreurs
+      summary: Moyennes de plusieurs livreurs (restaurateur, admin) ; un livreur jamais noté est absent
+      parameters:
+        - {
+            name: ids,
+            in: query,
+            required: true,
+            schema: { type: string },
+            description: 'Identifiants séparés par des virgules, 100 au plus',
+          }
+      responses:
+        '200':
+          description: Moyennes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [livreurId, noteMoyenne, nombreNotes]
+                  properties:
+                    livreurId: { type: string, format: uuid }
+                    noteMoyenne: { type: number }
+                    nombreNotes: { type: integer }
+  /restaurants/{restaurantId}/notes-livreurs:
+    parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
+    get:
+      tags: [avis]
+      operationId: listerNotesLivreursRestaurant
+      summary: Notes données par ce restaurant à ses livreurs
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NoteLivreur' } }
+  /admin/commentaires:
+    get:
+      tags: [admin]
+      operationId: listerCommentairesAdmin
+      summary: Commentaires et réponses à modérer
+      parameters:
+        - $ref: '#/components/parameters/StatutModeration'
+        - $ref: '#/components/parameters/Signales'
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Commentaire' } }
+  /admin/commentaires/{commentaireId}/moderation:
+    parameters: [{ $ref: '#/components/parameters/CommentaireId' }]
+    post:
+      tags: [admin]
+      operationId: modererCommentaire
+      summary: Retirer ou remettre un commentaire (admin) ; clôt ses signalements
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { type: string, enum: [publie, masque] }
+                motif: { type: string, maxLength: 500, description: Requis pour masque }
+      responses:
+        '200':
+          description: Commentaire mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commentaire' }
+  /admin/notes-livreurs:
+    get:
+      tags: [admin]
+      operationId: listerNotesLivreursAdmin
+      summary: Notes de livreurs à modérer
+      parameters:
+        - $ref: '#/components/parameters/StatutModeration'
+        - $ref: '#/components/parameters/Signales'
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NoteLivreur' } }
+  /admin/notes-livreurs/{noteId}/moderation:
+    parameters:
+      - { name: noteId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [admin]
+      operationId: modererNoteLivreur
+      summary: Retirer ou remettre la note d'un livreur (admin) ; clôt ses signalements
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { type: string, enum: [publie, masque] }
+                motif: { type: string, maxLength: 500, description: Requis pour masque }
+      responses:
+        '200':
+          description: Note mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteLivreur' }
   /restaurants/{restaurantId}/statistiques:
     parameters: [{ $ref: '#/components/parameters/RestaurantId' }]
     get:
@@ -2051,6 +2320,17 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    CommentaireId:
+      name: commentaireId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    StatutModeration: { name: statut, in: query, schema: { type: string, enum: [publie, masque] } }
+    Signales:
+      name: signales
+      in: query
+      description: Seulement les contenus signalés que personne n'a encore examinés
+      schema: { type: boolean }
     AvisId:
       name: avisId
       in: path
@@ -2743,6 +3023,56 @@ components:
           properties:
             texte: { type: string }
             le: { type: string, format: date-time }
+        signalements:
+          type: array
+          items: { $ref: '#/components/schemas/MotifSignalement' }
+          description: Admin seulement ; motifs des signalements à examiner
+        creeLe: { type: string, format: date-time }
+    CibleCommentaire: { type: string, enum: [plat, livraison] }
+    MotifSignalement:
+      { type: string, enum: [insulte, mensonge, publicite, donnee_personnelle, autre] }
+    Commentaire:
+      type: object
+      required: [id, restaurantId, cible, auteurId, auteurType, texte, statut, creeLe]
+      properties:
+        id: { type: string, format: uuid }
+        restaurantId: { type: string, format: uuid }
+        cible: { $ref: '#/components/schemas/CibleCommentaire' }
+        platId: { type: string, format: uuid }
+        platNom: { type: string }
+        parentId: { type: string, format: uuid }
+        auteurId: { type: string, format: uuid }
+        auteurNom: { type: string, description: 'Prénom et initiale, ou nom du restaurant' }
+        auteurType: { type: string, enum: [client, restaurant] }
+        texte: { type: string }
+        statut: { type: string, enum: [publie, masque] }
+        modifie: { type: boolean }
+        nombreJaime: { type: integer }
+        jaime: { type: boolean, description: Le lecteur connecté l'aime }
+        reponses: { type: array, items: { $ref: '#/components/schemas/Commentaire' } }
+        signalements:
+          type: array
+          items: { $ref: '#/components/schemas/MotifSignalement' }
+          description: Admin seulement ; motifs des signalements à examiner
+        creeLe: { type: string, format: date-time }
+    NoteLivreur:
+      type: object
+      required: [id, courseId, commandeId, restaurantId, livreurId, note, statut, creeLe]
+      properties:
+        id: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        commandeId: { type: string, format: uuid }
+        restaurantId: { type: string, format: uuid }
+        restaurantNom: { type: string }
+        livreurId: { type: string, format: uuid }
+        livreurNom: { type: string }
+        note: { type: integer, minimum: 1, maximum: 5 }
+        commentaire: { type: string }
+        statut: { type: string, enum: [publie, masque] }
+        signalements:
+          type: array
+          items: { $ref: '#/components/schemas/MotifSignalement' }
+          description: Admin seulement ; motifs des signalements à examiner
         creeLe: { type: string, format: date-time }
     Statistiques:
       type: object

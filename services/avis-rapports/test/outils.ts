@@ -6,7 +6,12 @@ import type { Evenement, SujetEvenement, ChargesUtiles } from '@resto/contracts'
 import { randomUUID } from 'node:crypto';
 import { AppModule } from '../src/app.module.js';
 import { Base } from '../src/db/base.js';
-import type { DocAvis, DocVente, DocVenteReservation } from '../src/db/collections.js';
+import type {
+  DocAvis,
+  DocCommentaire,
+  DocVente,
+  DocVenteReservation,
+} from '../src/db/collections.js';
 import { RelaisOutbox } from '../src/evenements/outbox.js';
 import { PUBLICATEUR, type Publicateur } from '../src/evenements/publicateur.js';
 import { PublicateurJetStream } from '../src/evenements/publicateur-jetstream.js';
@@ -14,6 +19,7 @@ import { ErreurMetier } from '../src/http/erreurs.js';
 import {
   SOURCES,
   type CommandeLue,
+  type CourseLue,
   type ResumeRestaurant,
   type SourcesExternes,
 } from '../src/sources/sources.js';
@@ -53,6 +59,7 @@ export class FaussesSources implements SourcesExternes {
     ],
   ]);
   commandes = new Map<string, CommandeLue>();
+  courses = new Map<string, CourseLue>();
   /** Images de la plateforme, par adresse. */
   images = new Map<string, Buffer>();
   indisponible = false;
@@ -84,6 +91,10 @@ export class FaussesSources implements SourcesExternes {
     this.verifier();
     this.lecturesCommandes++;
     return this.commandes.get(commandeId) ?? null;
+  }
+  async lireCourse(courseId: string) {
+    this.verifier();
+    return this.courses.get(courseId) ?? null;
   }
 }
 
@@ -146,9 +157,37 @@ export async function demarrer(): Promise<Contexte> {
 
 /** Collections, pour préparer ou vérifier un cas directement en base. */
 export const avis = (ctx: Contexte) => ctx.base.acces.col<DocAvis>('avis');
+export const commentaires = (ctx: Contexte) => ctx.base.acces.col<DocCommentaire>('commentaires');
 export const ventes = (ctx: Contexte) => ctx.base.acces.col<DocVente>('ventes_commandes');
 export const ventesReservations = (ctx: Contexte) =>
   ctx.base.acces.col<DocVenteReservation>('ventes_reservations');
+
+/** Commande terminée d'un client, telle que la vue des ventes la garde. */
+export const venteTerminee = (
+  ctx: Contexte,
+  client: string,
+  plat: { id: string; nom: string },
+  mode: 'livraison' | 'sur_place' = 'livraison',
+  statut = mode === 'livraison' ? 'livree' : 'servie',
+) =>
+  ventes(ctx).inserer({
+    _id: randomUUID(),
+    restaurant_id: RESTAURANT,
+    client_id: client,
+    mode,
+    mode_paiement: 'especes',
+    statut,
+    statut_paiement: 'reussi',
+    sous_total: 2000,
+    frais_livraison: 500,
+    total: 2500,
+    commission: 100,
+    annulee_par_client: false,
+    lignes: [{ plat_id: plat.id, nom: plat.nom, prix_unitaire: 2000, quantite: 1 }],
+    lignes_chargees: true,
+    essais_lignes: 0,
+    cree_le: new Date(),
+  });
 
 /** En-têtes posés par la passerelle pour un utilisateur connecté. */
 export const en = (utilisateurId: string, ...roles: string[]) => ({

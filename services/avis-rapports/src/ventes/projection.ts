@@ -8,7 +8,15 @@ import {
 import { marquerTraite, type Acces, type DocEvenementTraite } from '@resto/base-mongo';
 import { TRANSITIONS_COMMANDE, type Evenement, type StatutCommande } from '@resto/contracts';
 import { Base } from '../db/base.js';
-import type { DocAvis, DocVente, DocVenteReservation } from '../db/collections.js';
+import type {
+  DocAvis,
+  DocCommentaire,
+  DocJaime,
+  DocNoteLivreur,
+  DocSignalement,
+  DocVente,
+  DocVenteReservation,
+} from '../db/collections.js';
 import { SOURCES, type SourcesExternes } from '../sources/sources.js';
 
 /** Événements qui alimentent la vue de lecture des ventes. */
@@ -119,6 +127,19 @@ export class ProjectionVentes implements OnApplicationBootstrap, OnApplicationSh
             { client_id: d.utilisateurId },
             { $set: { client_nom: null, commentaire: null, modifie_le: new Date() } },
           );
+        // Ses commentaires disparaissent (avec leurs réponses), ses « J'aime » et ses notes reçues aussi.
+        await c
+          .col<DocCommentaire>('commentaires')
+          .modifierTous(
+            { auteur_id: d.utilisateurId },
+            { $set: { auteur_nom: null, texte: '', statut: 'supprime' } },
+          );
+        await c.col<DocJaime>('jaimes').effacerTous({ utilisateur_id: d.utilisateurId });
+        await c.col<DocNoteLivreur>('notes_livreurs').effacerTous({ livreur_id: d.utilisateurId });
+        await c
+          .col<DocNoteLivreur>('notes_livreurs')
+          .modifierTous({ auteur_id: d.utilisateurId }, { $set: { commentaire: null } });
+        await c.col<DocSignalement>('signalements').effacerTous({ auteur_id: d.utilisateurId });
         return;
       }
       case 'commandes.commande.creee': {

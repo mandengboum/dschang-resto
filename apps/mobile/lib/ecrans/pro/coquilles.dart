@@ -128,6 +128,19 @@ class EcranProfilSimple extends StatelessWidget {
                   onTap: () => context.push('/restaurateur/mon-restaurant'),
                 ),
               ),
+              const SizedBox(height: Espace.e12),
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Couleurs.ligne),
+                  borderRadius: BorderRadius.circular(Rayons.carte),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.forum_outlined, color: Couleurs.indigo),
+                  title: Text(AppLocalizations.of(context).avisTitre),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/restaurateur/avis'),
+                ),
+              ),
               const SizedBox(height: Espace.e24),
             ],
           ),

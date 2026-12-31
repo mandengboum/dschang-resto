@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles_sprint2.dart';
+import '../../etat/avis.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
 import '../../ui/composants.dart';
+import '../avis/notes_livreur.dart';
 import '../pro/commun_pro.dart';
 import 'etat_restaurateur.dart';
 import 'paie_livreurs.dart';
@@ -92,6 +94,7 @@ class EcranLivreursResto extends ConsumerWidget {
         ),
         Expanded(
           child: asynchrone(context, livreurs, () => ref.invalidate(livreursRestoProvider), (ls) {
+            final moyennes = ref.watch(moyennesLivreursProvider(cleMoyennes(ls))).value ?? const {};
             return ListView(
               padding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e24),
               children: [
@@ -126,6 +129,7 @@ class EcranLivreursResto extends ConsumerWidget {
                     ),
                 ],
                 const _LienPaie(),
+                const SectionANoter(),
                 titreSection(l.restoMesLivreurs),
                 if (ls.isEmpty)
                   VidePro(
@@ -134,7 +138,7 @@ class EcranLivreursResto extends ConsumerWidget {
                     aide: l.restoLivreursVideAide,
                   )
                 else
-                  for (final lv in ls) LigneLivreur(livreur: lv),
+                  for (final lv in ls) LigneLivreur(livreur: lv, moyenne: moyennes[lv.id]),
               ],
             );
           }),
@@ -184,8 +188,9 @@ class _LienPaie extends ConsumerWidget {
 
 /// Ligne d'un livreur : initiales, nom, téléphone, type et disponibilité.
 class LigneLivreur extends StatelessWidget {
-  const LigneLivreur({super.key, required this.livreur, this.fin});
+  const LigneLivreur({super.key, required this.livreur, this.fin, this.moyenne});
   final Livreur livreur;
+  final MoyenneLivreur? moyenne;
   final Widget? fin;
 
   @override
@@ -211,6 +216,7 @@ class LigneLivreur extends StatelessWidget {
                   lv.type == TypeLivreur.independant ? l.proLivreurIndependant : l.proLivreurRestaurant,
                   if (lv.moyen != null) libelleMoyen(l, lv.moyen!),
                 ]),
+                if (moyenne != null) Note(valeur: moyenne!.noteMoyenne, avis: '${moyenne!.nombreNotes}'),
                 if (lv.aSurveiller)
                   Text(
                     l.livreurASurveiller('${lv.nonRemises}'),

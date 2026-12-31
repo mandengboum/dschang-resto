@@ -760,6 +760,7 @@ class Avis {
     this.clientNom,
     this.commentaire,
     this.reponse,
+    this.signalements = const [],
   });
 
   final String id;
@@ -771,6 +772,9 @@ class Avis {
   final String? clientNom;
   final String? commentaire;
   final ReponseAvis? reponse;
+
+  /// Motifs des signalements à examiner (vue admin seulement).
+  final List<MotifSignalement> signalements;
 
   factory Avis.fromJson(Json j) {
     final r = j['reponse'] as Json?;
@@ -784,17 +788,28 @@ class Avis {
       clientNom: j['clientNom'] as String?,
       commentaire: j['commentaire'] as String?,
       reponse: r == null || r['texte'] == null ? null : ReponseAvis(texte: r['texte'] as String, le: _date(r['le'])),
+      signalements: _motifs(j['signalements']),
     );
   }
 }
 
 class PageAvis {
-  const PageAvis({required this.page, this.noteMoyenne, this.repartition = const {}});
+  const PageAvis({
+    required this.page,
+    this.noteMoyenne,
+    this.repartition = const {},
+    this.monAvis,
+    this.peutNoter = false,
+  });
   final PageResultat<Avis> page;
   final double? noteMoyenne;
 
   /// Nombre d'avis par note (1 à 5).
   final Map<int, int> repartition;
+  final Avis? monAvis;
+
+  /// Vrai si la personne connectée a une commande terminée dans ce restaurant.
+  final bool peutNoter;
 
   factory PageAvis.fromJson(Json j) => PageAvis(
     page: PageResultat.fromJson(j, Avis.fromJson),
@@ -802,6 +817,221 @@ class PageAvis {
     repartition: {
       for (final e in ((j['repartition'] as Json?) ?? const {}).entries) int.parse(e.key): (e.value as num).toInt(),
     },
+    monAvis: j['monAvis'] == null ? null : Avis.fromJson(j['monAvis'] as Json),
+    peutNoter: j['peutNoter'] as bool? ?? false,
+  );
+}
+
+enum CibleCommentaire with ValeurApi {
+  plat('plat'),
+  livraison('livraison');
+
+  const CibleCommentaire(this.valeur);
+  @override
+  final String valeur;
+  static CibleCommentaire depuis(Object? v) => _enum(values, v);
+}
+
+enum MotifSignalement with ValeurApi {
+  insulte('insulte'),
+  mensonge('mensonge'),
+  publicite('publicite'),
+  donneePersonnelle('donnee_personnelle'),
+  autre('autre');
+
+  const MotifSignalement(this.valeur);
+  @override
+  final String valeur;
+  static MotifSignalement depuis(Object? v) => _enum(values, v);
+}
+
+List<MotifSignalement> _motifs(Object? v) => (v as List? ?? const []).map(MotifSignalement.depuis).toList();
+
+/// Ce qu'on peut signaler ; un livreur conteste sa note de la même façon.
+enum TypeContenuAvis with ValeurApi {
+  avis('avis'),
+  commentaire('commentaire'),
+  noteLivreur('note_livreur');
+
+  const TypeContenuAvis(this.valeur);
+  @override
+  final String valeur;
+}
+
+/// Commentaire d'un plat ou de la livraison, avec ses réponses (un seul niveau).
+class Commentaire {
+  const Commentaire({
+    required this.id,
+    required this.restaurantId,
+    required this.cible,
+    required this.auteurId,
+    required this.texte,
+    required this.creeLe,
+    this.statut = StatutAvis.publie,
+    this.platId,
+    this.platNom,
+    this.parentId,
+    this.auteurNom,
+    this.parRestaurant = false,
+    this.modifie = false,
+    this.nombreJaime = 0,
+    this.jaime = false,
+    this.reponses = const [],
+    this.signalements = const [],
+  });
+
+  final String id;
+  final String restaurantId;
+  final CibleCommentaire cible;
+  final String auteurId;
+  final String texte;
+  final DateTime creeLe;
+  final StatutAvis statut;
+  final String? platId;
+  final String? platNom;
+  final String? parentId;
+  final String? auteurNom;
+
+  /// Écrit par le restaurant lui-même : son nom et un badge remplacent celui de la personne.
+  final bool parRestaurant;
+  final bool modifie;
+  final int nombreJaime;
+  final bool jaime;
+  final List<Commentaire> reponses;
+  final List<MotifSignalement> signalements;
+
+  factory Commentaire.fromJson(Json j) => Commentaire(
+    id: j['id'] as String,
+    restaurantId: j['restaurantId'] as String,
+    cible: CibleCommentaire.depuis(j['cible']),
+    auteurId: j['auteurId'] as String,
+    texte: j['texte'] as String,
+    creeLe: DateTime.parse(j['creeLe'] as String),
+    statut: StatutAvis.depuis(j['statut']),
+    platId: j['platId'] as String?,
+    platNom: j['platNom'] as String?,
+    parentId: j['parentId'] as String?,
+    auteurNom: j['auteurNom'] as String?,
+    parRestaurant: j['auteurType'] == 'restaurant',
+    modifie: j['modifie'] as bool? ?? false,
+    nombreJaime: j['nombreJaime'] as int? ?? 0,
+    jaime: j['jaime'] as bool? ?? false,
+    reponses: _liste(j['reponses'], Commentaire.fromJson),
+    signalements: _motifs(j['signalements']),
+  );
+
+  Commentaire avec({
+    String? texte,
+    StatutAvis? statut,
+    bool? modifie,
+    int? nombreJaime,
+    bool? jaime,
+    List<Commentaire>? reponses,
+    List<MotifSignalement>? signalements,
+  }) => Commentaire(
+    id: id,
+    restaurantId: restaurantId,
+    cible: cible,
+    auteurId: auteurId,
+    texte: texte ?? this.texte,
+    creeLe: creeLe,
+    statut: statut ?? this.statut,
+    platId: platId,
+    platNom: platNom,
+    parentId: parentId,
+    auteurNom: auteurNom,
+    parRestaurant: parRestaurant,
+    modifie: modifie ?? this.modifie,
+    nombreJaime: nombreJaime ?? this.nombreJaime,
+    jaime: jaime ?? this.jaime,
+    reponses: reponses ?? this.reponses,
+    signalements: signalements ?? this.signalements,
+  );
+}
+
+class PageCommentaires {
+  const PageCommentaires({required this.page, this.peutCommenter = false});
+  final PageResultat<Commentaire> page;
+
+  /// Vrai si la personne connectée a commandé ce plat, ou reçu une livraison du restaurant.
+  final bool peutCommenter;
+
+  factory PageCommentaires.fromJson(Json j) => PageCommentaires(
+    page: PageResultat.fromJson(j, Commentaire.fromJson),
+    peutCommenter: j['peutCommenter'] as bool? ?? false,
+  );
+}
+
+/// Note donnée par un restaurant au livreur d'une course terminée.
+class NoteLivreur {
+  const NoteLivreur({
+    required this.id,
+    required this.courseId,
+    required this.commandeId,
+    required this.restaurantId,
+    required this.livreurId,
+    required this.note,
+    required this.creeLe,
+    this.statut = StatutAvis.publie,
+    this.restaurantNom,
+    this.livreurNom,
+    this.commentaire,
+    this.signalements = const [],
+  });
+
+  final String id;
+  final String courseId;
+  final String commandeId;
+  final String restaurantId;
+  final String livreurId;
+  final int note;
+  final DateTime creeLe;
+  final StatutAvis statut;
+  final String? restaurantNom;
+  final String? livreurNom;
+  final String? commentaire;
+  final List<MotifSignalement> signalements;
+
+  factory NoteLivreur.fromJson(Json j) => NoteLivreur(
+    id: j['id'] as String,
+    courseId: j['courseId'] as String,
+    commandeId: j['commandeId'] as String,
+    restaurantId: j['restaurantId'] as String,
+    livreurId: j['livreurId'] as String,
+    note: j['note'] as int,
+    creeLe: DateTime.parse(j['creeLe'] as String),
+    statut: StatutAvis.depuis(j['statut']),
+    restaurantNom: j['restaurantNom'] as String?,
+    livreurNom: j['livreurNom'] as String?,
+    commentaire: j['commentaire'] as String?,
+    signalements: _motifs(j['signalements']),
+  );
+}
+
+/// Notes reçues par le livreur connecté.
+class MesNotes {
+  const MesNotes({this.noteMoyenne, this.nombreNotes = 0, this.elements = const []});
+  final double? noteMoyenne;
+  final int nombreNotes;
+  final List<NoteLivreur> elements;
+
+  factory MesNotes.fromJson(Json j) => MesNotes(
+    noteMoyenne: (j['noteMoyenne'] as num?)?.toDouble(),
+    nombreNotes: j['nombreNotes'] as int? ?? 0,
+    elements: _liste(j['elements'], NoteLivreur.fromJson),
+  );
+}
+
+class MoyenneLivreur {
+  const MoyenneLivreur({required this.livreurId, required this.noteMoyenne, required this.nombreNotes});
+  final String livreurId;
+  final double noteMoyenne;
+  final int nombreNotes;
+
+  factory MoyenneLivreur.fromJson(Json j) => MoyenneLivreur(
+    livreurId: j['livreurId'] as String,
+    noteMoyenne: (j['noteMoyenne'] as num).toDouble(),
+    nombreNotes: j['nombreNotes'] as int,
   );
 }
 

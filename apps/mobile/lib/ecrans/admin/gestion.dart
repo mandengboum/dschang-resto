@@ -11,6 +11,7 @@ import '../../ui/composants.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
 import '../restaurateur/livreurs.dart' show LigneLivreur;
+import 'moderation.dart';
 import 'tableau.dart';
 import 'utilisateurs.dart';
 
@@ -188,7 +189,12 @@ class _EtatRestaurantsAdmin extends ConsumerState<EcranRestaurantsAdmin> {
               Text(r.nom, style: titre(Typo.section)),
               const SizedBox(height: Espace.e8),
               if (avis.isEmpty) Text(l.adminAvisVide, style: texte(14, couleur: Couleurs.gris)),
-              for (final a in avis) _CarteAvis(avis: a, restaurantNom: r.nom),
+              for (final a in avis)
+                CarteModeration(
+                  contenu: ContenuModere.avis(a),
+                  restaurantNom: r.nom,
+                  onDecide: () => Navigator.of(c).maybePop(),
+                ),
             ],
           ),
         ),
@@ -262,7 +268,7 @@ class _EtatComptesAdmin extends ConsumerState<EcranComptesAdmin> {
           child: switch (segment) {
             SegmentComptes.utilisateurs => const ListeUtilisateursAdmin(),
             SegmentComptes.livreurs => _listeLivreurs(l),
-            SegmentComptes.avis => _listeAvis(l),
+            SegmentComptes.avis => const ListeModeration(),
           },
         ),
       ],
@@ -344,89 +350,6 @@ class _EtatComptesAdmin extends ConsumerState<EcranComptesAdmin> {
           }),
         ),
       ],
-    );
-  }
-
-  Widget _listeAvis(AppLocalizations l) {
-    final liste = ref.watch(avisAdminProvider(null));
-    final restos = ref.watch(restaurantsAdminProvider(null)).value ?? const <Restaurant>[];
-    return asynchrone(context, liste, () => ref.invalidate(avisAdminProvider(null)), (as) {
-      if (as.isEmpty) {
-        return ListView(
-          children: [VidePro(icone: Icons.star_outline_rounded, titreVide: l.adminAvisVide, aide: l.adminAvisVideAide)],
-        );
-      }
-      final tries = [...as]..sort((a, b) => a.note.compareTo(b.note));
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e16),
-        children: [
-          for (final a in tries)
-            _CarteAvis(avis: a, restaurantNom: restos.where((r) => r.id == a.restaurantId).firstOrNull?.nom),
-        ],
-      );
-    });
-  }
-}
-
-class _CarteAvis extends ConsumerWidget {
-  const _CarteAvis({required this.avis, this.restaurantNom});
-  final Avis avis;
-  final String? restaurantNom;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
-    final a = avis;
-    final masque = a.statut == StatutAvis.masque;
-    return CartePro(
-      fond: masque ? Couleurs.brume : Couleurs.blanc,
-      enfant: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              for (var i = 1; i <= 5; i++)
-                Icon(i <= a.note ? Icons.star_rounded : Icons.star_outline_rounded, size: 18, color: couleurEtoile),
-              const SizedBox(width: Espace.e8),
-              Expanded(
-                child: Text(
-                  [a.clientNom ?? l.roleClient, ?restaurantNom].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: texte(13, couleur: Couleurs.gris),
-                ),
-              ),
-              if (masque) Etiquette(libelle: l.adminMasque, fond: Couleurs.pimentClair, couleur: Couleurs.pimentTexte),
-            ],
-          ),
-          if (a.commentaire != null) ...[const SizedBox(height: Espace.e8), Text(a.commentaire!, style: texte(15))],
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              style: TextButton.styleFrom(foregroundColor: masque ? Couleurs.indigo : Couleurs.pimentTexte),
-              onPressed: () async {
-                String? motif;
-                if (!masque) {
-                  motif = await demanderMotif(
-                    context,
-                    intitule: l.adminMasquerAvis,
-                    rapides: [l.adminMotifInjurieux, l.adminMotifHorsSujet],
-                  );
-                  if (motif == null || !context.mounted) return;
-                }
-                await executer(context, () async {
-                  await ref
-                      .read(apiProvider)
-                      .modererAvis(a.id, masque ? StatutAvis.publie : StatutAvis.masque, motif: motif);
-                  ref.invalidate(avisAdminProvider);
-                }, succes: l.adminDecisionEnregistree);
-                if (context.mounted && Navigator.of(context).canPop()) Navigator.of(context).maybePop();
-              },
-              child: Text(masque ? l.adminRepublier : l.adminMasquer),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
