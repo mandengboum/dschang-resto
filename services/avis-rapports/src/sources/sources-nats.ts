@@ -8,7 +8,7 @@ import {
 } from '@resto/contracts';
 import { ErreurMetier } from '../http/erreurs.js';
 import { ConnexionNats } from '../nats/connexion.js';
-import type { CommandeLue, ResumeRestaurant, SourcesExternes } from './sources.js';
+import type { CommandeLue, CourseLue, ResumeRestaurant, SourcesExternes } from './sources.js';
 
 const IMAGE_PLATEFORME =
   /^\/api\/v1\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
@@ -96,5 +96,12 @@ export class SourcesNats implements SourcesExternes {
     if (!estErreurInterne(r)) return r as unknown as CommandeLue;
     if (r.erreur.code === 'COMMANDE_INTROUVABLE') return null;
     this.indisponible('commandes.commande.lire');
+  }
+
+  async lireCourse(courseId: string): Promise<CourseLue | null> {
+    const r = await this.requete('livraisons.course.lire', { courseId });
+    if (!estErreurInterne(r)) return r as unknown as CourseLue;
+    if (r.erreur.code === 'COURSE_INTROUVABLE') return null;
+    this.indisponible('livraisons.course.lire');
   }
 }

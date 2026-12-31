@@ -200,7 +200,10 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'restaurant_a_valider' => '/admin/restaurants',
     'livreur_a_valider' => '/admin/comptes',
     'reclamation_a_trancher' => '/admin/reclamations',
-    'avis_reponse' => id == null ? null : '/client/restaurants/$id',
+    'avis_publie' || 'commentaire_nouveau' => '/restaurateur/avis',
+    'avis_reponse' || 'commentaire_reponse' || 'contenu_retire' => id == null ? null : '/client/restaurants/$id/avis',
+    'livreur_note' => '/livreur/notes',
+    'contenu_signale' => '/admin/avis',
     _ => null,
   };
   if (chemin == null) return null;

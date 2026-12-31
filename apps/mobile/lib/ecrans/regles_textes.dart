@@ -122,7 +122,9 @@ List<SectionRegle> _conditionsFr(Exploitant e) => [
   (
     'Avis et comportement',
     [
-      "Un avis doit parler d'une expérience réelle, sans insulte, menace, discrimination ni donnée personnelle.",
+      "Un client peut noter un restaurant après une commande terminée, commenter un plat qu'il a commandé et parler d'une livraison qu'il a reçue. Le restaurant peut répondre. Il peut aussi noter le livreur d'une livraison terminée.",
+      "Un avis, une note ou un commentaire doit parler d'une expérience réelle, sans insulte, menace, discrimination, publicité ni donnée personnelle. Il est interdit de noter son propre restaurant.",
+      "Chacun peut signaler un contenu. Un administrateur peut supprimer à tout moment un avis, un commentaire ou une note qui ne respecte pas ces règles. L'auteur reçoit le motif. Un livreur peut contester une note.",
       "Sont interdits : les fausses commandes, la fraude au paiement, l'usurpation d'identité, le harcèlement et toute tentative de perturber le service.",
       "Les boissons alcoolisées ne sont pas destinées aux moins de 18 ans.",
       'Un compte qui ne respecte pas ces règles peut être suspendu.',
@@ -159,7 +161,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
     [
       "Nom, e-mail, téléphone, langue, quartier et adresse ou repère si vous les donnez, et la date à laquelle vous avez accepté ces règles.",
       'Avec Google, nous recevons votre nom et votre adresse e-mail, jamais votre mot de passe.',
-      "Vos commandes, réservations (nom, téléphone, heure, nombre de personnes, demande), avis, notifications, et l'identifiant technique de l'appareil si vous acceptez les notifications.",
+      "Vos commandes, réservations (nom, téléphone, heure, nombre de personnes, demande), avis, commentaires, « J'aime », signalements, notifications, et l'identifiant technique de l'appareil si vous acceptez les notifications.",
       "Pour Mobile Money : l'opérateur, le montant et votre numéro. Nous gardons ensuite le numéro masqué. Votre code secret Mobile Money n'est jamais demandé dans l'application.",
     ],
   ),
@@ -191,7 +193,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
   (
     'Qui les reçoit',
     [
-      "Le restaurant reçoit le détail de votre commande et, pour une réservation, le nom et le téléphone que vous indiquez. Le livreur reçoit votre téléphone et l'adresse de livraison. Un avis est publié avec votre prénom et l'initiale de votre nom.",
+      "Le restaurant reçoit le détail de votre commande et, pour une réservation, le nom et le téléphone que vous indiquez. Le livreur reçoit votre téléphone et l'adresse de livraison. Un avis ou un commentaire est publié avec votre prénom et l'initiale de votre nom. Un signalement est vu seulement par les administrateurs. Le détail d'une note de livreur est vu par ce livreur, le restaurant qui l'a donnée et les administrateurs ; les autres restaurants voient sa moyenne.",
       "Des prestataires techniques interviennent selon les fonctions utilisées : CamPay ou NotchPay et votre opérateur pour le paiement, Google pour la connexion et les notifications, un service d'envoi pour les e-mails et les SMS, OpenStreetMap pour le fond de carte, Cloudinary pour le stockage des photos (pièces d'identité comprises) et des vidéos, et notre hébergeur.",
       "Les photos jointes à un problème de livraison sont visibles seulement par la personne qui les envoie et par les administrateurs.",
       'Certains prestataires peuvent traiter des données hors du Cameroun.',
@@ -202,7 +204,7 @@ List<SectionRegle> _confidentialiteFr(Exploitant e) => [
     'Combien de temps',
     [
       'Vos données sont gardées tant que votre compte existe. Un code de connexion expire après quelques minutes.',
-      "À la suppression du compte, votre nom, vos contacts, adresses, photos, vidéos, papiers, notifications et textes d'avis sont effacés.",
+      "À la suppression du compte, votre nom, vos contacts, adresses, photos, vidéos, papiers, notifications, commentaires et textes d'avis sont effacés.",
       "Restent, sans votre nom : le montant, la date et le quartier des commandes et livraisons, la date, le nombre de personnes et le prix des réservations, les notes données et le numéro de paiement masqué. Ces lignes servent à la comptabilité.",
     ],
   ),
@@ -312,7 +314,9 @@ List<SectionRegle> _conditionsEn(Exploitant e) => [
   (
     'Reviews and behaviour',
     [
-      'A review must describe a real experience, without insults, threats, discrimination or personal data.',
+      'A customer can rate a restaurant after a completed order, comment on a dish they ordered and talk about a delivery they received. The restaurant can reply. It can also rate the courier of a completed delivery.',
+      'A review, rating or comment must describe a real experience, without insults, threats, discrimination, advertising or personal data. Rating your own restaurant is forbidden.',
+      'Anyone can report content. An administrator can delete at any time a review, comment or rating that breaks these rules. Its author receives the reason. A courier can dispute a rating.',
       'Fake orders, payment fraud, impersonation, harassment and any attempt to disrupt the service are forbidden.',
       'Alcoholic drinks are not intended for people under 18.',
       'An account that breaks these rules may be suspended.',
@@ -349,7 +353,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
     [
       'Name, e-mail, phone number, language, neighbourhood and address or landmark if you give them, and the date you accepted these rules.',
       'With Google, we receive your name and e-mail address, never your password.',
-      'Your orders, bookings (name, phone number, time, number of people, request), reviews, notifications, and the technical identifier of your device if you accept notifications.',
+      'Your orders, bookings (name, phone number, time, number of people, request), reviews, comments, likes, reports, notifications, and the technical identifier of your device if you accept notifications.',
       'For Mobile Money: the operator, the amount and your number. We then keep the masked number. Your Mobile Money PIN is never asked for in the app.',
     ],
   ),
@@ -381,7 +385,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
   (
     'Who receives it',
     [
-      'The restaurant receives the details of your order and, for a booking, the name and phone number you give. The courier receives your phone number and the delivery address. A review is published with your first name and the initial of your last name.',
+      "The restaurant receives the details of your order and, for a booking, the name and phone number you give. The courier receives your phone number and the delivery address. A review or comment is published with your first name and the initial of your last name. A report is seen only by administrators. The details of a courier's rating are seen by that courier, the restaurant that gave it and administrators; other restaurants see the average.",
       'Technical providers are involved depending on the features used: CamPay or NotchPay and your operator for payment, Google for sign-in and notifications, a delivery service for e-mails and SMS, OpenStreetMap for the map background, Cloudinary for storing photos (including identity documents) and videos, and our hosting provider.',
       'Photos attached to a delivery problem are visible only to the person who sends them and to administrators.',
       'Some providers may process data outside Cameroon.',
@@ -392,7 +396,7 @@ List<SectionRegle> _confidentialiteEn(Exploitant e) => [
     'How long',
     [
       'Your data is kept for as long as your account exists. A sign-in code expires after a few minutes.',
-      'When the account is deleted, your name, contact details, addresses, photos, videos, documents, notifications and review texts are erased.',
+      'When the account is deleted, your name, contact details, addresses, photos, videos, documents, notifications, comments and review texts are erased.',
       'What remains, without your name: the amount, date and neighbourhood of orders and deliveries, the date, number of people and price of bookings, the ratings given and the masked payment number. These records are used for accounting.',
     ],
   ),

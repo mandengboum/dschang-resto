@@ -175,6 +175,7 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 ### Avis et rapports
 
 - Un avis par client et par restaurant, modifiable ; exige une commande `livree` ou `servie` (`commandes.client.a_commande`).
+- Commentaires d'un plat ou de la livraison (commande terminée exigée), réponses, « J'aime » ; note du livreur par le restaurant, une par course terminée ; signalements examinés par l'admin, qui peut supprimer à tout moment (motif requis, auteur prévenu).
 - Restaurants écoute `avis.avis.publie` et `avis.avis.masque` pour tenir `noteMoyenne` et `nombreAvis`.
 - Statistiques et PDF sont calculés sur la vue de lecture du service (jamais en lisant la base Commandes). Période max : 366 jours. PDF généré côté serveur sans service payant (bibliothèque libre, ex. pdfkit).
 

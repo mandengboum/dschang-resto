@@ -1,20 +1,31 @@
 # Service Avis et rapports
 
-Avis des clients et réponses des restaurateurs, modération, statistiques et rapports PDF. Port 3008, base `avis_rapports`.
+Avis des clients, commentaires des plats et de la livraison, notes des livreurs, signalements, modération, statistiques et rapports PDF. Port 3008, base `avis_rapports`.
 
 ## Routes (relayées par la passerelle sous `/api/v1`)
 
-| Méthode | Route                                    | Qui                                |
-| ------- | ---------------------------------------- | ---------------------------------- |
-| GET     | `/restaurants/{id}/avis?page&taillePage` | public (avis publiés)              |
-| POST    | `/restaurants/{id}/avis`                 | client ayant une commande terminée |
-| PUT     | `/avis/{id}/reponse`                     | restaurateur propriétaire, admin   |
-| GET     | `/admin/avis?statut&restaurantId`        | admin                              |
-| POST    | `/admin/avis/{id}/moderation`            | admin                              |
-| GET     | `/restaurants/{id}/statistiques?du&au`   | restaurateur propriétaire, admin   |
-| GET     | `/restaurants/{id}/rapport.pdf?du&au`    | restaurateur propriétaire, admin   |
-| GET     | `/admin/statistiques?du&au`              | admin                              |
-| GET     | `/admin/rapport.pdf?du&au`               | admin                              |
+| Méthode     | Route                                                                          | Qui                                             |
+| ----------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| GET         | `/restaurants/{id}/avis?page&taillePage`                                       | public (avis publiés)                           |
+| POST        | `/restaurants/{id}/avis`                                                       | client ayant une commande terminée              |
+| PUT         | `/avis/{id}/reponse`                                                           | restaurateur propriétaire, admin                |
+| GET         | `/admin/avis?statut&restaurantId`                                              | admin                                           |
+| POST        | `/admin/avis/{id}/moderation`                                                  | admin                                           |
+| GET         | `/restaurants/{id}/commentaires?cible&platId`                                  | public (commentaires publiés)                   |
+| POST        | `/restaurants/{id}/commentaires`                                               | client ayant commandé ; réponse : tout compte   |
+| PUT, DELETE | `/commentaires/{id}`                                                           | auteur                                          |
+| PUT, DELETE | `/commentaires/{id}/jaime`                                                     | tout compte                                     |
+| POST        | `/signalements`                                                                | tout compte ; note de livreur : le livreur noté |
+| PUT         | `/courses/{id}/note`                                                           | restaurateur de la course                       |
+| GET         | `/restaurants/{id}/notes-livreurs`                                             | restaurateur propriétaire, admin                |
+| GET         | `/livreurs/moi/notes`                                                          | livreur                                         |
+| GET         | `/notes-livreurs?ids`                                                          | restaurateur, admin (moyennes seulement)        |
+| GET         | `/admin/commentaires`, `/admin/notes-livreurs` (`?statut&signales`)            | admin                                           |
+| POST        | `/admin/commentaires/{id}/moderation`, `/admin/notes-livreurs/{id}/moderation` | admin                                           |
+| GET         | `/restaurants/{id}/statistiques?du&au`                                         | restaurateur propriétaire, admin                |
+| GET         | `/restaurants/{id}/rapport.pdf?du&au`                                          | restaurateur propriétaire, admin                |
+| GET         | `/admin/statistiques?du&au`                                                    | admin                                           |
+| GET         | `/admin/rapport.pdf?du&au`                                                     | admin                                           |
 
 ## Avis
 
@@ -29,7 +40,19 @@ Avis des clients et réponses des restaurateurs, modération, statistiques et ra
 - Réponse : une par avis, modifiable ; publie `avis.reponse.publiee`.
 - Événements écrits dans `outbox` dans la même transaction, puis publiés sur le flux `AVIS` (créé au démarrage avec
   `sujetsDuFlux`, sujets remis à jour s'ils diffèrent).
+- Le propriétaire ne note pas son propre restaurant (`PROPRE_RESTAURANT`).
 - Pas d'`Idempotency-Key` : le `POST` d'un avis est idempotent par nature (un avis par client et par restaurant).
+
+## Commentaires, signalements et notes des livreurs
+
+- Un commentaire porte sur un plat (commande terminée contenant ce plat) ou sur la livraison (commande livrée). Un seul
+  niveau de réponses. Le restaurant répond sous son nom (`auteurType: restaurant`). 20 par personne et par heure.
+- L'auteur corrige ou supprime ; supprimer efface le texte et cache les réponses.
+- Une note de livreur par course `livree` ou `non_remise`, modifiable ; explication requise en dessous de 3. Le livreur
+  voit le détail de ses notes et peut en contester une ; les autres restaurants voient sa moyenne.
+- Signalement : une fois par personne, une seule alerte admin par contenu (`avis.contenu.signale`). « Garder » ou
+  « Supprimer » le clôt. Supprimer demande un motif, prévient l'auteur (`avis.contenu.retire`) et reste réversible.
+- Événements : `avis.commentaire.publie`, `avis.livreur.note`, `avis.contenu.signale`, `avis.contenu.retire`.
 
 ## Vue de lecture des ventes
 

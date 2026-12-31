@@ -174,3 +174,25 @@ export type MotifReclamation =
 export type StatutReclamation = 'ouverte' | 'acceptee' | 'refusee';
 
 export type StatutAvis = 'publie' | 'masque';
+
+/** Ce que commente un client : un plat commandé, ou la livraison. */
+export type CibleCommentaire = 'plat' | 'livraison';
+export const CIBLES_COMMENTAIRE: readonly CibleCommentaire[] = ['plat', 'livraison'];
+
+/** Contenus publiés par les utilisateurs, qu'on peut signaler et qu'un admin peut retirer. */
+export type TypeContenuAvis = 'avis' | 'commentaire' | 'note_livreur';
+export const TYPES_CONTENU_AVIS: readonly TypeContenuAvis[] = [
+  'avis',
+  'commentaire',
+  'note_livreur',
+];
+
+export type MotifSignalement =
+  'insulte' | 'mensonge' | 'publicite' | 'donnee_personnelle' | 'autre';
+export const MOTIFS_SIGNALEMENT: readonly MotifSignalement[] = [
+  'insulte',
+  'mensonge',
+  'publicite',
+  'donnee_personnelle',
+  'autre',
+];

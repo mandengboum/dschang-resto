@@ -736,7 +736,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get erreurTropDEssaisCode => 'Trop de codes faux. Le restaurant doit débloquer la course.';
 
   @override
-  String get erreurCommandeRequise => 'Vous pourrez noter ce restaurant après une commande livrée ou servie.';
+  String get erreurCommandeRequise => 'Vous pourrez donner votre avis après une commande livrée ou servie.';
 
   @override
   String get erreurPeriodeInvalide => 'Cette période n\'est pas valide.';
@@ -1416,21 +1416,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get adminAvisVide => 'Aucun avis pour le moment.';
-
-  @override
-  String get adminAvisVideAide => 'Les avis des clients apparaissent ici, les plus sévères en premier.';
-
-  @override
-  String get adminMasque => 'Masqué';
-
-  @override
-  String get adminMasquer => 'Masquer';
-
-  @override
-  String get adminRepublier => 'Republier';
-
-  @override
-  String get adminMasquerAvis => 'Masquer l\'avis';
 
   @override
   String get adminRapportsTitre => 'Rapports';
@@ -2727,7 +2712,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get suppressionEffaceTexte =>
-      'Votre nom, votre e-mail, votre téléphone, vos adresses, vos photos et papiers, vos notifications et le texte de vos avis. Vos réservations à venir sont annulées. Si vous avez un restaurant, il disparaît de l\'application avec ses photos et ses papiers.';
+      'Votre nom, votre e-mail, votre téléphone, vos adresses, vos photos et papiers, vos notifications, vos commentaires et le texte de vos avis. Vos réservations à venir sont annulées. Si vous avez un restaurant, il disparaît de l\'application avec ses photos et ses papiers.';
 
   @override
   String get suppressionGarde => 'Ce qui est gardé, sans votre nom';
@@ -2909,7 +2894,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get adminSupprimerTexte =>
-      'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.';
+      'C\'est définitif. Le nom, les contacts, les adresses, les photos, les papiers, les commentaires et le texte des avis sont effacés, et les réservations à venir sont annulées. Les montants et les dates restent, sans nom, pour la comptabilité. Pour bloquer un compte sans rien effacer, suspendez-le.';
 
   @override
   String get adminSupprimerResto => 'Son restaurant disparaît aussi de l\'application, avec ses photos et ses papiers.';
@@ -3661,4 +3646,348 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get especesUnRestaurant => 'En espèces, commandez dans un seul restaurant à la fois.';
+
+  @override
+  String get erreurPropreRestaurant => 'Vous ne pouvez pas noter ni commenter votre propre restaurant.';
+
+  @override
+  String get erreurCourseNonTerminee => 'Vous pourrez noter le livreur une fois la livraison terminée.';
+
+  @override
+  String get avisTitre => 'Avis et commentaires';
+
+  @override
+  String get avisNotes => 'Notes';
+
+  @override
+  String get avisCommentaires => 'Commentaires';
+
+  @override
+  String get avisNoter => 'Noter ce restaurant';
+
+  @override
+  String get avisModifierNote => 'Modifier ma note';
+
+  @override
+  String avisNoterTitre(String nom) {
+    return 'Votre note pour $nom';
+  }
+
+  @override
+  String get avisNoterAide => 'Votre prénom et votre note sont visibles par tous.';
+
+  @override
+  String get avisCommentaireFacultatif => 'Votre avis (facultatif)';
+
+  @override
+  String get avisEnvoyer => 'Publier';
+
+  @override
+  String get avisMerci => 'Merci, votre note est publiée.';
+
+  @override
+  String get avisVide => 'Aucune note pour le moment';
+
+  @override
+  String get avisVideAide => 'Les clients peuvent noter après une commande.';
+
+  @override
+  String get avisVotreNote => 'Votre note';
+
+  @override
+  String get avisRetire => 'Votre avis a été retiré par un administrateur.';
+
+  @override
+  String get avisReponseDe => 'Réponse du restaurant';
+
+  @override
+  String get avisEtoile1 => 'Très mauvais';
+
+  @override
+  String get avisEtoile2 => 'Mauvais';
+
+  @override
+  String get avisEtoile3 => 'Correct';
+
+  @override
+  String get avisEtoile4 => 'Bien';
+
+  @override
+  String get avisEtoile5 => 'Excellent';
+
+  @override
+  String avisEtoiles(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n étoiles sur 5', one: '1 étoile sur 5');
+    return '$_temp0';
+  }
+
+  @override
+  String get avisSuiviTitre => 'Comment était votre commande ?';
+
+  @override
+  String avisSuiviAide(String nom) {
+    return 'Donnez une note à $nom.';
+  }
+
+  @override
+  String get avisSuiviCommenter => 'Laisser un commentaire sur';
+
+  @override
+  String get avisLaLivraison => 'La livraison';
+
+  @override
+  String get commentaireTous => 'Tous';
+
+  @override
+  String get commentairePlats => 'Plats';
+
+  @override
+  String get commentaireLivraison => 'Livraison';
+
+  @override
+  String get commentaireEcrire => 'Écrire un commentaire…';
+
+  @override
+  String commentaireSur(String sujet) {
+    return 'Commenter : $sujet';
+  }
+
+  @override
+  String get commentaireTexte => 'Votre commentaire';
+
+  @override
+  String get commentaireAide =>
+      'Restez poli et parlez de ce que vous avez vécu. N\'écrivez pas de numéro de téléphone.';
+
+  @override
+  String get commentairePublie => 'Commentaire publié.';
+
+  @override
+  String get commentaireCommanderPlat => 'Vous pourrez commenter ce plat après l\'avoir commandé.';
+
+  @override
+  String get commentaireRecevoirLivraison =>
+      'Vous pourrez commenter la livraison après en avoir reçu une de ce restaurant.';
+
+  @override
+  String get commentaireOuvrirPlat => 'Pour commenter un plat, ouvrez-le depuis la carte du restaurant.';
+
+  @override
+  String get commentaireVide => 'Aucun commentaire pour le moment.';
+
+  @override
+  String get commentaireRestaurant => 'Restaurant';
+
+  @override
+  String get commentaireModifie => 'modifié';
+
+  @override
+  String get commentaireJaime => 'J\'aime';
+
+  @override
+  String commentaireNombreJaime(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n personnes aiment', one: '1 personne aime');
+    return '$_temp0';
+  }
+
+  @override
+  String get commentaireRepondre => 'Répondre';
+
+  @override
+  String commentaireRepondreA(String nom) {
+    return 'Répondre à $nom';
+  }
+
+  @override
+  String commentaireVoirReponses(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Voir $n autres réponses',
+      one: 'Voir 1 autre réponse',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get commentaireModifier => 'Modifier le commentaire';
+
+  @override
+  String get commentaireSupprimer => 'Supprimer';
+
+  @override
+  String get commentaireSupprimerTitre => 'Supprimer ce commentaire ?';
+
+  @override
+  String get commentaireSupprimerAide => 'Ses réponses disparaissent aussi.';
+
+  @override
+  String get commentaireOptions => 'Options du commentaire';
+
+  @override
+  String get commentaireAnonyme => 'Utilisateur';
+
+  @override
+  String get signalerAction => 'Signaler';
+
+  @override
+  String get signalerTitre => 'Pourquoi signaler ce contenu ?';
+
+  @override
+  String get signalerAide =>
+      'Un administrateur l\'examine et peut le supprimer. L\'auteur ne sait pas qui l\'a signalé.';
+
+  @override
+  String get signalerInsulte => 'Insulte ou menace';
+
+  @override
+  String get signalerMensonge => 'C\'est faux';
+
+  @override
+  String get signalerPublicite => 'Publicité ou arnaque';
+
+  @override
+  String get signalerDonnee => 'Donnée personnelle';
+
+  @override
+  String get signalerAutre => 'Autre';
+
+  @override
+  String get signalerMerci => 'Merci. Un administrateur va l\'examiner.';
+
+  @override
+  String get noteLivreurANoter => 'Livraisons à noter';
+
+  @override
+  String get noteLivreurNoter => 'Noter';
+
+  @override
+  String noteLivreurTitre(String nom) {
+    return 'Votre note pour $nom';
+  }
+
+  @override
+  String get noteLivreurAide =>
+      'Le livreur voit votre note et votre explication. Les autres restaurants voient seulement sa moyenne.';
+
+  @override
+  String get noteLivreurExplication => 'Explication';
+
+  @override
+  String get noteLivreurExplicationRequise => 'Expliquez pourquoi vous donnez moins de 3 étoiles.';
+
+  @override
+  String get noteLivreurEnregistree => 'Note enregistrée.';
+
+  @override
+  String get noteLivreurPonctuel => 'Ponctuel';
+
+  @override
+  String get noteLivreurSoigneux => 'Soigneux';
+
+  @override
+  String get noteLivreurPoli => 'Poli';
+
+  @override
+  String get noteLivreurRetard => 'En retard';
+
+  @override
+  String get noteLivreurAbime => 'Repas abîmé';
+
+  @override
+  String get noteLivreurImpoli => 'Impoli';
+
+  @override
+  String get mesNotesTitre => 'Mes notes';
+
+  @override
+  String mesNotesAide(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n notes reçues',
+      one: '1 note reçue',
+      zero: 'Aucune note pour le moment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mesNotesVide => 'Aucune note pour le moment';
+
+  @override
+  String get mesNotesVideAide => 'Les restaurants peuvent vous noter après chaque livraison.';
+
+  @override
+  String get mesNotesContester => 'Contester';
+
+  @override
+  String get mesNotesContesterTitre => 'Pourquoi contester cette note ?';
+
+  @override
+  String get mesNotesContesterAide =>
+      'Un administrateur l\'examine. S\'il vous donne raison, elle ne compte plus dans votre moyenne.';
+
+  @override
+  String get moderationSignales => 'Signalés';
+
+  @override
+  String get moderationLivreurs => 'Livreurs';
+
+  @override
+  String get moderationSupprimer => 'Supprimer';
+
+  @override
+  String get moderationSupprimerTitre => 'Supprimer ce contenu ?';
+
+  @override
+  String get moderationSupprimerAide =>
+      'Il disparaît de l\'application et son auteur reçoit le motif. Vous pourrez le remettre en ligne.';
+
+  @override
+  String get moderationGarder => 'Garder';
+
+  @override
+  String get moderationRemettre => 'Remettre en ligne';
+
+  @override
+  String get moderationSupprime => 'Supprimé';
+
+  @override
+  String moderationSignalePar(int n, String motifs) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: 'Signalé $n fois', one: 'Signalé 1 fois');
+    return '$_temp0 : $motifs';
+  }
+
+  @override
+  String get moderationVide => 'Rien à examiner';
+
+  @override
+  String get moderationVideAide => 'Les avis, commentaires et notes signalés arrivent ici.';
+
+  @override
+  String get moderationListeVide => 'Rien dans cette liste.';
+
+  @override
+  String moderationASupprimer(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n contenus signalés',
+      one: '1 contenu signalé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moderationNoteDe(String restaurant, String livreur) {
+    return '$restaurant note $livreur';
+  }
+
+  @override
+  String get aideClientAvisQ => 'Comment noter un restaurant ou commenter un plat ?';
+
+  @override
+  String get aideClientAvisR =>
+      'Après une commande livrée ou servie, ouvrez son suivi : donnez de 1 à 5 étoiles et commentez un plat ou la livraison. Un contenu choquant ? Touchez les trois points, puis Signaler.';
 }

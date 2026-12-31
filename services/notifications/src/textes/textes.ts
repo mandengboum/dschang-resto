@@ -75,6 +75,12 @@ export type Gabarit =
   | { type: 'collaboration_demandee' }
   | { type: 'collaboration_decidee'; restaurant?: string; acceptee: boolean }
   | { type: 'avis_publie'; note: number }
+  /** `reponse` : dans une conversation déjà ouverte. Sans `plat`, il s'agit de la livraison. */
+  | { type: 'commentaire_nouveau'; reponse: boolean; plat?: string }
+  | { type: 'commentaire_reponse'; plat?: string }
+  | { type: 'livreur_note'; note: number; restaurant?: string }
+  | { type: 'contenu_signale' }
+  | { type: 'contenu_retire'; motif: string }
   | { type: 'annonce'; titre: string; texte: string };
 
 export type TypeNotification = Gabarit['type'];
@@ -503,6 +509,64 @@ export function composer(g: Gabarit, langue: Langue): Message {
       return fr
         ? { titre: 'Nouvel avis', texte: `Un client a laissé un avis ${g.note}/5.` }
         : { titre: 'New review', texte: `A customer left a ${g.note}/5 review.` };
+    case 'commentaire_nouveau': {
+      const sujet = g.plat ?? (fr ? 'la livraison' : 'the delivery');
+      return fr
+        ? {
+            titre: g.reponse ? 'Nouvelle réponse' : 'Nouveau commentaire',
+            texte: g.reponse
+              ? `Une réponse a été ajoutée à un commentaire sur ${sujet}.`
+              : `Un client a commenté ${sujet}.`,
+          }
+        : {
+            titre: g.reponse ? 'New reply' : 'New comment',
+            texte: g.reponse
+              ? `A reply was added to a comment about ${sujet}.`
+              : `A customer commented on ${sujet}.`,
+          };
+    }
+    case 'commentaire_reponse': {
+      const sujet = g.plat ?? (fr ? 'la livraison' : 'the delivery');
+      return fr
+        ? {
+            titre: 'Réponse à votre commentaire',
+            texte: `Quelqu’un a répondu à votre commentaire sur ${sujet}.`,
+          }
+        : {
+            titre: 'Reply to your comment',
+            texte: `Someone replied to your comment about ${sujet}.`,
+          };
+    }
+    case 'livreur_note':
+      return fr
+        ? {
+            titre: 'Nouvelle note',
+            texte: resto(g.restaurant, `le restaurant vous a noté ${g.note}/5.`),
+          }
+        : {
+            titre: 'New rating',
+            texte: resto(g.restaurant, `the restaurant rated you ${g.note}/5.`),
+          };
+    case 'contenu_signale':
+      return fr
+        ? {
+            titre: 'Contenu signalé',
+            texte: 'Un avis ou un commentaire a été signalé et attend votre décision.',
+          }
+        : {
+            titre: 'Reported content',
+            texte: 'A review or comment was reported and awaits your decision.',
+          };
+    case 'contenu_retire':
+      return fr
+        ? {
+            titre: 'Publication retirée',
+            texte: `Un administrateur a retiré votre publication. Motif : ${g.motif}`,
+          }
+        : {
+            titre: 'Post removed',
+            texte: `An administrator removed your post. Reason: ${g.motif}`,
+          };
     case 'annonce':
       return { titre: g.titre, texte: g.texte };
   }

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import 'api/modeles.dart';
 import 'ecrans/aide.dart';
+import 'ecrans/avis/avis_restaurant.dart';
+import 'ecrans/avis/notes_livreur.dart';
 import 'ecrans/bienvenue.dart';
 import 'ecrans/auth/inscription.dart';
 import 'ecrans/chargement.dart';
@@ -18,6 +20,7 @@ import 'ecrans/client/reservation.dart';
 import 'ecrans/client/suivi_commande.dart';
 import 'ecrans/admin/commandes.dart';
 import 'ecrans/admin/gestion.dart';
+import 'ecrans/admin/moderation.dart';
 import 'ecrans/admin/rapports.dart';
 import 'ecrans/admin/reclamations.dart';
 import 'ecrans/admin/tableau.dart';
@@ -193,6 +196,10 @@ final routeurProvider = Provider<GoRouter>((ref) {
                 path: 'reserver',
                 builder: (_, s) => ContenuCentre(child: EcranReservation(restaurantId: s.pathParameters['id']!)),
               ),
+              GoRoute(
+                path: 'avis',
+                builder: (_, s) => ContenuCentre(child: EcranAvisRestaurant(restaurantId: s.pathParameters['id']!)),
+              ),
             ],
           ),
           GoRoute(
@@ -232,6 +239,18 @@ final routeurProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => EcranCourseEnCours(courseId: s.pathParameters['id']!),
           ),
           GoRoute(path: '/admin/commandes', builder: (_, _) => const EcranCommandesAdmin()),
+          GoRoute(
+            path: '/admin/avis',
+            builder: (_, _) => const ContenuCentre(child: EcranModeration()),
+          ),
+          GoRoute(
+            path: '/restaurateur/avis',
+            builder: (_, _) => const ContenuCentre(child: EcranAvisMonRestaurant()),
+          ),
+          GoRoute(
+            path: '/livreur/notes',
+            builder: (_, _) => const ContenuCentre(child: EcranMesNotes()),
+          ),
           GoRoute(
             path: '/admin/reclamations',
             builder: (_, _) => const ContenuCentre(child: EcranReclamationsAdmin()),
