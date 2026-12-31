@@ -179,6 +179,7 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'commande_remboursee' ||
     'course_refusee' ||
     'code_bloque' ||
+    'bon_a_charge' ||
     'course_non_remise' ||
     'reclamation_ouverte' => '/restaurateur/commandes',
     'commande_statut' ||
@@ -187,6 +188,7 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'paiement_rembourse' ||
     'livraison_probleme' ||
     'commande_retard' ||
+    'bon_offert' ||
     'livraison_non_remise' ||
     'reclamation_tranchee' => id == null ? '/client/commandes' : '/client/commandes/$id/suivi',
     'reservation_nouvelle' || 'reservation_annulee_client' => '/restaurateur/reservations',
@@ -200,6 +202,8 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'restaurant_a_valider' => '/admin/restaurants',
     'livreur_a_valider' => '/admin/comptes',
     'reclamation_a_trancher' => '/admin/reclamations',
+    'raison_a_examiner' => '/admin/avertissements',
+    'avertissement' || 'raison_tranchee' || 'prime_gagnee' => '/livreur/ponctualite',
     'avis_reponse' => id == null ? null : '/client/restaurants/$id',
     _ => null,
   };

@@ -68,6 +68,8 @@ class Livreur {
     this.dossier = const DossierLivreur(),
     this.nonRemises = 0,
     this.aSurveiller = false,
+    this.avertissements = 0,
+    this.coursesParJour,
   });
 
   final String id;
@@ -93,6 +95,10 @@ class Livreur {
   /// Signale trop de livraisons non remises : à vérifier par le restaurant ou l'admin.
   final bool aSurveiller;
 
+  /// Grands retards qui comptent encore, et courses par jour permises s'ils les limitent (mêmes lecteurs).
+  final int avertissements;
+  final int? coursesParJour;
+
   factory Livreur.fromJson(Json j) => Livreur(
     id: j['id'] as String,
     nom: j['nom'] as String,
@@ -108,6 +114,8 @@ class Livreur {
     dossier: DossierLivreur.fromJson(j['dossier'] as Json? ?? const {}),
     nonRemises: j['nonRemises'] as int? ?? 0,
     aSurveiller: j['aSurveiller'] as bool? ?? false,
+    avertissements: j['avertissements'] as int? ?? 0,
+    coursesParJour: j['coursesParJour'] as int?,
   );
 
   Livreur avec({bool? disponible, StatutLivreur? statut}) => Livreur(
@@ -125,6 +133,8 @@ class Livreur {
     dossier: dossier,
     nonRemises: nonRemises,
     aSurveiller: aSurveiller,
+    avertissements: avertissements,
+    coursesParJour: coursesParJour,
   );
 }
 
@@ -850,6 +860,8 @@ class Statistiques {
     this.commissions = 0,
     this.commissionsRemboursements = 0,
     this.remboursements = 0,
+    this.bonsRestaurants = 0,
+    this.bonsPlateforme = 0,
     this.net = 0,
     this.reservationsMontant = 0,
     this.reservationsCommissions = 0,
@@ -882,7 +894,11 @@ class Statistiques {
   /// Sommes rendues ou à rendre aux clients.
   final int remboursements;
 
-  /// Chiffre d'affaires moins [commissions].
+  /// Bons de retard utilisés, payés par le restaurant en faute ou par la plateforme (admin seulement).
+  final int bonsRestaurants;
+  final int bonsPlateforme;
+
+  /// Chiffre d'affaires moins [commissions] et [bonsRestaurants].
   final int net;
 
   /// Réservations payées et gardées, à part des ventes de plats.
@@ -911,6 +927,8 @@ class Statistiques {
     commissions: j['commissions'] as int? ?? 0,
     commissionsRemboursements: j['commissionsRemboursements'] as int? ?? 0,
     remboursements: j['remboursements'] as int? ?? 0,
+    bonsRestaurants: j['bonsRestaurants'] as int? ?? 0,
+    bonsPlateforme: j['bonsPlateforme'] as int? ?? 0,
     net: j['net'] as int? ?? 0,
     reservationsMontant: j['reservationsMontant'] as int? ?? 0,
     reservationsCommissions: j['reservationsCommissions'] as int? ?? 0,

@@ -6448,6 +6448,312 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'En espèces, commandez dans un seul restaurant à la fois.'**
   String get especesUnRestaurant;
+
+  /// No description provided for @bonTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bon de {montant}'**
+  String bonTitre(String montant);
+
+  /// No description provided for @bonAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Offert après le retard de {restaurant}. Il est déduit de votre prochaine commande payée par Mobile Money, jusqu\'au {date}.'**
+  String bonAide(String restaurant, String date);
+
+  /// No description provided for @panierBon.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bon de retard'**
+  String get panierBon;
+
+  /// No description provided for @panierBonMomo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Payez par Mobile Money pour utiliser votre bon de {montant}.'**
+  String panierBonMomo(String montant);
+
+  /// No description provided for @ponctualiteTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ma ponctualité'**
+  String get ponctualiteTitre;
+
+  /// No description provided for @ponctualiteAvancement.
+  ///
+  /// In fr, this message translates to:
+  /// **'{fait} livraisons à l\'heure sur {objectif}'**
+  String ponctualiteAvancement(int fait, int objectif);
+
+  /// No description provided for @ponctualitePrime.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prime de {montant} à la fin, versée sur votre Mobile Money.'**
+  String ponctualitePrime(String montant);
+
+  /// No description provided for @ponctualiteRegle.
+  ///
+  /// In fr, this message translates to:
+  /// **'L\'attente au restaurant ne compte jamais contre vous. Un retard ne retire rien de vos gains. Un grand retard de votre fait donne un avertissement.'**
+  String get ponctualiteRegle;
+
+  /// No description provided for @avertissementsTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Avertissements'**
+  String get avertissementsTitre;
+
+  /// No description provided for @avertissementsVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun avertissement. Continuez comme ça !'**
+  String get avertissementsVide;
+
+  /// No description provided for @avertissementsEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 avertissement en cours.} other{{n} avertissements en cours.}}'**
+  String avertissementsEnCours(int n);
+
+  /// No description provided for @avertissementLimite.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Vous êtes limité à 1 course par jour.} other{Vous êtes limité à {n} courses par jour.}}'**
+  String avertissementLimite(int n);
+
+  /// No description provided for @avertissementSeuil.
+  ///
+  /// In fr, this message translates to:
+  /// **'À {n}, votre profil est suspendu.'**
+  String avertissementSeuil(int n);
+
+  /// No description provided for @avertissementRetard.
+  ///
+  /// In fr, this message translates to:
+  /// **'{minutes} min de retard'**
+  String avertissementRetard(int minutes);
+
+  /// No description provided for @avertissementActif.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cours'**
+  String get avertissementActif;
+
+  /// No description provided for @avertissementConteste.
+  ///
+  /// In fr, this message translates to:
+  /// **'Raison envoyée'**
+  String get avertissementConteste;
+
+  /// No description provided for @avertissementAnnule.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annulé'**
+  String get avertissementAnnule;
+
+  /// No description provided for @avertissementSolde.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminé'**
+  String get avertissementSolde;
+
+  /// No description provided for @avertissementExpliquer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donner une raison'**
+  String get avertissementExpliquer;
+
+  /// No description provided for @excuseTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Que s\'est-il passé ?'**
+  String get excuseTitre;
+
+  /// No description provided for @excuseAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'L\'avertissement ne compte plus en attendant la réponse de l\'administrateur. Vous pouvez répondre une seule fois.'**
+  String get excuseAide;
+
+  /// No description provided for @excusePluie.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pluie'**
+  String get excusePluie;
+
+  /// No description provided for @excusePanne.
+  ///
+  /// In fr, this message translates to:
+  /// **'Panne'**
+  String get excusePanne;
+
+  /// No description provided for @excuseAccident.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accident'**
+  String get excuseAccident;
+
+  /// No description provided for @excuseClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client difficile à joindre'**
+  String get excuseClient;
+
+  /// No description provided for @excuseAutre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autre raison'**
+  String get excuseAutre;
+
+  /// No description provided for @excuseDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Détails'**
+  String get excuseDescription;
+
+  /// No description provided for @excuseDescriptionRequise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Expliquez la raison en quelques mots.'**
+  String get excuseDescriptionRequise;
+
+  /// No description provided for @excuseEnvoyer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyer la raison'**
+  String get excuseEnvoyer;
+
+  /// No description provided for @excuseEnvoyee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Raison envoyée à l\'administrateur.'**
+  String get excuseEnvoyee;
+
+  /// No description provided for @primesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes primes'**
+  String get primesTitre;
+
+  /// No description provided for @primeEnCours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoi en cours'**
+  String get primeEnCours;
+
+  /// No description provided for @primeBloquee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vérifiez votre numéro Mobile Money'**
+  String get primeBloquee;
+
+  /// No description provided for @primeVersee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Payée'**
+  String get primeVersee;
+
+  /// No description provided for @livreurAvertissements.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 grand retard récent} other{{n} grands retards récents}}'**
+  String livreurAvertissements(int n);
+
+  /// No description provided for @livreurCoursesLimitees.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 course par jour au plus} other{{n} courses par jour au plus}}'**
+  String livreurCoursesLimitees(int n);
+
+  /// No description provided for @adminAvertissements.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retards des livreurs'**
+  String get adminAvertissements;
+
+  /// No description provided for @adminAvertissementsAExaminer.
+  ///
+  /// In fr, this message translates to:
+  /// **'À examiner'**
+  String get adminAvertissementsAExaminer;
+
+  /// No description provided for @adminAvertissementsTous.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tous'**
+  String get adminAvertissementsTous;
+
+  /// No description provided for @adminAvertissementsVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rien à examiner'**
+  String get adminAvertissementsVide;
+
+  /// No description provided for @adminAvertissementsVideAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les raisons données par les livreurs après un grand retard apparaîtront ici.'**
+  String get adminAvertissementsVideAide;
+
+  /// No description provided for @adminAvertissementsATraiter.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 retard à examiner} other{{n} retards à examiner}}'**
+  String adminAvertissementsATraiter(int n);
+
+  /// No description provided for @adminAvertissementMaintenir.
+  ///
+  /// In fr, this message translates to:
+  /// **'Garder l\'avertissement'**
+  String get adminAvertissementMaintenir;
+
+  /// No description provided for @adminAvertissementAnnuler.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accepter la raison'**
+  String get adminAvertissementAnnuler;
+
+  /// No description provided for @ventesBons.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bons de retard à votre charge'**
+  String get ventesBons;
+
+  /// No description provided for @ventesBonsAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un bon est offert au client après un grand retard dû surtout à la préparation. Il est déduit ici quand le client l\'utilise.'**
+  String get ventesBonsAide;
+
+  /// No description provided for @adminBonsPlateforme.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bons de retard payés par la plateforme'**
+  String get adminBonsPlateforme;
+
+  /// No description provided for @adminBonsRestaurants.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bons de retard payés par les restaurants'**
+  String get adminBonsRestaurants;
+
+  /// No description provided for @erreurBonInvalide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce bon ne peut plus être utilisé. Validez à nouveau la commande.'**
+  String get erreurBonInvalide;
+
+  /// No description provided for @erreurAvertissementFerme.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cet avertissement a déjà été traité.'**
+  String get erreurAvertissementFerme;
+
+  /// No description provided for @erreurLivreurLimite.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce livreur a atteint son nombre de courses du jour, à cause de retards répétés. Choisissez-en un autre.'**
+  String get erreurLivreurLimite;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

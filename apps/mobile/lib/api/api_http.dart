@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'api_dschang.dart';
 import 'erreur_api.dart';
 import 'modeles.dart';
+import 'modeles_retard.dart';
 import 'modeles_sprint2.dart';
 import 'plateforme/client_flux.dart';
 import 'reveil_serveur.dart';
@@ -369,6 +370,9 @@ class ApiHttp implements ApiDschang {
   @override
   Future<EtatEspeces> lireEtatEspeces() =>
       _appel(() => _dio.get('commandes/especes'), (d) => EtatEspeces.fromJson(d as Json));
+
+  @override
+  Future<List<Bon>> listerMesBons() => _appel(() => _dio.get('bons'), (d) => _tableau(d, Bon.fromJson));
 
   @override
   Future<PageResultat<Commande>> listerMesCommandes({int page = 1, int taillePage = 20}) => _appel(
@@ -815,6 +819,35 @@ class ApiHttp implements ApiDschang {
       }),
     ),
     (d) => Course.fromJson(d as Json),
+  );
+
+  @override
+  Future<Ponctualite> lirePonctualite() =>
+      _appel(() => _dio.get('livreurs/moi/ponctualite'), (d) => Ponctualite.fromJson(d as Json));
+
+  @override
+  Future<Avertissement> expliquerRetard(String avertissementId, {required MotifExcuse motif, String? description}) =>
+      _appel(
+        () => _dio.post(
+          'avertissements/$avertissementId/raison',
+          data: _sansNuls({'motif': motif.valeur, 'description': description}),
+        ),
+        (d) => Avertissement.fromJson(d as Json),
+      );
+
+  @override
+  Future<List<Avertissement>> listerAvertissementsAdmin({bool contestes = false}) => _appel(
+    () => _dio.get('admin/avertissements', queryParameters: {'contestes': contestes}),
+    (d) => _tableau(d, Avertissement.fromJson),
+  );
+
+  @override
+  Future<Avertissement> trancherAvertissement(String avertissementId, {required bool annuler}) => _appel(
+    () => _dio.post(
+      'admin/avertissements/$avertissementId/decision',
+      data: {'decision': annuler ? 'annule' : 'maintenu'},
+    ),
+    (d) => Avertissement.fromJson(d as Json),
   );
 
   @override

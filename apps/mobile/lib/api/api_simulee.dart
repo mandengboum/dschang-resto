@@ -11,6 +11,7 @@ import 'api_dschang.dart';
 import 'erreur_api.dart';
 import 'modeles.dart';
 import 'photos_demo.dart';
+import 'modeles_retard.dart';
 import 'modeles_sprint2.dart';
 import 'rapport_demo.dart';
 import 'trajet.dart';
@@ -957,7 +958,13 @@ class ApiSimulee implements ApiDschang {
         return LigneCommande(platId: p.id, nom: p.nom, prixUnitaire: p.prix, quantite: l.quantite, note: l.note);
       }).toList();
       final sousTotal = lignes.fold(0, (s, l) => s + l.total);
+      final bon = saisie.bonId == null ? null : _bons[saisie.bonId];
+      if (saisie.bonId != null &&
+          (bon?.statut != StatutBon.disponible || saisie.modePaiement != ModePaiement.mobileMoney)) {
+        throw const ErreurApi('BON_INVALIDE', statutHttp: 422);
+      }
       final frais = saisie.mode == ModeCommande.livraison ? r.services.fraisLivraison : 0;
+      final reduction = bon?.reductionSur(sousTotal + frais) ?? 0;
       final c = Commande(
         id: _uuid.v4(),
         numero: 'DR-${(++_numero).toString().padLeft(4, '0')}',
@@ -973,7 +980,8 @@ class ApiSimulee implements ApiDschang {
         lignes: lignes,
         sousTotal: sousTotal,
         fraisLivraison: frais,
-        total: sousTotal + frais,
+        reduction: reduction,
+        total: sousTotal + frais - reduction,
         livraison: saisie.livraison,
         trajetMinutes: saisie.mode == ModeCommande.livraison
             ? minutesTrajet(r.position, saisie.livraison?.position)
@@ -983,6 +991,10 @@ class ApiSimulee implements ApiDschang {
       );
       _commandes[c.id] = c;
       _fluxCommandes.add(c);
+      if (bon != null) {
+        _bons[bon.id] = bon.avec(StatutBon.utilise);
+        _bonsUtilises[c.id] = bon.id;
+      }
       _notifier(
         _proprietaire(c.restaurantId),
         'commande_nouvelle',
@@ -1051,6 +1063,7 @@ class ApiSimulee implements ApiDschang {
           ? preteVers!.add(const Duration(minutes: 20))
           : c.annulableLe,
       retard: c.retard,
+      reduction: c.reduction,
       creeLe: c.creeLe,
       historique: s == c.statut
           ? c.historique
@@ -1060,6 +1073,7 @@ class ApiSimulee implements ApiDschang {
     for (final k in _courses.values.where((k) => k.commandeId == n.id).toList()) {
       _courses[k.id] = k.avec(preteVers: n.preteVers, platPret: _platPret(n));
     }
+    if (s == StatutCommande.refusee || s == StatutCommande.annulee) _rendreBon(n.id);
     _fluxCommandes.add(n);
     if (s != c.statut) _notifierStatut(n, s);
     if (paiement == StatutPaiementCommande.reussi && c.statutPaiement == StatutPaiementCommande.enAttente) {
@@ -2299,6 +2313,7 @@ class ApiSimulee implements ApiDschang {
           StatutCommande.livree,
           paiement: c.modePaiement == ModePaiement.especes ? StatutPaiementCommande.reussi : null,
         );
+        if (k.livreurId == livreurDemo) _compterALHeure();
       }
     }
     return n;
@@ -2511,6 +2526,142 @@ class ApiSimulee implements ApiDschang {
   @override
   Stream<Course> suivreCourse(String courseId) => Stream.fromFuture(_attendre(() => _course(courseId)));
 
+  // --------------------------------- grands retards : bons, avertissements, primes
+
+  static const _bonDemo = 'b1000000-0000-4000-8000-000000000001';
+
+  /// Bons du client de démo, puis la commande qui a utilisé chacun.
+  late final _bons = <String, Bon>{
+    _bonDemo: Bon(
+      id: _bonDemo,
+      montant: 200,
+      statut: StatutBon.disponible,
+      commandeId: _bonDemo,
+      restaurantNom: _restaurants[restaurantDemo]!.nom,
+      expireLe: DateTime.now().toUtc().add(const Duration(days: 60)),
+    ),
+  };
+  final _bonsUtilises = <String, String>{};
+
+  /// Livraisons à l'heure de Paul (livreur de démo) : la prochaine lui donne une prime.
+  int _aLHeure = 19;
+  final _primes = <Prime>[];
+  late final _avertissements = <String, Avertissement>{
+    for (final a in [
+      Avertissement(
+        id: 'b2000000-0000-4000-8000-000000000001',
+        commandeId: 'f0000000-0000-4000-8000-000000000001',
+        minutes: 34,
+        statut: StatutAvertissement.actif,
+        contestable: true,
+        creeLe: DateTime.now().toUtc().subtract(const Duration(days: 2)),
+        livreurId: livreurDemo,
+        livreurNom: 'Paul T.',
+      ),
+      Avertissement(
+        id: 'b2000000-0000-4000-8000-000000000002',
+        commandeId: 'f0000000-0000-4000-8000-000000000002',
+        minutes: 41,
+        statut: StatutAvertissement.conteste,
+        motif: MotifExcuse.pluie,
+        description: 'Route de Foréké inondée',
+        creeLe: DateTime.now().toUtc().subtract(const Duration(days: 1)),
+        livreurId: 'd0000000-0000-4000-8000-000000000002',
+        livreurNom: 'Junior K.',
+      ),
+    ])
+      a.id: a,
+  };
+
+  void _rendreBon(String commandeId) {
+    final id = _bonsUtilises.remove(commandeId);
+    if (id != null) _bons[id] = _bons[id]!.avec(StatutBon.disponible);
+  }
+
+  void _compterALHeure() {
+    if (++_aLHeure < 20) return;
+    _aLHeure = 0;
+    _primes.insert(
+      0,
+      Prime(id: _uuid.v4(), montant: 500, livraisons: 20, statut: StatutPrime.enCours, creeLe: DateTime.now().toUtc()),
+    );
+    _notifier(
+      livreurDemo,
+      'prime_gagnee',
+      fr: ('Prime de 500 FCFA', 'Bravo, 20 livraisons à l’heure ! La prime arrive sur votre Mobile Money.'),
+      en: ('500 FCFA bonus', 'Well done, 20 deliveries on time! The bonus is on its way to your Mobile Money.'),
+      lien: '/livreurs/moi/ponctualite',
+    );
+  }
+
+  int _avertissementsActifs(String livreurId) =>
+      _avertissements.values.where((a) => a.livreurId == livreurId && a.statut == StatutAvertissement.actif).length;
+
+  @override
+  Future<List<Bon>> listerMesBons() =>
+      _attendre(() => _moi.id == _idDemo(Role.client) ? _bons.values.toList() : const <Bon>[]);
+
+  @override
+  Future<Ponctualite> lirePonctualite() => _attendre(() {
+    final paul = _moi.id == livreurDemo;
+    return Ponctualite(
+      aLHeure: paul ? _aLHeure : 0,
+      objectif: 20,
+      montantPrime: 500,
+      primes: paul ? List.of(_primes) : const [],
+      avertissements: _avertissements.values.where((a) => a.livreurId == _moi.id).toList(),
+      avertissementsActifs: _avertissementsActifs(_moi.id),
+      seuilSuspension: 3,
+      coursesParJour: _avertissementsActifs(_moi.id) >= 2 ? 3 : null,
+    );
+  });
+
+  @override
+  Future<Avertissement> expliquerRetard(String avertissementId, {required MotifExcuse motif, String? description}) =>
+      _attendre(() {
+        final a = _avertissements[avertissementId];
+        if (a == null || a.livreurId != _moi.id) {
+          throw const ErreurApi('AVERTISSEMENT_INTROUVABLE', statutHttp: 404);
+        }
+        if (!a.contestable) throw const ErreurApi('AVERTISSEMENT_FERME', statutHttp: 409);
+        _notifier(
+          _idDemo(Role.admin),
+          'raison_a_examiner',
+          fr: ('Retard à examiner', 'Un livreur explique son retard.'),
+          en: ('Delay to review', 'A courier explained a delay.'),
+          lien: '/avertissements',
+        );
+        return _avertissements[a.id] = a.avec(
+          statut: StatutAvertissement.conteste,
+          motif: motif,
+          description: description,
+        );
+      });
+
+  @override
+  Future<List<Avertissement>> listerAvertissementsAdmin({bool contestes = false}) => _attendre(
+    () => _avertissements.values.where((a) => !contestes || a.statut == StatutAvertissement.conteste).toList(),
+  );
+
+  @override
+  Future<Avertissement> trancherAvertissement(String avertissementId, {required bool annuler}) => _attendre(() {
+    final a = _avertissements[avertissementId];
+    if (a == null) throw const ErreurApi('AVERTISSEMENT_INTROUVABLE', statutHttp: 404);
+    if (a.statut != StatutAvertissement.conteste) throw const ErreurApi('AVERTISSEMENT_FERME', statutHttp: 409);
+    _notifier(
+      a.livreurId,
+      'raison_tranchee',
+      fr: annuler
+          ? ('Réponse sur votre retard', 'Votre raison est acceptée : l’avertissement est annulé.')
+          : ('Réponse sur votre retard', 'Votre raison n’a pas été acceptée : l’avertissement reste.'),
+      en: annuler
+          ? ('Reply about your delay', 'Your reason was accepted: the warning is cancelled.')
+          : ('Reply about your delay', 'Your reason was not accepted: the warning stays.'),
+      lien: '/livreurs/moi/ponctualite',
+    );
+    return _avertissements[a.id] = a.avec(statut: annuler ? StatutAvertissement.annule : StatutAvertissement.actif);
+  });
+
   // ------------------------------------------- données de démo des pros
 
   /// Livreur de la session de démo (Paul T.), même identifiant que [sessionDemo].
@@ -2538,6 +2689,7 @@ class ApiSimulee implements ApiDschang {
         dossier: const DossierLivreur(
           mobileMoney: CompteMobileMoney(operateur: OperateurMobileMoney.mtn, numero: '+237690123441'),
         ),
+        avertissements: 1,
       ),
       Livreur(
         id: 'd0000000-0000-4000-8000-000000000002',
@@ -3038,17 +3190,19 @@ class ApiSimulee implements ApiDschang {
       for (final m in ModeCommande.values)
         m.valeur: {
           'nombre': l.where((c) => c.mode == m).length,
-          'montant': l.where((c) => c.mode == m).fold(0, (s, c) => s + c.total),
+          'montant': l.where((c) => c.mode == m).fold(0, (s, c) => s + c.total + c.reduction),
         },
     };
     final jours = <VentesJour>[];
     for (var d = DateTime.parse(du); jourDe(d).compareTo(au) <= 0; d = d.add(const Duration(days: 1))) {
       final j = jourDe(d);
       final cj = l.where((c) => jourDe(c.creeLe) == j);
-      jours.add(VentesJour(date: j, commandes: cj.length, chiffreAffaires: cj.fold(0, (s, c) => s + c.total)));
+      jours.add(
+        VentesJour(date: j, commandes: cj.length, chiffreAffaires: cj.fold(0, (s, c) => s + c.total + c.reduction)),
+      );
       if (jours.length > 62) break;
     }
-    final ca = l.fold(0, (s, c) => s + c.total);
+    final ca = l.fold(0, (s, c) => s + c.total + c.reduction);
     final plats = <String, PlatVendu>{};
     for (final c in l) {
       for (final li in c.lignes) {
@@ -3078,6 +3232,7 @@ class ApiSimulee implements ApiDschang {
       commissions: commissions,
       commissionsRemboursements: commission(refusees),
       remboursements: remboursees.fold(0, (s, c) => s + c.total),
+      bonsPlateforme: restaurantId == null ? l.fold(0, (s, c) => s + c.reduction) : 0,
       net: ca - commissions,
       du: du,
       au: au,
@@ -3125,6 +3280,7 @@ class ApiSimulee implements ApiDschang {
       reservationsRemboursements: s.reservationsRemboursements,
       reservationsNet: s.reservationsNet,
       remboursements: s.remboursements,
+      bonsPlateforme: s.bonsPlateforme,
       net: s.net,
     );
   });

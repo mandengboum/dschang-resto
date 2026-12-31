@@ -29,7 +29,7 @@ export const TAUX_COMMISSION_MAX = 0.075;
  * La même valeur est affichée par l'app (`versionConditions`). La changer redemande l'accord de
  * chaque compte à sa prochaine ouverture de l'app.
  */
-export const VERSION_CONDITIONS = '2026-12-31';
+export const VERSION_CONDITIONS = '2027-01-01';
 
 export type Langue = 'fr' | 'en';
 

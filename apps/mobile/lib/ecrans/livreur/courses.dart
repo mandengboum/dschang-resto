@@ -15,6 +15,7 @@ import '../../ui/notifications.dart';
 import '../client/commun_client.dart' show libelleDe;
 import '../pro/commun_pro.dart';
 import 'gain_course.dart';
+import 'ponctualite.dart';
 
 final monProfilLivreurProvider = FutureProvider.autoDispose<Livreur>(
   (ref) => ref.watch(apiProvider).lireMonProfilLivreur(),
@@ -83,7 +84,10 @@ class EcranCoursesLivreur extends ConsumerWidget {
         ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: () => ref.refresh(coursesActivesProvider.future),
+            onRefresh: () {
+              ref.invalidate(ponctualiteProvider);
+              return ref.refresh(coursesActivesProvider.future);
+            },
             child: asynchrone(context, courses, () => ref.invalidate(coursesActivesProvider), (ks) {
               final enCours = ks.where((k) => k.statut == StatutCourse.acceptee || k.statut == StatutCourse.recuperee);
               final proposees = ks.where((k) => k.statut == StatutCourse.proposee);
@@ -114,7 +118,9 @@ class EcranCoursesLivreur extends ConsumerWidget {
                         fond: Couleurs.indigoClair,
                         onTap: () async {
                           await context.push('/livreur/courses/${k.id}');
-                          ref.invalidate(coursesActivesProvider);
+                          ref
+                            ..invalidate(coursesActivesProvider)
+                            ..invalidate(ponctualiteProvider);
                         },
                         enfant: _ResumeCourse(course: k, fin: l.livreurOuvrir),
                       ),
@@ -157,6 +163,7 @@ class EcranCoursesLivreur extends ConsumerWidget {
                           ],
                         ),
                       ),
+                  const CartePonctualite(),
                 ],
               );
             }),

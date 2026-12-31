@@ -109,7 +109,10 @@ class _EtatCommandesResto extends ConsumerState<EcranCommandesResto> {
                     const SizedBox(width: Espace.e8),
                     Expanded(
                       child: TuileChiffre(
-                        valeur: formaterXaf(context, duJour.fold(0, (s, c) => s + c.total)).replaceAll(' FCFA', ''),
+                        valeur: formaterXaf(
+                          context,
+                          duJour.fold(0, (s, c) => s + c.total + c.reduction),
+                        ).replaceAll(' FCFA', ''),
                         libelle: l.restoTuileChiffre,
                       ),
                     ),
@@ -240,7 +243,8 @@ class CarteCommandeResto extends ConsumerWidget {
           Row(
             children: [
               Expanded(child: Meta([lieu, paiement])),
-              Text(formaterXaf(context, c.total), style: texte(16, graisse: 700)),
+              // Le bon du client ne diminue pas ce que touche le restaurant.
+              Text(formaterXaf(context, c.total + c.reduction), style: texte(16, graisse: 700)),
             ],
           ),
           const SizedBox(height: Espace.e12),

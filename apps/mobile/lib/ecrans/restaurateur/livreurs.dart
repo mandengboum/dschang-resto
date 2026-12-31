@@ -211,6 +211,14 @@ class LigneLivreur extends StatelessWidget {
                   lv.type == TypeLivreur.independant ? l.proLivreurIndependant : l.proLivreurRestaurant,
                   if (lv.moyen != null) libelleMoyen(l, lv.moyen!),
                 ]),
+                if (lv.avertissements > 0)
+                  Text(
+                    [
+                      l.livreurAvertissements(lv.avertissements),
+                      if (lv.coursesParJour != null) l.livreurCoursesLimitees(lv.coursesParJour!),
+                    ].join(' · '),
+                    style: texte(13, graisse: 600, couleur: Couleurs.pimentTexte),
+                  ),
                 if (lv.aSurveiller)
                   Text(
                     l.livreurASurveiller('${lv.nonRemises}'),

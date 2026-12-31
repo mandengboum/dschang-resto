@@ -100,12 +100,17 @@ class BlocNet extends StatelessWidget {
         children: [
           ligne(l.ventesNet, formaterXaf(context, s.net), fort: true),
           ligne(l.ventesCommissions, formaterXaf(context, s.commissions)),
+          if (s.bonsRestaurants > 0) ligne(l.ventesBons, formaterXaf(context, s.bonsRestaurants)),
           if (s.remboursements > 0) ...[
             ligne(l.ventesDontRemboursees, formaterXaf(context, s.commissionsRemboursements)),
             ligne(l.ventesRembourse, formaterXaf(context, s.remboursements)),
           ],
           const SizedBox(height: Espace.e4),
           Text(l.ventesNetAide, style: texte(12, couleur: Couleurs.gris)),
+          if (s.bonsRestaurants > 0) ...[
+            const SizedBox(height: Espace.e4),
+            Text(l.ventesBonsAide, style: texte(12, couleur: Couleurs.gris)),
+          ],
           if (s.reservationsCommissions > 0) ...[
             const Divider(height: Espace.e24),
             ligne(l.ventesReservationsNet, formaterXaf(context, s.reservationsNet), fort: true),

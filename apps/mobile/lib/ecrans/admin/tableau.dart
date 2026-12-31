@@ -15,6 +15,7 @@ import '../connexion.dart';
 import '../pro/commun_pro.dart';
 import '../restaurateur/ventes.dart' show BarresJours;
 import 'gestion.dart' show SegmentComptes, segmentComptesProvider;
+import 'avertissements.dart';
 import 'reclamations.dart';
 
 final statsGlobalesProvider = FutureProvider.autoDispose.family<Statistiques, Periode>((ref, p) {
@@ -66,6 +67,7 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
     final livreursAttente = ref.watch(livreursAdminProvider(StatutLivreur.enAttente)).value?.length ?? 0;
 
     final reclamations = ref.watch(reclamationsAdminProvider(StatutReclamation.ouverte)).value?.length ?? 0;
+    final retards = ref.watch(avertissementsAdminProvider(true)).value?.length ?? 0;
 
     return Column(
       children: [
@@ -141,13 +143,19 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
                           style: texte(13, couleur: Couleurs.gris),
                         ),
                       ],
-                      if (restosAttente > 0 || livreursAttente > 0 || reclamations > 0) ...[
+                      if (restosAttente > 0 || livreursAttente > 0 || reclamations > 0 || retards > 0) ...[
                         titreSection(l.adminATraiter),
                         if (reclamations > 0)
                           _Raccourci(
                             icone: Icons.flag_outlined,
                             libelle: l.adminReclamationsATraiter(reclamations),
                             onTap: () => context.push('/admin/reclamations'),
+                          ),
+                        if (retards > 0)
+                          _Raccourci(
+                            icone: Icons.timer_outlined,
+                            libelle: l.adminAvertissementsATraiter(retards),
+                            onTap: () => context.push('/admin/avertissements'),
                           ),
                         if (restosAttente > 0)
                           _Raccourci(
@@ -165,14 +173,23 @@ class _EtatTableauAdmin extends ConsumerState<EcranTableauAdmin> {
                             },
                           ),
                       ],
-                      if (reclamations == 0)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: () => context.push('/admin/reclamations'),
-                            icon: const Icon(Icons.flag_outlined, size: 18),
-                            label: Text(l.adminReclamations),
-                          ),
+                      if (reclamations == 0 || retards == 0)
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          children: [
+                            if (retards == 0)
+                              TextButton.icon(
+                                onPressed: () => context.push('/admin/avertissements'),
+                                icon: const Icon(Icons.timer_outlined, size: 18),
+                                label: Text(l.adminAvertissements),
+                              ),
+                            if (reclamations == 0)
+                              TextButton.icon(
+                                onPressed: () => context.push('/admin/reclamations'),
+                                icon: const Icon(Icons.flag_outlined, size: 18),
+                                label: Text(l.adminReclamations),
+                              ),
+                          ],
                         ),
                       titreSection(
                         l.adminCommandesParStatut,
