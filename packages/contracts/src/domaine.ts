@@ -29,7 +29,8 @@ export type StatutCommande =
  * - `non_remise` : le livreur est venu, mais n'a pas reçu le code de remise (voir `TypeProbleme`).
  * - En livraison, `en_route`, `livree` et `non_remise` viennent seulement de la course, jamais d'une
  *   demande directe : aucune commande n'est « livrée » sans le code du client.
- * - Le client peut annuler tant que la commande est `recue`.
+ * - Le client peut annuler tant que la commande est `recue`, ou `acceptee` mais pas commencée après un
+ *   gros retard (`RETARD_ANNULATION_MINUTES`).
  */
 export const TRANSITIONS_COMMANDE: Readonly<Record<StatutCommande, readonly StatutCommande[]>> = {
   recue: ['acceptee', 'refusee', 'annulee'],

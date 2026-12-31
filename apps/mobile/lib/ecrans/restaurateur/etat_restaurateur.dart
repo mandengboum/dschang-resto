@@ -64,10 +64,10 @@ final collaborationsRestoProvider = FutureProvider.autoDispose<List<Collaboratio
 });
 
 /// Course d'une commande en livraison (pour savoir si un livreur est attribué).
-/// Relue régulièrement tant que le livreur est en route : son code peut se bloquer à tout moment.
+/// Relue régulièrement dès qu'un livreur est choisi : il accepte, confirme le plat, ou son code se bloque.
 final courseCommandeProvider = FutureProvider.autoDispose.family<Course, String>((ref, commandeId) async {
   final k = await ref.watch(apiProvider).lireCourseCommande(commandeId);
-  if (ref.mounted && (k.statut == StatutCourse.acceptee || k.statut == StatutCourse.recuperee)) {
+  if (ref.mounted && const {StatutCourse.proposee, StatutCourse.acceptee, StatutCourse.recuperee}.contains(k.statut)) {
     final minuteur = Timer(const Duration(seconds: 20), ref.invalidateSelf);
     ref.onDispose(minuteur.cancel);
   }

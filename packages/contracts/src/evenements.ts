@@ -108,6 +108,22 @@ export interface ChargesUtiles {
     nouveau: StatutPaiementCommande;
   };
 
+  /**
+   * L'heure prévue a changé : `acceptation` (le restaurant a donné son temps de préparation), `ajout`
+   * (il a demandé plus de temps) ou `retard` (l'heure annoncée est passée). Le client est prévenu des deux derniers.
+   */
+  'commandes.commande.estimation_change': {
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    mode: ModeCommande;
+    cause: 'acceptation' | 'ajout' | 'retard';
+    /** Heure où le plat doit être prêt. */
+    preteVers: IsoDateTime;
+    /** Nouvelle heure annoncée au client : livraison, ou plat prêt sans livraison. */
+    arriveeVers: IsoDateTime;
+  };
+
   // ---- Sprint 2 ----
 
   'livraisons.livreur.inscrit': { livreurId: Uuid; type: TypeLivreur; restaurantId?: Uuid };
@@ -151,6 +167,16 @@ export interface ChargesUtiles {
     especesEncaissees?: MontantXaf;
     /** Auteur du changement (absent s'il est automatique) : distingue un refus du livreur d'un retrait par le restaurant. */
     parUtilisateurId?: Uuid;
+  };
+  /** Double confirmation : le restaurant dit avoir remis le plat ; le livreur confirme avec `recuperee`. */
+  'livraisons.course.plat_remis': {
+    courseId: Uuid;
+    commandeId: Uuid;
+    restaurantId: Uuid;
+    clientId: Uuid;
+    livreurId: Uuid;
+    /** Vrai si le livreur avait déjà confirmé la récupération. */
+    dejaRecupere: boolean;
   };
   /** Cinquième code faux : la remise est bloquée jusqu'au déblocage par le restaurant ou l'admin. */
   'livraisons.course.code_bloque': {
@@ -346,6 +372,7 @@ export const SUJETS: readonly SujetEvenement[] = [
   'commandes.commande.creee',
   'commandes.commande.statut_change',
   'commandes.commande.paiement_change',
+  'commandes.commande.estimation_change',
   'reservations.reservation.creee',
   'reservations.reservation.statut_change',
   'reservations.reservation.a_rembourser',
@@ -366,6 +393,7 @@ export const SUJETS: readonly SujetEvenement[] = [
   'livraisons.collaboration.refusee',
   'livraisons.collaboration.terminee',
   'livraisons.course.statut_change',
+  'livraisons.course.plat_remis',
   'livraisons.course.code_bloque',
   'livraisons.probleme.signale',
   'livraisons.reclamation.ouverte',
@@ -410,6 +438,9 @@ export interface RequetesInternes extends RequetesInternesSprint2 {
       statut: 'valide' | 'autre';
       services: { livraison: boolean; emporter: boolean; reservation: boolean };
       fraisLivraison: MontantXaf;
+      /** Position sur la carte et délai de préparation habituel, pour estimer l'heure de livraison. */
+      position?: { lat: number; lng: number };
+      delaiPreparationMinutes?: number;
       /** Codes des quartiers desservis ; vide = toute la ville. */
       zoneLivraison: string[];
       plats: { platId: Uuid; nom: string; prix: MontantXaf; disponible: boolean }[];

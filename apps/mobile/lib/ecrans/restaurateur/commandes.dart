@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles.dart';
 import '../../api/modeles_sprint2.dart';
+import '../../etat/estimation.dart';
 import '../../etat/fournisseurs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.g.dart';
@@ -162,6 +163,25 @@ class CarteCommandeResto extends ConsumerWidget {
   Future<void> _statut(BuildContext context, WidgetRef ref, StatutCommande s, {String? motif}) =>
       executer(context, () => ref.read(apiProvider).changerStatutCommande(commande.id, s, motif: motif));
 
+  /// Un seul choix accepte la commande : le temps de préparation donne l'heure annoncée au client.
+  Future<void> _accepter(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final minutes = await choisirMinutes(
+      context,
+      intitule: l.restoTempsTitre,
+      aide: commande.mode == ModeCommande.livraison ? l.restoTempsAide : null,
+      choix: const [10, 20, 30, 45],
+      libelle: l.restoTempsMinutes,
+    );
+    if (minutes == null || !context.mounted) return;
+    await executer(
+      context,
+      () => ref
+          .read(apiProvider)
+          .changerStatutCommande(commande.id, StatutCommande.acceptee, preparationMinutes: minutes),
+    );
+  }
+
   Future<void> _refuser(BuildContext context, WidgetRef ref) async {
     final l = AppLocalizations.of(context);
     final motif = await demanderMotif(
@@ -239,11 +259,12 @@ class CarteCommandeResto extends ConsumerWidget {
             secondaire: l.actionRefuser,
             onSecondaire: () => _refuser(context, ref),
             principal: l.actionAccepter,
-            onPrincipal: () => _statut(context, ref, StatutCommande.acceptee),
+            onPrincipal: () => _accepter(context, ref),
           ),
         ];
       case StatutCommande.acceptee:
         return [
+          _HeurePrevue(commande: c),
           PaireBoutons(
             principal: l.restoLancerPreparation,
             onPrincipal: () => _statut(context, ref, StatutCommande.enPreparation),
@@ -251,6 +272,12 @@ class CarteCommandeResto extends ConsumerWidget {
         ];
       case StatutCommande.enPreparation:
         return [
+          _HeurePrevue(commande: c),
+          // Le livreur peut être prévenu avant la fin de la cuisson : il arrive quand le plat est prêt.
+          if (c.mode == ModeCommande.livraison) ...[
+            _LivreurDeLaCommande(commande: c),
+            const SizedBox(height: Espace.e8),
+          ],
           PaireBoutons(
             principal: l.restoMarquerPrete,
             principalSafran: true,
@@ -278,7 +305,91 @@ class CarteCommandeResto extends ConsumerWidget {
   }
 }
 
-/// Livreur d'une commande prête en livraison : attribué (avec son statut) ou bouton pour en choisir un.
+/// Feuille de choix d'une durée, en un seul geste.
+Future<int?> choisirMinutes(
+  BuildContext context, {
+  required String intitule,
+  required List<int> choix,
+  required String Function(int) libelle,
+  String? aide,
+}) => showModalBottomSheet<int>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (c) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(Espace.e16, 0, Espace.e16, Espace.e16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(intitule, style: titre(Typo.section)),
+          if (aide != null) ...[
+            const SizedBox(height: Espace.e4),
+            Text(aide, style: texte(14, couleur: Couleurs.gris)),
+          ],
+          for (final m in choix) ...[
+            const SizedBox(height: Espace.e8),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(Tailles.zoneTactileMin, 52),
+                foregroundColor: Couleurs.indigo,
+                side: const BorderSide(color: Couleurs.indigo, width: 1.5),
+              ),
+              onPressed: () => Navigator.of(c).pop(m),
+              child: Text(libelle(m)),
+            ),
+          ],
+        ],
+      ),
+    ),
+  ),
+);
+
+/// Heure annoncée pour le plat, et bouton pour prévenir le client qu'il faut plus de temps.
+class _HeurePrevue extends ConsumerWidget {
+  const _HeurePrevue({required this.commande});
+  final Commande commande;
+
+  Future<void> _ajouter(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final minutes = await choisirMinutes(
+      context,
+      intitule: l.restoAjouterTempsTitre,
+      aide: l.restoAjouterTempsAide,
+      choix: const [5, 10, 15, 20],
+      libelle: l.restoTempsPlus,
+    );
+    if (minutes == null || !context.mounted) return;
+    await executer(context, () => ref.read(apiProvider).ajouterTempsPreparation(commande.id, minutes));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final prete = commande.preteVers;
+    // Commande acceptée avant les estimations : pas d'heure à tenir.
+    if (prete == null) return const SizedBox.shrink();
+    ref.watch(horlogeProvider);
+    final retard = DateTime.now().isAfter(prete);
+    final heure = DateFormat.Hm(l.localeName).format(prete.toLocal());
+    return Row(
+      children: [
+        Icon(Icons.schedule_rounded, size: 18, color: retard ? Couleurs.pimentTexte : Couleurs.gris),
+        const SizedBox(width: Espace.e8),
+        Expanded(
+          child: Text(
+            retard ? l.restoPretEnRetard(heure) : l.restoPretPour(heure),
+            style: texte(14, graisse: 600, couleur: retard ? Couleurs.pimentTexte : Couleurs.encre),
+          ),
+        ),
+        TextButton(onPressed: () => _ajouter(context, ref), child: Text(l.restoAjouterTemps)),
+      ],
+    );
+  }
+}
+
+/// Livreur d'une commande en livraison, en préparation ou prête : attribué (avec son statut) ou bouton pour en choisir un.
 class _LivreurDeLaCommande extends ConsumerWidget {
   const _LivreurDeLaCommande({required this.commande});
   final Commande commande;
@@ -340,7 +451,31 @@ class _LivreurDeLaCommande extends ConsumerWidget {
       error: (_, _) => const SizedBox.shrink(),
       data: (k) {
         if (k.livreurNom == null || k.statut == StatutCourse.aAttribuer) {
-          return PaireBoutons(principal: l.restoAttribuerLivreur, onPrincipal: () => _attribuer(context, ref, k));
+          if (commande.statut != StatutCommande.enPreparation) {
+            return PaireBoutons(principal: l.restoAttribuerLivreur, onPrincipal: () => _attribuer(context, ref, k));
+          }
+          ref.watch(horlogeProvider);
+          final prete = commande.preteVers;
+          final bientot = prete != null && prete.difference(DateTime.now()).inMinutes <= 10;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (bientot) ...[
+                Text(l.restoMomentLivreur, style: texte(13, couleur: Couleurs.gris)),
+                const SizedBox(height: Espace.e8),
+              ],
+              // Secondaire : le bouton principal reste « Marquer prête ».
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(Tailles.zoneTactileMin, 48),
+                  foregroundColor: Couleurs.indigo,
+                  side: const BorderSide(color: Couleurs.indigo, width: 1.5),
+                ),
+                onPressed: () => _attribuer(context, ref, k),
+                child: Text(l.restoAttribuerLivreur),
+              ),
+            ],
+          );
         }
         final p = k.probleme;
         final etat = switch (k.statut) {
@@ -354,7 +489,7 @@ class _LivreurDeLaCommande extends ConsumerWidget {
           StatutCourse.nonRemise => l.nonRemiseCourt,
           _ => l.proStatutAnnulee,
         };
-        return Container(
+        final ligne = Container(
           padding: const EdgeInsets.all(Espace.e12),
           decoration: BoxDecoration(color: Couleurs.indigoClair, borderRadius: BorderRadius.circular(Rayons.champ)),
           child: Row(
@@ -367,7 +502,42 @@ class _LivreurDeLaCommande extends ConsumerWidget {
             ],
           ),
         );
+        final remise = _remise(context, ref, l, k);
+        if (remise.isEmpty) return ligne;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ligne,
+            const SizedBox(height: Espace.e8),
+            ...remise,
+          ],
+        );
       },
     );
+  }
+
+  /// Double confirmation : le restaurant dit « remis », le livreur dit « récupéré ».
+  List<Widget> _remise(BuildContext context, WidgetRef ref, AppLocalizations l, Course k) {
+    Widget info(String t) => Text(t, style: texte(13, graisse: 600, couleur: Couleurs.gris));
+    Future<void> confirmer() => executer(context, () async {
+      await ref.read(apiProvider).confirmerRemiseLivreur(k.id);
+      ref.invalidate(courseCommandeProvider(commande.id));
+    });
+    final remis = k.platRemisLe;
+    final pret = k.platPret ?? commande.statut != StatutCommande.enPreparation;
+    return switch (k.statut) {
+      StatutCourse.acceptee when remis != null => [
+        info(l.restoPlatRemisAttente(DateFormat.Hm(l.localeName).format(remis.toLocal()))),
+      ],
+      StatutCourse.acceptee when pret => [PaireBoutons(principal: l.restoPlatRemis, onPrincipal: confirmer)],
+      StatutCourse.recuperee when remis != null => [info(l.restoPlatRemisConfirme)],
+      // `platPret` absent : course d'avant la double confirmation, rien à demander.
+      StatutCourse.recuperee when k.platPret != null => [
+        info(l.restoPlatRemisOubli),
+        const SizedBox(height: Espace.e8),
+        PaireBoutons(principal: l.restoPlatRemis, onPrincipal: confirmer),
+      ],
+      _ => const [],
+    };
   }
 }

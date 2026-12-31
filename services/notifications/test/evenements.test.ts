@@ -254,6 +254,42 @@ describe('routage des événements vers les destinataires', () => {
     ]);
   });
 
+  test('nouvelle heure prévue pour le client ; plat remis, à confirmer par le livreur', async () => {
+    const d = {
+      commandeId: '0c000000-0000-4000-8000-000000000004',
+      restaurantId: RESTAURANT,
+      clientId: CLIENT,
+    };
+    const heure = (cause: 'acceptation' | 'ajout' | 'retard') =>
+      evt('commandes.commande.estimation_change', {
+        ...d,
+        mode: 'livraison',
+        cause,
+        preteVers: '2026-12-29T12:40:00.000Z',
+        arriveeVers: '2026-12-29T13:05:00.000Z',
+      });
+    for (const cause of ['acceptation', 'ajout', 'retard'] as const)
+      await ctx.traitement.traiter(heure(cause));
+    const textes = (await boite(ctx.base, CLIENT)).map((n) => n.texte).sort();
+    assert.deepEqual(textes, [
+      'Chez Mama Dschang : le restaurant a besoin de plus de temps. Comptez 14:05.',
+      'Chez Mama Dschang : votre commande a du retard. Comptez 14:05.',
+    ]);
+    const remis = (dejaRecupere: boolean) =>
+      evt('livraisons.course.plat_remis', {
+        ...d,
+        courseId: randomUUID(),
+        livreurId: LIVREUR,
+        dejaRecupere,
+      });
+    await ctx.traitement.traiter(remis(true));
+    await ctx.traitement.traiter(remis(false));
+    assert.deepEqual(
+      (await boite(ctx.base, LIVREUR)).map((n) => n.type),
+      ['plat_remis'],
+    );
+  });
+
   test('livraison qui se passe mal : client, restaurateur, et réponse de l’admin', async () => {
     const d = {
       courseId: randomUUID(),

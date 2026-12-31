@@ -201,7 +201,7 @@ void main() {
     await capturer(t, '20-livreur-courses-bas');
     await t.tap(find.text('Accepter'));
     await t.pumpAndSettle();
-    await t.tap(find.text("J'ai récupéré la commande"));
+    await t.tap(find.text("J'ai récupéré le plat"));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('saisie-code-remise')), '47');
     await t.pumpAndSettle();

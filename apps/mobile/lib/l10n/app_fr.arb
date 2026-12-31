@@ -209,22 +209,6 @@
   "suiviServie": "Bon appétit !",
   "suiviRefusee": "Commande refusée",
   "suiviAnnulee": "Commande annulée",
-  "suiviArriveeVers": "Arrivée vers {heure}",
-  "@suiviArriveeVers": {
-    "placeholders": {
-      "heure": {
-        "type": "String"
-      }
-    }
-  },
-  "suiviPreteVers": "Prête vers {heure}",
-  "@suiviPreteVers": {
-    "placeholders": {
-      "heure": {
-        "type": "String"
-      }
-    }
-  },
   "suiviNumero": "Commande {numero}",
   "@suiviNumero": {
     "placeholders": {
@@ -233,6 +217,44 @@
       }
     }
   },
+  "suiviArriveeEntre": "Arrivée entre {debut} et {fin}",
+  "@suiviArriveeEntre": {"placeholders": {"debut": {"type": "String"}, "fin": {"type": "String"}}},
+  "suiviPreteEntre": "Prête entre {debut} et {fin}",
+  "@suiviPreteEntre": {"placeholders": {"debut": {"type": "String"}, "fin": {"type": "String"}}},
+  "suiviFourchette": "{min} à {max}",
+  "@suiviFourchette": {"placeholders": {"min": {"type": "int"}, "max": {"type": "int"}}},
+  "suiviRetard": "Votre commande a du retard. Nouvelle heure prévue : {heure} au plus tard.",
+  "@suiviRetard": {"placeholders": {"heure": {"type": "String"}}},
+  "suiviAnnulerRetardAide": "Le restaurant n'a pas commencé votre commande. Vous pouvez l'annuler gratuitement.",
+  "suiviAnnulerRetardTexte": "Le restaurant a trop de retard : l'annulation est gratuite. Si vous avez payé par Mobile Money, vous êtes remboursé en entier.",
+  "restoTempsTitre": "Dans combien de temps le plat sera-t-il prêt ?",
+  "restoTempsAide": "Le client voit cette heure, avec le trajet du livreur en plus.",
+  "restoTempsMinutes": "{n} min",
+  "@restoTempsMinutes": {"placeholders": {"n": {"type": "int"}}},
+  "restoPretPour": "Prêt pour {heure}",
+  "@restoPretPour": {"placeholders": {"heure": {"type": "String"}}},
+  "restoPretEnRetard": "Prévu à {heure}, en retard",
+  "@restoPretEnRetard": {"placeholders": {"heure": {"type": "String"}}},
+  "restoAjouterTemps": "Ajouter du temps",
+  "restoAjouterTempsTitre": "Combien de minutes en plus ?",
+  "restoAjouterTempsAide": "Le client reçoit la nouvelle heure.",
+  "restoTempsPlus": "+ {n} min",
+  "@restoTempsPlus": {"placeholders": {"n": {"type": "int"}}},
+  "restoMomentLivreur": "Le plat est bientôt prêt : c'est le moment de proposer la course.",
+  "restoPlatRemis": "Plat remis au livreur",
+  "restoPlatRemisAttente": "Plat remis à {heure}. Le livreur doit confirmer.",
+  "@restoPlatRemisAttente": {"placeholders": {"heure": {"type": "String"}}},
+  "restoPlatRemisConfirme": "Remise confirmée des deux côtés.",
+  "restoPlatRemisOubli": "Le livreur dit avoir le plat. Confirmez la remise.",
+  "livreurPlatPretVers": "Plat prêt vers {heure}",
+  "@livreurPlatPretVers": {"placeholders": {"heure": {"type": "String"}}},
+  "livreurPlatPasPret": "Vous pourrez confirmer quand le restaurant aura marqué le plat prêt.",
+  "livreurPlatPret": "Le plat est prêt",
+  "livreurPlatRemis": "Le restaurant indique vous avoir remis le plat à {heure}. Confirmez si vous l'avez.",
+  "@livreurPlatRemis": {"placeholders": {"heure": {"type": "String"}}},
+  "adminRetard": "Retard de livraison",
+  "adminRetardDetail": "{total} min (restaurant {resto}, livreur {livreur})",
+  "@adminRetardDetail": {"placeholders": {"total": {"type": "int"}, "resto": {"type": "int"}, "livreur": {"type": "int"}}},
   "suiviMin": "min",
   "suiviMotif": "Motif : {motif}",
   "@suiviMotif": {
@@ -603,7 +625,7 @@
   },
   "livreurAppelerClient": "Appeler le client",
   "livreurCopierNumero": "Copier le numéro",
-  "livreurJaiRecupere": "J'ai récupéré la commande",
+  "livreurJaiRecupere": "J'ai récupéré le plat",
   "livreurCodeRemise": "Code de remise donné par le client",
   "livreurCodeIncorrect": "{n, plural, =0{Code incorrect. Plus aucun essai : appelez le restaurant.} =1{Code incorrect, 1 essai restant.} other{Code incorrect, {n} essais restants.}}",
   "@livreurCodeIncorrect": {
@@ -1402,7 +1424,7 @@
   "ventesCommissions": "Commissions de la plateforme",
   "ventesDontRemboursees": "dont commandes remboursées",
   "ventesRembourse": "Remboursé aux clients",
-  "ventesNetAide": "Ventes terminées moins commissions : 7,5 % du prix des plats payés en ligne, rien sur les espèces. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S'il annule avant votre acceptation, vous ne payez rien.",
+  "ventesNetAide": "Ventes terminées moins commissions : 7,5 % du prix des plats payés en ligne, rien sur les espèces. Si vous refusez ou annulez une commande payée, le client est remboursé en entier et la commission reste à votre charge. S'il annule, vous ne payez rien.",
   "restoRefusPayee": "Cette commande est déjà payée. Le client sera remboursé de {montant} et la commission de la plateforme restera à votre charge.",
   "@restoRefusPayee": {"placeholders": {"montant": {"type": "String"}}},
   "suiviRemboursementEnCours": "Remboursement de {montant} en cours sur votre Mobile Money.",

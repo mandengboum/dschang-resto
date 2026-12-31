@@ -106,7 +106,7 @@ Réponses aux questions des fils de service. Ce qui n'est pas listé ici suit la
   (consommateur `paiements-commandes` sur `commandes.commande.statut_change`), puis publie
   `paiements.paiement.rembourse` ; Commandes passe `statutPaiement` à `rembourse`.
 - La plateforme garde sa commission (7,5 % du sous-total) quand le restaurant refuse ou annule une commande payée ; elle est à la
-  charge du restaurant. Si le client annule avant l'acceptation, il n'y a pas de commission (règle courante du secteur). Avis et rapports la compte dans `commissions` et la déduit du `net` du restaurant. Le reversement de ce
+  charge du restaurant. Si le client annule, il n'y a pas de commission (règle courante du secteur). Avis et rapports la compte dans `commissions` et la déduit du `net` du restaurant. Le reversement de ce
   net au restaurant n'est pas automatisé.
 - Flux SSE : la passerelle relit la commande complète par la requête `commandes.commande.lire` à chaque événement. Les événements restent légers.
 - Le filtre `date` s'applique en heure locale (Africa/Douala).
@@ -149,6 +149,16 @@ Contrats : routes taguées `livraisons`, `notifications`, `avis`, `rapports` dan
 6. Client absent, code refusé ou repas gardé sans code : le livreur le signale (photo, position à 200 m au plus). Sans code après 10 minutes, la course et la commande passent seules à `non_remise` ; le gain du livreur est compté. L'admin n'intervient que sur réclamation du client.
 7. Après 2 livraisons non remises, le client ne paie plus en espèces ; après 3, il ne commande plus. Une réclamation acceptée retire le signalement.
 8. Le restaurant paie lui-même ses livreurs ; `GET /restaurants/{id}/livreurs/gains` donne la somme due.
+
+### Temps de livraison et double confirmation
+
+1. **Préparation** : en acceptant, le restaurant donne `preparationMinutes` (sinon `Services.delaiPreparationMinutes`). `POST /commandes/{id}/preparation` ajoute du temps tant que le plat n'est pas prêt.
+2. **Trajet** : `minutesTrajet` des contrats, du restaurant à l'adresse du client : distance à vol d'oiseau, +40 % pour la route, 20 km/h, 3 minutes de manœuvre ; 15 minutes si une position manque. Aucun service payant. Un calcul d'itinéraire (Google Maps) remplacerait cette seule fonction.
+3. **Heure annoncée** : `arriveeVers` est la fin d'une fourchette de 10 minutes, recalculée à l'acceptation, quand le plat est prêt et quand il part. `promiseLe` garde la première heure annoncée.
+4. **Client prévenu** : `commandes.commande.estimation_change` (`ajout`, `retard`). Une heure dépassée est relevée chaque minute (`RETARDS_INTERVALLE_MS`), 3 annonces au plus par commande.
+5. **Annulation** : une commande `acceptee` mais pas commencée s'annule 20 minutes après l'heure où le plat devait être prêt (`annulableLe`). Du temps ajouté ne repousse pas ce droit. Le remboursement Mobile Money suit le chemin habituel d'une commande annulée.
+6. **Double confirmation** : `POST /courses/{id}/remise` (restaurant : plat remis) et `recuperee` (livreur : plat récupéré). L'ordre est libre et aucun ne bloque l'autre ; la commande passe `en_route` avec la confirmation du livreur.
+7. **Retard** : à la livraison, `retard` répartit les minutes entre restaurant et livreur. Le livreur ne répond que de sa venue au restaurant une fois le plat prêt (15 minutes laissées) et de son trajet ; l'attente en cuisine ne lui est pas comptée. Aucune conséquence financière n'est appliquée.
 
 ### Localisation et carte
 

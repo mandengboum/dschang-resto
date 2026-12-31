@@ -315,4 +315,5 @@ réseau local (`http://192.168.1.20:3000/api/v1`) ; sur l'émulateur Android, `h
 | `PAIEMENTS_URL_PUBLIQUE`        | paiements     | `http://localhost:3005` | adresse par laquelle le simulateur rappelle le service                       |
 | `ACHATS_EN_LIGNE_AVANT_ESPECES` | commandes     | 2                       | achats payés en ligne avant chaque paiement en espèces (0 : toujours permis) |
 | `PROBLEMES_INTERVALLE_MS`       | livraisons    | 15000                   | fermeture des livraisons sans code (0 désactive)                             |
+| `RETARDS_INTERVALLE_MS`         | commandes     | 60000                   | relève des livraisons en retard (0 désactive)                                |
 | `RAPPELS_INTERVALLE_MS`         | notifications | 60000                   | relecture des rappels de réservation (0 désactive)                           |

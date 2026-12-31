@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/erreur_api.dart';
 import '../../api/modeles.dart';
 import '../../etat/donnees_client.dart';
+import '../../etat/estimation.dart';
 import '../../etat/fournisseurs.dart';
 import '../../etat/localisation.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -52,27 +53,6 @@ int indexEtape(Commande c) {
   final s = c.statut == StatutCommande.acceptee ? StatutCommande.recue : c.statut;
   final i = e.indexOf(s);
   return i < 0 ? 0 : i;
-}
-
-/// Trajet moyen d'un livreur dans Dschang (estimation : la position GPS ne donne pas la durée du trajet).
-const minutesTrajet = 15;
-
-/// Minutes restantes estimées à partir du délai de préparation du restaurant
-/// (`Services.delaiPreparationMinutes`) et d'un trajet moyen en livraison.
-int? minutesRestantes(Commande c, int delaiPreparation) {
-  if (c.statut.estFinal) return null;
-  final preparation = switch (c.statut) {
-    StatutCommande.recue || StatutCommande.acceptee => delaiPreparation,
-    StatutCommande.enPreparation => (delaiPreparation / 2).ceil(),
-    _ => 0,
-  };
-  final trajet = c.mode != ModeCommande.livraison
-      ? 0
-      : c.statut == StatutCommande.enRoute
-      ? (minutesTrajet / 2).ceil()
-      : minutesTrajet;
-  final m = preparation + trajet;
-  return m == 0 ? null : m;
 }
 
 /// Vrai quand un livreur peut être en course : la position est alors relue régulièrement.
@@ -168,13 +148,27 @@ class _Feuille extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final c = commande;
-    final delai = ref.watch(restaurantProvider(c.restaurantId)).value?.services.delaiPreparationMinutes ?? 20;
+    final resto = ref.watch(restaurantProvider(c.restaurantId)).value;
     final echec = c.statut == StatutCommande.refusee || c.statut == StatutCommande.annulee;
     final etapes = etapesSuivi(c.mode);
     final actuelle = indexEtape(c);
-    final minutes = minutesRestantes(c, delai);
-    final depuis = c.historique.isEmpty ? c.creeLe : c.historique.last.le;
-    final arrivee = minutes == null ? null : depuis.toLocal().add(Duration(minutes: minutes));
+    ref.watch(horlogeProvider);
+    final maintenant = DateTime.now();
+    final attente = estimer(
+      c,
+      delaiPreparation: resto?.services.delaiPreparationMinutes ?? 20,
+      maintenant: maintenant,
+      restaurant: resto?.position,
+      course: suitLivreur(c) ? ref.watch(courseSuivieProvider(c.id)).value : null,
+    );
+    String heure(int minutes) => DateFormat.Hm(l.localeName).format(maintenant.add(Duration(minutes: minutes)));
+    final enRetard =
+        attente != null &&
+        c.promiseLe != null &&
+        maintenant.add(Duration(minutes: attente.max)).difference(c.promiseLe!).inMinutes > 5;
+    // Le restaurant n'a pas commencé longtemps après l'heure annoncée : le client peut renoncer.
+    final annulableEnRetard =
+        c.statut == StatutCommande.acceptee && c.annulableLe != null && !maintenant.isBefore(c.annulableLe!);
     final motif = c.historique.isEmpty ? null : c.historique.last.motif;
 
     return ListView(
@@ -200,9 +194,10 @@ class _Feuille extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    arrivee != null
-                        ? (c.mode == ModeCommande.livraison ? l.suiviArriveeVers : l.suiviPreteVers)(
-                            DateFormat.Hm(l.localeName).format(arrivee),
+                    attente != null
+                        ? (c.mode == ModeCommande.livraison ? l.suiviArriveeEntre : l.suiviPreteEntre)(
+                            heure(attente.min),
+                            heure(attente.max),
                           )
                         : l.suiviNumero(c.numero),
                     style: texte(13, graisse: 600, couleur: Couleurs.gris),
@@ -212,13 +207,13 @@ class _Feuille extends ConsumerWidget {
                 ],
               ),
             ),
-            if (minutes != null)
+            if (attente != null)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: Espace.e8, horizontal: Espace.e12),
                 decoration: BoxDecoration(color: Couleurs.indigo, borderRadius: BorderRadius.circular(Rayons.champ)),
                 child: Column(
                   children: [
-                    Text('$minutes', style: titre(22, couleur: Couleurs.blanc)),
+                    Text(l.suiviFourchette(attente.min, attente.max), style: titre(20, couleur: Couleurs.blanc)),
                     Text(l.suiviMin, style: texte(11, graisse: 500, couleur: texteSurIndigo)),
                   ],
                 ),
@@ -272,6 +267,17 @@ class _Feuille extends ConsumerWidget {
             ],
           ),
         ],
+        if (enRetard)
+          Container(
+            key: const Key('suivi-retard'),
+            margin: const EdgeInsets.only(top: Espace.e16),
+            padding: const EdgeInsets.symmetric(vertical: Espace.e14, horizontal: Espace.e16),
+            decoration: BoxDecoration(color: Couleurs.safranClair, borderRadius: BorderRadius.circular(Rayons.bouton)),
+            child: Text(
+              annulableEnRetard ? l.suiviAnnulerRetardAide : l.suiviRetard(heure(attente.max)),
+              style: texte(13, graisse: 600, couleur: const Color(0xFF6B4E00)),
+            ),
+          ),
         if (c.statut == StatutCommande.enRoute) AlerteLivreurAttend(commandeId: c.id),
         if (suitLivreur(c)) ...[_CodeRemise(commande: c), _LigneLivreur(commande: c)],
         // Non remise et rien d'encaissé : il n'y a plus rien à payer.
@@ -282,7 +288,7 @@ class _Feuille extends ConsumerWidget {
         if (c.mode == ModeCommande.livraison &&
             const {StatutCommande.enRoute, StatutCommande.livree, StatutCommande.nonRemise}.contains(c.statut))
           BlocReclamation(commande: c),
-        if (c.statut == StatutCommande.recue) _BoutonAnnuler(commande: c),
+        if (c.statut == StatutCommande.recue || annulableEnRetard) _BoutonAnnuler(commande: c),
         const SizedBox(height: Espace.e16),
         Row(
           children: [
@@ -314,7 +320,7 @@ class _Feuille extends ConsumerWidget {
   }
 }
 
-/// Annulation gratuite, possible tant que le restaurant n'a pas accepté la commande.
+/// Annulation gratuite : avant l'acceptation, ou quand le restaurant tarde trop à commencer.
 class _BoutonAnnuler extends ConsumerWidget {
   const _BoutonAnnuler({required this.commande});
   final Commande commande;
@@ -327,7 +333,7 @@ class _BoutonAnnuler extends ConsumerWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l.suiviAnnulerTitre),
-        content: Text(l.suiviAnnulerTexte),
+        content: Text(commande.statut == StatutCommande.recue ? l.suiviAnnulerTexte : l.suiviAnnulerRetardTexte),
         actions: [
           TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text(l.suiviGarder)),
           FilledButton(onPressed: () => Navigator.of(c).pop(true), child: Text(l.suiviAnnuler)),

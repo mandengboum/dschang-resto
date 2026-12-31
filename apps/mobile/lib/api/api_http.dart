@@ -381,8 +381,22 @@ class ApiHttp implements ApiDschang {
       _appel(() => _dio.get('commandes/$commandeId'), (d) => Commande.fromJson(d as Json));
 
   @override
-  Future<Commande> changerStatutCommande(String commandeId, StatutCommande statut, {String? motif}) => _appel(
-    () => _dio.post('commandes/$commandeId/statut', data: _sansNuls({'statut': statut.valeur, 'motif': motif})),
+  Future<Commande> changerStatutCommande(
+    String commandeId,
+    StatutCommande statut, {
+    String? motif,
+    int? preparationMinutes,
+  }) => _appel(
+    () => _dio.post(
+      'commandes/$commandeId/statut',
+      data: _sansNuls({'statut': statut.valeur, 'motif': motif, 'preparationMinutes': preparationMinutes}),
+    ),
+    (d) => Commande.fromJson(d as Json),
+  );
+
+  @override
+  Future<Commande> ajouterTempsPreparation(String commandeId, int minutes) => _appel(
+    () => _dio.post('commandes/$commandeId/preparation', data: {'minutes': minutes}),
     (d) => Commande.fromJson(d as Json),
   );
 
@@ -770,6 +784,10 @@ class ApiHttp implements ApiDschang {
     ),
     (d) => Course.fromJson(d as Json),
   );
+
+  @override
+  Future<Course> confirmerRemiseLivreur(String courseId) =>
+      _appel(() => _dio.post('courses/$courseId/remise'), (d) => Course.fromJson(d as Json));
 
   @override
   Future<void> envoyerPositionCourse(String courseId, Position position) =>

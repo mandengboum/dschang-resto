@@ -82,7 +82,7 @@ void main() {
 
   Future<Course> prendreCourse(WidgetTester t) async {
     await toucher(t, 'Accepter');
-    await toucher(t, "J'ai récupéré la commande");
+    await toucher(t, "J'ai récupéré le plat");
     return (await appel(t, () => api.listerMesCourses(enCours: true))).single;
   }
 
@@ -241,6 +241,8 @@ void main() {
       final k = await api.lireCourseCommande(c.id);
       await api.attribuerCourse(k.id, junior);
       await api.changerStatutCourse(k.id, StatutCourse.acceptee);
+      // Le livreur ne peut récupérer qu'un plat prêt.
+      await api.changerStatutCommande(c.id, StatutCommande.prete);
       return api.changerStatutCourse(k.id, StatutCourse.recuperee);
     }
 

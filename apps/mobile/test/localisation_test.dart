@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'parcours_pros_test.dart' show chargerPolice;
 import 'tuiles_vides.dart';
 
 /// GPS factice : position fixe, ou [probleme].
@@ -46,7 +47,12 @@ class GpsFactice implements ServiceLocalisation {
 Finder parLibelle(String l) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == l);
 
 void main() {
-  setUpAll(initializeDateFormatting);
+  setUpAll(() async {
+    await initializeDateFormatting();
+    // Largeurs réelles : la ligne du livreur doit rester visible sans faire défiler.
+    await chargerPolice('Outfit', 'assets/fonts/Outfit.ttf');
+    await chargerPolice('DM Sans', 'assets/fonts/DMSans.ttf');
+  });
 
   late ApiSimulee api;
   late GpsFactice gps;
@@ -228,7 +234,7 @@ void main() {
     await t.pump();
     expect((await course()).positionLivreur!.lat, 5.44);
 
-    await t.tap(find.text("J'ai récupéré la commande"));
+    await t.tap(find.text("J'ai récupéré le plat"));
     await t.pumpAndSettle();
     final k = await course();
     expect(k.positionLivreur!.lat, 5.44, reason: 'gardée en route');

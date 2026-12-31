@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { ModeCommande, ModePaiement, StatutCommande } from '@resto/contracts';
 import type { Request, Response } from 'express';
 import type { LigneSaisie } from '../domaine/prix.js';
@@ -154,9 +154,35 @@ export class CommandesController {
     const v = new Verificateur();
     const statut = v.parmi('statut', corps?.statut, STATUTS_COMMANDE);
     const motif = v.texteOptionnel('motif', corps?.motif, 300);
+    const preparation =
+      corps?.preparationMinutes === undefined || statut !== 'acceptee'
+        ? undefined
+        : v.entier('preparationMinutes', corps.preparationMinutes, 5, 120);
     v.verifier();
     res.status(200);
-    return this.service.changerStatut(identite, commandeId, statut, motif, correlation(req));
+    return this.service.changerStatut(
+      identite,
+      commandeId.toLowerCase(),
+      statut,
+      motif,
+      correlation(req),
+      preparation,
+    );
+  }
+
+  @Post('commandes/:commandeId/preparation')
+  @HttpCode(200)
+  ajouterTemps(
+    @Req() req: Request,
+    @Param('commandeId') commandeId: string,
+    @Body() corps: Record<string, unknown> | undefined,
+  ) {
+    const identite = exigerIdentite(req);
+    const id = idOuIntrouvable(commandeId, 'COMMANDE_INTROUVABLE');
+    const v = new Verificateur();
+    const minutes = v.entier('minutes', corps?.minutes, 5, 60);
+    v.verifier();
+    return this.service.ajouterTemps(identite, id, minutes, correlation(req));
   }
 
   @Get('admin/commandes')

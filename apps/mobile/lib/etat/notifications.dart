@@ -186,11 +186,12 @@ String? destinationNotification(String type, String? lien, List<Role> roles) {
     'paiement_echoue' ||
     'paiement_rembourse' ||
     'livraison_probleme' ||
+    'commande_retard' ||
     'livraison_non_remise' ||
     'reclamation_tranchee' => id == null ? '/client/commandes' : '/client/commandes/$id/suivi',
     'reservation_nouvelle' || 'reservation_annulee_client' => '/restaurateur/reservations',
     'reservation_statut' || 'reservation_rappel' => '/client/reservations',
-    'course_proposee' || 'livreur_decide' => '/livreur/courses',
+    'course_proposee' || 'plat_remis' || 'livreur_decide' => '/livreur/courses',
     'gain_verse' => '/livreur/historique',
     'gain_bloque' => '/livreur/profil',
     'collaboration_demandee' => '/restaurateur/livreurs',

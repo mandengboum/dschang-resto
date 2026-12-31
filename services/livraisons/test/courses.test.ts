@@ -1,6 +1,7 @@
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import type { Evenement } from '@resto/contracts';
 import { RepondeurRequetes } from '../src/nats/repondeur.js';
 import { traiterEvenementCommande } from '../src/nats/abonnements.js';
 import {
@@ -219,6 +220,80 @@ describe('courses', () => {
       const interne = await ctx.app.get(RepondeurRequetes).lireCourse({ courseId: c.id });
       assert.equal((interne as { codeRemise?: string }).codeRemise, undefined);
       assert.equal((interne as { statut: string }).statut, 'proposee');
+    });
+  });
+
+  describe('double confirmation : plat remis, plat récupéré', () => {
+    const remettre = (courseId: string, qui = PROPRIETAIRE, role = 'restaurateur') =>
+      ctx.http().post(`/courses/${courseId}/remise`).set(en(qui, role));
+    const remises = async () =>
+      (await ctx.evenements())
+        .filter((e) => e.sujet === 'livraisons.course.plat_remis')
+        .map((e) => (e.donnees as { dejaRecupere: boolean }).dejaRecupere);
+
+    test('le restaurant remet, puis le livreur confirme ; une seule fois', async () => {
+      const c = await courseAcceptee();
+      const r = await remettre(c.id).expect(200);
+      assert.equal(r.body.statut, 'acceptee', 'le livreur n’a pas encore confirmé');
+      assert.ok(r.body.platRemisLe);
+      assert.equal((await remettre(c.id).expect(200)).body.platRemisLe, r.body.platRemisLe);
+      const s = await statut(c.id, { statut: 'recuperee' }).expect(200);
+      assert.equal(s.body.platRemisLe, r.body.platRemisLe);
+      assert.deepEqual(await remises(), [false]);
+    });
+
+    test('le livreur peut confirmer en premier', async () => {
+      const c = await courseAcceptee();
+      await statut(c.id, { statut: 'recuperee' }).expect(200);
+      assert.ok((await remettre(c.id).expect(200)).body.platRemisLe);
+      assert.deepEqual(await remises(), [true]);
+    });
+
+    test('refusée : plat pas prêt, course sans livreur, autre personne ; oubliée si le livreur renonce', async () => {
+      const c = await courseAcceptee();
+      ctx.sources.commande(c.commandeId, 'en_preparation');
+      await remettre(c.id).expect(409);
+      ctx.sources.commande(c.commandeId, 'prete');
+      assert.equal(
+        (await remettre(c.id, AUTRE_PROPRIETAIRE).expect(403)).body.code,
+        'NON_PROPRIETAIRE',
+      );
+      await remettre(c.id, INDEPENDANT, 'livreur').expect(403);
+      await remettre(c.id).expect(200);
+      const rendue = await statut(c.id, { statut: 'a_attribuer' }).expect(200);
+      assert.equal(rendue.body.platRemisLe, undefined);
+      await remettre(c.id).expect(409);
+    });
+
+    test('le livreur voit l’heure prévue du plat, puis qu’il est prêt', async () => {
+      const c = await courseAcceptee();
+      const lire = async () =>
+        (await ctx.http().get('/livreurs/moi/courses').set(en(INDEPENDANT, 'livreur')).expect(200))
+          .body[0];
+      assert.equal((await lire()).platPret, false);
+      const preteVers = '2026-12-29T12:40:00.000Z';
+      const estimation: Evenement<'commandes.commande.estimation_change'> = {
+        id: randomUUID(),
+        sujet: 'commandes.commande.estimation_change',
+        version: 1,
+        produitLe: new Date().toISOString(),
+        donnees: {
+          commandeId: c.commandeId,
+          restaurantId: RESTAURANT,
+          clientId: CLIENT,
+          mode: 'livraison',
+          cause: 'acceptation',
+          preteVers,
+          arriveeVers: '2026-12-29T13:05:00.000Z',
+        },
+      };
+      assert.equal(await traiterEvenementCommande(ctx.courses, estimation), 'applique');
+      assert.equal(await traiterEvenementCommande(ctx.courses, estimation), 'doublon');
+      assert.equal((await lire()).preteVers, preteVers);
+      await ctx.courses.surStatutCommande(
+        evenementStatutCommande(c.commandeId, 'prete', 'en_preparation'),
+      );
+      assert.equal((await lire()).platPret, true);
     });
   });
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' show max, min;
 import 'dart:typed_data';
 
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:latlong2/latlong.dart' show Distance, LatLng;
 import 'package:uuid/uuid.dart';
 
@@ -12,6 +13,7 @@ import 'modeles.dart';
 import 'photos_demo.dart';
 import 'modeles_sprint2.dart';
 import 'rapport_demo.dart';
+import 'trajet.dart';
 
 const _uuid = Uuid();
 
@@ -973,6 +975,9 @@ class ApiSimulee implements ApiDschang {
         fraisLivraison: frais,
         total: sousTotal + frais,
         livraison: saisie.livraison,
+        trajetMinutes: saisie.mode == ModeCommande.livraison
+            ? minutesTrajet(r.position, saisie.livraison?.position)
+            : null,
         creeLe: DateTime.now().toUtc(),
         historique: [EtapeCommande(statut: StatutCommande.recue, le: DateTime.now().toUtc())],
       );
@@ -991,7 +996,35 @@ class ApiSimulee implements ApiDschang {
 
   Commande _commande(String id) => _commandes[id] ?? (throw const ErreurApi('COMMANDE_INTROUVABLE', statutHttp: 404));
 
-  Commande _avecStatut(Commande c, StatutCommande s, {StatutPaiementCommande? paiement, String? motif}) {
+  Commande _avecStatut(
+    Commande c,
+    StatutCommande s, {
+    StatutPaiementCommande? paiement,
+    String? motif,
+    int? preparation,
+    int? ajout,
+  }) {
+    // Mêmes règles que le serveur : heure recalculée à l'acceptation, au temps ajouté, puis à chaque étape.
+    final maintenant = DateTime.now().toUtc();
+    final change = s != c.statut;
+    final minutes = change && s == StatutCommande.acceptee
+        ? preparation ?? _restaurants[c.restaurantId]?.services.delaiPreparationMinutes ?? 20
+        : null;
+    final base = c.preteVers == null || c.preteVers!.isBefore(maintenant) ? maintenant : c.preteVers!;
+    final preteVers = minutes != null
+        ? maintenant.add(Duration(minutes: minutes))
+        : ajout != null
+        ? base.add(Duration(minutes: ajout))
+        : change && s == StatutCommande.prete
+        ? maintenant
+        : c.preteVers;
+    final depart = minutes != null || ajout != null || (change && s == StatutCommande.prete)
+        ? preteVers
+        : change && s == StatutCommande.enRoute
+        ? maintenant
+        : null;
+    final route = c.mode == ModeCommande.livraison ? c.trajetMinutes ?? trajetParDefautMinutes : 0;
+    final arriveeVers = depart?.add(Duration(minutes: route + margeEstimationMinutes)) ?? c.arriveeVers;
     final n = Commande(
       id: c.id,
       numero: c.numero,
@@ -1007,12 +1040,26 @@ class ApiSimulee implements ApiDschang {
       fraisLivraison: c.fraisLivraison,
       total: c.total,
       livraison: c.livraison,
+      trajetMinutes: c.trajetMinutes,
+      preparationMinutes: minutes ?? c.preparationMinutes,
+      preteVers: preteVers,
+      promiseLe: minutes != null ? arriveeVers : c.promiseLe,
+      arriveeVers: arriveeVers,
+      annulableLe: s != StatutCommande.acceptee
+          ? null
+          : minutes != null
+          ? preteVers!.add(const Duration(minutes: 20))
+          : c.annulableLe,
+      retard: c.retard,
       creeLe: c.creeLe,
       historique: s == c.statut
           ? c.historique
           : [...c.historique, EtapeCommande(statut: s, le: DateTime.now().toUtc(), motif: motif)],
     );
     _commandes[n.id] = n;
+    for (final k in _courses.values.where((k) => k.commandeId == n.id).toList()) {
+      _courses[k.id] = k.avec(preteVers: n.preteVers, platPret: _platPret(n));
+    }
     _fluxCommandes.add(n);
     if (s != c.statut) _notifierStatut(n, s);
     if (paiement == StatutPaiementCommande.reussi && c.statutPaiement == StatutPaiementCommande.enAttente) {
@@ -1042,6 +1089,8 @@ class ApiSimulee implements ApiDschang {
     }
     return n;
   }
+
+  static bool _platPret(Commande c) => c.historique.any((e) => e.statut == StatutCommande.prete);
 
   /// Comme le service Commandes : achats en ligne reçus depuis la dernière commande en espèces.
   int _achatsManquants() {
@@ -1081,7 +1130,30 @@ class ApiSimulee implements ApiDschang {
   Future<Commande> lireCommande(String commandeId) => _attendre(() => _commande(commandeId));
 
   @override
-  Future<Commande> changerStatutCommande(String commandeId, StatutCommande statut, {String? motif}) => _attendre(() {
+  Future<Commande> ajouterTempsPreparation(String commandeId, int minutes) => _attendre(() {
+    final c = _commande(commandeId);
+    if (c.statut != StatutCommande.acceptee && c.statut != StatutCommande.enPreparation) {
+      throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    }
+    final n = _avecStatut(c, c.statut, ajout: minutes);
+    final heure = DateFormat.Hm().format(n.arriveeVers!.toLocal());
+    _notifier(
+      c.clientId,
+      'commande_retard',
+      fr: ('Nouvelle heure prévue', '${c.restaurantNom} : le restaurant a besoin de plus de temps. Comptez $heure.'),
+      en: ('New expected time', '${c.restaurantNom}: the restaurant needs more time. Expect it by $heure.'),
+      lien: '/commandes/${c.id}',
+    );
+    return n;
+  });
+
+  @override
+  Future<Commande> changerStatutCommande(
+    String commandeId,
+    StatutCommande statut, {
+    String? motif,
+    int? preparationMinutes,
+  }) => _attendre(() {
     final c = _commande(commandeId);
     // Comme le serveur : en route et livrée en livraison seulement, servie pour les autres modes.
     final livraison = c.mode == ModeCommande.livraison;
@@ -1100,6 +1172,7 @@ class ApiSimulee implements ApiDschang {
       c,
       statut,
       motif: motif,
+      preparation: preparationMinutes,
       paiement: rembourser
           ? StatutPaiementCommande.rembourse
           : encaisser
@@ -2015,6 +2088,8 @@ class ApiSimulee implements ApiDschang {
         position: c.livraison?.position,
         aEncaisser: c.modePaiement == ModePaiement.especes ? c.total : 0,
         fraisLivraison: c.fraisLivraison,
+        preteVers: c.preteVers,
+        platPret: _platPret(c),
         articles: [for (final x in c.lignes) ArticleCourse(nom: x.nom, quantite: x.quantite)],
         codeRemise: (1000 + c.numero.hashCode.abs() % 9000).toString(),
         essaisCodeRestants: 5,
@@ -2051,6 +2126,10 @@ class ApiSimulee implements ApiDschang {
         indications: k.indications,
         telephoneClient: k.telephoneClient,
         position: k.position,
+        preteVers: k.preteVers,
+        platPret: k.platPret,
+        // Un nouveau livreur n'a pas encore reçu le plat.
+        platRemisLe: statut == StatutCourse.aAttribuer || statut == StatutCourse.proposee ? null : k.platRemisLe,
         aEncaisser: k.aEncaisser,
         fraisLivraison: k.fraisLivraison,
         articles: k.articles,
@@ -2141,6 +2220,31 @@ class ApiSimulee implements ApiDschang {
   });
 
   @override
+  Future<Course> confirmerRemiseLivreur(String courseId) => _attendre(() {
+    final k = _course(courseId);
+    if ((k.statut != StatutCourse.acceptee && k.statut != StatutCourse.recuperee) || k.platPret == false) {
+      throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    }
+    if (k.platRemisLe != null) return k;
+    if (k.statut == StatutCourse.acceptee) {
+      _notifier(
+        k.livreurId!,
+        'plat_remis',
+        fr: (
+          'Confirmez le plat',
+          '${k.restaurantNom} : le restaurant indique vous avoir remis le plat. Confirmez que vous l’avez.',
+        ),
+        en: (
+          'Confirm the meal',
+          '${k.restaurantNom}: the restaurant says it handed you the meal. Confirm that you have it.',
+        ),
+        lien: '/commandes/${k.commandeId}/course',
+      );
+    }
+    return _courses[k.id] = k.avec(platRemisLe: DateTime.now().toUtc());
+  });
+
+  @override
   Future<Course> changerStatutCourse(
     String courseId,
     StatutCourse statut, {
@@ -2148,6 +2252,9 @@ class ApiSimulee implements ApiDschang {
     int? especesEncaissees,
   }) => _attendre(() {
     final k = _course(courseId);
+    if (statut == StatutCourse.recuperee && k.platPret == false) {
+      throw const ErreurApi('TRANSITION_INTERDITE', statutHttp: 409);
+    }
     if (statut == StatutCourse.livree) {
       final essais = k.essaisCodeRestants ?? 5;
       if (essais <= 0) throw const ErreurApi('TROP_D_ESSAIS_CODE', statutHttp: 429);
@@ -2502,6 +2609,12 @@ class ApiSimulee implements ApiDschang {
       final st = lc.fold(0, (s, l) => s + l.total);
       final frais = mode == ModeCommande.livraison ? r.services.fraisLivraison : 0;
       final le = maintenant.subtract(ilYA);
+      // Commande du jour en cours : préparée depuis quelques minutes, plat prêt dans 8 minutes.
+      final active = !statut.estFinal && statut != StatutCommande.recue
+          ? maintenant.add(Duration(minutes: statut == StatutCommande.prete ? 0 : 8))
+          : null;
+      final route = mode == ModeCommande.livraison ? minutesTrajet(r.position, positionQuartierDemo[quartier]) : null;
+      final arrivee = active?.add(Duration(minutes: (route ?? 0) + margeEstimationMinutes));
       final payee = statut.estFinal && statut != StatutCommande.refusee && statut != StatutCommande.annulee;
       final c = Commande(
         id: 'f0000000-0000-4000-8000-${(++n).toString().padLeft(12, '0')}',
@@ -2534,6 +2647,12 @@ class ApiSimulee implements ApiDschang {
               )
             : null,
         creeLe: le,
+        trajetMinutes: route,
+        preparationMinutes: active == null ? null : 20,
+        preteVers: active,
+        promiseLe: arrivee,
+        arriveeVers: arrivee,
+        annulableLe: statut == StatutCommande.acceptee ? active!.add(const Duration(minutes: 20)) : null,
         historique: [
           EtapeCommande(statut: StatutCommande.recue, le: le),
           if (statut != StatutCommande.recue) EtapeCommande(statut: statut, le: le.add(const Duration(minutes: 20))),

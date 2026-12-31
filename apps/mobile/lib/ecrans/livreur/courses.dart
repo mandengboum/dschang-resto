@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/modeles.dart';
@@ -200,6 +201,14 @@ class _ResumeCourse extends ConsumerWidget {
           couleur: Couleurs.indigo,
           texteEtape: l.livreurLivraisonA([quartier, ?k.indications].join(' · ')),
         ),
+        if (fin == null && k.platPret == false && k.preteVers != null) ...[
+          const SizedBox(height: Espace.e4),
+          _Etape(
+            icone: Icons.schedule_rounded,
+            couleur: Couleurs.gris,
+            texteEtape: l.livreurPlatPretVers(DateFormat.Hm(l.localeName).format(k.preteVers!.toLocal())),
+          ),
+        ],
         if (fin != null) ...[
           const SizedBox(height: Espace.e8),
           Text(libelleStatutCourse(l, k.statut), style: texte(13, graisse: 600, couleur: Couleurs.indigo)),

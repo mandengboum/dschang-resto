@@ -79,6 +79,9 @@ export interface Course {
   livraison?: AdresseLivraison;
   /** Dernière position envoyée par le livreur, pendant la course seulement. */
   positionLivreur?: { lat: number; lng: number; le: string };
+  preteVers?: string;
+  platPret?: boolean;
+  platRemisLe?: string;
   codeChiffre: string;
   essaisCode: number;
   livreeLe?: string;
@@ -158,6 +161,9 @@ function courseDepuis(
           },
         }
       : {}),
+    ...(r.prete_vers ? { preteVers: iso(r.prete_vers)! } : {}),
+    ...(typeof r.plat_pret === 'boolean' ? { platPret: r.plat_pret } : {}),
+    ...(r.plat_remis_le ? { platRemisLe: iso(r.plat_remis_le)! } : {}),
     codeChiffre: r.code_chiffre,
     essaisCode: r.essais_code,
     ...(r.livree_le ? { livreeLe: iso(r.livree_le)! } : {}),
@@ -536,6 +542,9 @@ export class Depot {
         livreur_lat: null,
         livreur_lng: null,
         livreur_position_le: null,
+        prete_vers: null,
+        plat_pret: false,
+        plat_remis_le: null,
         livree_le: null,
         non_remise_le: null,
         gain_retire: false,
@@ -577,6 +586,8 @@ export class Depot {
           ...(champs.especesEncaissees !== undefined
             ? { especes_encaissees: champs.especesEncaissees }
             : {}),
+          // Livreur parti sans le plat : le suivant devra confirmer à son tour.
+          ...(statut === 'a_attribuer' ? { plat_remis_le: null } : {}),
           ...(statut === 'livree' ? { livree_le: maintenant } : {}),
           ...(statut === 'non_remise' ? { non_remise_le: maintenant } : {}),
           ...(statut === 'recuperee' ? {} : SANS_POSITION),
@@ -653,6 +664,24 @@ export class Depot {
 
   async majAEncaisser(c: Acces, id: string, aEncaisser: number) {
     await courses(c).modifier({ _id: id }, { $set: { a_encaisser: aEncaisser } });
+  }
+
+  /** Suit la cuisine : heure où le plat doit être prêt, puis plat prêt. */
+  async majPreparation(c: Acces, commandeId: string, p: { preteVers: Date; platPret?: boolean }) {
+    return courses(c).modifier(
+      { commande_id: commandeId },
+      {
+        $set: {
+          prete_vers: p.preteVers,
+          ...(p.platPret ? { plat_pret: true } : {}),
+          modifie_le: new Date(),
+        },
+      },
+    );
+  }
+
+  async marquerPlatRemis(c: Acces, id: string, le: Date) {
+    await courses(c).modifier({ _id: id }, { $set: { plat_remis_le: le, modifie_le: le } });
   }
 
   /** Remplace la position du livreur ; `false` si la course n'est plus à lui ou plus en cours. */

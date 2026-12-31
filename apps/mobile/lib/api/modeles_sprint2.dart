@@ -429,6 +429,9 @@ class Course {
     this.telephoneClient,
     this.position,
     this.positionLivreur,
+    this.preteVers,
+    this.platPret,
+    this.platRemisLe,
     this.aEncaisser,
     this.fraisLivraison,
     this.articles = const [],
@@ -459,6 +462,13 @@ class Course {
 
   /// Présente pendant la course seulement (acceptée ou récupérée).
   final PositionLivreur? positionLivreur;
+
+  /// Heure où le plat doit être prêt, et s'il l'est ; `null` sur une course d'avant les estimations.
+  final DateTime? preteVers;
+  final bool? platPret;
+
+  /// Le restaurant dit avoir remis le plat ; le livreur confirme en passant la course à `recuperee`.
+  final DateTime? platRemisLe;
   final int? aEncaisser;
 
   /// Fixés par le restaurant ; c'est aussi le gain du livreur, en entier.
@@ -493,6 +503,9 @@ class Course {
     telephoneClient: j['telephoneClient'] as String?,
     position: j['position'] == null ? null : Position.fromJson(j['position'] as Json),
     positionLivreur: j['positionLivreur'] == null ? null : PositionLivreur.fromJson(j['positionLivreur'] as Json),
+    preteVers: j['preteVers'] == null ? null : DateTime.parse(j['preteVers'] as String),
+    platPret: j['platPret'] as bool?,
+    platRemisLe: j['platRemisLe'] == null ? null : DateTime.parse(j['platRemisLe'] as String),
     aEncaisser: j['aEncaisser'] as int?,
     fraisLivraison: j['fraisLivraison'] as int?,
     articles: _liste(j['articles'], ArticleCourse.fromJson),
@@ -510,6 +523,9 @@ class Course {
     Position? position,
     PositionLivreur? positionLivreur,
     bool sansPositionLivreur = false,
+    DateTime? preteVers,
+    bool? platPret,
+    DateTime? platRemisLe,
     bool sansTelephoneClient = false,
     GainCourse? gain,
     int? essaisCodeRestants,
@@ -532,6 +548,9 @@ class Course {
     telephoneClient: sansTelephoneClient ? null : telephoneClient,
     position: position ?? this.position,
     positionLivreur: sansPositionLivreur ? null : positionLivreur ?? this.positionLivreur,
+    preteVers: preteVers ?? this.preteVers,
+    platPret: platPret ?? this.platPret,
+    platRemisLe: platRemisLe ?? this.platRemisLe,
     aEncaisser: aEncaisser,
     fraisLivraison: fraisLivraison,
     articles: articles,

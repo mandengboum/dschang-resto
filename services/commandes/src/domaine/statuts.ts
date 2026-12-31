@@ -7,6 +7,7 @@ import {
   type StatutPaiementCommande,
 } from '@resto/contracts';
 import type { CodeErreur } from '../http/erreurs.js';
+import { annulableLe, type Temps } from './estimation.js';
 
 export const STATUTS_COMMANDE: readonly StatutCommande[] = [
   'recue',
@@ -47,6 +48,7 @@ export interface EtatCommande {
   modePaiement: ModePaiement;
   statutPaiement: StatutPaiementCommande;
   course?: { livreurId?: string; statut: StatutCourse };
+  temps?: Temps;
 }
 
 export interface Refus {
@@ -58,7 +60,8 @@ export interface Refus {
 /**
  * Règles de changement de statut, dans l'ordre où elles sont vérifiées.
  * Renvoie le refus à lever, ou `null` si le changement est permis.
- * - Le client ne peut qu'annuler, et seulement une commande `recue`.
+ * - Le client ne peut qu'annuler : une commande `recue`, ou `acceptee` que le restaurant n'a pas commencée
+ *   `RETARD_ANNULATION_MINUTES` après l'heure où elle devait être prête.
  * - En livraison, personne ne demande `en_route`, `livree` ni `non_remise` : la course les déclenche,
  *   et `livree` y exige le code de remise du client. Un restaurateur qui livre lui-même s'ajoute
  *   comme livreur de son restaurant.
@@ -69,10 +72,13 @@ export function refusTransition(
   acteur: Acteur,
   commande: EtatCommande,
   vers: StatutCommande,
+  maintenant = new Date(),
 ): Refus | null {
   if (acteur === 'client') {
     if (vers !== 'annulee') return { code: 'ROLE_REQUIS' };
-    if (commande.statut !== 'recue') return { code: 'TRANSITION_INTERDITE' };
+    const limite = commande.statut === 'acceptee' && annulableLe(commande.temps ?? {});
+    const oubliee = limite && maintenant >= limite;
+    if (commande.statut !== 'recue' && !oubliee) return { code: 'TRANSITION_INTERDITE' };
   }
   if (acteur === 'livreur' && !STATUTS_LIVRAISON.includes(vers)) return { code: 'ROLE_REQUIS' };
   if (commande.mode === 'livraison' && STATUTS_LIVRAISON.includes(vers)) {
